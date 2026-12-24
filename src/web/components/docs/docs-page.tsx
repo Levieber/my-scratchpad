@@ -1,8 +1,8 @@
 import { ArrowLeftIcon, BracesIcon, FileTextIcon, FlaskConicalIcon } from "lucide-react";
 import { type ReactNode, useDeferredValue, useState } from "react";
 
-import { DOCS_GROUPS } from "@/shared/docs";
-import { docsPath, PLAYGROUND } from "@/shared/pages";
+import { DOCS_GROUPS } from "@/modules/docs/domain/docs";
+import { docsPath, PLAYGROUND } from "@/shared/domain/pages";
 import { DocsArticle } from "@/web/components/docs/docs-article";
 import { DocsEntries, DocsEntryCard } from "@/web/components/docs/docs-entries";
 import { DocsPlayground } from "@/web/components/docs/docs-playground";

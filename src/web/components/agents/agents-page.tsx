@@ -1,7 +1,7 @@
 import { WifiOffIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import type { ActivitySession } from "@/shared/activity";
+import type { ActivitySession } from "@/modules/activity/domain/activity";
 import { AgentsToolbar } from "@/web/components/agents/agents-toolbar";
 import { NeedsHand } from "@/web/components/agents/needs-hand";
 import { SessionCard } from "@/web/components/agents/session-card";

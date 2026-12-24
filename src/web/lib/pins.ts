@@ -1,6 +1,6 @@
 // Whether a note can be pinned or unpinned right now, and the hint that says why not. The editor
 // and the list share it, so both refuse for the same reasons in the same words.
-import { MAX_PINS } from "@/shared/pins";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
 import { t } from "@/web/lib/lang";
 
 export type PinState = { pinned: boolean; disabled: boolean; hint: string };

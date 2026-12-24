@@ -1,4 +1,4 @@
-import { isLayout, type Layout, shownLayout } from "@/shared/layouts";
+import { isLayout, type Layout, shownLayout } from "@/modules/views/domain/layouts";
 import { currentRoute } from "@/web/hooks/route.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";

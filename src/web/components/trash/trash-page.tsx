@@ -1,7 +1,7 @@
 import { Trash2Icon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import { TRASH_DAYS } from "@/shared/trash";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";

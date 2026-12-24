@@ -1,6 +1,11 @@
 import { ExternalLinkIcon } from "lucide-react";
 
-import { changeName, changeNames, isViewChange, type RevertConflict } from "@/shared/activity";
+import {
+  changeName,
+  changeNames,
+  isViewChange,
+  type RevertConflict,
+} from "@/modules/activity/domain/activity";
 import { ChangeParts } from "@/web/components/agents/change-detail";
 import { Button } from "@/web/components/shell/button";
 import { PageSection } from "@/web/components/shell/page";

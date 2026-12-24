@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import type { Scope } from "@/shared/scopes";
+import type { Scope } from "@/modules/access/domain/scopes";
 import { ConsentWriter } from "@/web/components/oauth/consent-writer";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";

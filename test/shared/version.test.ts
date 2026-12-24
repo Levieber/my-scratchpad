@@ -6,7 +6,7 @@ import { ROOT } from "@test/support";
 
 import { serverOptions } from "@/mcp/server";
 import { openapi } from "@/server/docs/openapi";
-import { VERSION } from "@/shared/version";
+import { VERSION } from "@/shared/domain/version";
 
 const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 

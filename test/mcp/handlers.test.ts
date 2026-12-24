@@ -10,8 +10,8 @@ import { Client, WritingAs } from "@/client/client";
 import { ANSWERS, type ToolName } from "@/mcp/answers";
 import { Handlers } from "@/mcp/handlers";
 import { Notes } from "@/mcp/tools";
-import type { ActivitySession } from "@/shared/activity";
-import { COMPONENT_DOCS, componentsCatalog } from "@/shared/components";
+import type { ActivitySession } from "@/modules/activity/domain/activity";
+import { COMPONENT_DOCS, componentsCatalog } from "@/modules/blocks/domain/components";
 import type {
   FullRevision,
   Note,
@@ -20,7 +20,7 @@ import type {
   Space,
   Tag,
   Template,
-} from "@/shared/domain";
+} from "@/shared/domain/domain";
 
 // Runs the MCP tool handlers directly in-process against a real API server (complementing the
 // stdio subprocess test in test/mcp/mcp.test.ts).

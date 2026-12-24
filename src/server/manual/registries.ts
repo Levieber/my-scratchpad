@@ -1,11 +1,15 @@
 // What the pages show straight from the code, in each language: components, search operators,
 // special tags and formula functions. A page names one with `<<component:pad-view>>` (render.ts).
-import { COMPONENT_DOCS, COMPONENT_RULES, type ComponentDoc } from "@/shared/components";
-import type { FunctionName } from "@/shared/formula";
-import { FUNCTION_DOCS } from "@/shared/formula-functions";
+import {
+  COMPONENT_DOCS,
+  COMPONENT_RULES,
+  type ComponentDoc,
+} from "@/modules/blocks/domain/components";
+import type { FunctionName } from "@/modules/formulas/domain/formula";
+import { FUNCTION_DOCS } from "@/modules/formulas/domain/formula-functions";
+import { SPECIAL_TAGS, type SpecialTag } from "@/modules/properties/domain/special-tags";
+import { SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
 import type { Lang } from "@/shared/i18n";
-import { SEARCH_OPERATORS } from "@/shared/search-operators";
-import { SPECIAL_TAGS, type SpecialTag } from "@/shared/special-tags";
 
 import * as ptBR from "./pt-BR/registries";
 

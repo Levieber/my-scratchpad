@@ -1,10 +1,19 @@
-import { inputLine, type PadInputData } from "@/shared/components";
+import { inputLine, type PadInputData } from "@/modules/blocks/domain/components";
+import {
+  formatResult,
+  type FormulaResult,
+  HISTORY_FIELDS,
+  inputParams,
+} from "@/modules/formulas/domain/formula";
+import {
+  highlightFormulaLines,
+  readFormulaLines,
+  readHighlightRules,
+} from "@/modules/views/domain/layouts";
 // What a view's `formulas` option and its note's `pad-input` values ask of the server, and what a note answers with
-// (`computed`): pure, so the layouts and the pickers share one reading of them (shared/formula.ts
+// (`computed`): pure, so the layouts and the pickers share one reading of them (formulas/domain/formula.ts
 // is the language itself).
-import type { ListedNote } from "@/shared/domain";
-import { formatResult, type FormulaResult, HISTORY_FIELDS, inputParams } from "@/shared/formula";
-import { highlightFormulaLines, readFormulaLines, readHighlightRules } from "@/shared/layouts";
+import type { ListedNote } from "@/shared/domain/domain";
 
 /**
  * The `formula=` and `input=` of a view's options, none for a view that computes nothing, and

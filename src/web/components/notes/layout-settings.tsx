@@ -1,11 +1,11 @@
 import { createContext, useContext } from "react";
 
-import type { TotalsAnswer } from "@/shared/formula";
-import type { TableColumn } from "@/shared/layouts";
+import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
+import type { TableColumn } from "@/modules/views/domain/layouts";
 import type { Note } from "@/web/lib/api";
 
 /**
- * A layout's options (shared/domain.ts LAYOUT_OPTIONS) where it is shown: what is stored for it,
+ * A layout's options (shared/domain/domain.ts LAYOUT_OPTIONS) where it is shown: what is stored for it,
  * and setting one. A view keeps what is set as the server merges it (mergeViewOptions).
  */
 export type LayoutOptions = {

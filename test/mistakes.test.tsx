@@ -23,11 +23,11 @@ import {
 } from "@test/mistakes";
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
-import type { AnsweredNote, RecurringRule } from "@/shared/domain";
-import type { ErrorBody, ErrorDetails } from "@/shared/errors";
-import type { PlaygroundResult } from "@/shared/playground";
-import { PROBLEMS } from "@/shared/problems";
-import type { CreatedToken } from "@/shared/tokens";
+import type { CreatedToken } from "@/modules/access/domain/tokens";
+import type { PlaygroundResult } from "@/modules/docs/domain/playground";
+import type { AnsweredNote, RecurringRule } from "@/shared/domain/domain";
+import type { ErrorBody, ErrorDetails } from "@/shared/domain/errors";
+import { PROBLEMS } from "@/shared/domain/problems";
 
 let server: TestServer;
 let mcp: McpClient;

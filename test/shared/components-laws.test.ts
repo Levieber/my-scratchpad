@@ -3,8 +3,8 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { COMPONENT_NAMES, parseComponentBlock } from "@/shared/components";
-import { parseToml } from "@/shared/toml";
+import { COMPONENT_NAMES, parseComponentBlock } from "@/modules/blocks/domain/components";
+import { parseToml } from "@/modules/blocks/domain/toml";
 
 const safeText = fc.stringMatching(/^[a-zA-Z0-9 #:/_.-]{1,40}$/).filter((s) => s.trim().length > 0);
 const tomlQuote = (s: string) => JSON.stringify(s);
@@ -12,7 +12,7 @@ const tomlQuote = (s: string) => JSON.stringify(s);
 law("parseToml is total and flags unquoted # values", {
   statement:
     "parseToml never throws for any string, and flags unquoted # after = when parsing fails",
-  authority: "src/shared/toml.ts contract",
+  authority: "src/modules/blocks/domain/toml.ts contract",
   limits:
     "Tests arbitrary strings plus constructed unquoted-# lines; does not test every TOML 1.0 grammar edge",
   inputs: fc.string({ maxLength: 200 }),
@@ -39,7 +39,7 @@ law("parseToml is total and flags unquoted # values", {
 law("parseComponentBlock is total and respects unknown/newer fence fallback", {
   statement:
     "parseComponentBlock never throws; unknown component names and newer/malformed versions always return unknown",
-  authority: "src/shared/components.ts",
+  authority: "src/modules/blocks/domain/components.ts",
   limits:
     "Random lang/meta/code triples plus constructed valid, invalid, unknown and newer-version blocks",
   inputs: fc.record({
@@ -106,7 +106,7 @@ law("parseComponentBlock is total and respects unknown/newer fence fallback", {
 law("pad-stat round-trips quoted label and query through TOML", {
   statement:
     "Any non-blank label and query formatted as quoted TOML strings parse back identically",
-  authority: "src/shared/components.ts",
+  authority: "src/modules/blocks/domain/components.ts",
   limits: "ASCII strings without control characters",
   inputs: fc.record({ label: safeText, query: safeText }),
   check({ label, query }) {

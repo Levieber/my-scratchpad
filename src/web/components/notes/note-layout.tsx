@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 
-import { type Layout, readTableNarrow } from "@/shared/layouts";
-import { orderNotes, sortOfOption } from "@/shared/sorting";
+import { type Layout, readTableNarrow } from "@/modules/views/domain/layouts";
+import { orderNotes, sortOfOption } from "@/modules/views/domain/sorting";
 import {
   type LayoutSettings,
   LayoutSettingsProvider,

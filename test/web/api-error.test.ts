@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 
-import { ERROR_MESSAGES, type ErrorCode } from "@/shared/errors";
+import { ERROR_MESSAGES, type ErrorCode } from "@/shared/domain/errors";
+import { ruled } from "@/shared/domain/rules";
 import { en, ptBR } from "@/shared/i18n";
-import { ruled } from "@/shared/rules";
 import { api } from "@/web/lib/api";
 import { answerOf, ApiError, explain, Offline, TimedOut, wording } from "@/web/lib/api-error";
 import { dictionary } from "@/web/lib/lang";

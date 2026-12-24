@@ -6,10 +6,10 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type * as Redacted from "effect/Redacted";
 
+import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
 import type { Bucket } from "@/server/backups";
 import { Store } from "@/server/storage/store";
-import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
-import { BUILD, shortCommit } from "@/shared/build";
+import { BUILD, shortCommit } from "@/shared/domain/build";
 
 import { accountRoutes } from "./account";
 import { activityRoutes } from "./activity-routes";

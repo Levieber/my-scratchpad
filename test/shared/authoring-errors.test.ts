@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { blockError, lineError } from "@/shared/authoring-errors";
-import { parseComponentBlock } from "@/shared/components";
-import { FormulaError, parseTotal } from "@/shared/formula";
+import { blockError, lineError } from "@/modules/blocks/domain/authoring-errors";
+import { parseComponentBlock } from "@/modules/blocks/domain/components";
+import { FormulaError, parseTotal } from "@/modules/formulas/domain/formula";
 
 const reasons = (block: string, code: string) => {
   const parsed = parseComponentBlock(block, undefined, code);

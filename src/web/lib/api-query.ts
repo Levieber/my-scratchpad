@@ -1,6 +1,6 @@
 // The addresses of the reads with several parameters: a list of notes, the totals of a search and
 // a property's history.
-import { timeZoneFor } from "@/shared/query";
+import { timeZoneFor } from "@/modules/search/domain/query";
 import { type Computing, NO_COMPUTING, withComputing } from "@/web/lib/computing";
 import { timeZone } from "@/web/lib/time-zone";
 

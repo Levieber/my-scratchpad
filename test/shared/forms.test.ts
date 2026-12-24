@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { parseComponentBlock } from "@/shared/components";
-import { defaultAnswers, formEntry, formTemplate, type PadFormData } from "@/shared/forms";
-import { ruled } from "@/shared/rules";
+import { parseComponentBlock } from "@/modules/blocks/domain/components";
+import {
+  defaultAnswers,
+  formEntry,
+  formTemplate,
+  type PadFormData,
+} from "@/modules/blocks/domain/forms";
+import { ruled } from "@/shared/domain/rules";
 
 const form: PadFormData = {
   into: "this",

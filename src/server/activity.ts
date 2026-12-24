@@ -3,13 +3,13 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import type { UserStoreShape } from "@/server/storage/store";
 import {
   type ActivityChange,
   type ActivityEntry,
   REVERT_REASONS,
   type RevertResult,
-} from "@/shared/activity";
+} from "@/modules/activity/domain/activity";
+import type { UserStoreShape } from "@/server/storage/store";
 
 import { revisionDiff } from "./note-diff";
 

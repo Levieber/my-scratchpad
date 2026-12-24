@@ -1,6 +1,6 @@
 // How this device likes the editor: the mode an existing note opens in, and the Write view's font.
 // Per-device conveniences, like the sidebar's width: storage failing (private mode) means the default.
-import { currencyCodes } from "@/shared/properties";
+import { currencyCodes } from "@/modules/properties/domain/properties";
 import type { EditorMode } from "@/web/lib/editor-session";
 import { Store } from "@/web/lib/store";
 

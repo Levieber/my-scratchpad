@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { type GroupBy, type GroupRules, mergeViewOptions } from "@/shared/layouts";
+import { type GroupBy, type GroupRules, mergeViewOptions } from "@/modules/views/domain/layouts";
 import type { Note } from "@/web/lib/api";
 import { columnsOf } from "@/web/lib/board";
 import {

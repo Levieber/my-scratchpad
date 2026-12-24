@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
-import { noteProgress } from "@/shared/checklist";
+import { noteProgress } from "@/modules/notes/domain/checklist";
 import {
   readClock,
   isTemplateNote,
   localNow,
   renderTemplate,
   TEMPLATE_TAG,
-} from "@/shared/templates";
+} from "@/modules/notes/domain/templates";
 
 const NOW = "2026-03-02T09:05:44-03:00";
 const base = {

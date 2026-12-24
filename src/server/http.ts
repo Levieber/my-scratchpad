@@ -12,6 +12,15 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Schema from "effect/Schema";
 
+import { componentProblems } from "@/modules/blocks/domain/component-problems";
+import { isDocsLang } from "@/modules/docs/domain/docs";
+import type { FormulaError } from "@/modules/formulas/domain/formula";
+import { isEverydayList } from "@/modules/notes/domain/records";
+import type { Edit } from "@/modules/notes/domain/replace";
+import { dayIn, isTimeZone, readSort } from "@/modules/properties/domain/properties";
+import { isDayRelative, parseQuery } from "@/modules/search/domain/query";
+import { queryProblems } from "@/modules/search/domain/query-problems";
+import { isObject } from "@/modules/views/domain/layouts";
 import type { ActivityQuery } from "@/server/storage/activity";
 import type {
   ActivityNotFound,
@@ -46,8 +55,6 @@ import type {
 } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/note-search";
 import { UserStore } from "@/server/storage/store";
-import { componentProblems } from "@/shared/component-problems";
-import { isDocsLang } from "@/shared/docs";
 import {
   type AnsweredNote,
   type AnsweredView,
@@ -55,20 +62,13 @@ import {
   type Note,
   NewNote,
   NoteInput,
-} from "@/shared/domain";
-import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/errors";
-import type { FormulaError } from "@/shared/formula";
-import { NOTE_ID } from "@/shared/ids";
-import { isObject } from "@/shared/layouts";
-import { LINK_HEADER } from "@/shared/pages";
-import type { Problem } from "@/shared/problems";
-import { dayIn, isTimeZone, readSort } from "@/shared/properties";
-import { isDayRelative, parseQuery } from "@/shared/query";
-import { queryProblems } from "@/shared/query-problems";
-import { isEverydayList } from "@/shared/records";
-import type { Edit } from "@/shared/replace";
-import { type RuleName, type Ruled, ruled } from "@/shared/rules";
-import { failedFields, fieldRule, inputRule } from "@/shared/validation";
+} from "@/shared/domain/domain";
+import { ERROR_MESSAGES, type ErrorBody, type ErrorCode } from "@/shared/domain/errors";
+import { NOTE_ID } from "@/shared/domain/ids";
+import { LINK_HEADER } from "@/shared/domain/pages";
+import type { Problem } from "@/shared/domain/problems";
+import { type RuleName, type Ruled, ruled } from "@/shared/domain/rules";
+import { failedFields, fieldRule, inputRule } from "@/shared/domain/validation";
 
 import { bodyProblems, noteFields } from "./request-problems";
 
@@ -628,7 +628,7 @@ export const readListQuery = (p: URLSearchParams) =>
       ...(sort && { sort }),
       ...page,
     };
-    // What an everyday list leaves out, unless the caller asks for it (shared/records.ts).
+    // What an everyday list leaves out, unless the caller asks for it (notes/domain/records.ts).
     return records || !isEverydayList(query) ? query : { ...query, hideRecords: true };
   });
 

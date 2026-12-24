@@ -12,7 +12,7 @@ import {
   readValue,
   ruleFor,
   sortNotes,
-} from "@/shared/properties";
+} from "@/modules/properties/domain/properties";
 
 describe("readValue", () => {
   test("a date is a real calendar day spelled YYYY-MM-DD", () => {

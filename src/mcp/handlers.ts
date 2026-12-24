@@ -3,14 +3,14 @@ import * as Effect from "effect/Effect";
 
 import { ApiError, Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
-import { sessionsOf } from "@/shared/activity";
-import { type Origin, originOf } from "@/shared/author";
-import { componentsIndex } from "@/shared/components";
-import type { ListedNote } from "@/shared/domain";
-import { sameTitle } from "@/shared/links";
-import { queryProblems } from "@/shared/query-problems";
-import { revisionContent } from "@/shared/revisions";
-import { TRASH_DAYS } from "@/shared/trash";
+import { type Origin, originOf } from "@/modules/access/domain/author";
+import { sessionsOf } from "@/modules/activity/domain/activity";
+import { componentsIndex } from "@/modules/blocks/domain/components";
+import { sameTitle } from "@/modules/notes/domain/links";
+import { revisionContent } from "@/modules/notes/domain/revisions";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { queryProblems } from "@/modules/search/domain/query-problems";
+import type { ListedNote } from "@/shared/domain/domain";
 
 import { reporting } from "./calls";
 import { Notes } from "./tools";

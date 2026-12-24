@@ -1,7 +1,7 @@
 import { CopyIcon, FlaskConicalIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import { COMPONENT_DOCS, type ComponentPreview } from "@/shared/components";
+import { COMPONENT_DOCS, type ComponentPreview } from "@/modules/blocks/domain/components";
 import { DocsShown } from "@/web/components/docs/docs-shown";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { renderLiveComponent, renderSharedComponent } from "@/web/components/notes/note-components";

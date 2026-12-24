@@ -1,18 +1,18 @@
-// `GET /api/export` and `POST /api/import`: the archive of shared/archive.ts over HTTP.
+// `GET /api/export` and `POST /api/import`: the archive of data/domain/archive.ts over HTTP.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import type { UserStoreShape } from "@/server/storage/store";
-import type { ExportQuery } from "@/server/storage/transfer";
 import {
   ARCHIVE_FORMAT,
   ARCHIVE_VERSION,
   type ExportArchive,
   type ImportLimits,
   parseArchive,
-} from "@/shared/archive";
-import { ruled } from "@/shared/rules";
+} from "@/modules/data/domain/archive";
+import type { UserStoreShape } from "@/server/storage/store";
+import type { ExportQuery } from "@/server/storage/transfer";
+import { ruled } from "@/shared/domain/rules";
 
 import { openapi } from "./docs/openapi";
 import {

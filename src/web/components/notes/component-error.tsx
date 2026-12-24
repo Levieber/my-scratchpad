@@ -1,5 +1,5 @@
-import { AUTHORING_LANG, unreadBlock } from "@/shared/authoring-errors";
-import type { ComponentError, ComponentName } from "@/shared/components";
+import { AUTHORING_LANG, unreadBlock } from "@/modules/blocks/domain/authoring-errors";
+import type { ComponentError, ComponentName } from "@/modules/blocks/domain/components";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { t } from "@/web/lib/lang";
 

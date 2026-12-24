@@ -1,10 +1,10 @@
 import { keepPreviousData, skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
-import { NOTE_ID } from "@/shared/ids";
-import { sameTitle } from "@/shared/links";
-import type { PropertySort } from "@/shared/properties";
-import { orderNotes, readNoteSort, sortText } from "@/shared/sorting";
+import { sameTitle } from "@/modules/notes/domain/links";
+import type { PropertySort } from "@/modules/properties/domain/properties";
+import { orderNotes, readNoteSort, sortText } from "@/modules/views/domain/sorting";
+import { NOTE_ID } from "@/shared/domain/ids";
 import { useCached } from "@/web/hooks/cached.hook";
 import { openNote } from "@/web/hooks/editor.hook";
 import { newNote } from "@/web/hooks/focus";

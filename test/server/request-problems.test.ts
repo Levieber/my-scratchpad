@@ -3,9 +3,9 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type TestServer, testServer } from "@test/support";
 
 import { describedBy } from "@/server/request-problems";
-import type { ErrorBody } from "@/shared/errors";
-import type { Problem } from "@/shared/problems";
-import { unknownInside } from "@/shared/unknown-names";
+import type { ErrorBody } from "@/shared/domain/errors";
+import type { Problem } from "@/shared/domain/problems";
+import { unknownInside } from "@/shared/domain/unknown-names";
 
 let server: TestServer;
 beforeAll(async () => {

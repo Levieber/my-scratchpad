@@ -1,5 +1,5 @@
-import type { PadTotalData } from "@/shared/components";
-import { type TotalsAnswer } from "@/shared/formula";
+import type { PadTotalData } from "@/modules/blocks/domain/components";
+import { type TotalsAnswer } from "@/modules/formulas/domain/formula";
 import type { Worded } from "@/shared/i18n";
 import { Refused } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";

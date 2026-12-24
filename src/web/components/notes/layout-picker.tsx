@@ -1,6 +1,6 @@
 import { Undo2Icon } from "lucide-react";
 
-import { isLayout, LAYOUTS, type Layout } from "@/shared/layouts";
+import { isLayout, LAYOUTS, type Layout } from "@/modules/views/domain/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { Hint } from "@/web/components/shell/hint";
@@ -13,7 +13,7 @@ const labelOf = (key: Layout) => t.views.layouts[key];
 
 /**
  * How the search in force is shown on this device: every layout this app knows
- * (shared/layouts.ts), as a segmented track of icons (one tab stop, arrow keys inside). A view's
+ * (views/domain/layouts.ts), as a segmented track of icons (one tab stop, arrow keys inside). A view's
  * own layout keeps a dot, and while this device shows another, "The view's: …" goes back to it.
  * The view's own is changed from its menu, for every device.
  */

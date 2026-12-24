@@ -1,8 +1,8 @@
 // How a request fails, apart from the client that makes it (api.ts re-exports these).
-import { type ErrorCode, readError } from "@/shared/errors";
+import { type ErrorCode, readError } from "@/shared/domain/errors";
+import { REQUEST_ID_HEADER } from "@/shared/domain/operations";
+import type { RuleName, Said } from "@/shared/domain/rules";
 import { wordError } from "@/shared/i18n";
-import { REQUEST_ID_HEADER } from "@/shared/operations";
-import type { RuleName, Said } from "@/shared/rules";
 import { dictionary, t } from "@/web/lib/lang";
 
 export class Unauthorized extends Error {}
@@ -38,7 +38,7 @@ export class ApiError extends Error {
 
   constructor(
     public status: number,
-    /** The API's stable error code (shared/errors.ts). */
+    /** The API's stable error code (shared/domain/errors.ts). */
     public code: string | undefined,
     message: string,
     said: Said = {},

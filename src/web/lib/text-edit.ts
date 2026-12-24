@@ -2,7 +2,7 @@
 // Pure, so they are tested without a textarea; each returns the new text and where the selection
 // goes, and writes only the markdown a person would have typed.
 
-import { inFences } from "@/shared/checklist";
+import { inFences } from "@/modules/notes/domain/checklist";
 
 /** A textarea's text and selection. */
 export type TextSel = { value: string; start: number; end: number };

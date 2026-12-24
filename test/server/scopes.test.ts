@@ -8,9 +8,9 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import { type Scope, SCOPES } from "@/modules/access/domain/scopes";
 import type { HttpError } from "@/server/http";
 import { ANONYMOUS, type Credential, missingScope, resourceWith, runAs } from "@/server/resource";
-import { type Scope, SCOPES } from "@/shared/scopes";
 
 const TOKEN = "s3cret-token-for-tests";
 

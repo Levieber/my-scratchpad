@@ -5,7 +5,7 @@ import { expect } from "bun:test";
 import { describeE2E, eventually, openNote, rail, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { Note } from "@/shared/domain";
+import type { Note } from "@/shared/domain/domain";
 
 const BODY = "Write anything. Markdown welcome.";
 

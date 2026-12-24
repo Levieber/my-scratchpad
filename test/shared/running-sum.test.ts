@@ -8,7 +8,7 @@ import {
   formatResult,
   parseFormula,
   runningNames,
-} from "@/shared/formula";
+} from "@/modules/formulas/domain/formula";
 
 const row = (id: string, ...tags: string[]) => ({ id, tags });
 const LEDGER = [

@@ -10,8 +10,8 @@ import {
   type FullRevision,
   type NoteDiff,
   withoutBody,
-} from "@/shared/domain";
-import { ruled } from "@/shared/rules";
+} from "@/shared/domain/domain";
+import { ruled } from "@/shared/domain/rules";
 
 import { positiveInt, refuse } from "./http";
 

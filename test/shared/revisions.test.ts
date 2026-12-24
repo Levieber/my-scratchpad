@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import type { FullRevision } from "@/shared/domain";
-import { revisionContent } from "@/shared/revisions";
+import { revisionContent } from "@/modules/notes/domain/revisions";
+import type { FullRevision } from "@/shared/domain/domain";
 
 describe("revisionContent", () => {
   test("extracts only the restorable content fields and copies tags", () => {

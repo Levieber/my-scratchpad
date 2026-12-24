@@ -7,7 +7,7 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 
-import type { HighlightIcon, HighlightTone } from "@/shared/layouts";
+import type { HighlightIcon, HighlightTone } from "@/modules/views/domain/layouts";
 import { usePropertyContext } from "@/web/components/notes/property-context";
 import { MetaBadge } from "@/web/components/shell/meta-badge";
 import type { Note } from "@/web/lib/api";

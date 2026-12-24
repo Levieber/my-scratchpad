@@ -1,7 +1,7 @@
 import { CopyIcon } from "lucide-react";
 import { useState } from "react";
 
-import type { TokenSummary } from "@/shared/tokens";
+import type { TokenSummary } from "@/modules/access/domain/tokens";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { TokensCreateForm } from "@/web/components/settings/tokens-create-form";
 import { Button } from "@/web/components/shell/button";

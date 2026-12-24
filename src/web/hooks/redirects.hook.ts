@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import type { OAuthRedirects, UserRedirect } from "@/shared/oauth";
+import type { OAuthRedirects, UserRedirect } from "@/modules/access/domain/oauth";
 import { isRefusal, api } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { handle, thenRead } from "@/web/lib/failures";

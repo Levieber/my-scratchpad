@@ -9,8 +9,8 @@ import { join } from "node:path";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { parseArchive } from "@/shared/archive";
-import { progress } from "@/shared/checklist";
+import { parseArchive } from "@/modules/data/domain/archive";
+import { progress } from "@/modules/notes/domain/checklist";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { readNote } from "@/web/lib/note-markdown";
 

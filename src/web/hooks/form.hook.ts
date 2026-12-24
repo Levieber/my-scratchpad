@@ -1,7 +1,12 @@
-import { type FormIssue, formEntry, pageFor, type PadFormData } from "@/shared/forms";
+import {
+  type FormIssue,
+  formEntry,
+  pageFor,
+  type PadFormData,
+} from "@/modules/blocks/domain/forms";
+import { dayIn } from "@/modules/properties/domain/properties";
+import { newId } from "@/shared/domain/ids";
 import { wordRule } from "@/shared/i18n";
-import { newId } from "@/shared/ids";
-import { dayIn } from "@/shared/properties";
 import { api } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
 import { dictionary } from "@/web/lib/lang";

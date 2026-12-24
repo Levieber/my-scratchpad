@@ -1,13 +1,13 @@
 // Submitting a note's form for the CLI and MCP: the form is read from the note, the answers become
-// a note through the shared rules (shared/forms.ts), and that note is created under the form's
+// a note through the shared rules (blocks/domain/forms.ts), and that note is created under the form's
 // page through the API like any other. The PWA does the same steps through its outbox.
 import * as Effect from "effect/Effect";
 
 import { ApiError, type Client } from "@/client/client";
-import { formsInBody } from "@/shared/components";
-import type { Note } from "@/shared/domain";
-import { type FormIssue, formEntry, pageFor } from "@/shared/forms";
-import { dayIn } from "@/shared/properties";
+import { formsInBody } from "@/modules/blocks/domain/components";
+import { type FormIssue, formEntry, pageFor } from "@/modules/blocks/domain/forms";
+import { dayIn } from "@/modules/properties/domain/properties";
+import type { Note } from "@/shared/domain/domain";
 
 export type Submitted = { ok: true; note: Note } | { ok: false; errors: FormIssue[] };
 

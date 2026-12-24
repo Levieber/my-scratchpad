@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
 
 import { WritingAs, WritingModel } from "@/client/client";
 import type { Profile } from "@/config/client";
-import { normalizeAuthor, normalizeName } from "@/shared/author";
-import { isObject } from "@/shared/layouts";
+import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
+import { isObject } from "@/modules/views/domain/layouts";
 
 /**
  * Sets who every tool call writes as: the `profile` of the sign-in, else PAD_AUTHOR (`fixed`) when

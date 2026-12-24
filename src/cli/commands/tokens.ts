@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
 
 import { notAnAgents, out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
-import type { Scope } from "@/shared/scopes";
-import { isTokenExpiry, TOKEN_EXPIRIES } from "@/shared/tokens";
+import type { Scope } from "@/modules/access/domain/scopes";
+import { isTokenExpiry, TOKEN_EXPIRIES } from "@/modules/access/domain/tokens";
 
 const list = Command.make(
   "list",

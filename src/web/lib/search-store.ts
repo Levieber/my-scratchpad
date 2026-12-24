@@ -15,7 +15,7 @@ export type SearchState = {
   /** The Space the notes keep to (a Space note's id), `none` for those in none; null for all. */
   space: string | null;
   /**
-   * How a search with no saved view is ordered, as `sort=` says it (shared/sorting.ts): a view's
+   * How a search with no saved view is ordered, as `sort=` says it (views/domain/sorting.ts): a view's
    * own order is in the view. Null: the latest updated first.
    */
   sort: string | null;

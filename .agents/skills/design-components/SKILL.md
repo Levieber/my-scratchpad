@@ -32,7 +32,7 @@ Take the first that fits. `test/web/styles.test.ts` refuses an error in red text
 
 - **Props/slots/state:** `value`/`defaultValue`/`onValueChange`, `open`/`onOpenChange`, `disabled`, `invalid`, `destructive`, `render`, `onAction(value)`. Emit `pad-*` `data-slot`; expose only `data-open`, `data-checked`, `data-pressed`, `data-disabled`, `data-highlighted`, `data-orientation`, `data-current`, and ARIA (no Base UI attrs outside `ui/`).
 - **Names (`test/e2e/names.test.ts`):** name every control, `PopoverContent` (`aria-label`), and `fieldset` uniquely per row/region; toggles keep one name (`"Pin"` + `aria-pressed`).
-- **Inputs & overlays:** show constraints via `FormField` `hint` from `src/shared/*` constants + matching submit validation. Overlays animate open, close immediately; pass `focusKey` on `MenuTrigger` when actions move rows.
+- **Inputs & overlays:** show constraints via `FormField` `hint` from `src/modules/*/domain/` constants + matching submit validation. Overlays animate open, close immediately; pass `focusKey` on `MenuTrigger` when actions move rows.
 
 ## Adding/changing a component
 

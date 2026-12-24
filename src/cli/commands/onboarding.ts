@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
-import { DOCS_LANGS } from "@/shared/docs";
-import type { Onboarding, OnboardingStep } from "@/shared/onboarding";
+import { DOCS_LANGS } from "@/modules/docs/domain/docs";
+import type { Onboarding, OnboardingStep } from "@/modules/docs/domain/onboarding";
 
 const lang = Flag.Literals("lang", DOCS_LANGS).pipe(
   Flag.withDescription("The language to write them in"),

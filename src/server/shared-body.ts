@@ -5,9 +5,13 @@
 import type { BlockNode } from "@tanstack/markdown";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 
-import { COMPONENT_NAMES, type ParsedComponent, parseComponentBlock } from "@/shared/components";
-import { continued, fencesIn } from "@/shared/fences";
-import { SHARED_FENCE } from "@/shared/shared-placeholders";
+import {
+  COMPONENT_NAMES,
+  type ParsedComponent,
+  parseComponentBlock,
+} from "@/modules/blocks/domain/components";
+import { continued, fencesIn } from "@/modules/blocks/domain/fences";
+import { SHARED_FENCE } from "@/modules/blocks/domain/shared-placeholders";
 
 const COMPONENT_LANGS: ReadonlySet<string> = new Set(COMPONENT_NAMES);
 

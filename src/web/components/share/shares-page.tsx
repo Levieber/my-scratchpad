@@ -1,7 +1,7 @@
 import { CopyIcon, ExternalLinkIcon, RefreshCwIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import { hasLoggedSecret } from "@/shared/pages";
+import { hasLoggedSecret } from "@/shared/domain/pages";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button, LinkButton } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";

@@ -3,8 +3,8 @@
 import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { readValue } from "@/shared/properties";
-import { withRoles } from "@/shared/roles";
+import { withRoles } from "@/modules/access/domain/roles";
+import { readValue } from "@/modules/properties/domain/properties";
 import { AddProperty, type Kind } from "@/web/components/editor/note-property-add";
 import { MoneyField, NumberField, TextField } from "@/web/components/editor/note-property-fields";
 import { Button } from "@/web/components/shell/button";

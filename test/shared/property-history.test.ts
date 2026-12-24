@@ -3,13 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { dayRange, rawValue, readValue } from "@/shared/properties";
+import { dayRange, rawValue, readValue } from "@/modules/properties/domain/properties";
 import {
   isRise,
   propertyChanges,
   selectChanges,
   type TaggedRevision,
-} from "@/shared/property-history";
+} from "@/modules/properties/domain/property-history";
 
 const revision = (
   id: number,

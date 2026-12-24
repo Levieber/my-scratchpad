@@ -8,13 +8,13 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 
+import { normalizeModel, normalizeName, type Origin } from "@/modules/access/domain/author";
+import { clientOf } from "@/modules/access/domain/oauth";
+import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/modules/access/domain/scopes";
 import { WritingFrom } from "@/server/storage/origin";
 import { type Store, UserStore, type UserStoreShape } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
-import { normalizeModel, normalizeName, type Origin } from "@/shared/author";
-import { clientOf } from "@/shared/oauth";
-import { ruled } from "@/shared/rules";
-import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
+import { ruled } from "@/shared/domain/rules";
 
 import { hashOpaqueToken } from "./auth";
 import { authorOf, errorJson, type Failure, polled, refuse } from "./http";

@@ -1,4 +1,4 @@
-import type { PadStatData } from "@/shared/components";
+import type { PadStatData } from "@/modules/blocks/domain/components";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { Loading } from "@/web/components/shell/loading";
 import { closeNote } from "@/web/hooks/editor.hook";

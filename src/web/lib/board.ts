@@ -1,8 +1,8 @@
 // How a board makes its columns from notes, and what moving a note to one does to its tags. Pure,
 // so tested without React; the columns are tags (or the checklist), never fields of their own, so
 // notes, the API and an export stay as they are.
-import { groupRows } from "@/shared/formula";
-import { DEFAULT_GROUP_BY, type GroupBy, isObject } from "@/shared/layouts";
+import { groupRows } from "@/modules/formulas/domain/formula";
+import { DEFAULT_GROUP_BY, type GroupBy, isObject } from "@/modules/views/domain/layouts";
 import type { Note } from "@/web/lib/api";
 import { locale, t } from "@/web/lib/lang";
 

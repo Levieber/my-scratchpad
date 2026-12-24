@@ -1,6 +1,6 @@
 // What the page knows of signing in before asking the server anything: the hint the server writes
-// into the page, and the marker cookie beside the session's (shared/sessions.ts).
-import { AUTH_META, type AuthHint, SIGNED_IN_COOKIE } from "@/shared/sessions";
+// into the page, and the marker cookie beside the session's (access/domain/sessions.ts).
+import { AUTH_META, type AuthHint, SIGNED_IN_COOKIE } from "@/modules/access/domain/sessions";
 
 /** Undefined in a page that says nothing, which no server of this build sends. */
 export const authHint = (): AuthHint | undefined =>

@@ -5,8 +5,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
 import { type Api, apiOn, type TestServer, testServer } from "@test/support";
 
-import type { Note, Revision, Space, Tag, View } from "@/shared/domain";
-import { MAX_PINS } from "@/shared/pins";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import type { Note, Revision, Space, Tag, View } from "@/shared/domain/domain";
 
 describe("the busy workspace", () => {
   let server: TestServer;

@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy, pageRoutes } from "@/server/pages";
 import { buildPwaTo, PREBUILT } from "@/server/pwa-build";
-import { LINK_PAGES, notePath, PAGES } from "@/shared/pages";
+import { LINK_PAGES, notePath, PAGES } from "@/shared/domain/pages";
 
 let server: TestServer;
 beforeAll(async () => {

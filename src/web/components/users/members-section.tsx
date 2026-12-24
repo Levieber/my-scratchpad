@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { outranks } from "@/shared/scopes";
-import type { UserSummary } from "@/shared/users";
+import { outranks } from "@/modules/access/domain/scopes";
+import type { UserSummary } from "@/modules/access/domain/users";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";

@@ -27,7 +27,7 @@ import {
   type Route,
 } from "playwright-core";
 
-import type { NewView, Note, NoteInput, ShareResult, View } from "@/shared/domain";
+import type { NewView, Note, NoteInput, ShareResult, View } from "@/shared/domain/domain";
 
 const chrome = findChrome();
 

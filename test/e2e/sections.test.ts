@@ -6,7 +6,7 @@ import { expect } from "bun:test";
 import { describeE2E, eventually, openView, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { View } from "@/shared/domain";
+import type { View } from "@/shared/domain/domain";
 
 const shownAs = (page: Page, expected: string) =>
   page.locator(`nav[aria-label=Notes][data-layout=${expected}]`).waitFor();

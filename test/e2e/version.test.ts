@@ -5,12 +5,12 @@ import { expect } from "bun:test";
 import { buildInfo, gitHead } from "@scripts/builds";
 import { describeE2E, rail, test, useApp, violations } from "@test/e2e/support";
 
-import { ARCHIVE_VERSION } from "@/shared/archive";
-import { shortCommit } from "@/shared/build";
-import { LAYOUTS_VERSION } from "@/shared/layouts";
-import { DIALECT_VERSION } from "@/shared/markdown";
-import { RELEASE_REPO } from "@/shared/release";
-import { VERSION } from "@/shared/version";
+import { DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
+import { ARCHIVE_VERSION } from "@/modules/data/domain/archive";
+import { LAYOUTS_VERSION } from "@/modules/views/domain/layouts";
+import { shortCommit } from "@/shared/domain/build";
+import { RELEASE_REPO } from "@/shared/domain/release";
+import { VERSION } from "@/shared/domain/version";
 
 const head = gitHead() ?? "dev";
 const short = shortCommit(head);

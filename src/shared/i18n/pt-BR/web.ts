@@ -1,7 +1,12 @@
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  USERNAME_MAX,
+  USERNAME_MIN,
+} from "@/modules/access/domain/users";
+import type { Layout } from "@/modules/views/domain/layouts";
 import { counter } from "@/shared/i18n/count";
 import type { web as en } from "@/shared/i18n/en/web";
-import type { Layout } from "@/shared/layouts";
-import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
 const count = counter("pt-BR");
 

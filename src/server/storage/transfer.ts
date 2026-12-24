@@ -1,12 +1,13 @@
 // Moving everything out of the database and into another: the export archive's two ends
-// (shared/archive.ts). Notes are written here, history included; views and pins go through their
+// (data/domain/archive.ts). Notes are written here, history included; views and pins go through their
 // own areas.
 import { createHash } from "node:crypto";
 
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { ActivityDetail } from "@/shared/activity";
+import { ORIGIN_FILTERS, ORIGIN_PARTS, originOf } from "@/modules/access/domain/author";
+import type { ActivityDetail } from "@/modules/activity/domain/activity";
 import type {
   Archive,
   ArchiveActivity,
@@ -16,16 +17,15 @@ import type {
   ExportedNote,
   ImportResult,
   ImportTally,
-} from "@/shared/archive";
-import { ORIGIN_FILTERS, ORIGIN_PARTS, originOf } from "@/shared/author";
-import { inFences } from "@/shared/checklist";
+} from "@/modules/data/domain/archive";
+import { inFences } from "@/modules/notes/domain/checklist";
+import { rewriteLinks } from "@/modules/notes/domain/links";
+import { kindOf, withStoredKind } from "@/modules/notes/domain/reference";
+import { deriveTitle } from "@/modules/notes/domain/title";
+import { normTags } from "@/modules/properties/domain/tags";
 import { diffStats } from "@/shared/diff/lines";
-import { newId } from "@/shared/ids";
-import { rewriteLinks } from "@/shared/links";
-import { kindOf, withStoredKind } from "@/shared/reference";
-import { ruled } from "@/shared/rules";
-import { normTags } from "@/shared/tags";
-import { deriveTitle } from "@/shared/title";
+import { newId } from "@/shared/domain/ids";
+import { ruled } from "@/shared/domain/rules";
 
 import type { ActivityLog, NewActivity } from "./activity";
 import type { NoteNotFound, PinLimit } from "./errors";

@@ -10,9 +10,9 @@ import { id, ifMatch, limit, tz } from "@/cli/flags";
 import { diffLines, writer, line } from "@/cli/format";
 import { out, outSaved, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
-import { deviceTimeZone } from "@/shared/properties";
-import { HISTORY_ORDERS, isRise } from "@/shared/property-history";
-import { revisionContent } from "@/shared/revisions";
+import { revisionContent } from "@/modules/notes/domain/revisions";
+import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import { HISTORY_ORDERS, isRise } from "@/modules/properties/domain/property-history";
 
 /** A delta with its sign said: `+200`, `+brl100.00`, `brl-5.00`. */
 const signed = (delta: string) => (isRise(delta) ? `+${delta}` : delta);

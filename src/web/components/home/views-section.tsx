@@ -1,6 +1,6 @@
 import { ListIcon, SearchIcon } from "lucide-react";
 
-import { isLayout } from "@/shared/layouts";
+import { isLayout } from "@/modules/views/domain/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { BUSY_DIM, busyAttrs } from "@/web/components/shell/busy";
 import { LinkButton } from "@/web/components/shell/button";

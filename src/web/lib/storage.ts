@@ -1,5 +1,5 @@
 // What this browser remembers: the outbox of edits the server doesn't have yet.
-import { newId } from "@/shared/ids";
+import { newId } from "@/shared/domain/ids";
 import { api } from "@/web/lib/api";
 import { Outbox } from "@/web/lib/outbox";
 import { adoptLeft, holdList, listKey } from "@/web/lib/outbox-lists";

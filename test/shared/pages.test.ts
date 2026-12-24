@@ -13,7 +13,7 @@ import {
   PAGES,
   sharePath,
   shareTokenOf,
-} from "@/shared/pages";
+} from "@/shared/domain/pages";
 
 describe("pageOf", () => {
   test("names the page an address is for, with or without a trailing slash", () => {

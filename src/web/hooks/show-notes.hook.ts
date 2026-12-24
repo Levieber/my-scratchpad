@@ -1,4 +1,4 @@
-import type { Layout } from "@/shared/layouts";
+import type { Layout } from "@/modules/views/domain/layouts";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { focusSearch, newNote } from "@/web/hooks/focus";
 import { layoutFor, pickLayout } from "@/web/hooks/layout.hook";

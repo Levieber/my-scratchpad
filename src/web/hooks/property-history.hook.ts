@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { PadHistoryData } from "@/shared/components";
+import type { PadHistoryData } from "@/modules/blocks/domain/components";
 import { namedPage } from "@/web/hooks/form.hook";
 import { api, explain, isRefusal, type PropertyChange } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";

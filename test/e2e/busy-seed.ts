@@ -4,9 +4,9 @@
 // Imports nothing of bun:test, so a script can run it.
 import type { Api } from "@test/support";
 
-import type { NewView, Note, NoteInput } from "@/shared/domain";
-import { MAX_PINS } from "@/shared/pins";
-import { SPACE_TAG } from "@/shared/spaces";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import { SPACE_TAG } from "@/modules/notes/domain/spaces";
+import type { NewView, Note, NoteInput } from "@/shared/domain/domain";
 
 /** A chain of pages, each under the one before: its titles are what breadcrumbs have to hold. */
 const CHAIN = [

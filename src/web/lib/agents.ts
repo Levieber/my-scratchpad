@@ -1,3 +1,4 @@
+import { authorNames } from "@/modules/access/domain/author";
 // What the Agents page shows of the agents' changes, apart from React: which sessions its filters
 // keep, what each one touched, and what a change did.
 import {
@@ -6,8 +7,7 @@ import {
   isAgent,
   isViewChange,
   sessionsOf,
-} from "@/shared/activity";
-import { authorNames } from "@/shared/author";
+} from "@/modules/activity/domain/activity";
 import { locale, t } from "@/web/lib/lang";
 
 export type AgentFilter = {

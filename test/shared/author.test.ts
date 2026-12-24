@@ -6,7 +6,7 @@ import {
   normalizeName,
   originWords,
   normalizeModel,
-} from "@/shared/author";
+} from "@/modules/access/domain/author";
 
 describe("normalizeAuthor", () => {
   test("lowercases and turns each run of other characters into one dash", () => {

@@ -3,8 +3,14 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { chartOfHistory, chartOfTotals, chartScale, figuresOnly, numberOf } from "@/shared/chart";
-import type { FormulaResult, TotalsAnswer } from "@/shared/formula";
+import {
+  chartOfHistory,
+  chartOfTotals,
+  chartScale,
+  figuresOnly,
+  numberOf,
+} from "@/modules/blocks/domain/chart";
+import type { FormulaResult, TotalsAnswer } from "@/modules/formulas/domain/formula";
 
 const money = (...amounts: [string, string][]): FormulaResult => ({
   type: "money",

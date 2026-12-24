@@ -7,9 +7,9 @@ import {
   tableFeatures,
 } from "@tanstack/react-table";
 
-import { TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
-import { type PropertySort, rawValue } from "@/shared/properties";
-import { columnOf, tableValue } from "@/shared/sorting";
+import { type PropertySort, rawValue } from "@/modules/properties/domain/properties";
+import { TABLE_COLUMNS, type TableColumn } from "@/modules/views/domain/layouts";
+import { columnOf, tableValue } from "@/modules/views/domain/sorting";
 import type { Note } from "@/web/lib/api";
 import { computedOf } from "@/web/lib/computing";
 import { TABLE_LABELS } from "@/web/lib/table-labels";
@@ -36,7 +36,7 @@ const allColumns = helper.columns(
 
 /**
  * The header the table shows a sort on: its column, or the column of its property (the one whose
- * magnitude it is too). The order itself comes from the server (shared/sorting.ts), so the table
+ * magnitude it is too). The order itself comes from the server (views/domain/sorting.ts), so the table
  * only says which header is pressed.
  */
 export const toSorting = (sort: PropertySort | null): SortingState =>
@@ -62,7 +62,7 @@ export function sortOfHeader(
 
 /**
  * The table's columns: those its settings name, with a column per shown property after the title.
- * A header sorts by its column or property (the server orders every match, shared/sorting.ts),
+ * A header sorts by its column or property (the server orders every match, views/domain/sorting.ts),
  * but for those in `unsortable`.
  */
 export function columnsFor(

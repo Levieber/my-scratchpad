@@ -12,7 +12,7 @@ import * as Redacted from "effect/Redacted";
 
 import { CallerToken, Client } from "@/client/client";
 import { DEFAULT_OAUTH_REDIRECTS } from "@/config/oauth";
-import { MCP_PATH } from "@/shared/oauth";
+import { MCP_PATH } from "@/modules/access/domain/oauth";
 
 import { modelMiddleware } from "./author";
 import { callLogging, NoteTools, operationMiddleware } from "./calls";

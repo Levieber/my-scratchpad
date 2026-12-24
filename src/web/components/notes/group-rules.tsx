@@ -1,4 +1,4 @@
-import type { RowsBy } from "@/shared/layouts";
+import type { RowsBy } from "@/modules/views/domain/layouts";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { Input } from "@/web/components/shell/text-input";
 import type { RulesDraft } from "@/web/lib/groups";

@@ -1,6 +1,6 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon, ListIcon } from "lucide-react";
 
-import { isRecordPage } from "@/shared/records";
+import { isRecordPage } from "@/modules/notes/domain/records";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";
 import { RailBranch, RailMore, RailNote } from "@/web/components/shell/rail-branch";

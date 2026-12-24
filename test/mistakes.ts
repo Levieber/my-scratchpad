@@ -2,9 +2,9 @@
 // so a mistake can't be told in one place and accepted in silence in another.
 import type { Api } from "@integrations/apps/raycast/src/client";
 
-import type { Note, NoteInput, RecurringRule } from "@/shared/domain";
-import type { ErrorBody } from "@/shared/errors";
-import type { Problem, ProblemCode } from "@/shared/problems";
+import type { Note, NoteInput, RecurringRule } from "@/shared/domain/domain";
+import type { ErrorBody } from "@/shared/domain/errors";
+import type { Problem, ProblemCode } from "@/shared/domain/problems";
 
 export type Client = "api" | "pad" | "mcp" | "app" | "raycast";
 

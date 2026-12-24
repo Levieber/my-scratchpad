@@ -4,7 +4,7 @@ import { expect } from "bun:test";
 
 import { describeE2E, eventually, openNote, poll, settled, test, useApp } from "@test/e2e/support";
 
-import type { Note } from "@/shared/domain";
+import type { Note } from "@/shared/domain/domain";
 
 describeE2E("links between notes", () => {
   const app = useApp();

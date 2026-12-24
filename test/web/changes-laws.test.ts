@@ -5,7 +5,7 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { inFences } from "@/shared/checklist";
+import { inFences } from "@/modules/notes/domain/checklist";
 import { diffStats, lines } from "@/shared/diff/lines";
 import { markChanges, type MarkedRun, wholeBlocks } from "@/web/lib/changes";
 
@@ -85,7 +85,7 @@ law("markChanges: a block that renders only whole is never split across runs", {
     "On either side, every line of one fenced block (as the renderer reads the whole body) falls in one run, and so does every block wholeBlocks finds (a table, a line with what is indented under it, a setext heading), so each run rendered alone shows them as the whole body would.",
   authority: "src/web/lib/changes.ts: a fence is never split across marks",
   limits:
-    "Bodies of up to 14 lines; fences by shared/checklist.ts's reading of CommonMark's rules; which other lines go together is wholeBlocks' word, checked by example in changes.test.ts.",
+    "Bodies of up to 14 lines; fences by notes/domain/checklist.ts's reading of CommonMark's rules; which other lines go together is wholeBlocks' word, checked by example in changes.test.ts.",
   inputs: pairOf(line),
   runs: 300,
   states: ["block-kept", "block-changed"],

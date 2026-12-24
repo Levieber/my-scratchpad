@@ -5,8 +5,8 @@ import { openSession, rail } from "@test/e2e/steps";
 import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { ActivityEntry } from "@/shared/activity";
-import type { Note, View } from "@/shared/domain";
+import type { ActivityEntry } from "@/modules/activity/domain/activity";
+import type { Note, View } from "@/shared/domain/domain";
 
 describeE2E("agents", () => {
   const app = useApp();

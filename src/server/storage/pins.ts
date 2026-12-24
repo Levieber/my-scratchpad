@@ -2,7 +2,7 @@
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { MAX_PINS } from "@/shared/pins";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
 
 import type { ActivityLog } from "./activity";
 import { NoteNotFound, PinLimit } from "./errors";

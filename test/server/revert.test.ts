@@ -5,15 +5,15 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { apiOn, ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import type { UserStoreShape } from "@/server/storage/store";
 import {
   type ActivityChange,
   type ActivityEntry,
   REVERT_REASONS,
   type RevertResult,
-} from "@/shared/activity";
-import type { Note, Share, ShareResult, View } from "@/shared/domain";
-import { MAX_PINS } from "@/shared/pins";
+} from "@/modules/activity/domain/activity";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import type { UserStoreShape } from "@/server/storage/store";
+import type { Note, Share, ShareResult, View } from "@/shared/domain/domain";
 
 const AGENT = "claude-code";
 const MINUTE = 60_000;

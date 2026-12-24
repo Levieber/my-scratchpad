@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import type { BuildConfig } from "bun";
 
-import type { Build } from "@/shared/build";
+import type { Build } from "@/shared/domain/build";
 
 import tailwind from "./tailwind";
 
@@ -31,7 +31,7 @@ const repoUrl = (named: string) =>
   named.startsWith("github:") ? `https://github.com/${named.slice(7)}` : null;
 
 /**
- * What a build says it is (src/shared/build.ts): the commit Railway builds, else PAD_COMMIT, else
+ * What a build says it is (src/shared/domain/build.ts): the commit Railway builds, else PAD_COMMIT, else
  * the checkout's; dev when none is known.
  */
 export const buildInfo = (

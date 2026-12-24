@@ -1,7 +1,11 @@
 // What is being tried out in the documentation's playground: kept while the app is open, so a look
 // at another page doesn't lose it, and never stored.
-import { COMPONENT_DOCS, type ComponentExample, SAMPLES_DAY } from "@/shared/components";
-import type { PlaygroundInput, SampleNote } from "@/shared/playground";
+import {
+  COMPONENT_DOCS,
+  type ComponentExample,
+  SAMPLES_DAY,
+} from "@/modules/blocks/domain/components";
+import type { PlaygroundInput, SampleNote } from "@/modules/docs/domain/playground";
 import { Store } from "@/web/lib/store";
 
 export type SampleDraft = {

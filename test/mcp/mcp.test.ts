@@ -5,7 +5,7 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
-import { COMPONENT_NAMES } from "@/shared/components";
+import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 
 // The MCP server as Claude Code runs it: a child process on stdio, driven by the reference SDK
 // client, in front of a real API server.
@@ -579,7 +579,7 @@ describe("MCP server", () => {
 
     const byTarget = await call("scratchpad_activity", { target: note.data.id, author: "agent" });
     expect(byTarget.isError).toBe(false);
-    // One session: the same grouping as `pad activity` and the PWA (shared/activity.ts).
+    // One session: the same grouping as `pad activity` and the PWA (activity/domain/activity.ts).
     const [session] = byTarget.data.sessions;
     expect(byTarget.data.sessions).toHaveLength(1);
     expect(session.author).toBe("claude-code");

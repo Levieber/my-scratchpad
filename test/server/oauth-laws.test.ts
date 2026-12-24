@@ -8,10 +8,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as fc from "fast-check";
 
+import { ACCESS_TTL_S, REFRESH_TTL_S } from "@/modules/access/domain/oauth";
+import type { Scope } from "@/modules/access/domain/scopes";
 import { Store } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
-import { ACCESS_TTL_S, REFRESH_TTL_S } from "@/shared/oauth";
-import type { Scope } from "@/shared/scopes";
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;

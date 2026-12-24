@@ -1,8 +1,8 @@
+import { noteLinks } from "@/modules/notes/domain/links";
 // A shared note as its page reads and shows it: where each link leads, whether anything is left out, and
 // its embedded views' notes as the layouts take them.
-import type { SharedListedNote, SharedNote } from "@/shared/domain";
-import { noteLinks } from "@/shared/links";
-import { LINK_HEADER } from "@/shared/pages";
+import type { SharedListedNote, SharedNote } from "@/shared/domain/domain";
+import { LINK_HEADER } from "@/shared/domain/pages";
 import type { Listed } from "@/web/hooks/listed.hook";
 import { answerOf, Offline, params } from "@/web/lib/api";
 import { timeZone } from "@/web/lib/time-zone";

@@ -23,7 +23,7 @@ import {
 import { ownerSessionCookies, ROOT, testServer, type TestServer } from "@test/support";
 
 import { discover, exchangeCode, register } from "@/client/oauth";
-import { HINTS, type StoredOAuth } from "@/shared/oauth";
+import { HINTS, type StoredOAuth } from "@/modules/access/domain/oauth";
 
 const REDIRECT = "raycast://oauth?package_name=Extension";
 const VERIFIER = "v".repeat(64);

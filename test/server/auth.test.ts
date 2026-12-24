@@ -5,11 +5,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import { INVITE_DAYS, type CreatedInvite } from "@/modules/access/domain/users";
 import { clientKey, normalizeClientIp } from "@/server/auth";
 import { Store } from "@/server/storage/store";
 import { ADMIN_ROLE_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
-import { LINK_HEADER } from "@/shared/pages";
-import { INVITE_DAYS, type CreatedInvite } from "@/shared/users";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "server-secret-for-auth-tests";
 const SETUP_TOKEN = "one-time-setup-token";

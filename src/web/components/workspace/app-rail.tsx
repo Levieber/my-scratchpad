@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { isAccountPage, PAGES } from "@/shared/pages";
+import { isAccountPage, PAGES } from "@/shared/domain/pages";
 import { useAccountNavGroups } from "@/web/components/account/account-nav";
 import { SearchBox } from "@/web/components/notes/search-box";
 import { Button } from "@/web/components/shell/button";

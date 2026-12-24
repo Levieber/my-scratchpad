@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { BackupRunResult } from "@/shared/backups";
+import type { BackupRunResult } from "@/modules/data/domain/backups";
 import { api, explain } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
 

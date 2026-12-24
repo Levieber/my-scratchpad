@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { toast } from "sonner";
 
-import { inWholeSessions } from "@/shared/activity";
+import { inWholeSessions } from "@/modules/activity/domain/activity";
 import { useStore } from "@/web/hooks/store.hook";
 import { revertSummary, unreviewed } from "@/web/lib/agents";
 import { type ActivityEntry, api, type RevertResult } from "@/web/lib/api";

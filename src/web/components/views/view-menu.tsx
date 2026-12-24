@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { isLayout, type Layout, LAYOUTS } from "@/shared/layouts";
+import { isLayout, type Layout, LAYOUTS } from "@/modules/views/domain/layouts";
 import {
   ContextMenu,
   ContextMenuContent,

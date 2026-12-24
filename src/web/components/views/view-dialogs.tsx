@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { isLayout } from "@/shared/layouts";
+import { isLayout } from "@/modules/views/domain/layouts";
 import { QueryProblems } from "@/web/components/notes/query-problems";
 import { Button } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";

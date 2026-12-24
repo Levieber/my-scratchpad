@@ -15,7 +15,7 @@ import {
   parseTotal,
   printFormula,
   searchesOf,
-} from "@/shared/formula";
+} from "@/modules/formulas/domain/formula";
 
 const notes = (...lists: string[][]) => lists.map((tags) => ({ tags }));
 const run = (source: string, rows: { tags: string[] }[], extra: Partial<Context> = {}) =>

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { closest } from "@/shared/closest";
-import { componentProblems } from "@/shared/component-problems";
-import { COMPONENT_DOCS } from "@/shared/components";
+import { componentProblems } from "@/modules/blocks/domain/component-problems";
+import { COMPONENT_DOCS } from "@/modules/blocks/domain/components";
+import { closest } from "@/shared/domain/closest";
 
 const block = (fence: string, ...lines: string[]) => ["```" + fence, ...lines, "```"].join("\n");
 const places = (body: string) =>

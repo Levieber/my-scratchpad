@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { newId } from "@/shared/ids";
-import type { Scope } from "@/shared/scopes";
+import type { Scope } from "@/modules/access/domain/scopes";
+import { newId } from "@/shared/domain/ids";
 
 import { TokenNotFound } from "./errors";
 import { run } from "./sql";

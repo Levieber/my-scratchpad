@@ -1,8 +1,8 @@
 import { BotIcon, ChevronRightIcon } from "lucide-react";
 import { useId } from "react";
 
-import { type ActivitySession, canRevert, changeNames } from "@/shared/activity";
-import { originWords } from "@/shared/author";
+import { originWords } from "@/modules/access/domain/author";
+import { type ActivitySession, canRevert, changeNames } from "@/modules/activity/domain/activity";
 import {
   AgentContextMenu,
   ReviewButton,

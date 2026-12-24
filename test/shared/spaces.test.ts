@@ -8,9 +8,9 @@ import {
   spaceChecklist,
   spaceDescription,
   summarizeSpace,
-} from "@/shared/spaces";
+} from "@/modules/notes/domain/spaces";
 
-describe("shared/spaces", () => {
+describe("notes/spaces", () => {
   test("recognises kind:space notes regardless of tag case", () => {
     expect(SPACE_TAG).toBe("kind:space");
     expect(isSpaceNote({ tags: ["kind:space", "blog"] })).toBe(true);

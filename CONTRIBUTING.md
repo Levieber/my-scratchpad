@@ -28,7 +28,7 @@ A pull request that changes what the PWA shows carries screenshots in its descri
 
 - **API first.** Clients (PWA, CLI, MCP) talk to the HTTP API and never import anything under `src/server/` at runtime. A new capability lands as a route, an `openapi.ts` entry and a test, and only then in the clients. `test/architecture.test.ts` enforces the boundaries.
 - **Imports by alias.** Never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`, `./` is for a sibling. Effect modules by path (`effect/Effect`), never a barrel. See [docs/effect.md](docs/effect.md) for how Effect is used here.
-- **Errors are codes.** Responses are `{ error: <code from src/shared/errors.ts>, message }`; add a code rather than inventing a string.
+- **Errors are codes.** Responses are `{ error: <code from src/shared/domain/errors.ts>, message }`; add a code rather than inventing a string.
 - **Migrations are append-only.** A schema change adds a migration to `src/server/storage/migrations.ts`; never edit one that has shipped or remove data ([.agents/skills/risky-change/SKILL.md](.agents/skills/risky-change/SKILL.md)).
 - **Comments explain a decision.** Don't narrate the code.
 - **Docs move with the code.** When a change makes a doc in `docs/` or a skill in `.agents/skills/` wrong, update it in the same pull request. Docs hold rules, contracts and decisions; measurements and the story of a change belong in its pull request.

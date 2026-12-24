@@ -7,8 +7,8 @@ import { runsFromSource } from "@/cli/program";
 import { out, pad, reported } from "@/cli/root";
 import { installRelease, latestRelease, RELEASES_API } from "@/cli/update";
 import { ApiError } from "@/client/client";
-import { formatReleaseNotes, releaseUrl } from "@/shared/release";
-import { VERSION } from "@/shared/version";
+import { formatReleaseNotes, releaseUrl } from "@/shared/domain/release";
+import { VERSION } from "@/shared/domain/version";
 
 const failed = (e: unknown) =>
   new ApiError({

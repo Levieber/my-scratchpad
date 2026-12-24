@@ -15,8 +15,8 @@ import { dirname, join } from "node:path";
 
 import type { Server } from "bun";
 
-import { DEV_PAGES, DOCS_PAGE, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/pages";
-import { AUTH_META, type AuthHint } from "@/shared/sessions";
+import { AUTH_META, type AuthHint } from "@/modules/access/domain/sessions";
+import { DEV_PAGES, DOCS_PAGE, LINK_PAGES, NOTE_PAGE, PAGES } from "@/shared/domain/pages";
 import homepage from "@/web/index.html";
 
 import { securityHeaders } from "./security-headers";
@@ -175,7 +175,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
  * The pages: Bun's `routes`, and `missing`, the same document answering an address that is no page
  * of the app (a browser asking for one is told so by the app itself, web/main.tsx). With `prebuilt` (the folder of a build), its files; in an executable, the files
  * it carries; otherwise the bundle at its own address, and each page's address serving it with
- * the policy. A shared note's page (shared/pages.ts) is the same document, which shows only it.
+ * the policy. A shared note's page (shared/domain/pages.ts) is the same document, which shows only it.
  */
 export function pagesOf(development: boolean, prebuilt: string | undefined, auth: Auth) {
   const csp = contentSecurityPolicy(development);

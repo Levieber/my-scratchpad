@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 
-import type { GroupBy } from "@/shared/layouts";
+import type { GroupBy } from "@/modules/views/domain/layouts";
 import { BoardCard, DRAGGED } from "@/web/components/notes/board-card";
 import type { Note } from "@/web/lib/api";
 import { type Column, isGrouping } from "@/web/lib/board";

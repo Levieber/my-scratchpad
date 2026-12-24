@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
-import type { RoleSummary } from "@/shared/users";
+import type { RoleSummary } from "@/modules/access/domain/users";
 import { Badge } from "@/web/components/shell/badge";
 import { PermissionsList } from "@/web/components/shell/permissions";
 import { SectionLabel } from "@/web/components/shell/section-label";

@@ -4,8 +4,8 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { COMPONENT_DOCS, SAMPLES_DAY } from "@/shared/components";
-import { PLAYGROUND_LIMITS, type PlaygroundResult } from "@/shared/playground";
+import { COMPONENT_DOCS, SAMPLES_DAY } from "@/modules/blocks/domain/components";
+import { PLAYGROUND_LIMITS, type PlaygroundResult } from "@/modules/docs/domain/playground";
 
 let server: TestServer;
 beforeAll(async () => {

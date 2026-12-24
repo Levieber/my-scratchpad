@@ -1,8 +1,8 @@
 import { TableIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { type ChartData, type ChartKind, figuresOnly } from "@/shared/chart";
-import { formatResult } from "@/shared/formula";
+import { type ChartData, type ChartKind, figuresOnly } from "@/modules/blocks/domain/chart";
+import { formatResult } from "@/modules/formulas/domain/formula";
 import { Said } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { ChartPlot } from "@/web/components/notes/chart-plot";

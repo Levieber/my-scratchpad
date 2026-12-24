@@ -1,4 +1,4 @@
-import { sortOfOption } from "@/shared/sorting";
+import { sortOfOption } from "@/modules/views/domain/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteCard } from "@/web/components/notes/note-card";

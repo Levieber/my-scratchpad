@@ -3,11 +3,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import type { ActivityEntry } from "@/modules/activity/domain/activity";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { REVISION_WINDOW_MS } from "@/server/storage/revisions";
 import type { UserStoreShape } from "@/server/storage/store";
-import type { ActivityEntry } from "@/shared/activity";
-import type { Note, Revision, ShareResult, View } from "@/shared/domain";
-import { TRASH_DAYS } from "@/shared/trash";
+import type { Note, Revision, ShareResult, View } from "@/shared/domain/domain";
 
 const servers: TestServer[] = [];
 let storeFixture: Awaited<ReturnType<typeof testStore>> | undefined;

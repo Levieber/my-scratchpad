@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ifMatchHeader } from "@/shared/versions";
+import { ifMatchHeader } from "@/modules/notes/domain/versions";
 
 describe("ifMatchHeader", () => {
   test("quotes a bare updated_at and leaves an entity tag as it is", () => {

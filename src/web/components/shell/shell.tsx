@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 
-import { isAccountPage } from "@/shared/pages";
+import { isAccountPage } from "@/shared/domain/pages";
 import { Editor } from "@/web/components/editor/editor";
 import { HomePage } from "@/web/components/home/home-page";
 import { NotesPage } from "@/web/components/notes/notes-page";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { applyEdits } from "@/shared/replace";
+import { applyEdits } from "@/modules/notes/domain/replace";
 
 describe("applyEdits", () => {
   test("replaces the one place each old text is found, in order", () => {

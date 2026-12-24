@@ -1,8 +1,14 @@
 // What a Board's columns and the Sections' groups share beyond their notes: each group's
 // rules (at most so many notes, show only the latest), the search that opens one group whole, and
 // the Spaces the notes sit in, for the Space track and a board's lanes. Pure, so tested without React.
-import { type GroupBy, type GroupRules, isObject, ROWS_BY, type RowsBy } from "@/shared/layouts";
-import { orderNotes, sortOfOption } from "@/shared/sorting";
+import {
+  type GroupBy,
+  type GroupRules,
+  isObject,
+  ROWS_BY,
+  type RowsBy,
+} from "@/modules/views/domain/layouts";
+import { orderNotes, sortOfOption } from "@/modules/views/domain/sorting";
 import type { Note } from "@/web/lib/api";
 import { type Column, columnsOf } from "@/web/lib/board";
 import { locale, t } from "@/web/lib/lang";
@@ -97,7 +103,7 @@ export const overLimit = ({ notes, rules }: Pick<Group, "notes" | "rules">) =>
 
 /**
  * A group's notes in order: pinned first, then the latest change, then by the view's sort
- * (`options.sort`: a column or a property, shared/sorting.ts) when this app can read it, which
+ * (`options.sort`: a column or a property, views/domain/sorting.ts) when this app can read it, which
  * keeps that order among equals. Applied to the notes before they are grouped, so every group
  * keeps it.
  */

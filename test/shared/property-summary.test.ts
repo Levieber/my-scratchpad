@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { propertiesIn } from "@/shared/properties";
+import { propertiesIn } from "@/modules/properties/domain/properties";
 
 describe("propertiesIn", () => {
   test("lists each property in use with its types, the notes using it and its most used values", () => {

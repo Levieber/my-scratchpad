@@ -1,7 +1,7 @@
 // The API's calls about the app's own documentation, in the language it is shown in.
-import type { ComponentPreview } from "@/shared/components";
-import type { DocsEntry, DocsPage } from "@/shared/docs";
-import type { PlaygroundInput, PlaygroundResult } from "@/shared/playground";
+import type { ComponentPreview } from "@/modules/blocks/domain/components";
+import type { DocsEntry, DocsPage } from "@/modules/docs/domain/docs";
+import type { PlaygroundInput, PlaygroundResult } from "@/modules/docs/domain/playground";
 import { params } from "@/web/lib/api-query";
 import { lang } from "@/web/lib/lang";
 

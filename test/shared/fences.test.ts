@@ -5,7 +5,7 @@ import { parseMarkdown } from "@tanstack/markdown/parser";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { fencesIn } from "@/shared/fences";
+import { fencesIn } from "@/modules/blocks/domain/fences";
 
 const read = (text: string) => fencesIn(text.split("\n"));
 
@@ -42,7 +42,8 @@ const block = fc.record({
 
 law("the blocks of a text", {
   statement: "Reading a text by its lines finds the code blocks the app shows, with the same code.",
-  authority: "src/shared/fences.ts: one reading for all that looks for component blocks",
+  authority:
+    "src/modules/blocks/domain/fences.ts: one reading for all that looks for component blocks",
   limits: "Closed blocks between plain lines, nested in the quotes and lists people write",
   inputs: fc.array(block, { maxLength: 4 }).map((blocks) =>
     blocks

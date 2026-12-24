@@ -10,8 +10,8 @@ import {
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { isRecordPage, withRecordRole } from "@/shared/records";
-import { isTemplateNote, withTemplateRole } from "@/shared/templates";
+import { isRecordPage, withRecordRole } from "@/modules/notes/domain/records";
+import { isTemplateNote, withTemplateRole } from "@/modules/notes/domain/templates";
 import {
   ContextMenu,
   ContextMenuContent,

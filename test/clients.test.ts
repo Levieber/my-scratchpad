@@ -21,18 +21,23 @@ import { commands } from "@/cli/commands/all";
 import { Client } from "@/client/client";
 import { reporting } from "@/mcp/calls";
 import { Notes } from "@/mcp/tools";
+import { parseComponentBlock } from "@/modules/blocks/domain/components";
+import { embedOptions, readEmbed } from "@/modules/blocks/domain/embeds";
 import { openapi } from "@/server/docs/openapi";
-import { parseComponentBlock } from "@/shared/components";
 import {
   GROUP_BY_SHAPES,
   GroupRulesOption,
   KnownViewOptions,
   type Note,
   SortOption,
-} from "@/shared/domain";
-import { embedOptions, readEmbed } from "@/shared/embeds";
-import { CLIENTS, MCP_OPERATIONS, PAD_OPERATIONS, REQUEST_ID_HEADER } from "@/shared/operations";
-import { isAppAddress } from "@/shared/pages";
+} from "@/shared/domain/domain";
+import {
+  CLIENTS,
+  MCP_OPERATIONS,
+  PAD_OPERATIONS,
+  REQUEST_ID_HEADER,
+} from "@/shared/domain/operations";
+import { isAppAddress } from "@/shared/domain/pages";
 import { answerOf, explain } from "@/web/lib/api-error";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");

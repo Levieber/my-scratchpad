@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { ERROR_CODES, ERROR_MESSAGES } from "@/shared/errors";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import { ERROR_CODES, ERROR_MESSAGES } from "@/shared/domain/errors";
+import { prefixed, ruled, RULES, sayRule, USER_RULES, type UserRule } from "@/shared/domain/rules";
 import { DICTIONARIES, en, ptBR, wordError, wordImportFailure } from "@/shared/i18n";
-import { MAX_PINS } from "@/shared/pins";
-import { prefixed, ruled, RULES, sayRule, USER_RULES, type UserRule } from "@/shared/rules";
 
 /** Each text's path and what it is. */
 const shape = (value: unknown, path = ""): string[] =>

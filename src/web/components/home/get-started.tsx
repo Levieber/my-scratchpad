@@ -1,7 +1,7 @@
 import { SparklesIcon } from "lucide-react";
 
-import type { Onboarding, OnboardingStep, StarterName } from "@/shared/onboarding";
-import { docsPath } from "@/shared/pages";
+import type { Onboarding, OnboardingStep, StarterName } from "@/modules/docs/domain/onboarding";
+import { docsPath } from "@/shared/domain/pages";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";

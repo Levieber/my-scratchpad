@@ -1,7 +1,7 @@
 // Tracks a note rename across autosaves so the editor can offer to update [[Old title]] links
 // even if autosave fires several times while the person finishes typing the new title. Pure, so
 // it is tested without React.
-import { sameTitle } from "@/shared/links";
+import { sameTitle } from "@/modules/notes/domain/links";
 
 /** A rename waiting for the person to accept or dismiss link updates. */
 export type PendingRename = { noteId: string; from: string };

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { isRecordPage } from "@/shared/records";
+import { isRecordPage } from "@/modules/notes/domain/records";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";
 import { deleting } from "@/web/hooks/editor.hook";
 import { useCount } from "@/web/hooks/notes.hook";

@@ -4,7 +4,7 @@ Guide for writing or changing API clients (scripts, connected apps, agents). Rou
 
 ## Pick the narrowest scopes
 
-Request only what the client uses (`<resource>:<action>:<modifier>`, exact match, capped to owner's current role `scopes ∩ role.scopes`). Dangerous actions are separate scopes (`notes:delete:self`, `shares:write:self`, `trash:purge:self`, `activity:revert:self`, `export:read:self`, `import:write:self`, `backups:read:self`, `backups:write:all`). `sessions:manage:self`, `grants:manage:self`, and `oauth:approve:self` are never grantable to apps. See `scopes_supported` in `/.well-known/oauth-authorization-server` and `AGENT_SCOPES` (`src/shared/oauth.ts`).
+Request only what the client uses (`<resource>:<action>:<modifier>`, exact match, capped to owner's current role `scopes ∩ role.scopes`). Dangerous actions are separate scopes (`notes:delete:self`, `shares:write:self`, `trash:purge:self`, `activity:revert:self`, `export:read:self`, `import:write:self`, `backups:read:self`, `backups:write:all`). `sessions:manage:self`, `grants:manage:self`, and `oauth:approve:self` are never grantable to apps. See `scopes_supported` in `/.well-known/oauth-authorization-server` and `AGENT_SCOPES` (`src/modules/access/domain/oauth.ts`).
 
 - **Interactive clients (browser available):** OAuth 2.1 public client + PKCE `S256` ([http.md](http.md#signing-apps-in-with-oauth)) — narrow, visible in **Connected apps**, rotatable, revocable alone.
 - **Headless scripts/webhooks:** personal access token (`padpat_…`, `pad token create` or **Account & access › Access tokens**).

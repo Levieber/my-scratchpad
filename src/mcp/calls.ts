@@ -14,10 +14,10 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { ApiError, Operation, RequestId } from "@/client/client";
-import { isObject } from "@/shared/layouts";
-import { REQUEST_ID_HEADER } from "@/shared/operations";
-import type { Problem } from "@/shared/problems";
-import { unknownInside, unknownNames } from "@/shared/unknown-names";
+import { isObject } from "@/modules/views/domain/layouts";
+import { REQUEST_ID_HEADER } from "@/shared/domain/operations";
+import type { Problem } from "@/shared/domain/problems";
+import { unknownInside, unknownNames } from "@/shared/domain/unknown-names";
 
 import { Notes } from "./tools";
 

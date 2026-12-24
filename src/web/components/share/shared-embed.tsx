@@ -1,6 +1,6 @@
 import { LockIcon } from "lucide-react";
 
-import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
+import { shownLayout, TABLE_COLUMNS } from "@/modules/views/domain/layouts";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { NotesSortPicker } from "@/web/components/notes/sort-picker";
 import { ListMessage } from "@/web/components/shell/list-message";

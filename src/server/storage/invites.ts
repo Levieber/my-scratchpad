@@ -4,8 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { newId } from "@/shared/ids";
-import type { InviteStatus, InviteSummary, UserSummary } from "@/shared/users";
+import type { InviteStatus, InviteSummary, UserSummary } from "@/modules/access/domain/users";
+import { newId } from "@/shared/domain/ids";
 
 import { InviteExpired, InviteNotFound, UsernameTaken } from "./errors";
 import { nowIso, run } from "./sql";

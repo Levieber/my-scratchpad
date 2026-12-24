@@ -1,11 +1,11 @@
 // Renders registered note components in the PWA Read view, and the placeholders a shared page's
 // body holds in their place. Exhaustively keyed by `ComponentName` from the shared registry
-// (`src/shared/components.ts`), so adding a component to the registry requires adding its renderer
+// (`src/modules/blocks/domain/components.ts`), so adding a component to the registry requires adding its renderer
 // here.
 import type { ReactNode } from "react";
 
-import type { ComponentName, ParsedComponent } from "@/shared/components";
-import type { SharedPlaceholder } from "@/shared/shared-placeholders";
+import type { ComponentName, ParsedComponent } from "@/modules/blocks/domain/components";
+import type { SharedPlaceholder } from "@/modules/blocks/domain/shared-placeholders";
 import { LiveChartCard, SharedChartCard } from "@/web/components/notes/chart-card";
 import { ComponentErrorCallout } from "@/web/components/notes/component-error";
 import { EmbeddedView } from "@/web/components/notes/embedded-view";

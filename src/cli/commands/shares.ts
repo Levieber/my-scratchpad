@@ -7,9 +7,9 @@ import * as Option from "effect/Option";
 import { id, tz } from "@/cli/flags";
 import { out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
-import type { Share, ShareCandidate, SharePreview } from "@/shared/domain";
-import { hasLoggedSecret } from "@/shared/pages";
-import { deviceTimeZone } from "@/shared/properties";
+import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
+import { hasLoggedSecret } from "@/shared/domain/pages";
 
 const shareLine = (s: Share) =>
   `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}` +

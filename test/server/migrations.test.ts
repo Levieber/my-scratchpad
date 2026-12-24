@@ -99,7 +99,7 @@ describe("migrations", () => {
           yield* sql`SELECT id, kind, tags, updated_at, deleted_at FROM notes ORDER BY id`,
           yield* sql`SELECT n.id FROM notes n JOIN notes_fts f ON f.rowid = n.rowid
                      WHERE notes_fts MATCH 'reference' ORDER BY n.id`,
-          // A revision is history as it was written; reading it adds the tag (shared/reference.ts).
+          // A revision is history as it was written; reading it adds the tag (notes/domain/reference.ts).
           yield* sql`SELECT tags, kind FROM note_revisions`,
         ] as const;
       }),

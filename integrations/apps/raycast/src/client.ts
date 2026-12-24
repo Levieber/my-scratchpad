@@ -1,6 +1,10 @@
 // The scratchpad's HTTP API as this extension calls it, kept apart from Raycast so a test drives it
 // against a real server. Raycast's side (preferences, its OAuth overlay, its storage) is api.ts.
 import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
+import type { StoredOAuth } from "@/modules/access/domain/oauth";
+import type { Scope } from "@/modules/access/domain/scopes";
+import { ifMatchHeader } from "@/modules/notes/domain/versions";
+import { queryProblems } from "@/modules/search/domain/query-problems";
 import type {
   AnsweredNote,
   FullRevision,
@@ -14,15 +18,11 @@ import type {
   Tag,
   Template,
   View,
-} from "@/shared/domain";
-import { readError } from "@/shared/errors";
-import type { StoredOAuth } from "@/shared/oauth";
-import { REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
-import { notePath, PAGES } from "@/shared/pages";
-import { type Problem, problemText } from "@/shared/problems";
-import { queryProblems } from "@/shared/query-problems";
-import type { Scope } from "@/shared/scopes";
-import { ifMatchHeader } from "@/shared/versions";
+} from "@/shared/domain/domain";
+import { readError } from "@/shared/domain/errors";
+import { REQUEST_ID_HEADER, withRequestId } from "@/shared/domain/operations";
+import { notePath, PAGES } from "@/shared/domain/pages";
+import { type Problem, problemText } from "@/shared/domain/problems";
 
 export type { Note, Revision, Template, View };
 

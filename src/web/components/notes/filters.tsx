@@ -1,4 +1,4 @@
-import { operatorValue, setOperator } from "@/shared/query";
+import { operatorValue, setOperator } from "@/modules/search/domain/query";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { useSearch } from "@/web/hooks/search.hook";
 import { t } from "@/web/lib/lang";

@@ -19,7 +19,7 @@ export const objectOf = <
   return { type: "object", ...(required && { required }), properties: properties as Properties };
 };
 
-/** Query parameters from shared filters (shared/search-filters.ts); a flag left out is false. */
+/** Query parameters from shared filters (search/domain/search-filters.ts); a flag left out is false. */
 export const queryParams = (filters: Record<string, Schema.Top>) =>
   Object.entries(filters).map(([name, filter]) => {
     const { description, ...schema } = jsonSchema(filter);

@@ -1,4 +1,4 @@
-import { BUILD, commitUrl, shortCommit } from "@/shared/build";
+import { BUILD, commitUrl, shortCommit } from "@/shared/domain/build";
 import { QuietLink } from "@/web/components/shell/quiet";
 import { t } from "@/web/lib/lang";
 

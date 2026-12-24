@@ -1,6 +1,6 @@
-import { parseCondition } from "@/shared/properties";
-import { tagPatterns, tokens } from "@/shared/query";
-import { kindNeedsTag, REFERENCE_TAG } from "@/shared/reference";
+import { kindNeedsTag, REFERENCE_TAG } from "@/modules/notes/domain/reference";
+import { parseCondition } from "@/modules/properties/domain/properties";
+import { tagPatterns, tokens } from "@/modules/search/domain/query";
 import { t } from "@/web/lib/lang";
 
 export type OperatorChip = {

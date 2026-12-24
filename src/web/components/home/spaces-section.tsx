@@ -1,6 +1,6 @@
 import { FolderIcon, PinIcon, PlusIcon } from "lucide-react";
 
-import { SPACE_TAG } from "@/shared/spaces";
+import { SPACE_TAG } from "@/modules/notes/domain/spaces";
 import { ProgressMeter } from "@/web/components/notes/note-meta";
 import { BUSY_DIM, busyAttrs } from "@/web/components/shell/busy";
 import { Button } from "@/web/components/shell/button";

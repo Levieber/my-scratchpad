@@ -17,7 +17,7 @@ import {
   fieldsOf,
   type RevertResult,
   sessionsOf,
-} from "@/shared/activity";
+} from "@/modules/activity/domain/activity";
 
 const formatEntry = (e: ActivityEntry) => {
   const rev = e.detail?.revision_id !== undefined ? `  rev ${e.detail.revision_id}` : "";

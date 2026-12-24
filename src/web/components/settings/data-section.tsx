@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import type { ImportResult } from "@/shared/archive";
+import type { ImportResult } from "@/modules/data/domain/archive";
 import { wordImportFailure } from "@/shared/i18n";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { AlertCard } from "@/web/components/shell/alert-card";

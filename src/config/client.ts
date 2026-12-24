@@ -10,8 +10,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
-import { normalizeAuthor } from "@/shared/author";
-import type { StoredOAuth } from "@/shared/oauth";
+import { normalizeAuthor } from "@/modules/access/domain/author";
+import type { StoredOAuth } from "@/modules/access/domain/oauth";
 
 import { configFile, optional, port, readJsonFile } from "./env";
 

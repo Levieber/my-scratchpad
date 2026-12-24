@@ -1,8 +1,8 @@
 // The texts of each language, for what a person reads in their own.
-import type { ImportFailure } from "@/shared/archive";
-import { isErrorCode } from "@/shared/errors";
-import { IMPORT_PARTS } from "@/shared/import-parts";
-import { isUserRule, type Ruled, sayRule } from "@/shared/rules";
+import type { ImportFailure } from "@/modules/data/domain/archive";
+import { IMPORT_PARTS } from "@/modules/data/domain/import-parts";
+import { isErrorCode } from "@/shared/domain/errors";
+import { isUserRule, type Ruled, sayRule } from "@/shared/domain/rules";
 
 import { type Dictionary, en } from "./en";
 import type { Lang } from "./lang";
@@ -22,7 +22,7 @@ export const wordRule = (t: Dictionary, { rule, params, message }: Ruled) =>
 /**
  * An error of the API in one language, never a translation with English after it. In `t`'s: the
  * rule a person can break, else the words of the code. A formula's stays whole in English, as
- * anything written by hand (shared/authoring-errors.ts), and so does a code this build doesn't know.
+ * anything written by hand (blocks/domain/authoring-errors.ts), and so does a code this build doesn't know.
  */
 export const wordError = (
   t: Dictionary,

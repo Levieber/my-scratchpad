@@ -7,9 +7,9 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
+import { isTimeZone } from "@/modules/properties/domain/properties";
 import type { BucketConfig } from "@/server/backups";
-import { DEFAULT_MAX_IMPORT_BYTES } from "@/shared/archive";
-import { isTimeZone } from "@/shared/properties";
 
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
 import { oauthRedirects } from "./oauth";

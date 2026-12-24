@@ -12,7 +12,7 @@ Find what would hurt someone if merged. `bun lint`, `bun fmt` and `knip` cover s
 3. **Look for**, in this order:
    - **Data loss or leaks:** a query without `owner_id` or `deleted_at IS NULL`; a write without `sql.withTransaction` after a check; `If-Match` ignored; a delete that can't be undone; a migration that isn't additive or assumes one account ([risky-change](../risky-change/SKILL.md)).
    - **Wrong results:** empty, missing, one and many; the first and last page; time zones and month ends; two requests at once; an answer that arrives late; a failed request half way.
-   - **Broken contracts:** an error code not in `src/shared/errors.ts`; a route missing from `openapi.ts` or from a client without a row in `docs/clients.md`; a note body changed by a save; an older `pad` against the new server; a comment, doc or skill the change makes wrong ([writing-docs](../writing-docs/SKILL.md)).
+   - **Broken contracts:** an error code not in `src/shared/domain/errors.ts`; a route missing from `openapi.ts` or from a client without a row in `docs/clients.md`; a note body changed by a save; an older `pad` against the new server; a comment, doc or skill the change makes wrong ([writing-docs](../writing-docs/SKILL.md)).
    - **Tests that prove nothing:** undo the fix (`git stash` is shared between worktrees, so edit and restore the lines) and run the new test: it must fail. Stateful or algebraic code has a `law()`.
    - **Code that will be hard to change**, as a suggestion and never a must-fix. A rule of this repository wins over any of these:
      - a name that hides what the thing does;

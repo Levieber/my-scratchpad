@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ARCHIVE_FORMAT, ARCHIVE_VERSION, parseArchive } from "@/shared/archive";
+import { ARCHIVE_FORMAT, ARCHIVE_VERSION, parseArchive } from "@/modules/data/domain/archive";
 
 const at = "2026-09-29T10:00:00.000Z";
 const note = (over: Record<string, unknown> = {}) => ({

@@ -1,6 +1,6 @@
 import { type SubmitEvent, useRef, useState } from "react";
 
-import { isValidPassword } from "@/shared/users";
+import { isValidPassword } from "@/modules/access/domain/users";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";

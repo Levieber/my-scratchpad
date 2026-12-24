@@ -13,7 +13,7 @@ import * as Schedule from "effect/Schedule";
 
 import { production, ServerConfig } from "@/config/server";
 import { Store } from "@/server/storage/store";
-import { COMPILED } from "@/shared/build";
+import { COMPILED } from "@/shared/domain/build";
 
 import { mintOpaqueToken } from "./auth";
 import { backupLoop, type Bucket, s3Bucket } from "./backups";

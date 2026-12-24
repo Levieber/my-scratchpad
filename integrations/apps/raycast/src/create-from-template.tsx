@@ -11,7 +11,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 
-import { localNow } from "@/shared/templates";
+import { localNow } from "@/modules/notes/domain/templates";
 
 import { createNote, describeError, describeSaved, listTemplates, noteUrl, Template } from "./api";
 

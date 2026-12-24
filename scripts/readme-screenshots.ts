@@ -11,7 +11,7 @@ import { openPages, openRail, openSession } from "@test/e2e/steps";
 import type { Api } from "@test/support";
 import type { Page } from "playwright-core";
 
-import type { Origin } from "@/shared/author";
+import type { Origin } from "@/modules/access/domain/author";
 
 import { lookDifferent } from "./pictures";
 import { type Scenario, type Shot, shoot } from "./screenshots";

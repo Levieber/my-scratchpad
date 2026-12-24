@@ -6,11 +6,16 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { Note, RecurringRule } from "@/shared/domain";
-import { dayIn, propertyOf, rawValue } from "@/shared/properties";
-import { type Cycle, nextOccurrence, printCycle, SCHEDULE_PROPERTIES } from "@/shared/recurrence";
-import { intoProblem, readSchedule, type Schedule } from "@/shared/schedule";
-import { renderTemplate, templateOutgrows } from "@/shared/templates";
+import {
+  type Cycle,
+  nextOccurrence,
+  printCycle,
+  SCHEDULE_PROPERTIES,
+} from "@/modules/notes/domain/recurrence";
+import { intoProblem, readSchedule, type Schedule } from "@/modules/notes/domain/schedule";
+import { renderTemplate, templateOutgrows } from "@/modules/notes/domain/templates";
+import { dayIn, propertyOf, rawValue } from "@/modules/properties/domain/properties";
+import type { Note, RecurringRule } from "@/shared/domain/domain";
 
 import { NoteTooLarge, RecurringNotFound, RecurringTargetMissing } from "./errors";
 import type { makeNotes } from "./notes";

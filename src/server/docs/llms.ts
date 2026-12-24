@@ -1,9 +1,9 @@
-import { docsPages } from "@/server/manual/pages";
-import type { ScopedPaths } from "@/server/resource";
 // The index served at /llms.txt: enough for an agent to sign in, find the endpoint or page it needs
 // and write safely. The lists are read from the API's description and the documentation pages, so
 // what an agent looks up is said once, there.
-import { GRANTABLE_SCOPES } from "@/shared/oauth";
+import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
+import { docsPages } from "@/server/manual/pages";
+import type { ScopedPaths } from "@/server/resource";
 
 type Spec = { paths: ScopedPaths };
 

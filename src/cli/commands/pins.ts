@@ -6,7 +6,7 @@ import { id } from "@/cli/flags";
 import { line } from "@/cli/format";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
-import { MAX_PINS } from "@/shared/pins";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
 
 export const pins = Command.make(
   "pins",

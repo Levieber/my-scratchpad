@@ -4,7 +4,7 @@
 // are formats.ts's.
 import { join } from "node:path";
 
-import { isObject } from "@/shared/layouts";
+import { isObject } from "@/modules/views/domain/layouts";
 
 import { ALLOW, ASK } from "./antigravity-settings";
 import { ALLOW_OP } from "./claude-settings";

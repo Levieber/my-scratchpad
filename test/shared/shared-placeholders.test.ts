@@ -5,7 +5,7 @@ import {
   readPlaceholder,
   SHARED_FENCE,
   type SharedPlaceholder,
-} from "@/shared/shared-placeholders";
+} from "@/modules/blocks/domain/shared-placeholders";
 
 describe("shared-placeholders", () => {
   test("uses a fence language outside registered components", () => {

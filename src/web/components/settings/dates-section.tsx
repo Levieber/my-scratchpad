@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 
-import { deviceTimeZone } from "@/shared/properties";
+import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Select } from "@/web/components/shell/select";
 import { useStore } from "@/web/hooks/store.hook";

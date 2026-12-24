@@ -3,12 +3,12 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { ViewSnapshot } from "@/shared/activity";
-import type { ArchiveView } from "@/shared/archive";
-import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain";
-import { newId } from "@/shared/ids";
-import { mergeViewOptions } from "@/shared/layouts";
-import { ruled } from "@/shared/rules";
+import type { ViewSnapshot } from "@/modules/activity/domain/activity";
+import type { ArchiveView } from "@/modules/data/domain/archive";
+import { mergeViewOptions } from "@/modules/views/domain/layouts";
+import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain/domain";
+import { newId } from "@/shared/domain/ids";
+import { ruled } from "@/shared/domain/rules";
 
 import type { ActivityLog } from "./activity";
 import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "./errors";

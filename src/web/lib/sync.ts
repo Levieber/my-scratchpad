@@ -1,6 +1,6 @@
 // Sending the outbox (outbox.ts): in order, merging with whatever changed on the server since an
 // edit started. Kept apart from React so it can be tested directly.
-import { newId } from "@/shared/ids";
+import { newId } from "@/shared/domain/ids";
 import {
   ApiError,
   explain,

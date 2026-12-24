@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -28,12 +28,16 @@ const bundled = () => outputs.flatMap((o) => o.inputs);
 const chunkOf = (source: string) => outputs.find((o) => o.inputs.some((i) => i.endsWith(source)));
 
 test("no Effect reaches the browser, however indirectly", () => {
-  // shared/domain.ts, archive.ts and validation.ts are Schemas: the PWA takes their types only. A
+  // domain.ts, archive.ts and validation.ts are Schemas: the PWA takes their types only. A
   // value it needs from them (an id's pattern, say) belongs in a shared module without Effect.
   expect(bundled().filter((i) => /node_modules\/(effect|@effect\/)/.test(i))).toEqual([]);
-  expect(bundled().filter((i) => /src\/shared\/(domain|archive|validation)\.ts$/.test(i))).toEqual(
-    [],
-  );
+  const schemas = [
+    "src/shared/domain/domain.ts",
+    "src/shared/domain/validation.ts",
+    "src/modules/data/domain/archive.ts",
+  ];
+  for (const file of schemas) expect([file, existsSync(join(ROOT, file))]).toEqual([file, true]);
+  expect(bundled().filter((i) => schemas.some((file) => i.endsWith(file)))).toEqual([]);
 });
 
 test("what opens later is a chunk of its own, not part of what loads at once", () => {

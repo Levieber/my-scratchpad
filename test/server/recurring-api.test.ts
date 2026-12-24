@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
-import type { AnsweredNote, Note, RecurringRule } from "@/shared/domain";
+import type { AnsweredNote, Note, RecurringRule } from "@/shared/domain/domain";
 
 let server: TestServer;
 const api = (path: string, init?: RequestInit) => fetch(new URL(path, server.url), init);

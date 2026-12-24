@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { PadHistoryData } from "@/shared/components";
-import { isRise } from "@/shared/property-history";
+import type { PadHistoryData } from "@/modules/blocks/domain/components";
+import { isRise } from "@/modules/properties/domain/property-history";
 import { Failed, NotShared, Said } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";
 import { Loading } from "@/web/components/shell/loading";

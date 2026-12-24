@@ -7,13 +7,13 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
+import { outranks } from "@/modules/access/domain/scopes";
+import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/modules/access/domain/users";
+import { isObject } from "@/modules/views/domain/layouts";
 import { starterNotes } from "@/server/starter/notes";
 import { type Store, UserStore } from "@/server/storage/store";
-import { isObject } from "@/shared/layouts";
-import { invitePath } from "@/shared/pages";
-import { ruled } from "@/shared/rules";
-import { outranks } from "@/shared/scopes";
-import { type CreatedInvite, INVITE_DAYS, type InvitePreview } from "@/shared/users";
+import { invitePath } from "@/shared/domain/pages";
+import { ruled } from "@/shared/domain/rules";
 
 import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
 import {

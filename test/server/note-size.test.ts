@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
-import type { Note } from "@/shared/domain";
-import { MAX_GROWN_LENGTH } from "@/shared/note-size";
+import { MAX_GROWN_LENGTH } from "@/modules/notes/domain/note-size";
+import type { Note } from "@/shared/domain/domain";
 
 let server: TestServer;
 beforeEach(async () => void (server = await testServer()));

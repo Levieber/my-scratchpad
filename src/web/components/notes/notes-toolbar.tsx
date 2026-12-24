@@ -1,4 +1,4 @@
-import type { Layout } from "@/shared/layouts";
+import type { Layout } from "@/modules/views/domain/layouts";
 import { Filters } from "@/web/components/notes/filters";
 import { GroupsPicker } from "@/web/components/notes/groups-picker";
 import { LayoutPicker } from "@/web/components/notes/layout-picker";

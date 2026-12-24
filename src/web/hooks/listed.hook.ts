@@ -1,5 +1,5 @@
-import type { PropertySort } from "@/shared/properties";
-import { sortOfOption, sortText } from "@/shared/sorting";
+import type { PropertySort } from "@/modules/properties/domain/properties";
+import { sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useNotes, usePins } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";

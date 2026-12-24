@@ -4,11 +4,11 @@ import * as Effect from "effect/Effect";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
+import { componentCatalog, componentsCatalog } from "@/modules/blocks/domain/components";
 import { docsPage, searchDocs } from "@/server/manual/pages";
 import { componentPreviews } from "@/server/manual/previews";
 import { oneOfFew, readPlayground, runPlayground } from "@/server/playground";
 import { UserStore } from "@/server/storage/store";
-import { componentCatalog, componentsCatalog } from "@/shared/components";
 
 import {
   authorOf,

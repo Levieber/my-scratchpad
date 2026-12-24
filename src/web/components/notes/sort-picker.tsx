@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import { runningNames } from "@/shared/formula";
-import { TABLE_COLUMNS, type TableColumn } from "@/shared/layouts";
-import { type PropertyUse, propertiesIn } from "@/shared/properties";
-import { columnOf, optionOf, sortOfOption } from "@/shared/sorting";
+import { runningNames } from "@/modules/formulas/domain/formula";
+import { type PropertyUse, propertiesIn } from "@/modules/properties/domain/properties";
+import { TABLE_COLUMNS, type TableColumn } from "@/modules/views/domain/layouts";
+import { columnOf, optionOf, sortOfOption } from "@/modules/views/domain/sorting";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { ChipSelect } from "@/web/components/shell/chip";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";

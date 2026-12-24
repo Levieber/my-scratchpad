@@ -1,5 +1,5 @@
 // What the editor form holds while a note is being written, and how it maps to a note's fields.
-import { revisionContent } from "@/shared/revisions";
+import { revisionContent } from "@/modules/notes/domain/revisions";
 import type { Note } from "@/web/lib/api";
 import { t } from "@/web/lib/lang";
 import { mergeFields, type TitleConflict } from "@/web/lib/merge-fields";

@@ -51,14 +51,14 @@ Sheets sit on `card` (`border-border`) over `background`; rail on `rail`; intera
 
 ## Limits
 
-| What                | Limit                                     | Source                                    |
-| ------------------- | ----------------------------------------- | ----------------------------------------- |
-| Pinned notes        | 8 (`pinLimit` on 9th)                     | `MAX_PINS`, `src/shared/pins.ts`          |
-| List page size      | 50 + 50 on scroll                         | `PAGE`, `hooks/search.hook.tsx`           |
-| Tag chips           | 8 wide, 2 phone (1 line) + selected       | `components/notes/tag-chips.tsx`          |
-| Space track         | 4 wide, 2 phone, else `FilterSelect`      | `components/notes/space-track.tsx`        |
-| Home Views / Spaces | 8 wide, 4 phone, then `ShowAll`           | `hooks/show-all.hook.ts`                  |
-| Links under a note  | 8 wide, 4 phone, then `ShowAll` (`30dvh`) | `hooks/show-all.hook.ts`                  |
-| Rail tree children  | 10 (sub-pages first + open note)          | `RAIL_CHILDREN`, `lib/rail-tree.ts`       |
-| Link picker         | 50 ranked from 100                        | `LINK_CHOICE_LIMIT`, `lib/link-picker.ts` |
-| Embedded view       | `limit` (default 10)                      | `src/shared/embeds.ts`                    |
+| What                | Limit                                     | Source                                         |
+| ------------------- | ----------------------------------------- | ---------------------------------------------- |
+| Pinned notes        | 8 (`pinLimit` on 9th)                     | `MAX_PINS`, `src/modules/notes/domain/pins.ts` |
+| List page size      | 50 + 50 on scroll                         | `PAGE`, `hooks/search.hook.tsx`                |
+| Tag chips           | 8 wide, 2 phone (1 line) + selected       | `components/notes/tag-chips.tsx`               |
+| Space track         | 4 wide, 2 phone, else `FilterSelect`      | `components/notes/space-track.tsx`             |
+| Home Views / Spaces | 8 wide, 4 phone, then `ShowAll`           | `hooks/show-all.hook.ts`                       |
+| Links under a note  | 8 wide, 4 phone, then `ShowAll` (`30dvh`) | `hooks/show-all.hook.ts`                       |
+| Rail tree children  | 10 (sub-pages first + open note)          | `RAIL_CHILDREN`, `lib/rail-tree.ts`            |
+| Link picker         | 50 ranked from 100                        | `LINK_CHOICE_LIMIT`, `lib/link-picker.ts`      |
+| Embedded view       | `limit` (default 10)                      | `src/modules/blocks/domain/embeds.ts`          |

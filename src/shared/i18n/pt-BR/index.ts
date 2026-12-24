@@ -1,5 +1,5 @@
+import { MAX_PINS } from "@/modules/notes/domain/pins";
 import type { Dictionary } from "@/shared/i18n/en";
-import { MAX_PINS } from "@/shared/pins";
 
 import { activity } from "./activity";
 import { rules } from "./rules";

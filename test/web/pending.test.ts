@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { fields } from "@test/web/fake-server";
 
-import type { Note } from "@/shared/domain";
+import type { Note } from "@/shared/domain/domain";
 import { baseOf, Outbox } from "@/web/lib/outbox";
 import { withPending, withSettled } from "@/web/lib/pending";
 import type { Outcome } from "@/web/lib/sync";

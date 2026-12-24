@@ -5,15 +5,15 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
+import { readsDay } from "@/modules/formulas/domain/formula";
+import { linksById, targetsIn } from "@/modules/notes/domain/links";
+import { readClock, renderTemplate, templateOutgrows } from "@/modules/notes/domain/templates";
+import { dayIn } from "@/modules/properties/domain/properties";
 import { NoteTooLarge, RevisionNotFound } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/note-search";
 import { UserStore, type UserStoreShape } from "@/server/storage/store";
-import type { NoteInput } from "@/shared/domain";
-import { readsDay } from "@/shared/formula";
-import { linksById, targetsIn } from "@/shared/links";
-import { dayIn } from "@/shared/properties";
-import { ruled } from "@/shared/rules";
-import { readClock, renderTemplate, templateOutgrows } from "@/shared/templates";
+import type { NoteInput } from "@/shared/domain/domain";
+import { ruled } from "@/shared/domain/rules";
 
 import { listComputed, readComputing } from "./computed";
 import {

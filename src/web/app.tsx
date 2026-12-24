@@ -1,6 +1,6 @@
 import { lazy, Suspense } from "react";
 
-import { isOAuthPage } from "@/shared/pages";
+import { isOAuthPage } from "@/shared/domain/pages";
 import { DeleteDialog } from "@/web/components/editor/delete-dialog";
 import { ShareDialog } from "@/web/components/notes/share-dialog";
 import { ConsentScreen } from "@/web/components/oauth/consent-screen";

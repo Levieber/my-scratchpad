@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import { words } from "@/cli/flags";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
-import { DOCS_LANGS, formatDocsPage } from "@/shared/docs";
+import { DOCS_LANGS, formatDocsPage } from "@/modules/docs/domain/docs";
 import type { Lang } from "@/shared/i18n";
 
 const lang = Flag.Literals("lang", DOCS_LANGS).pipe(

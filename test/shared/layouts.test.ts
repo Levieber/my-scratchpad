@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 
 import * as Schema from "effect/Schema";
 
-import { KnownViewOptions, LAYOUT_OPTIONS } from "@/shared/domain";
 import {
   DEFAULT_GROUP_BY,
   DEFAULT_LAYOUT,
@@ -16,7 +15,8 @@ import {
   readPropertyNames,
   readTableColumns,
   shownLayout,
-} from "@/shared/layouts";
+} from "@/modules/views/domain/layouts";
+import { KnownViewOptions, LAYOUT_OPTIONS } from "@/shared/domain/domain";
 
 describe("layouts", () => {
   test("keys are unique, the default is one of them, and each has its options", () => {

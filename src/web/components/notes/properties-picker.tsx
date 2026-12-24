@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { compileNoteFormulas } from "@/shared/formula";
+import { compileNoteFormulas } from "@/modules/formulas/domain/formula";
 import {
   type HighlightRule,
   type Layout,
@@ -12,7 +12,7 @@ import {
   readTableNarrow,
   TABLE_COLUMNS,
   type TableNarrow,
-} from "@/shared/layouts";
+} from "@/modules/views/domain/layouts";
 import { HighlightsForm } from "@/web/components/notes/highlights-picker";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { NarrowTable } from "@/web/components/notes/narrow-table";

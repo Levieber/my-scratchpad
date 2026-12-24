@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { Glob } from "bun";
+
+const ROOT = join(import.meta.dir, "..");
 
 /**
  * The API-first rule, written down where it can fail a build: every client goes through the HTTP
@@ -24,6 +26,14 @@ type Rule = {
 const under = (path: string, { except }: { except?: string[] } = {}) =>
   new RegExp(`^@\\/${path}(\\/${except ? `(?!(${except.join("|")})(\\/|$))` : ""}.*)?$`);
 
+/** These files of src/, however imported. One that isn't there would leave its rule holding nothing. */
+const only = (...files: string[]) => {
+  for (const file of files)
+    if (!existsSync(join(ROOT, "src", file))) throw new Error(`no src/${file}: update this rule`);
+  const paths = files.map((file) => file.replace(/\.tsx?$/, ""));
+  return new RegExp(`^@\\/(${paths.join("|")})$`);
+};
+
 const CLIENTS = [
   "src/web/**/*.{ts,tsx}",
   "src/cli.ts",
@@ -35,7 +45,23 @@ const CLIENTS = [
 ];
 
 const SHARED_BECAUSE =
-  "shared/ is what the server, the clients and the PWA all use: it knows no process, so nothing in it may reach into one";
+  "shared/ and a module's domain/ are what the server, the clients and the PWA all use: they know no process, so nothing in them may reach into one";
+
+/**
+ * Shared files that name what every module has: the API's schemas, its errors and what they say.
+ * No others, and one that stops needing a module leaves the list.
+ */
+const NAMES_MODULES = [
+  "src/shared/domain/domain.ts",
+  "src/shared/domain/errors.ts",
+  "src/shared/domain/rules.ts",
+  "src/shared/domain/unknown-names.ts",
+  "src/shared/i18n/en/web.ts",
+  "src/shared/i18n/index.ts",
+  "src/shared/i18n/pt-BR/index.ts",
+  "src/shared/i18n/pt-BR/rules.ts",
+  "src/shared/i18n/pt-BR/web.ts",
+];
 
 const RULES: Rule[] = [
   {
@@ -66,7 +92,7 @@ const RULES: Rule[] = [
     files: ["src/web/components/**/*.tsx"],
     mayNotImport: [
       {
-        specifier: /^@\/web\/lib\/api$/,
+        specifier: only("web/lib/api.ts"),
         because:
           "components read and write through hooks (src/web/hooks/), which own caching, polling and failures; a component calling the API itself skips all three",
       },
@@ -102,7 +128,7 @@ const RULES: Rule[] = [
         ),
         because: "storage belongs to the server alone",
       },
-      { specifier: /^@\/shared\/errors$/, because: "the error codes are the HTTP API's" },
+      { specifier: only("shared/domain/errors.ts"), because: "the error codes are the HTTP API's" },
       { specifier: /^effect\/http(\/|$)/, because: "storage knows nothing about HTTP" },
     ],
   },
@@ -119,6 +145,17 @@ const RULES: Rule[] = [
   },
   {
     files: ["src/shared/**/*.ts"],
+    mayNotImport: [
+      {
+        specifier: under("modules"),
+        because:
+          "modules build on shared/, not the other way round: what one module alone uses lives in that module",
+        except: NAMES_MODULES,
+      },
+    ],
+  },
+  {
+    files: ["src/shared/**/*.ts", "src/modules/*/domain/**/*.ts"],
     mayNotImport: [
       {
         specifier: new RegExp(
@@ -138,8 +175,8 @@ const RULES: Rule[] = [
       {
         specifier: /^smol-toml(\/|$)/,
         because:
-          "TOML parsing sits behind src/shared/toml.ts so swapping the library changes that one file only",
-        except: ["src/shared/toml.ts"],
+          "TOML parsing sits behind src/modules/blocks/domain/toml.ts so swapping the library changes that one file only",
+        except: ["src/modules/blocks/domain/toml.ts"],
       },
     ],
   },
@@ -177,7 +214,11 @@ const RULES: Rule[] = [
     files: ["src/web/**/*.{ts,tsx}"],
     mayNotImport: [
       {
-        specifier: /^@\/web\/components\/notes\/(note-list|note-board|note-table|page-tree)$/,
+        specifier: only(
+          ...["note-list", "note-board", "note-table", "page-tree"].map(
+            (name) => `web/components/notes/${name}.tsx`,
+          ),
+        ),
         because:
           "a layout is one component in every place (the main list, an embed, a shared note): show it through NoteLayout with the place's LayoutSettings, never a copy or a switch of your own",
         except: ["src/web/components/notes/note-layout.tsx"],
@@ -241,8 +282,6 @@ function importsOf(source: string): Import[] {
   return found;
 }
 
-const ROOT = join(import.meta.dir, "..");
-
 function filesFor(globs: string[], withTests = false): string[] {
   const out = new Set<string>();
   for (const pattern of globs)
@@ -286,6 +325,21 @@ describe("architecture", () => {
       expect([specifier, outsideStorage.test(specifier)]).toEqual([specifier, true]);
     for (const specifier of ["@/server/storage/store", "@/server/storage", "@/serverless"])
       expect([specifier, outsideStorage.test(specifier)]).toEqual([specifier, false]);
+  });
+
+  test("a shared file allowed to name modules does", () => {
+    const needless = NAMES_MODULES.filter(
+      (file) =>
+        !importsOf(readFileSync(join(ROOT, file), "utf8")).some(
+          (i) => !i.typeOnly && under("modules").test(i.specifier),
+        ),
+    );
+    expect(needless).toEqual([]);
+  });
+
+  test("shared/ and modules/ hold folders, so a file is placed by what it is about", () => {
+    const loose = filesFor(["src/shared/*", "src/modules/*", "src/modules/*/*"], true);
+    expect(loose).toEqual([]);
   });
 
   test("every rule matches at least one file (a typo would silently disable it)", () => {

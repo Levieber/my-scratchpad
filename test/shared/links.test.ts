@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { linksById, linkTo, namesNote, noteLinks, rewriteLinks } from "@/shared/links";
+import {
+  linksById,
+  linkTo,
+  namesNote,
+  noteLinks,
+  rewriteLinks,
+} from "@/modules/notes/domain/links";
 
 describe("noteLinks", () => {
   test("reads a title, an id, and a link with its own text", () => {

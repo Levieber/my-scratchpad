@@ -14,8 +14,8 @@ import {
   parseFormula,
   type Row,
   runningNames,
-} from "@/shared/formula";
-import { ruled } from "@/shared/rules";
+} from "@/modules/formulas/domain/formula";
+import { ruled } from "@/shared/domain/rules";
 
 /** Entries as the server builds them: a date per change, `null` where the property was cleared. */
 const entries = (...changes: [date: string, value: string | null, delta?: string][]) =>

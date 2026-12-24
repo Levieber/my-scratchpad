@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { tasks } from "@/shared/checklist";
+import { tasks } from "@/modules/notes/domain/checklist";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { toggleTask } from "@/web/lib/checklist-edit";
 import { readNote } from "@/web/lib/note-markdown";

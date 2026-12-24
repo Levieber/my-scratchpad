@@ -2,7 +2,7 @@
 // Markdown instructions file. Each takes a file's text (undefined when it doesn't exist) and gives
 // the text with our part added or removed, leaving everything else as the person wrote it. Pure,
 // so they are tested without a real HOME; engine.ts does the reading and writing.
-import { isObject } from "@/shared/layouts";
+import { isObject } from "@/modules/views/domain/layouts";
 
 /** Text with our part removed; "" means nothing of the person's is left, so the file can go. */
 export type Format<Op> = {

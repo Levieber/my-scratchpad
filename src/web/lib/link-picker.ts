@@ -1,7 +1,7 @@
+import { titleKey } from "@/modules/notes/domain/links";
 // Pure helpers for note-link pickers: title-first ranking, disambiguating context,
 // search query construction, and CaretList keyboard stepping.
-import type { Note } from "@/shared/domain";
-import { titleKey } from "@/shared/links";
+import type { Note } from "@/shared/domain/domain";
 
 /** Maximum ranked matches shown in inline `[[` suggestions and the Insert Link dialog. */
 export const LINK_CHOICE_LIMIT = 50;

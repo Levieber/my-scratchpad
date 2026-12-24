@@ -25,11 +25,11 @@ import {
 } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import type { ActivitySession } from "@/modules/activity/domain/activity";
 import { backupName, PREFIX } from "@/server/backups";
-import type { ActivitySession } from "@/shared/activity";
-import { shortCommit } from "@/shared/build";
-import type { Note } from "@/shared/domain";
-import { VERSION } from "@/shared/version";
+import { shortCommit } from "@/shared/domain/build";
+import type { Note } from "@/shared/domain/domain";
+import { VERSION } from "@/shared/domain/version";
 
 // `pad` as a release ships it: one trimmed AOT executable. What only breaks once
 // compiled (files read from disk, lazy imports, AOT) breaks here.

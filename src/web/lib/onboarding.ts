@@ -1,6 +1,6 @@
 // The checklist's steps that write nothing, a link followed and a search run: only the app sees
 // the person take them, so it tells the server.
-import type { Onboarding, ReportedStep } from "@/shared/onboarding";
+import type { Onboarding, ReportedStep } from "@/modules/docs/domain/onboarding";
 import { api } from "@/web/lib/api";
 import { logError } from "@/web/lib/error-log";
 import { keys, queryClient } from "@/web/lib/queries";

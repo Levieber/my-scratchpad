@@ -17,7 +17,7 @@ import { updateCheck, RELEASES_API } from "@/cli/update";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { configFile } from "@/config/env";
-import { VERSION } from "@/shared/version";
+import { VERSION } from "@/shared/domain/version";
 
 // Checks GitHub every few hours (15 min retry on failure) and prints a line on stderr when a newer
 // release is cached or found. Never for `serve` and `mcp`, which run for days and whose stderr is

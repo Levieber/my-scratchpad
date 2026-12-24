@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describeE2E, eventually, rail, row, settled, test, useApp } from "@test/e2e/support";
 import type { Download, Page } from "playwright-core";
 
-import type { ExportArchive } from "@/shared/archive";
+import type { ExportArchive } from "@/modules/data/domain/archive";
 
 describeE2E("export and import", () => {
   const app = useApp();

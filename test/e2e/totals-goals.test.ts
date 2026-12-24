@@ -5,7 +5,7 @@ import { expect } from "bun:test";
 
 import { describeE2E, eventually, openNote, test, useApp, violations } from "@test/e2e/support";
 
-import type { ShareResult, SharedNote } from "@/shared/domain";
+import type { ShareResult, SharedNote } from "@/shared/domain/domain";
 
 describeE2E("totals and goals", () => {
   const app = useApp();

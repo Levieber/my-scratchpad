@@ -7,8 +7,6 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
-import type { ShareRow } from "@/server/storage/shares";
-import type { Store, UserStoreShape } from "@/server/storage/store";
 import {
   type PadChartData,
   type PadHistoryData,
@@ -21,17 +19,21 @@ import {
   progressLines,
   type PadInputData,
   viewsIn,
-} from "@/shared/components";
+} from "@/modules/blocks/domain/components";
+import { type Embed, embedOptions } from "@/modules/blocks/domain/embeds";
 import {
-  LAYOUT_OPTIONS,
-  type Note,
-  type Share,
-  type SharedNote,
-  type SharePreview,
-  type View,
-} from "@/shared/domain";
-import { type Embed, embedOptions } from "@/shared/embeds";
-import { inputParams, type TotalsAnswer } from "@/shared/formula";
+  type SharedPlaceholder,
+  placeholderText,
+} from "@/modules/blocks/domain/shared-placeholders";
+import { inputParams, type TotalsAnswer } from "@/modules/formulas/domain/formula";
+import { sameTitle, targetsIn, withoutIds } from "@/modules/notes/domain/links";
+import {
+  dayIn,
+  parseWhen,
+  propertyOf,
+  propertyHeading,
+} from "@/modules/properties/domain/properties";
+import { HISTORY_LIMITS } from "@/modules/properties/domain/property-history";
 import {
   DEFAULT_GROUP_BY,
   isObject,
@@ -42,13 +44,19 @@ import {
   readFormulaLines,
   readTotalLines,
   shownLayout,
-} from "@/shared/layouts";
-import { sameTitle, targetsIn, withoutIds } from "@/shared/links";
-import { sharePath } from "@/shared/pages";
-import { dayIn, parseWhen, propertyOf, propertyHeading } from "@/shared/properties";
-import { HISTORY_LIMITS } from "@/shared/property-history";
-import { type SharedPlaceholder, placeholderText } from "@/shared/shared-placeholders";
-import { sortOfOption, sortText } from "@/shared/sorting";
+} from "@/modules/views/domain/layouts";
+import { sortOfOption, sortText } from "@/modules/views/domain/sorting";
+import type { ShareRow } from "@/server/storage/shares";
+import type { Store, UserStoreShape } from "@/server/storage/store";
+import {
+  LAYOUT_OPTIONS,
+  type Note,
+  type Share,
+  type SharedNote,
+  type SharePreview,
+  type View,
+} from "@/shared/domain/domain";
+import { sharePath } from "@/shared/domain/pages";
 
 import { listComputed, type NoteWithComputed, readComputing } from "./computed";
 import { resolveNote } from "./history-lookups";

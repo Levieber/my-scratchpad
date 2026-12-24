@@ -2,7 +2,7 @@
 
 What a formula can say, and every function, is the user's documentation: `src/server/manual/en/formulas.md`, served as `GET /api/docs/formulas`. This page has what a contributor needs besides.
 
-The language is written once (`src/shared/formula.ts`) and the server evaluates it: the PWA, `pad` and MCP show what `GET /api/totals` answers. It reaches neither the network nor the DOM and has no clock of its own (`today()` is the day the caller hands in), so it is safe on a shared page. It is versioned additively like the markdown dialect (`FORMULAS_VERSION`): a new function or operator gets the next version, and what exists never changes meaning.
+The language is written once (`src/modules/formulas/domain/formula.ts`) and the server evaluates it: the PWA, `pad` and MCP show what `GET /api/totals` answers. It reaches neither the network nor the DOM and has no clock of its own (`today()` is the day the caller hands in), so it is safe on a shared page. It is versioned additively like the markdown dialect (`FORMULAS_VERSION`): a new function or operator gets the next version, and what exists never changes meaning.
 
 ## Limits that keep the server's work bounded
 
@@ -19,7 +19,7 @@ The language is written once (`src/shared/formula.ts`) and the server evaluates 
 - A formula that doesn't read, or can't be evaluated, is `400 invalidFormula`. `formula` is the line at fault as it was sent, the one `message` names first, and `position` the character in it, from 0. When a formula fails because of one it reads, `message` names each in turn, the same names are in `within`, and `position` is where the first one reads the next.
 - `GET /api/notes` takes the same `formula` and `input`, answers each note with `computed`, and orders every match by `sort=<formula name>` before the page is cut.
 - `history("this", …)` needs the note holding the block, which the app and a shared page send as `this=<id>`. A saved view, `pad` and MCP have no such note, so there the note is named.
-- `pad-progress` asks for `current`, `target` and `percent(current, target)` (`progressLines` in `src/shared/components.ts`), so every client shows the same figures.
+- `pad-progress` asks for `current`, `target` and `percent(current, target)` (`progressLines` in `src/modules/blocks/domain/components.ts`), so every client shows the same figures.
 - A highlight rule written as a formula is worked out with the view's formulas, as a hidden `_hl<n>` for the rule in place `n`, so every client colours the same notes.
 
 Relative dates are read in the request's `tz`, UTC without one. A block's own `tz` comes first, and also decides the day when its note is shared.

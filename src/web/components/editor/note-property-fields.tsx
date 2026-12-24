@@ -2,7 +2,7 @@
 // once it is a valid value of its kind.
 import { useRef, useState } from "react";
 
-import { currencyCodes, readValue } from "@/shared/properties";
+import { currencyCodes, readValue } from "@/modules/properties/domain/properties";
 import {
   Combobox,
   ComboboxContent,

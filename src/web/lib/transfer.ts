@@ -1,7 +1,7 @@
 // What the app does around export and import that isn't drawing: what to ask for, what to check
 // before sending a file, and how to word the server's answer.
-import type { ImportResult, ImportTally } from "@/shared/archive";
-import { timeZoneFor } from "@/shared/query";
+import type { ImportResult, ImportTally } from "@/modules/data/domain/archive";
+import { timeZoneFor } from "@/modules/search/domain/query";
 import { t } from "@/web/lib/lang";
 import { timeZone } from "@/web/lib/time-zone";
 

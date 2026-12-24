@@ -1,4 +1,4 @@
-import { TABLE_NARROW, type TableNarrow } from "@/shared/layouts";
+import { TABLE_NARROW, type TableNarrow } from "@/modules/views/domain/layouts";
 import { Segmented, SegmentedItem } from "@/web/components/shell/choice";
 import { SectionLabel } from "@/web/components/shell/section-label";
 import { t } from "@/web/lib/lang";

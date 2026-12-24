@@ -2,8 +2,8 @@
 // richer editor later is one more mode here rather than a change to them.
 import { lazy, Suspense, useCallback, useMemo } from "react";
 
-import { setInputValue } from "@/shared/block-inputs";
-import { componentsInBody, inputsIn } from "@/shared/components";
+import { setInputValue } from "@/modules/blocks/domain/block-inputs";
+import { componentsInBody, inputsIn } from "@/modules/blocks/domain/components";
 import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { WriteView } from "@/web/components/editor/write-view";
 import { renderLiveComponent } from "@/web/components/notes/note-components";

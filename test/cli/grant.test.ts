@@ -10,7 +10,7 @@ import {
   type AskedAttribution,
   GRANTABLE_SCOPES,
   type StoredOAuth,
-} from "@/shared/oauth";
+} from "@/modules/access/domain/oauth";
 
 const URL = "https://pad.example";
 /** What the sign-in asks to write as. */

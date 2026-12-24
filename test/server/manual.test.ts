@@ -6,11 +6,7 @@ import { basename, join } from "node:path";
 import { ROOT, testServer } from "@test/support";
 import { Glob } from "bun";
 
-import { docsPages, searchDocs } from "@/server/manual/pages";
-import * as ptBR from "@/server/manual/pt-BR/registries";
-import { readSource } from "@/server/manual/render";
-import { parseArchive } from "@/shared/archive";
-import { componentProblems } from "@/shared/component-problems";
+import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import {
   COMPONENT_DOCS,
   COMPONENT_NAMES,
@@ -22,13 +18,17 @@ import {
   progressLines,
   statQueriesIn,
   viewsIn,
-} from "@/shared/components";
-import { DOCS_LANGS } from "@/shared/docs";
-import { FUNCTION_DOCS } from "@/shared/formula-functions";
-import { parseQuery } from "@/shared/query";
-import { SEARCH_OPERATORS } from "@/shared/search-operators";
-import { SPECIAL_TAGS } from "@/shared/special-tags";
-import { renderTemplate } from "@/shared/templates";
+} from "@/modules/blocks/domain/components";
+import { parseArchive } from "@/modules/data/domain/archive";
+import { DOCS_LANGS } from "@/modules/docs/domain/docs";
+import { FUNCTION_DOCS } from "@/modules/formulas/domain/formula-functions";
+import { renderTemplate } from "@/modules/notes/domain/templates";
+import { SPECIAL_TAGS } from "@/modules/properties/domain/special-tags";
+import { parseQuery } from "@/modules/search/domain/query";
+import { SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
+import { docsPages, searchDocs } from "@/server/manual/pages";
+import * as ptBR from "@/server/manual/pt-BR/registries";
+import { readSource } from "@/server/manual/render";
 
 const MANUAL = join(ROOT, "src/server/manual");
 const fileOf = (lang: string, name: string) => join(MANUAL, lang, `${name}.md`);

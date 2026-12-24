@@ -1,8 +1,8 @@
 import { ChevronDownIcon, CornerDownRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { AUTHORING_LANG, problemHeading } from "@/shared/authoring-errors";
-import { componentProblems } from "@/shared/component-problems";
+import { AUTHORING_LANG, problemHeading } from "@/modules/blocks/domain/authoring-errors";
+import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";
 import { DisclosureButton } from "@/web/components/shell/disclosure-button";

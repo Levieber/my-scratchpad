@@ -1,5 +1,13 @@
-import { formulaOf, type PadProgressData, PROGRESS_TOTALS } from "@/shared/components";
-import { formatResult, type FormulaResult, type TotalsAnswer } from "@/shared/formula";
+import {
+  formulaOf,
+  type PadProgressData,
+  PROGRESS_TOTALS,
+} from "@/modules/blocks/domain/components";
+import {
+  formatResult,
+  type FormulaResult,
+  type TotalsAnswer,
+} from "@/modules/formulas/domain/formula";
 import type { Worded } from "@/shared/i18n";
 import { Refused } from "@/web/components/notes/card-said";
 import { CARD_SURFACE } from "@/web/components/notes/card-surface";

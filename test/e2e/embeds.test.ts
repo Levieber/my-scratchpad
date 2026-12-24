@@ -13,7 +13,7 @@ import {
   violations,
 } from "@test/e2e/support";
 
-import type { View } from "@/shared/domain";
+import type { View } from "@/shared/domain/domain";
 
 const block = (lines: string) => "```pad-view\n" + lines + "\n```";
 

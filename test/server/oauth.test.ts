@@ -7,7 +7,7 @@ import { ownerSessionCookies, testServer, type TestServer } from "@test/support"
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { GRANTABLE_SCOPES } from "@/shared/oauth";
+import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
 
 const TOKEN = "s3cret-token-for-tests";
 const HOSTED = "https://app.example.com/callback";

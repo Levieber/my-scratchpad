@@ -1,6 +1,6 @@
 import { ArrowLeftIcon } from "lucide-react";
 
-import { isAppAddress } from "@/shared/pages";
+import { isAppAddress } from "@/shared/domain/pages";
 import { Button } from "@/web/components/shell/button";
 import { STATUS_BUTTON, StatusScreen } from "@/web/components/shell/status-screen";
 import { t } from "@/web/lib/lang";

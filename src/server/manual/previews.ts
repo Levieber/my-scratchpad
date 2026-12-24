@@ -1,8 +1,12 @@
 // What a component's documented examples look like, each run over its own sample notes.
 import * as Effect from "effect/Effect";
 
+import {
+  COMPONENT_DOCS,
+  type ComponentPreview,
+  SAMPLES_DAY,
+} from "@/modules/blocks/domain/components";
 import { runPlayground } from "@/server/playground";
-import { COMPONENT_DOCS, type ComponentPreview, SAMPLES_DAY } from "@/shared/components";
 
 const made = new Map<string, readonly ComponentPreview[]>();
 

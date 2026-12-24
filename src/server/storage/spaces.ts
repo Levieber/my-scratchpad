@@ -3,8 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { Space } from "@/shared/domain";
-import { sortSpaces, SPACE_TAG, summarizeSpace } from "@/shared/spaces";
+import { sortSpaces, SPACE_TAG, summarizeSpace } from "@/modules/notes/domain/spaces";
+import type { Space } from "@/shared/domain/domain";
 
 import { ALIVE } from "./rows";
 import { run } from "./sql";

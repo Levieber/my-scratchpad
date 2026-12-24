@@ -1,6 +1,11 @@
-import { MAX_PINS } from "@/shared/pins";
-import type { USER_RULES } from "@/shared/rules";
-import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  USERNAME_MAX,
+  USERNAME_MIN,
+} from "@/modules/access/domain/users";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import type { USER_RULES } from "@/shared/domain/rules";
 
 export const rules: typeof USER_RULES = {
   noteEmpty: () => "precisa de um corpo ou um título",

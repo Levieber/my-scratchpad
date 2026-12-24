@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { ImportResult } from "@/shared/archive";
+import type { ImportResult } from "@/modules/data/domain/archive";
 import {
   exportFilename,
   exportPath,

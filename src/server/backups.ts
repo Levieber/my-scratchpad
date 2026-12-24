@@ -1,4 +1,4 @@
-// Backups: the export archive (shared/archive.ts), the file `pad export` writes, put in a bucket on
+// Backups: the export archive (data/domain/archive.ts), the file `pad export` writes, put in a bucket on
 // a schedule and pruned by a set rule. The archive rather than the database file, so a backup is
 // the one contract every deployment reads: it restores with `pad import` into any of them, whatever
 // it stores in, and outlives a change of database. How to restore one: docs/backups.md.
@@ -9,8 +9,8 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
 
+import type { Backup, BackupRunResult } from "@/modules/data/domain/backups";
 import type { Store } from "@/server/storage/store";
-import type { Backup, BackupRunResult } from "@/shared/backups";
 
 import { job } from "./jobs";
 import { buildArchive } from "./transfer";

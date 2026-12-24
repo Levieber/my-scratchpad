@@ -7,9 +7,9 @@ import { testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as fc from "fast-check";
 
+import { ARCHIVE_FORMAT, ARCHIVE_VERSION, parseArchive } from "@/modules/data/domain/archive";
 import { Store, type UserStoreShape } from "@/server/storage/store";
 import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
-import { ARCHIVE_FORMAT, ARCHIVE_VERSION, parseArchive } from "@/shared/archive";
 
 type Who = "ana" | "bia";
 const other = (who: Who): Who => (who === "ana" ? "bia" : "ana");

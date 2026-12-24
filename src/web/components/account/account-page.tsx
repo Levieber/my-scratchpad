@@ -1,4 +1,4 @@
-import { type AccountPage, PAGES } from "@/shared/pages";
+import { type AccountPage, PAGES } from "@/shared/domain/pages";
 import { useAccountNavGroups } from "@/web/components/account/account-nav";
 import { AccountSection } from "@/web/components/settings/account-section";
 import { AppsSection } from "@/web/components/settings/apps-section";

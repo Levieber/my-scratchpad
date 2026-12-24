@@ -1,17 +1,17 @@
 // The past values a request's formulas read (`historyRequestsOf`), fetched ahead of evaluating
-// them, so shared/formula.ts stays pure: every note's revisions in one query, never one per row.
+// them, so formulas/domain/formula.ts stays pure: every note's revisions in one query, never one per row.
 import * as Effect from "effect/Effect";
 
-import type { UserStoreShape } from "@/server/storage/store";
-import { pageFor } from "@/shared/forms";
+import { pageFor } from "@/modules/blocks/domain/forms";
 import {
   type HistoryData,
   historyKey,
   type HistoryRequest,
   type HistoryTarget,
-} from "@/shared/formula";
-import { propertyChanges } from "@/shared/property-history";
-import { ruled } from "@/shared/rules";
+} from "@/modules/formulas/domain/formula";
+import { propertyChanges } from "@/modules/properties/domain/property-history";
+import type { UserStoreShape } from "@/server/storage/store";
+import { ruled } from "@/shared/domain/rules";
 
 export type HistoryOptions = {
   /** The note `this` names in a `history()`: the one holding the block, when a request says. */

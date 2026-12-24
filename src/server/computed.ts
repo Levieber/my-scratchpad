@@ -4,9 +4,6 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { ListQuery } from "@/server/storage/note-search";
-import type { UserStoreShape } from "@/server/storage/store";
-import type { Note } from "@/shared/domain";
 import {
   compileNoteFormulas,
   type Context,
@@ -21,9 +18,12 @@ import {
   type Row,
   searchesOf,
   usesRunningSum,
-} from "@/shared/formula";
-import { dayIn } from "@/shared/properties";
-import { prefixed, ruled } from "@/shared/rules";
+} from "@/modules/formulas/domain/formula";
+import { dayIn } from "@/modules/properties/domain/properties";
+import type { ListQuery } from "@/server/storage/note-search";
+import type { UserStoreShape } from "@/server/storage/store";
+import type { Note } from "@/shared/domain/domain";
+import { prefixed, ruled } from "@/shared/domain/rules";
 
 import { type HistoryLoader, historyLoader } from "./history-lookups";
 import { type HttpError, readListQuery, readTimeZone, refuse, refuseFormula } from "./http";

@@ -1,7 +1,7 @@
-import { type Embed, embedOptions } from "@/shared/embeds";
-import { shownLayout, TABLE_COLUMNS } from "@/shared/layouts";
-import { sameTitle } from "@/shared/links";
-import { sortOfOption } from "@/shared/sorting";
+import { type Embed, embedOptions } from "@/modules/blocks/domain/embeds";
+import { sameTitle } from "@/modules/notes/domain/links";
+import { shownLayout, TABLE_COLUMNS } from "@/modules/views/domain/layouts";
+import { sortOfOption } from "@/modules/views/domain/sorting";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { NoteLayout } from "@/web/components/notes/note-layout";
 import { SortPicker } from "@/web/components/notes/sort-picker";
@@ -22,7 +22,7 @@ import { t } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 
 /**
- * A `pad-view` block (shared/embeds.ts) shown live in the Read view: its search's notes, in its
+ * A `pad-view` block (blocks/domain/embeds.ts) shown live in the Read view: its search's notes, in its
  * layout, doing all the main list does with them. Options set here (a board's columns, a table's
  * order) are kept by the view it names, as the main list keeps them for the search in force;
  * what its block sets (`group:`, `columns:`) wins over the view's. The note it is in isn't among

@@ -63,7 +63,10 @@ describe("the copy", () => {
     expect(places).toContain("src/scratchpad/client/oauth.ts");
     const shared = places.filter((place) => place.startsWith("src/scratchpad/"));
     expect(
-      shared.filter((place) => !/^src\/scratchpad\/(shared\/|client\/oauth\.ts$)/.test(place)),
+      shared.filter(
+        (place) =>
+          !/^src\/scratchpad\/((shared|modules\/[^/]+\/domain)\/|client\/oauth\.ts$)/.test(place),
+      ),
     ).toEqual([]);
     expect(places.filter((place) => place.startsWith(".."))).toEqual([]);
     // The app's texts, in every language, are its largest modules: one import of them is easy to miss.

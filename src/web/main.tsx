@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 
-import { devRouteOf, inviteTokenOf, isAppAddress, shareTokenOf } from "@/shared/pages";
+import { devRouteOf, inviteTokenOf, isAppAddress, shareTokenOf } from "@/shared/domain/pages";
 import { BootEnd } from "@/web/components/shell/boot-end";
 import { ErrorBoundary } from "@/web/components/shell/error-boundary";
 import { PageLoading } from "@/web/components/shell/loading";

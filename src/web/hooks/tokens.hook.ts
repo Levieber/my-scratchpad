@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
+import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/modules/access/domain/tokens";
 import { api } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 import { refusal } from "@/web/lib/failures";

@@ -1,6 +1,6 @@
 // What sharing a note would bring along: the notes it links to and its embedded views show that
 // aren't shared yet, counted once each, and how to say so.
-import type { SharePreview } from "@/shared/domain";
+import type { SharePreview } from "@/shared/domain/domain";
 
 export type ShareSet = {
   /** Notes not shared yet, a note both linked and shown counted once. */

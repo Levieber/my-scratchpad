@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { type TestServer, testServer } from "@test/support";
 
-import type { RuleName } from "@/shared/rules";
+import type { RuleName } from "@/shared/domain/rules";
 
 const TOKEN = "s3cret";
 let server: TestServer;
