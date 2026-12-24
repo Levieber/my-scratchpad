@@ -22,6 +22,7 @@ import type {
   NoteChanged,
   NoteExists,
   NoteNotFound,
+  NoteTooLarge,
   PinLimit,
   RevisionNotFound,
   ShareNotFound,
@@ -97,6 +98,7 @@ export type Failure =
   | NoteNotFound
   | NoteExists
   | NoteChanged
+  | NoteTooLarge
   | EditRefused
   | ActivityNotFound
   | RevisionNotFound

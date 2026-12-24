@@ -58,6 +58,7 @@ export const ERROR_MESSAGES = {
   shareNotFound: "Nothing is shared at this link: it was revoked, or the note was deleted",
   invalidImport: "The file is not an export archive, or a part of it has the wrong shape",
   unsupportedFormat: "The archive is from a newer version than this server reads",
+  noteTooLarge: "The note would grow past the size limit; nothing was changed",
   payloadTooLarge: "Request body is larger than this server accepts",
   backupNotFound: "No backup has this name",
   backupsDisabled: "Backups are not configured on this server",

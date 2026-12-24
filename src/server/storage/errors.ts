@@ -17,10 +17,12 @@ export class NoteChanged extends Schema.TaggedError<NoteChanged>()("NoteChanged"
 }) {}
 /** An edit's old text isn't in the note, or is there `count` times without replace_all. */
 export class EditRefused extends Schema.TaggedError<EditRefused>()("EditRefused", {
-  code: Schema.Literals(["matchNotFound", "ambiguousMatch"]),
+  code: Schema.Literals(["matchNotFound", "ambiguousMatch", "noteTooLarge"]),
   index: Schema.Number,
   count: Schema.optionalKey(Schema.Number),
 }) {}
+/** What was asked would make a note grow past `MAX_GROWN_LENGTH`. */
+export class NoteTooLarge extends Schema.TaggedError<NoteTooLarge>()("NoteTooLarge", {}) {}
 /** No activity entry has this id: it was never written. */
 export class ActivityNotFound extends Schema.TaggedError<ActivityNotFound>()("ActivityNotFound", {
   id: Schema.Number,

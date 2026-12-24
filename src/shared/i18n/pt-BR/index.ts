@@ -54,6 +54,7 @@ const errors: Dictionary["errors"] = {
   invalidImport: "O arquivo não é uma exportação, ou uma parte dele tem o formato errado",
   invalidFormula: "Uma fórmula não pôde ser lida ou calculada",
   unsupportedFormat: "O arquivo é de uma versão mais nova que a que este servidor lê",
+  noteTooLarge: "A nota passaria do tamanho máximo; nada foi mudado",
   payloadTooLarge: "O corpo da requisição é maior do que este servidor aceita",
   backupNotFound: "Nenhum backup tem este nome",
   backupsDisabled: "Os backups não estão configurados neste servidor",

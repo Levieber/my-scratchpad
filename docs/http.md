@@ -12,23 +12,23 @@ The HTTP API follows RFC standards so generic clients, caches, proxies, and agen
 
 ## Status codes (RFC 9110 §15)
 
-| Status | Meaning                                                                                                       | Ref                              |
-| ------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `200`  | Read, update, restore, existing share link, import result                                                     | RFC 9110 §15.3.1                 |
-| `201`  | Created; always carries `Location`                                                                            | RFC 9110 §10.2.2, §15.3.2        |
-| `204`  | Delete, unshare, pin/unpin; empty body                                                                        | RFC 9110 §15.3.5                 |
-| `304`  | Matching `If-None-Match`; carries `ETag`, empty body                                                          | RFC 9110 §15.4.5                 |
-| `400`  | Bad JSON, or invalid body/query/parent/layout/options                                                         | RFC 9110 §15.5.1                 |
-| `401`  | Missing/invalid credential (checked before preconditions so unauthenticated callers never see `304`/`412`)    | RFC 9110 §15.5.2                 |
-| `403`  | Failed CSRF check on cookie write, or missing scope (`forbidden`, message names scope)                        | RFC 9110 §15.5.4                 |
-| `404`  | Unknown path or missing/trashed resource                                                                      | RFC 9110 §15.5.5                 |
-| `405`  | Unsupported method; carries `Allow`                                                                           | RFC 9110 §15.5.6                 |
-| `409`  | Duplicate id/view name, pin limit, or failed `replace` match                                                  | RFC 9110 §15.5.10                |
-| `412`  | Stale `If-Match` (`noteChanged`)                                                                              | RFC 9110 §15.5.13                |
-| `413`  | Body too large (`payloadTooLarge`: 2 MiB default, 16 KiB auth/token routes, `PAD_MAX_IMPORT_BYTES` on import) | RFC 9110 §15.5.14                |
-| `415`  | Unknown `Content-Type` (`unsupportedMediaType`, lists accepted types; `PATCH` sends `Accept-Patch`)           | RFC 9110 §15.5.16, RFC 5789 §3.1 |
-| `422`  | Valid archive from a newer export format (`unsupportedFormat`)                                                | RFC 9110 §15.5.21                |
-| `5xx`  | `500` `internal`, `502` `backupsUnavailable`, `503` `backupsDisabled` / `unavailable`                         | RFC 9110 §15.6                   |
+| Status | Meaning                                                                                                                                                                                              | Ref                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `200`  | Read, update, restore, existing share link, import result                                                                                                                                            | RFC 9110 §15.3.1                 |
+| `201`  | Created; always carries `Location`                                                                                                                                                                   | RFC 9110 §10.2.2, §15.3.2        |
+| `204`  | Delete, unshare, pin/unpin; empty body                                                                                                                                                               | RFC 9110 §15.3.5                 |
+| `304`  | Matching `If-None-Match`; carries `ETag`, empty body                                                                                                                                                 | RFC 9110 §15.4.5                 |
+| `400`  | Bad JSON, or invalid body/query/parent/layout/options                                                                                                                                                | RFC 9110 §15.5.1                 |
+| `401`  | Missing/invalid credential (checked before preconditions so unauthenticated callers never see `304`/`412`)                                                                                           | RFC 9110 §15.5.2                 |
+| `403`  | Failed CSRF check on cookie write, or missing scope (`forbidden`, message names scope)                                                                                                               | RFC 9110 §15.5.4                 |
+| `404`  | Unknown path or missing/trashed resource                                                                                                                                                             | RFC 9110 §15.5.5                 |
+| `405`  | Unsupported method; carries `Allow`                                                                                                                                                                  | RFC 9110 §15.5.6                 |
+| `409`  | Duplicate id/view name, pin limit, or failed `replace` match                                                                                                                                         | RFC 9110 §15.5.10                |
+| `412`  | Stale `If-Match` (`noteChanged`)                                                                                                                                                                     | RFC 9110 §15.5.13                |
+| `413`  | Body too large (`payloadTooLarge`: 2 MiB default, 16 KiB auth/token routes, `PAD_MAX_IMPORT_BYTES` on import), or a note an edit, a template or a rename would make grow past 2 MiB (`noteTooLarge`) | RFC 9110 §15.5.14                |
+| `415`  | Unknown `Content-Type` (`unsupportedMediaType`, lists accepted types; `PATCH` sends `Accept-Patch`)                                                                                                  | RFC 9110 §15.5.16, RFC 5789 §3.1 |
+| `422`  | Valid archive from a newer export format (`unsupportedFormat`)                                                                                                                                       | RFC 9110 §15.5.21                |
+| `5xx`  | `500` `internal`, `502` `backupsUnavailable`, `503` `backupsDisabled` / `unavailable`                                                                                                                | RFC 9110 §15.6                   |
 
 A `400` lists every field or parameter that is wrong in `problems`; `message` is the first one's (`together`, `src/server/http.ts`).
 
