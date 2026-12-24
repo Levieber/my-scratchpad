@@ -716,6 +716,12 @@ export const web: typeof en = {
     tryAgain: "Tentar de novo",
     print: "Imprimir",
     backToTop: "Voltar ao topo",
+    onThisPage: "Nesta página",
+    contents: "Conteúdo",
+    linkTo: "Link para",
+    copyCode: "Copiar código",
+    codeCopied: "Código copiado",
+    codeNotCopied: "Não foi possível copiar o código. Selecione-o e copie.",
     minutesToRead: (n) => `${n} min de leitura`,
     tasks: (done, total) => `${done} / ${total} ${total === 1 ? "tarefa" : "tarefas"}`,
     leftOut:

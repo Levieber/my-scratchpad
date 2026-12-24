@@ -101,8 +101,12 @@ createRoot(document.getElementById("root")!).render(
   </ErrorBoundary>,
 );
 
-// From one link to another only what follows `#` changes, which loads no page by itself.
-if (visiting) addEventListener("hashchange", () => location.reload());
+// From one link to another only what follows `#` changes, which loads no page by itself. From one
+// heading of a shared note to another the link is the same: its page goes there (shared-page.tsx).
+if (visiting)
+  addEventListener("hashchange", () => {
+    if (shared === null || shareTokenOf(location) !== shared) location.reload();
+  });
 
 if (!visiting && !dev && !missing && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});

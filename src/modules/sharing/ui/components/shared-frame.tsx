@@ -32,12 +32,15 @@ export function SharedFrame({
   room = false,
   bar = <SharedBrand />,
   footer,
+  aside,
   children,
 }: {
   /** For a note that shows more than prose: a wider sheet. */
   room?: boolean;
   bar?: ReactNode;
   footer?: ReactNode;
+  /** In the margin after the sheet (`col-start-3!`). */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -60,7 +63,10 @@ export function SharedFrame({
       >
         <div className="flex h-12 min-w-0 items-center gap-2">{bar}</div>
       </header>
-      <div className={cn(COLUMNS, "flex-1 content-start py-7 max-wide:py-4")}>{children}</div>
+      <div className={cn(COLUMNS, "flex-1 content-start py-7 max-wide:py-4")}>
+        {children}
+        {aside}
+      </div>
       <footer
         className={cn(
           COLUMNS,

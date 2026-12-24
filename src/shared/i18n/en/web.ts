@@ -713,6 +713,12 @@ export const web = {
     tryAgain: "Try again",
     print: "Print",
     backToTop: "Back to top",
+    onThisPage: "On this page",
+    contents: "Contents",
+    linkTo: "Link to",
+    copyCode: "Copy code",
+    codeCopied: "Code copied",
+    codeNotCopied: "Couldn't copy the code. Select it and copy it.",
     minutesToRead: (n: number) => `${n} min read`,
     tasks: (done: number, total: number) => `${done} / ${total} ${total === 1 ? "task" : "tasks"}`,
     leftOut:

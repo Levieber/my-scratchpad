@@ -1,6 +1,8 @@
 import { LinkIcon, PrinterIcon } from "lucide-react";
 
 import { SharedBrand } from "@/modules/sharing/ui/components/shared-frame";
+import { ContentsButton } from "@/modules/sharing/ui/components/shared-outline";
+import type { Heading } from "@/modules/sharing/ui/helpers/shared-headings";
 import { readSoFar, toTop, usePageScroll } from "@/modules/sharing/ui/hooks/page-scroll.hook";
 import { copyLink } from "@/modules/sharing/ui/hooks/shares.hook";
 import { Button } from "@/shared/ui/components/controls/button";
@@ -76,9 +78,12 @@ function PhoneMenu() {
  */
 export function SharedBar({
   title,
+  headings,
   actions,
 }: {
   title: string | undefined;
+  /** The note's headings, when it has enough of them to be worth listing. */
+  headings: readonly Heading[];
   /** Whether there is, or may still be, a note to copy the link of and print. */
   actions: boolean;
 }) {
@@ -101,6 +106,7 @@ export function SharedBar({
           </button>
         )}
       </div>
+      {headings.length > 0 && <ContentsButton headings={headings} />}
       {actions && (
         <>
           <Button
