@@ -32,6 +32,7 @@ import type { ListQuery } from "./note-search";
 import type { makeNotes } from "./notes";
 import { WritingFrom } from "./origin";
 import type { makePins } from "./pins";
+import { sameContent } from "./revisions";
 import { decodeRevision } from "./rows";
 import { nowIso, run } from "./sql";
 import type { makeViews } from "./views";
@@ -264,29 +265,33 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
         kind: kindOf(row.tags),
         deleted_at: note.deleted_at ?? null,
       })}`;
-      const history: readonly ArchiveRevision[] = note.revisions?.length
-        ? note.revisions.map((r) => ({ ...r, body: rewriteRemappedIds(r.body, renamed) }))
-        : [
-            {
-              title: row.title,
-              body: row.body,
-              tags: row.tags,
-              author: row.author,
-              ...originOf(row),
-              updated_at: row.updated_at,
-            },
-          ];
+      const history = (note.revisions ?? []).map((r) => ({
+        ...r,
+        body: rewriteRemappedIds(r.body, renamed),
+        tags: withStoredKind(normTags(r.tags), r.kind),
+      }));
+      // A history ends at the note as it is, or the next edit would leave no trace of that. A file
+      // may hold none, or one that stops before a change made to the note by hand.
+      const latest = history.at(-1);
+      if (!latest || !sameContent(latest, row))
+        history.push({
+          title: row.title,
+          body: row.body,
+          tags: row.tags,
+          author: row.author,
+          ...originOf(row),
+          updated_at: row.updated_at,
+        });
       let previous = "";
       const revisionIds: number[] = [];
       for (const revision of history) {
         const stats = diffStats(previous, revision.body);
-        const tags = withStoredKind(normTags(revision.tags), revision.kind);
         const [inserted] = yield* sql<{ id: number }>`INSERT INTO note_revisions ${sql.insert({
           note_id: id,
           title: revision.title,
           body: revision.body,
-          tags: JSON.stringify(tags),
-          kind: kindOf(tags),
+          tags: JSON.stringify(revision.tags),
+          kind: kindOf(revision.tags),
           author: revision.author,
           ...originOf(revision),
           updated_at: revision.updated_at,
