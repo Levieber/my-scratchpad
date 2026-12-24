@@ -76,6 +76,8 @@ export type PadProgressData = {
   current: string;
   /** A literal (`5000`, `brl 5000`) or a formula (`total("#budget", sum(limit))`). */
   target: string;
+  /** What the figures count (`books`), shown after the target as written. */
+  unit?: string;
   tz?: string;
 };
 
@@ -618,12 +620,14 @@ function parseProgressTable(
   const target = faults.text(table, "target", "a value (`5000`, `brl 5000`) or a formula");
   if (current) checkTotal(current, "current", faults);
   if (target) checkTotal(target, "target", faults);
+  const unit = faults.optional(table, "unit");
   const tz = readZone(table["tz"], faults);
   return faults.outcome(() => ({
     label: label!,
     query: query!,
     current: current!,
     target: target!,
+    ...(unit && { unit }),
     ...(tz && { tz }),
   }));
 }
@@ -1207,6 +1211,12 @@ const padProgressEntry: RegistryEntry<"pad-progress"> = {
         'The goal: a value (`"5000"`, `"brl 5000"`) or a formula over another search (`\'total("#budget", sum(limit))\'`), in the same currency as `current`.',
     },
     {
+      name: "unit",
+      type: "string",
+      required: false,
+      description: "What the figures count (`books`), shown after the target.",
+    },
+    {
       name: "tz",
       type: "string",
       required: false,
@@ -1228,6 +1238,23 @@ const padProgressEntry: RegistryEntry<"pad-progress"> = {
       sample_data: [
         { title: "December deposit", tags: ["savings", "amount:brl1200"] },
         { title: "January deposit", tags: ["savings", "amount:brl800"] },
+      ],
+    },
+    {
+      title: "Books read against a yearly goal",
+      block: [
+        "```pad-progress",
+        'label = "Reading goal"',
+        'query = "#book #status:read"',
+        'current = "Read = count()"',
+        'target = "12"',
+        'unit = "books"',
+        "```",
+      ].join("\n"),
+      sample_data: [
+        { title: "The Hobbit", tags: ["book", "status:read"] },
+        { title: "Dune", tags: ["book", "status:read"] },
+        { title: "Emma", tags: ["book", "status:reading"] },
       ],
     },
   ],

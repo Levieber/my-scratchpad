@@ -395,7 +395,7 @@ export type SharedNote = {
   /** The `pad-total` cards, over shared notes only. */
   totals?: { ref: number; label: string | null; answer: TotalsAnswer | null }[];
   /** The `pad-progress` goals: the current value, the target and their percentage, over shared notes only. */
-  progress?: { ref: number; label: string; answer: TotalsAnswer | null }[];
+  progress?: { ref: number; label: string; unit?: string; answer: TotalsAnswer | null }[];
   /**
    * The `pad-history` tables: a shared note's values, without authors or revisions. `rows` is null
    * when the note it names isn't shared or isn't there, which a visitor can't tell apart.

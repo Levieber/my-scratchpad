@@ -486,6 +486,13 @@ describe("totals in components", () => {
       component: { type: "pad-progress", data: { label: "Saved", target: "brl 5000" } },
     });
     expect(parse("pad-progress", base)).toMatchObject({ status: "error" });
+    expect(parse("pad-progress", base + 'target = "12"\nunit = " books "')).toMatchObject({
+      status: "ok",
+      component: { data: { unit: "books" } },
+    });
+    expect(parse("pad-progress", base + 'target = "12"\nunit = 3')).toMatchObject({
+      status: "error",
+    });
     expect(
       parse("pad-progress", 'query = "#a"\ncurrent = "n = count()"\ntarget = "5"'),
     ).toMatchObject({ status: "error" });

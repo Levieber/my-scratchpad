@@ -1227,6 +1227,7 @@ const SharedNote = {
         properties: {
           ref: { type: "integer", description: "The placeholder in `body` this answers" },
           label: { type: "string" },
+          unit: { type: "string", description: "What the figures count, when the block says" },
           answer: { description: "The totals answer (as `GET /api/totals`), or null" },
         },
       },

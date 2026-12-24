@@ -509,6 +509,7 @@ const sharedIn = (store: Shares, note: Note, timeZone: string) =>
           (answer) => ({
             ref,
             label: data.label,
+            ...(data.unit && { unit: data.unit }),
             answer,
           }),
         ),

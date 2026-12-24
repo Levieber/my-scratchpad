@@ -13,13 +13,13 @@ const CARD = cn(CARD_SURFACE, "flex-col gap-2 text-left");
 const figure = (result: FormulaResult | undefined) => (result ? formatResult(result, locale) : "—");
 
 /** What a goal's answer shows: both values, the percentage and how full the bar is. */
-function readAnswer(answer: TotalsAnswer) {
+function readAnswer(answer: TotalsAnswer, unit: string | undefined) {
   const value = (name: string) => answer.totals.find((x) => x.name === name)?.value;
   const ratio = value(PROGRESS_TOTALS.percent);
   const percent = ratio?.type === "number" ? ratio.number : null;
   return {
     now: figure(value(PROGRESS_TOTALS.current)),
-    goal: figure(value(PROGRESS_TOTALS.target)),
+    goal: [figure(value(PROGRESS_TOTALS.target)), unit].filter(Boolean).join(" "),
     shown:
       percent === null
         ? "—"
@@ -33,6 +33,7 @@ function readAnswer(answer: TotalsAnswer) {
 function GoalCard({
   label,
   detail,
+  unit,
   answer,
   failed = null,
   nested,
@@ -40,12 +41,13 @@ function GoalCard({
   label: string;
   /** The formula and search it reads, for the owner; a visitor isn't shown them. */
   detail: string | null;
+  unit: string | undefined;
   /** The answer to `progressLines`: the current value, the target and their percentage. */
   answer: TotalsAnswer | null;
   failed?: Worded | null;
   nested: boolean;
 }) {
-  const view = answer && readAnswer(answer);
+  const view = answer && readAnswer(answer, unit);
   return (
     <section
       data-slot="pad-progress"
@@ -103,6 +105,7 @@ export function ProgressCard({
     <GoalCard
       label={goal.label}
       detail={`${formulaOf(goal.current)} · ${goal.query}`}
+      unit={goal.unit}
       answer={data ?? null}
       failed={failed}
       nested={nested}
@@ -118,5 +121,13 @@ export function SharedProgressCard({
   found: NonNullable<SharedNote["progress"]>[number];
   nested?: boolean;
 }) {
-  return <GoalCard label={found.label} detail={null} answer={found.answer} nested={nested} />;
+  return (
+    <GoalCard
+      label={found.label}
+      detail={null}
+      unit={found.unit}
+      answer={found.answer}
+      nested={nested}
+    />
+  );
 }

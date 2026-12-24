@@ -27,6 +27,7 @@ label = "Books this year"
 query = "#book #finished:this-year"
 current = "Read = count()"
 target = "24"
+unit = "books"
 ```
 
 ```pad-chart

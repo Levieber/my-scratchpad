@@ -171,6 +171,14 @@ describeE2E("totals and goals", () => {
         'current = "Saved = sum(amount)"',
         'target = "total(\\"#budget\\", sum(limit))"',
         "```",
+        "",
+        "```pad-progress",
+        'label = "Deposits"',
+        'query = "#savings"',
+        'current = "Made = count()"',
+        'target = "12"',
+        'unit = "deposits this year"',
+        "```",
       ].join("\n"),
     });
     for (const width of [320, 390, 1280, 2560]) {
@@ -189,6 +197,14 @@ describeE2E("totals and goals", () => {
       // The target can be a formula over another search.
       const budget = page.getByRole("region", { name: "Goal: Within budget" });
       await eventually(async () => expect(await budget.textContent()).toContain("81.3%"));
+      // The unit follows the target as written, and a screen reader hears it.
+      const deposits = page.getByRole("region", { name: "Goal: Deposits" });
+      await eventually(async () =>
+        expect(await deposits.textContent()).toContain("2 / 12 deposits this year"),
+      );
+      expect(await deposits.getByRole("progressbar").getAttribute("aria-valuetext")).toBe(
+        "2 of 12 deposits this year, 16.7%",
+      );
       expect(await violations(page)).toEqual([]);
     }
   }, 60_000);
@@ -262,6 +278,7 @@ describeE2E("totals and goals", () => {
         'query = "#pot"',
         'current = "Saved = sum(amount)"',
         'target = "brl 600"',
+        'unit = "saved"',
         "```",
       ].join("\n"),
     });
@@ -274,6 +291,7 @@ describeE2E("totals and goals", () => {
     await eventually(async () => {
       const text = (await goal.textContent()) ?? "";
       expect(text).toContain("300.00");
+      expect(text).toContain("600.00 saved");
       expect(text).toContain("50%");
     });
     expect(await goal.textContent()).not.toContain("9,000");
