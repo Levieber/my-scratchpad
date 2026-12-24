@@ -148,5 +148,10 @@ export function memoryStorage() {
   return {
     getItem: (k: string) => data.get(k) ?? null,
     setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+    key: (n: number) => [...data.keys()][n] ?? null,
+    get length() {
+      return data.size;
+    },
   };
 }

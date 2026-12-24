@@ -35,7 +35,7 @@ export const baseOf = (n: Note): Base => ({ ...fieldsOf(n), updated_at: n.update
 // Never a note's updated_at, so a write sent with it is refused and goes through a merge.
 const STALE = "stale";
 
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
+type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 
 /**
  * Fields as this device stored them. An edit queued before kinds were retired carries a
@@ -118,16 +118,43 @@ export class Outbox {
     }
   }
 
+  /** Keeps the list under `key` from here on: the account it belongs to became known. */
+  keepAt(key: string) {
+    if (key === this.key) return;
+    const before = this.key;
+    this.key = key;
+    if (!this.entries.size) return;
+    if (this.persist()) this.storage?.removeItem(before);
+  }
+
+  /**
+   * Takes over edits another list held, and answers those it didn't take: edits to `busy`, or to a
+   * note with one waiting here, which has to be sent first.
+   */
+  adopt(left: readonly Pending[], busy: string | null): Pending[] {
+    const taken = left.filter((p) => p.id !== busy && !this.entries.has(p.id));
+    if (!taken.length) return [...left];
+    for (const p of taken) this.entries.set(p.id, { ...upgraded(p), seq: ++this.seq });
+    // Not stored here, they stay where they are: sent twice rather than lost with this tab.
+    return this.persist() ? left.filter((p) => !taken.includes(p)) : [...left];
+  }
+
   private set(p: Pending) {
     this.entries.set(p.id, p);
     this.persist();
   }
 
-  private persist() {
+  /** Whether the list is stored, so it outlives the tab. */
+  private persist(): boolean {
     this.snapshot = [...this.entries.values()];
+    let stored = false;
     try {
-      this.storage?.setItem(this.key, JSON.stringify(this.all()));
+      // An empty list is no list: a closed tab leaves nothing behind.
+      if (this.entries.size) this.storage?.setItem(this.key, JSON.stringify(this.all()));
+      else this.storage?.removeItem(this.key);
+      stored = this.storage !== null;
     } catch {}
     this.listeners.forEach((fn) => fn());
+    return stored;
   }
 }

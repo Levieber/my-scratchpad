@@ -456,3 +456,54 @@ test("a proxy's 403 or 404 neither moves a new note to the top nor copies a dele
   expect(outbox.get("gone-note")).toMatchObject({ fields: { body: "v2" } });
   log.mockRestore();
 });
+
+describe("an edit the server refuses", () => {
+  const refusing = (server: ReturnType<typeof fakeServer>, status: number) => ({
+    ...server.remote,
+    create: async (input: Parameters<typeof server.remote.create>[0]) => {
+      if (input.body === "refused") throw new ApiError(status, undefined, "refused");
+      return server.remote.create(input);
+    },
+  });
+
+  test("stays here with its reason, and the others go through", async () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    const { server, outbox } = setup();
+    outbox.save("n1", fields({ body: "refused" }), null);
+    outbox.save("n2", fields({ body: "under it", parent_id: "n1" }), null);
+    outbox.save("n3", fields({ body: "fine" }), null);
+    expect(await new Syncer(outbox, refusing(server, 413)).run()).toMatchObject({
+      status: "error",
+    });
+    expect(server.writes).toEqual(["create n3 fine"]);
+    // A note under the refused one would be made at the top: it waits for its page.
+    expect(outbox.all().map((p) => p.id)).toEqual(["n1", "n2"]);
+    logged.mockRestore();
+  });
+
+  test("to a page the server has doesn't hold back the notes under it", async () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    const { server, outbox } = setup();
+    const page = await server.remote.create({ id: "page", ...fields({ body: "page" }) });
+    outbox.save("page", fields({ body: "refused" }), baseOf(page));
+    outbox.save("n2", fields({ body: "under it", parent_id: "page" }), null);
+    const remote = {
+      ...server.remote,
+      update: () => Promise.reject(new ApiError(413, undefined, "refused")),
+    };
+    await new Syncer(outbox, remote).run();
+    expect(server.notes.get("n2")?.parent_id).toBe("page");
+    expect(outbox.all().map((p) => p.id)).toEqual(["page"]);
+    logged.mockRestore();
+  });
+
+  test("for a failure of its own stops the rest, which would fail too", async () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    const { server, outbox } = setup();
+    outbox.save("n1", fields({ body: "refused" }), null);
+    outbox.save("n2", fields({ body: "fine" }), null);
+    await new Syncer(outbox, refusing(server, 500)).run();
+    expect(server.writes).toEqual([]);
+    logged.mockRestore();
+  });
+});

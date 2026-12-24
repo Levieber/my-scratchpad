@@ -19,7 +19,7 @@ import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/shared/scopes";
 import { hashOpaqueToken } from "./auth";
 import { authorOf, errorJson, type Failure, polled, refuse } from "./http";
 import { describedBy, telling } from "./request-problems";
-import { checkCsrf, sessionCookie, withSessionCookie } from "./session";
+import { checkCsrf, markerOutdated, sessionCookie, withSessionCookie } from "./session";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -162,7 +162,10 @@ export const resourceWith = (
         store,
       );
       // Its expiry moved, and the cookie's moves with it.
-      return session.value.touched ? withSessionCookie(response, req, value, publicUrl) : response;
+      const signed = { value, owner: session.value.owner_id };
+      return session.value.touched || markerOutdated(req, signed)
+        ? withSessionCookie(response, req, signed, publicUrl)
+        : response;
     });
 
   // A bearer token is either an OAuth access token or a personal access token. Both are SHA-256

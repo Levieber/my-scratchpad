@@ -4,11 +4,12 @@ import { followAddress } from "@/web/hooks/address.hook";
 import { api } from "@/web/lib/api";
 import { queryClient } from "@/web/lib/queries";
 import { session, setupOwner, signIn, type SignInFailure } from "@/web/lib/session";
-import { gate } from "@/web/lib/session-gate";
+import { gate, startedOver } from "@/web/lib/session-gate";
 import { announceSignIn, onSignInElsewhere } from "@/web/lib/tab-signals";
 
 /** What signing in does, here or in another tab: asks and sends again everything refused. */
 function resume() {
+  if (startedOver()) return;
   gate.signedIn();
   // The address may have moved while the sign-in screen showed (Back and Forward). After the
   // gate opens, as the note it names is read from the server.

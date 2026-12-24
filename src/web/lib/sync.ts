@@ -2,6 +2,7 @@
 // edit started. Kept apart from React so it can be tested directly.
 import { newId } from "@/shared/ids";
 import {
+  ApiError,
   explain,
   isApiError,
   isRefusal,
@@ -153,6 +154,9 @@ async function push(entry: Pending, remote: Remote, makeId: () => string): Promi
   throw new Error(t.editor.status.keepsChanging);
 }
 
+/** Refused for what the entry itself is, so another may still go through. */
+const refusedAlone = (e: unknown) => e instanceof ApiError && e.status < 500 && e.status !== 429;
+
 export type SyncResult =
   | { status: "done" }
   | { status: "offline" }
@@ -188,7 +192,7 @@ export class Syncer {
         do {
           this.again = false;
           result = await this.pass();
-        } while (this.again && result.status === "done");
+        } while (this.again && (result.status === "done" || result.status === "error"));
         return result;
       } finally {
         this.running = null;
@@ -198,7 +202,16 @@ export class Syncer {
   }
 
   private async pass(): Promise<SyncResult> {
+    let refused: SyncResult | undefined;
+    /** Pages made here that the server doesn't have yet. */
+    const missing = new Set<string>();
     for (const entry of this.outbox.all()) {
+      const made = entry.op === "save" && !entry.base;
+      // Sent before its page it would lose its place: it waits for the page.
+      if (entry.op === "save" && entry.fields.parent_id && missing.has(entry.fields.parent_id)) {
+        if (made) missing.add(entry.id);
+        continue;
+      }
       try {
         const outcome = await push(entry, this.remote, this.makeId);
         this.outbox.settle(entry, outcome.note, outcome.merged);
@@ -207,11 +220,14 @@ export class Syncer {
         // A save that got no answer waits for the next run, as one made offline does.
         if (e instanceof Offline || e instanceof TimedOut) return { status: "offline" };
         if (e instanceof Unauthorized) return { status: "unauthorized" };
-        // Kept for the next run: stopping here keeps later edits behind the one that failed.
+        // Kept for the next run, and the edits after it too when the server is what failed.
         logError(e, "sync", true);
-        return { status: "error", message: explain(e) };
+        const failed: SyncResult = { status: "error", message: explain(e) };
+        if (!refusedAlone(e)) return failed;
+        refused ??= failed;
+        if (made) missing.add(entry.id);
       }
     }
-    return { status: "done" };
+    return refused ?? { status: "done" };
   }
 }

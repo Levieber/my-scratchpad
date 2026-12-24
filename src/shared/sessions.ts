@@ -16,8 +16,9 @@ export type Session = {
 
 /**
  * A cookie the page can read, holding no secret, beside the session's: with it the app knows,
- * before asking the server anything, whether to show itself or to ask for the token. Proof of
- * nothing: only the session's cookie, which the page can't read, is checked.
+ * before asking the server anything, whether to show itself or to ask for the token, and whose
+ * edits it holds: `<another for each sign-in>.<account id>`. Proof of nothing: only the session's
+ * cookie, which the page can't read, is checked.
  */
 export const SIGNED_IN_COOKIE = "pad_signed_in";
 

@@ -159,7 +159,7 @@ export const sessionRoutes = (
           owner.id,
           passwordHash,
         );
-        return withSessionCookie(response, req, value, publicUrl);
+        return withSessionCookie(response, req, { value, owner: owner.id }, publicUrl);
       }),
     }),
 
@@ -194,7 +194,9 @@ export const sessionRoutes = (
             NO_STORE,
           );
           // Asking is a use too: the cookie's expiry moves with the session's.
-          return session.touched ? withSessionCookie(response, req, value, publicUrl) : response;
+          return session.touched
+            ? withSessionCookie(response, req, { value, owner: session.owner_id }, publicUrl)
+            : response;
         }),
         POST: Effect.gen(function* () {
           const req = yield* request;
@@ -241,7 +243,7 @@ export const sessionRoutes = (
           if (!opened) return yield* refuse("unauthorized", 401);
           yield* store.rateLimitRefund(ipKey);
           yield* store.rateLimitReset(userKey);
-          return withSessionCookie(noContent, req, value, publicUrl);
+          return withSessionCookie(noContent, req, { value, owner: user.id }, publicUrl);
         }),
         DELETE: Effect.gen(function* () {
           const req = yield* request;

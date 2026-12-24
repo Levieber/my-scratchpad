@@ -393,7 +393,7 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
     "A reopened tab finds every write that was waiting, as it was and in the same order, and numbers new writes after them; a mangled store opens empty rather than failing, and what waits after a reopen still reaches the server.",
   authority: "src/web/lib/outbox.ts constructor and persist()",
   limits:
-    "localStorage is the in-memory stand-in from test/web/fake-server.ts; two tabs sharing one store at once are not modelled.",
+    "localStorage is the in-memory stand-in from test/web/fake-server.ts; several tabs over one store are test/web/outbox-lists.test.ts.",
   inputs: fc.array<Session>(
     fc.oneof(
       fc.record({
