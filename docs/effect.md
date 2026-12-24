@@ -24,13 +24,13 @@ Effect gives one mechanism, checked by the compiler, for what would otherwise be
 
 **SQL failures are defects.** A `SqlError` means the database is broken and no caller can do better than `internal`. The store turns them into defects (`run` in `shared/storage/sql.ts`), so its signatures list only domain outcomes; the server logs a defect and answers `500 internal`.
 
-**Check-then-write in a transaction.** Requests run as concurrent fibers, so If-Match, append and create-with-id check and write in one `sql.withTransaction`, which holds the single connection. `test/server/api.test.ts` races parallel appends and If-Match writes to hold it.
+**Check-then-write in a transaction.** Requests run as concurrent fibers, so If-Match, append and create-with-id check and write in one `sql.withTransaction`, which holds the single connection. `test/app/server/api.test.ts` races parallel appends and If-Match writes to hold it.
 
 **Responses aren't decoded.** The client trusts response shapes (typed, not validated): the CLI and the deployed server are often different versions, and a field one side doesn't know must not become a failure. Requests, rows and imports are decoded.
 
 **Validation messages are ours.** Schema names the innermost failure (`Expected string at ["tags"][0]`); `inputProblem` maps it to the field's one-line rule (`tags must be an array of strings`), for the API's errors and `pad import`.
 
-**The PWA has no Effect.** Its state is React's and TanStack Query's, and the outbox is already explicit; Effect would only grow the bundle. `test/architecture.test.ts` keeps `web/` from importing it, and `test/web/bundle.test.ts` checks the built bundle, since one runtime value taken from a Schema module (`shared/domain/domain.ts`) pulls Schema in with it: such a value lives in a module without Effect (`shared/domain/ids.ts`).
+**The PWA has no Effect.** Its state is React's and TanStack Query's, and the outbox is already explicit; Effect would only grow the bundle. `test/architecture.test.ts` keeps `web/` from importing it, and `test/app/ui/bundle.test.ts` checks the built bundle, since one runtime value taken from a Schema module (`shared/domain/domain.ts`) pulls Schema in with it: such a value lives in a module without Effect (`shared/domain/ids.ts`).
 
 **Modules by path, never a barrel.** `import { Effect } from "effect"` loads every module Effect has, because Bun doesn't tree-shake at runtime; `import * as Effect from "effect/Effect"` loads one. The architecture test refuses barrels.
 

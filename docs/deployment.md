@@ -55,7 +55,7 @@ In production (`NODE_ENV=production`), logs are one JSON line per event sharing 
 | `operation`  | the `pad` command or MCP tool the request is for, when it says (`X-Pad-Operation`)        |
 | `durationMs` | the whole request; `dbMs` is the part spent in the database                               |
 
-Accounts, notes, searches and tokens are never in it (`test/server/observability.test.ts`). Find a request by its id, which its response carries as `x-request-id` and the clients show with an error ([clients.md](clients.md)):
+Accounts, notes, searches and tokens are never in it (`test/shared/server/observability.test.ts`). Find a request by its id, which its response carries as `x-request-id` and the clients show with an error ([clients.md](clients.md)):
 
 ```sh
 railway logs --json | jq -c 'select(.annotations.requestId == "<id>")'

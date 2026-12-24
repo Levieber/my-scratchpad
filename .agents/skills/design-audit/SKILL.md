@@ -18,5 +18,5 @@ Inspect rendered PNGs ([screenshots](../screenshots/SKILL.md)) — never guess. 
    7. User text parsed as markup (`#`, `1. `, `-`, fences stay plain text).
    8. Focus/names after change (`focusKey` on moving rows, named overlays/tabs/menus, closed overlays don't block clicks).
 3. **States, a11y & tests:** loading placeholder (never empty/`0` before first answer), stale dim (`Busy`, never poll/next-page), `FailedNotice`+Retry, `OfflineNotice`, `CrashScreen`/`NotFoundScreen`, `pending`+timeout warning, WCAG AA contrast, `en`+`pt-BR` via `t`+`locale`, ≥24×24 px targets, ≥`1rem` inputs, hover behind `desktop-mouse:`, `prefers-reduced-motion`, `Escape` closes overlays.
-   Run: `bun test test/web/styles.test.ts test/web/hardcoded-text.test.ts test/web/unused-text.test.ts test/web/utils.test.ts test/e2e/patterns.test.ts test/e2e/names.test.ts test/e2e/contrast.test.ts`
+   Run: `bun test test/shared/ui/styles.test.ts test/shared/ui/hardcoded-text.test.ts test/shared/ui/unused-text.test.ts test/shared/ui/utils.test.ts test/e2e/patterns.test.ts test/e2e/names.test.ts test/e2e/contrast.test.ts`
 4. **PR:** summarize causes, sizes/themes, and busy-workspace status in `## Design audit`; link the screenshots artifact in `## Screenshots`; keep auto-merge OFF.

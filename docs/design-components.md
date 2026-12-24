@@ -10,7 +10,7 @@ Wrap a Base UI/shadcn primitive in `shared/ui/primitives/` when it already provi
 - **Select family (`Select`, `InputGroupSelect`, `FilterSelect`, `MultiSelect`, `FilterMultiSelect`)**: dedicated trigger contracts per role (field, input addon, toolbar chip) over one `Popover` + choice base.
 - **`CaretList`**: inline completions anchored to a textarea's caret without stealing focus.
 
-Swapping the underlying primitive library changes `shared/ui/primitives/` (and thin adapter wiring in `shared/ui/components/`) while preserving `shared/ui/components/` props, `pad-*` slots, and state attributes (`test/web/design-layer.test.tsx`).
+Swapping the underlying primitive library changes `shared/ui/primitives/` (and thin adapter wiring in `shared/ui/components/`) while preserving `shared/ui/components/` props, `pad-*` slots, and state attributes (`test/shared/ui/design-layer.test.tsx`).
 
 ## Key mechanics
 

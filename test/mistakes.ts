@@ -360,7 +360,7 @@ export const MISTAKES: readonly Mistake[] = [
 
 /** Codes no text or search meets, and the test that holds each. */
 export const ELSEWHERE: Partial<Record<ProblemCode, string>> = {
-  requestUnknown: "test/server/request-problems.test.ts",
+  requestUnknown: "test/app/server/request-problems.test.ts",
 };
 
 const TOTAL = "Spent = sun(amount)";

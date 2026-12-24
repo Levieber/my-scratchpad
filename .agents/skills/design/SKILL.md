@@ -1,13 +1,13 @@
 ---
 name: design
-description: Warm Notebook visual foundations (tokens, contrast, theme, typography, radius, focus, icons, phone-first rules, busy-workspace limits). Use when designing/styling a screen, layout, header, toolbar, or theme, or when test/web/styles.test.ts fails.
+description: Warm Notebook visual foundations (tokens, contrast, theme, typography, radius, focus, icons, phone-first rules, busy-workspace limits). Use when designing/styling a screen, layout, header, toolbar, or theme, or when test/shared/ui/styles.test.ts fails.
 ---
 
 # Design foundations
 
 Frame/busy patterns: `docs/design-system.md`. Controls: `design-components`. Audit: `design-audit`.
 
-## Boundaries (`test/web/styles.test.ts`)
+## Boundaries (`test/shared/ui/styles.test.ts`)
 
 1. `src/shared/ui/styles/index.css` — sole stylesheet (palette, radius, type, focus, scrollbar, column utilities).
 2. `src/shared/ui/primitives/` — library adapters (only `primitives/` imports `@base-ui/react`).

@@ -1,6 +1,6 @@
 // Exact-text edits of a note's body (`POST /api/notes/:id/replace`): what an agent or a script
 // changes in a long note without sending it whole. Pure, so the server applies it inside the
-// write's transaction and the laws (test/shared/replace-laws.test.ts) check it apart.
+// write's transaction and the laws (test/modules/notes/domain/replace-laws.test.ts) check it apart.
 
 import { MAX_GROWN_LENGTH } from "./note-size";
 

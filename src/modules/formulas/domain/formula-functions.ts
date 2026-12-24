@@ -1,5 +1,5 @@
 // The formula functions, as documentation shows them. Keyed by the functions there are, so a new
-// one doesn't compile until it is explained; test/shared/formula-functions.test.ts runs the examples.
+// one doesn't compile until it is explained; test/modules/formulas/domain/formula-functions.test.ts runs the examples.
 import type { FunctionName } from "./formula";
 
 type FunctionDoc = {

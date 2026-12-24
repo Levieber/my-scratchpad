@@ -21,7 +21,7 @@ Screens import **only** `src/shared/ui/components/` (never `shared/ui/primitives
 
 ## Telling something went wrong
 
-Take the first that fits. `test/web/styles.test.ts` refuses an error in red text of its own.
+Take the first that fits. `test/shared/ui/styles.test.ts` refuses an error in red text of its own.
 
 1. **A field's value:** `FormField`'s error, under it.
 2. **It stays until someone acts, or content is missing:** `AlertCard`. Also when it needs a title, a list or a button. `error` when the thing doesn't work until it is fixed, `warning` when it still does. One that appears by itself is `WarningCard`, which reads itself out. Inside a card, its small line: `Failed` or `Refused` (`notes/card-said.tsx`).
@@ -37,6 +37,6 @@ Take the first that fits. `test/web/styles.test.ts` refuses an error in red text
 ## Adding/changing a component
 
 1. Wrap Base UI/shadcn in `shared/ui/primitives/` (`bunx shadcn add <name> --dry-run`, `cn` from `@/shared/ui/helpers/utils`, `pad-` `data-slot`, preserve `primitives/` tweaks). Custom controls go in `shared/ui/components/` when defaults fall short (`DateField`, selects, `CaretList`).
-2. Update showcase in `src/app/ui/components/dev/sections/`, slot check in `test/web/dev-workbench.test.tsx`, and `checkPattern` in `test/e2e/patterns.test.ts` (menu/dialog/popover/tabs/combobox/choice).
+2. Update showcase in `src/app/ui/components/dev/sections/`, slot check in `test/app/ui/dev-workbench.test.tsx`, and `checkPattern` in `test/e2e/patterns.test.ts` (menu/dialog/popover/tabs/combobox/choice).
 3. Inspect light/dark 320–2560 px at `/_dev/components`, then run:
-   `bun test test/web/design-layer.test.tsx test/web/styles.test.ts test/web/dev-workbench.test.tsx test/architecture.test.ts test/e2e/patterns.test.ts test/e2e/contrast.test.ts test/e2e/names.test.ts test/e2e/dev-workbench.test.ts`
+   `bun test test/shared/ui/design-layer.test.tsx test/shared/ui/styles.test.ts test/app/ui/dev-workbench.test.tsx test/architecture.test.ts test/e2e/patterns.test.ts test/e2e/contrast.test.ts test/e2e/names.test.ts test/e2e/dev-workbench.test.ts`

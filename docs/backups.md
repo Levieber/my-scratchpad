@@ -2,7 +2,7 @@
 
 The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.infra/alchemy.run.ts`), under `backups/`. The rest of that bucket is not the backups' (`images/` is kept for the notes' images).
 
-Code: `src/modules/data/server/backups.ts`. Tests: `test/server/backups.test.ts`.
+Code: `src/modules/data/server/backups.ts`. Tests: `test/modules/data/server/backups.test.ts`.
 
 ## What a backup is
 
