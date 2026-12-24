@@ -8,7 +8,16 @@ import { isObject } from "@/shared/layouts";
 
 import { ALLOW, ASK } from "./antigravity-settings";
 import { ALLOW_OP } from "./claude-settings";
-import { type Edit, type Entry, inList, jsonAt, jsonEdit, retiredAt, tomlIn } from "./formats";
+import {
+  type Edit,
+  type Entry,
+  inList,
+  jsonAt,
+  jsonEdit,
+  retiredAt,
+  tomlIn,
+  VARIABLES,
+} from "./formats";
 import type { AgentName } from "./names";
 
 /** How the agent starts the stdio server: `pad mcp`, or `bun src/mcp.ts` from a checkout. */
@@ -129,7 +138,7 @@ export const ADAPTERS: readonly Adapter[] = [
         args: [...ctx.server.args],
       }),
     edits: (ctx) => [
-      tomlIn(join(codex(ctx), "config.toml"), ["shell_environment_policy", "set"], {
+      tomlIn(join(codex(ctx), "config.toml"), VARIABLES, {
         PAD_AGENT: "codex",
       }),
     ],
