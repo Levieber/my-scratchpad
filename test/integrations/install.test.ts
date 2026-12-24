@@ -13,10 +13,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { ADAPTERS } from "@integrations/agents/adapters/all";
 import { finished, snapshot } from "@test/cli/support";
 import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
-
-import { ADAPTERS } from "@/cli/agents/adapters";
 
 // The setup of someone developing pad, in a home of its own, against a server that asks for no
 // token (so there is nothing to approve).

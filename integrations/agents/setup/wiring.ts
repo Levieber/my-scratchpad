@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 
+import { ADAPTERS, adapterNamed } from "@integrations/agents/adapters/all";
 import instructions from "@integrations/agents/instructions.md" with { type: "text" };
 import skill from "@integrations/agents/skill/SKILL.md" with { type: "text" };
 import * as Effect from "effect/Effect";
@@ -11,7 +12,7 @@ import { revoke } from "@/client/oauth";
 import { agentFile, ClientConfig } from "@/config/client";
 import { openCommand } from "@/shared/domain/platform";
 
-import { type Adapter, ADAPTERS, adapterNamed, type Context, type Server } from "./adapters";
+import type { Adapter, Context, Server } from "./adapter";
 import { hasOurSkill, installAgent, markedSkill, uninstallAgent, wiringOf } from "./engine";
 import { Refused } from "./formats";
 import { authorOf, dropGrant, ensureGrant, realWays } from "./grant";

@@ -13,10 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { snapshot } from "@test/cli/support";
-import { ROOT } from "@test/support";
-
-import { ADAPTERS, adapterNamed, type Adapter, type Context } from "@/cli/agents/adapters";
+import { ADAPTERS, adapterNamed } from "@integrations/agents/adapters/all";
+import type { Adapter, Context } from "@integrations/agents/setup/adapter";
 import {
   filesOf,
   installAgent,
@@ -24,9 +22,11 @@ import {
   skillOf,
   uninstallAgent,
   wiringOf,
-} from "@/cli/agents/engine";
-import { AGENT_NAMES } from "@/cli/agents/names";
-import { builtInSkill, instructionsFor } from "@/cli/agents/wiring";
+} from "@integrations/agents/setup/engine";
+import { AGENT_NAMES } from "@integrations/agents/setup/names";
+import { builtInSkill, instructionsFor } from "@integrations/agents/setup/wiring";
+import { snapshot } from "@test/cli/support";
+import { ROOT } from "@test/support";
 
 // Each adapter, installed into a temporary HOME and removed again: the files it edits keep what the
 // person wrote, a second install changes nothing, and an uninstall leaves them as they were.

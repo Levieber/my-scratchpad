@@ -119,6 +119,17 @@ const RULES: Rule[] = [
     ],
   },
   {
+    files: ["src/**/*.{ts,tsx}"],
+    mayNotImport: [
+      {
+        specifier: /^@integrations\//,
+        because:
+          "the server's image is built from src/ alone (Dockerfile); only pad, which sets agents up, reaches integrations/",
+        except: [/^src\/cli\//],
+      },
+    ],
+  },
+  {
     files: ["integrations/apps/**/*.{ts,tsx}"],
     mayNotImport: [
       {

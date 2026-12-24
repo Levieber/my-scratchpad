@@ -10,7 +10,7 @@ import {
   connect,
   createApi,
   describeError,
-} from "@integrations/apps/raycast/src/client";
+} from "@integrations/apps/raycast/src/helpers/client";
 import { isPadCommand, subcommands } from "@test/pad-commands";
 import { pwaFiles } from "@test/pwa-files";
 import { ROOT } from "@test/support";
@@ -41,9 +41,12 @@ import { isAppAddress } from "@/shared/domain/pages";
 import { answerOf, explain } from "@/shared/ui/helpers/api-error";
 
 const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
-const raycastApiSource = readFileSync(join(ROOT, "integrations/apps/raycast/src/api.ts"), "utf8");
+const raycastApiSource = readFileSync(
+  join(ROOT, "integrations/apps/raycast/src/helpers/api.ts"),
+  "utf8",
+);
 const raycastClientSource = readFileSync(
-  join(ROOT, "integrations/apps/raycast/src/client.ts"),
+  join(ROOT, "integrations/apps/raycast/src/helpers/client.ts"),
   "utf8",
 );
 

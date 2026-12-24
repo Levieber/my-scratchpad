@@ -1,4 +1,13 @@
 import {
+  describeError,
+  describeSaved,
+  listTags,
+  Note,
+  previewLinkRename,
+  renameLinks,
+  updateNote,
+} from "@integrations/apps/raycast/src/helpers/api";
+import {
   Action,
   ActionPanel,
   Alert,
@@ -9,16 +18,6 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
-
-import {
-  describeError,
-  describeSaved,
-  listTags,
-  Note,
-  previewLinkRename,
-  renameLinks,
-  updateNote,
-} from "./api";
 
 // What the PWA asks after a rename: the [[old title]] links elsewhere follow only if the person says so.
 export async function offerLinkUpdate(renamed: Note, from: string) {

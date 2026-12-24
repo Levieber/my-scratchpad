@@ -1,7 +1,7 @@
 // The part of ~/.claude/settings.json `pad agent` owns: our permissions, added and removed
 // without touching anything else there. Pure, so it can be tested without a real HOME.
-import { LISTS, READS, TOOLS } from "./allowed";
-import type { JsonOp } from "./formats";
+import { LISTS, READS, TOOLS } from "@integrations/agents/setup/allowed";
+import type { JsonOp } from "@integrations/agents/setup/formats";
 
 type Hook = { type: string; command: string; timeout?: number };
 export type Settings = {

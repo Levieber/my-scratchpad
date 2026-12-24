@@ -1,8 +1,14 @@
+import {
+  describeError,
+  getRevision,
+  listRevisions,
+  Note,
+  noteUrl,
+  pageOf,
+} from "@integrations/apps/raycast/src/helpers/api";
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-
-import { describeError, getRevision, listRevisions, Note, noteUrl, pageOf } from "./api";
 
 /** A note's versions, each previewed; going back to one is done in the app. */
 export function History({ note }: { note: Note }) {

@@ -1,6 +1,6 @@
 // The rules `pad agent` owns in Antigravity's `permissions`: `mcp(server/tool)` for a tool and
 // `command(words)` for a command starting with those words. Ask wins over allow.
-import { LISTS, READS, TOOLS } from "./allowed";
+import { LISTS, READS, TOOLS } from "@integrations/agents/setup/allowed";
 
 // Its shell has no PAD_AGENT, so it runs `pad --agent antigravity …`; the flag may also come last.
 const PADS = ["pad --agent antigravity", "pad"];

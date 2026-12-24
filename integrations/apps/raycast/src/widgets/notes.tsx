@@ -5,7 +5,7 @@ import {
   notePreview,
   ScratchpadError,
   widgetApi,
-} from "@integrations/apps/raycast/src/api";
+} from "@integrations/apps/raycast/src/helpers/api";
 import {
   Action,
   ActionPanel,

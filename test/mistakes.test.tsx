@@ -9,7 +9,7 @@ import {
   describeError,
   describeSaved,
   describeSearch,
-} from "@integrations/apps/raycast/src/client";
+} from "@integrations/apps/raycast/src/helpers/client";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import {

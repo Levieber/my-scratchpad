@@ -17,6 +17,10 @@ import {
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 
+import { AppendForm } from "./components/append-text";
+import { EditNoteForm, offerLinkUpdate } from "./components/edit-note";
+import { History } from "./components/history";
+import { CreateNoteForm } from "./create-note";
 import {
   deleteNote,
   describeError,
@@ -38,11 +42,7 @@ import {
   trashUrl,
   unpinNote,
   unshareNote,
-} from "./api";
-import { AppendForm } from "./append-text";
-import { CreateNoteForm } from "./create-note";
-import { EditNoteForm, offerLinkUpdate } from "./edit-note";
-import { History } from "./history";
+} from "./helpers/api";
 
 // `initialSearch` from a saved view: the list opens on its search, still editable.
 // `focusNoteId` from the widget's "Open in Raycast": that note comes first, so it's selected, until the search changes.

@@ -1,4 +1,4 @@
-// Installs and removes one agent's wiring (adapters.ts) under a HOME: its files edited through
+// Installs and removes one agent's wiring (integrations/agents/adapters/) under a HOME: its files edited through
 // formats.ts, its skill linked or written, its MCP command run; and says how that wiring stands.
 import {
   copyFileSync,
@@ -16,7 +16,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { Adapter, Context } from "./adapters";
+import type { Adapter, Context } from "./adapter";
 import { type Entry, type Format, markdownBlock, Refused, type State } from "./formats";
 
 type File = { path: string; format: Format<never>; ops: never[] };

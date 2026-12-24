@@ -200,7 +200,7 @@ Connected apps live under `integrations/apps/<name>/` (own `package.json` and lo
 
 ### Raycast (`integrations/apps/raycast/`)
 
-Listed as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Restoring an older version and the trash open in the PWA. Commands, widget, and preferences: `integrations/apps/raycast/manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL`: `integrations/apps/raycast/src/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage: `integrations/apps/raycast/src/api.ts`.
+Listed as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Restoring an older version and the trash open in the PWA. Commands, widget, and preferences: `integrations/apps/raycast/manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL`: `integrations/apps/raycast/src/helpers/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage: `integrations/apps/raycast/src/helpers/api.ts`.
 
 - **Dev install:** trust `REDIRECT_URI` (`raycast://oauth?package_name=Extension`) in **Connected apps › Trusted redirect URIs**, run `bun install` at root then `cd integrations/apps/raycast && bun install && bun run dev`, set **Scratchpad URL** in preferences, and approve consent in **Search Notes** as **You**. (`ray` CLI requires Node — the repo's sole exception to Bun-only tooling.)
 - **Changing it:** edit `integrations/apps/raycast/manifest.ts` (never generated keys in `package.json`); `bun run dev`/`build` sync `package.json` and `raycast-env.d.ts` (commit both). Verify with `bun run build`, `bunx tsc --noEmit`, and root `bun run lint`, which holds Raycast's own rules too (`integrations/apps/raycast/.oxlintrc.json`).

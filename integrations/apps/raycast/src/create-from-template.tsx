@@ -13,7 +13,14 @@ import { usePromise } from "@raycast/utils";
 
 import { localNow } from "@/modules/notes/domain/templates";
 
-import { createNote, describeError, describeSaved, listTemplates, noteUrl, Template } from "./api";
+import {
+  createNote,
+  describeError,
+  describeSaved,
+  listTemplates,
+  noteUrl,
+  Template,
+} from "./helpers/api";
 
 /** The server fills the template in; `now` is this device's clock, for its `{{date}}`. */
 async function create(template: Template, title = "") {

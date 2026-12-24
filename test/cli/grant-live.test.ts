@@ -4,11 +4,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ensureGrant, realWays, scopesFor } from "@integrations/agents/setup/grant";
 import { decideAs, sessionCookie } from "@test/cli/support";
 import { testServer, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
-import { ensureGrant, realWays, scopesFor } from "@/cli/agents/grant";
 import { type ApiError, Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 
