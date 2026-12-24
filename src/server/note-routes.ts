@@ -11,7 +11,7 @@ import { UserStore, type UserStoreShape } from "@/server/storage/store";
 import type { NoteInput } from "@/shared/domain";
 import { readsDay } from "@/shared/formula";
 import { linksById, targetsIn } from "@/shared/links";
-import { dayIn, rawValue } from "@/shared/properties";
+import { dayIn } from "@/shared/properties";
 import { ruled } from "@/shared/rules";
 import { readClock, renderTemplate } from "@/shared/templates";
 
@@ -172,13 +172,12 @@ export const noteRoutes = (resource: Resource) => [
         const store = yield* UserStore;
         const req = yield* request;
         const note = yield* store.get(yield* routeId);
-        // What an `into:` names changes without the note, so its problems aren't those of its version.
-        if (ifNoneMatches(req, note.updated_at) && rawValue(note.tags, "into") === null)
-          return HttpServerResponse.empty({
-            status: 304,
-            headers: { etag: `"${note.updated_at}"`, "cache-control": "private, no-cache" },
-          });
-        return yield* answerNote(note, 200, { "cache-control": "private, no-cache" });
+        const headers = { "cache-control": "private, no-cache" };
+        const answer = yield* answerNote(note, 200, headers);
+        const etag = answer.headers["etag"]!;
+        return ifNoneMatches(req, etag.slice(1, -1))
+          ? HttpServerResponse.empty({ status: 304, headers: { etag, ...headers } })
+          : answer;
       }),
       PATCH: Effect.gen(function* () {
         const store = yield* UserStore;

@@ -87,7 +87,7 @@ describe("deleting a note", () => {
     const restored = await call("POST", `/api/notes/${child.id}/restore`);
     expect(restored.status).toBe(200);
     expect(restored.data).toMatchObject({ id: child.id, body: "# Task\ntwo", parent_id: page.id });
-    expect(restored.headers.get("etag")).toBe(`"${restored.data.updated_at}"`);
+    expect(restored.headers.get("etag")).toStartWith(`"${restored.data.updated_at}~`);
     expect((await call("GET", `/api/notes/${child.id}/revisions`)).data).toEqual(history);
     expect((await call("GET", "/api/pins")).data.map((n: Note) => n.id)).toEqual([child.id]);
     expect((await trash()).notes).toEqual([]);

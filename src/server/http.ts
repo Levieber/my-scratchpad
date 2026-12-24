@@ -1,5 +1,7 @@
 // What the routes share: how a request is read and how a response or a refusal is written.
 
+import { createHash } from "node:crypto";
+
 import * as ByteSize from "effect/ByteSize";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
@@ -184,11 +186,22 @@ const pickError = ({ code, status, said, headers, position, formula }: HttpError
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
-// The note's updated_at is its version: what If-Match compares against.
+/**
+ * A note's version is its updated_at: what If-Match compares. Its ETag adds what an answer holds
+ * that changes without the note, such as the page it is under going to the trash, so a client that
+ * asks with If-None-Match is never told that an old answer still stands.
+ */
+const noteTag = ({ updated_at, parent_id, space_id, subpages, problems }: AnsweredNote) =>
+  `${updated_at}~${createHash("sha256")
+    .update(JSON.stringify([parent_id, space_id, subpages, problems]))
+    .digest("base64url")
+    .slice(0, 12)}`;
+const versionIn = (tag: string) => tag.split("~", 1)[0]!;
+
 const noteJson = (note: AnsweredNote, status: number, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(note, {
     status,
-    headers: { etag: `"${note.updated_at}"`, ...headers },
+    headers: { etag: `"${noteTag(note)}"`, ...headers },
   });
 
 /**
@@ -458,9 +471,10 @@ const tagMatches = (header: string, tag: string) => {
 /** The request's If-Match, as a check of the note a write is about to change. */
 export const ifMatchOf = (req: Request) => (note: Note) => matches(req.headers["if-match"], note);
 
-/** If-Match against a note: its updated_at, quoted as in the ETag or bare, or `*` for any. */
+/** If-Match against a note: its ETag, its updated_at quoted or bare, or `*` for any. */
 export function matches(header: string | undefined, note: Note): boolean {
-  return header === undefined || tagMatches(header, note.updated_at);
+  if (header === undefined) return true;
+  return entityTags(header).some((tag) => tag === "*" || versionIn(tag) === note.updated_at);
 }
 
 /** Whether the request's If-None-Match matches `tag` (RFC 9110 §13.1.2, weak comparison). */

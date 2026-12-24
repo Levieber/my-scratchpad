@@ -435,7 +435,8 @@ const json = (schema: object) => ({ content: { "application/json": { schema } } 
 const notFound = { description: "Not found", ...json({ $ref: "#/components/schemas/Error" }) };
 const noteEtag = {
   ETag: {
-    description: "The note's updated_at, quoted; send it back in If-Match or If-None-Match",
+    description:
+      "The note's version (`updated_at`) and a hash of what changes without it, such as its page or `subpages`; send it back in If-Match, which compares only the version, or in If-None-Match",
     schema: { type: "string" },
   },
 };
@@ -2431,7 +2432,7 @@ export const openapi = {
         responses: {
           200: noteResponse("Note"),
           304: {
-            description: "The note hasn't changed since the ETag in If-None-Match",
+            description: "Nothing in the answer has changed since the ETag in If-None-Match",
             headers: noteEtag,
           },
           404: notFound,

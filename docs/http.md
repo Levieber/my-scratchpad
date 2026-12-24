@@ -94,7 +94,7 @@ OAuth lifetimes (`CODE_TTL_MS`, `ACCESS_TTL_S`, `REFRESH_TTL_S`) and `AGENT_SCOP
 
 ## Conditional requests (RFC 9110 §13)
 
-- **Note ETags:** strong `ETag: "<updated_at>"` (+≥1 ms per change; unchanged on no-op).
+- **Note ETags:** strong `ETag: "<updated_at>~<hash>"`. `updated_at` is the note's version (+≥1 ms per change; unchanged on no-op), and all that `If-Match` compares, so the ETag or `updated_at` alone both work. The hash covers what changes without the note: `parent_id`, `space_id`, `subpages` and `problems`.
 - **`If-Match`:** checked inside the write transaction on `PATCH`/`DELETE /api/notes/{id}` and `POST …/append`, `…/replace`, `…/links/rename` (`*` matches any; stale → `412 noteChanged`).
 - **`If-None-Match`:** weak comparison (quoted, `W/"…"`, lists, `*`) on `GET /api/notes/{id}` and polled collections (`notes`, `notes/named`, `backlinks`, `links`, `properties/{name}/history`, `activity`, `activity/count`, `tags`, `views`, `trash`, `pins`, `spaces`, `templates`, `recurring`, `shares`) → `304` + `ETag` + `Cache-Control: private, no-cache`.
 - **`Cache-Control: no-store`:** `GET /api/shared/note`, `GET /api/export`, `GET /api/backups/{name}`.
