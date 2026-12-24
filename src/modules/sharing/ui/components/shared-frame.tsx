@@ -1,4 +1,3 @@
-import { NotebookIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { GUTTER, WIDTH } from "@/shared/ui/components/frame/page";
@@ -19,7 +18,7 @@ export const SHEET =
 /** What the page is, at the start of its bar. */
 export const SharedBrand = () => (
   <span className="flex flex-none items-center gap-1.5">
-    <NotebookIcon className="size-4 text-primary" aria-hidden />
+    <img src="/icon.svg" alt="" width={20} height={20} className="size-5" />
     {t.visitor.sharedNote}
   </span>
 );
