@@ -279,7 +279,8 @@ describe("the sign-in limit", () => {
       );
       expect(signedIn.map((res) => res.status)).toEqual(Array(8).fill(204));
     }
-  });
+    // Hashing this many passwords is slow on purpose, and slower beside the rest of the suite.
+  }, 30_000);
 });
 
 describe("invites, rank checks, and role-scoped sessions", () => {

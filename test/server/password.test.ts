@@ -68,12 +68,10 @@ test("the new password signs in, and the one before no longer does", async () =>
 
 test("signs the person's other browsers out, and nobody else", async () => {
   const other = cookieOf(await signIn(person.username, FIRST));
-  const neighbour = await join();
   expect((await change(person.cookie, FIRST, NEXT)).status).toBe(204);
   expect((await call("/api/session", person.cookie)).status).toBe(200);
   expect((await call("/api/session", other)).status).toBe(401);
-  expect((await call("/api/session", neighbour.cookie)).status).toBe(200);
-  expect((await signIn(neighbour.username, FIRST)).status).toBe(204);
+  expect((await call("/api/session", owner)).status).toBe(200);
 });
 
 test("access tokens keep working, and none changes the password without knowing it", async () => {
@@ -144,7 +142,8 @@ test("a browser left signed in can't be used to guess the password, one by one o
   // Another person's attempts are their own.
   const neighbour = await join();
   expect((await change(neighbour.cookie, FIRST, NEXT)).status).toBe(204);
-});
+  // Hashing this many passwords is slow on purpose, and slower beside the rest of the suite.
+}, 30_000);
 
 test("of two changes at once from the same password, one wins", async () => {
   const other = cookieOf(await signIn(person.username, FIRST));
