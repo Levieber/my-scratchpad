@@ -1,6 +1,7 @@
-import { hasRole, roleTag, withRole } from "./roles";
 // Note templates: any live note tagged `kind:template`. A new note made from one gets its title,
 // body and tags, with a few placeholders filled in. Pure, so the server and every client agree.
+import { MAX_GROWN_LENGTH } from "./note-size";
+import { hasRole, roleTag, withRole } from "./roles";
 import { normTags } from "./tags";
 
 /** The tag marking a note as a template. A bare `#template` is an ordinary tag. */
@@ -42,6 +43,16 @@ const fill = (text: string, values: Record<string, string>) =>
   text.replace(/\{\{\s*(date|time|datetime|title)\s*\}\}/g, (token, name: string) => {
     return values[name] ?? token;
   });
+
+/** Whether the note a template would make is past the limit, its title filled in over and over. */
+export function templateOutgrows(
+  template: TemplateFields,
+  overrides: TemplateOverrides = {},
+): boolean {
+  const title = overrides.title?.trim() || template.title;
+  const uses = (overrides.body || template.body).match(/\{\{\s*title\s*\}\}/g)?.length ?? 0;
+  return uses * title.length > MAX_GROWN_LENGTH;
+}
 
 /**
  * The note a template makes at `now`: `{{date}}` (YYYY-MM-DD), `{{time}}` (HH:MM), `{{datetime}}`

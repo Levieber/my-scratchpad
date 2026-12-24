@@ -5,7 +5,7 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { RevisionNotFound } from "@/server/storage/errors";
+import { NoteTooLarge, RevisionNotFound } from "@/server/storage/errors";
 import type { ListQuery } from "@/server/storage/note-search";
 import { UserStore, type UserStoreShape } from "@/server/storage/store";
 import type { NoteInput } from "@/shared/domain";
@@ -13,7 +13,7 @@ import { readsDay } from "@/shared/formula";
 import { linksById, targetsIn } from "@/shared/links";
 import { dayIn } from "@/shared/properties";
 import { ruled } from "@/shared/rules";
-import { readClock, renderTemplate } from "@/shared/templates";
+import { readClock, renderTemplate, templateOutgrows } from "@/shared/templates";
 
 import { listComputed, readComputing } from "./computed";
 import {
@@ -82,6 +82,7 @@ const fromTemplate = (
     if (given !== undefined && readClock(given) === undefined)
       return yield* refuse("invalidBody", 400, ruled("templateNow"));
     const found = yield* store.template(ref);
+    if (templateOutgrows(found, input)) return yield* new NoteTooLarge();
     const now = given ?? new Date(yield* Clock.currentTimeMillis).toISOString();
     return { ...input, ...renderTemplate(found, now, input) };
   });

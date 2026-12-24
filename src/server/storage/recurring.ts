@@ -10,9 +10,9 @@ import type { Note, RecurringRule } from "@/shared/domain";
 import { dayIn, propertyOf, rawValue } from "@/shared/properties";
 import { type Cycle, nextOccurrence, printCycle, SCHEDULE_PROPERTIES } from "@/shared/recurrence";
 import { intoProblem, readSchedule, type Schedule } from "@/shared/schedule";
-import { renderTemplate } from "@/shared/templates";
+import { renderTemplate, templateOutgrows } from "@/shared/templates";
 
-import { RecurringNotFound, RecurringTargetMissing } from "./errors";
+import { NoteTooLarge, RecurringNotFound, RecurringTargetMissing } from "./errors";
 import type { makeNotes } from "./notes";
 import { byServer } from "./origin";
 import { run } from "./sql";
@@ -120,6 +120,7 @@ export const makeRecurring = (
    */
   const make = (rule: Parsed, target: { id: string } | null, templateAuthor: string) =>
     Effect.gen(function* () {
+      if (templateOutgrows(rule.note)) return yield* new NoteTooLarge();
       const rendered = renderTemplate(rule.note, `${rule.next}T00:00`);
       const stampsDate =
         rawValue(rule.note.tags, "date") !== null ||
@@ -166,7 +167,14 @@ export const makeRecurring = (
           );
           return undefined;
         }
-        return yield* byServer(make(rule, target, SCHEDULE_AUTHOR));
+        return yield* byServer(make(rule, target, SCHEDULE_AUTHOR)).pipe(
+          Effect.catchTag("NoteTooLarge", () =>
+            Effect.logWarning("recurring note skipped: it would grow past the size limit").pipe(
+              Effect.annotateLogs({ note: id }),
+              Effect.as(undefined),
+            ),
+          ),
+        );
       }).pipe(sql.withTransaction),
     );
 

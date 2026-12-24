@@ -2544,6 +2544,7 @@ export const openapi = {
             "matchNotFound: an edit's old text isn't there; ambiguousMatch: it is there more than once without replace_all. The message names the edit (`edits[i]`); nothing was changed",
           ),
           412: preconditionFailed,
+          413: error("noteTooLarge: the edits would make the note grow past 2 MiB"),
           415: unsupportedMediaType(["application/json"]),
         },
       },

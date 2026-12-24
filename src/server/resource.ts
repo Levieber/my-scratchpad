@@ -268,16 +268,19 @@ export const resourceWith = (
         NoteNotFound: () => Effect.succeed(errorJson("noteNotFound", 404)),
         NoteExists: () => Effect.succeed(errorJson("noteExists", 409)),
         NoteChanged: () => Effect.succeed(errorJson("noteChanged", 412)),
+        NoteTooLarge: () => Effect.succeed(errorJson("noteTooLarge", 413)),
         EditRefused: (e) =>
-          Effect.succeed(
-            errorJson(
-              e.code,
-              409,
-              e.count
-                ? ruled("editRepeated", `${e.index}`, `${e.count}`)
-                : ruled("editMissing", `${e.index}`),
-            ),
-          ),
+          e.code === "noteTooLarge"
+            ? Effect.succeed(errorJson(e.code, 413))
+            : Effect.succeed(
+                errorJson(
+                  e.code,
+                  409,
+                  e.count
+                    ? ruled("editRepeated", `${e.index}`, `${e.count}`)
+                    : ruled("editMissing", `${e.index}`),
+                ),
+              ),
         ActivityNotFound: () => Effect.succeed(errorJson("activityNotFound", 404)),
         RevisionNotFound: () => Effect.succeed(errorJson("revisionNotFound", 404)),
         AmbiguousTemplate: (e) =>

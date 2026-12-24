@@ -14,9 +14,10 @@ import {
   targetsIn,
   titleKey,
 } from "@/shared/links";
+import { MAX_GROWN_LENGTH } from "@/shared/note-size";
 
 import type { ActivityLog } from "./activity";
-import { NoteChanged, type NoteNotFound } from "./errors";
+import { NoteChanged, type NoteNotFound, NoteTooLarge } from "./errors";
 import type { makeRevisions } from "./revisions";
 import { ALIVE, decodeNote, NOTE_COLUMNS } from "./rows";
 import { run } from "./sql";
@@ -142,6 +143,8 @@ export const makeNoteLinks = (
       const linking = yield* Effect.forEach(rows, decodeNote);
       const matches: { note: Note; nextBody: string }[] = [];
       for (const note of linking) {
+        if ((note.body.split("[[").length - 1) * target.title.length > MAX_GROWN_LENGTH)
+          return yield* new NoteTooLarge();
         const nextBody = rewriteLinks(note.body, needle, target.title);
         if (nextBody !== note.body) matches.push({ note, nextBody });
       }
