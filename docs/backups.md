@@ -12,10 +12,10 @@ Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-202
 
 ## When, and for how long
 
-- **Every 6 hours**, by the server itself: at start when the newest backup is 6 hours old or more (or there is none), then 6 hours after the newest. Timed from the bucket, not from the start, so redeploys neither skip a backup nor pile them up. Nobody has to act.
+- **Every 6 hours for each account**, by the server itself: at start when its newest backup is 6 hours old or more (or there is none), then 6 hours after the newest. Timed from the bucket, not from the start, so redeploys neither skip a backup nor pile them up. Nobody has to act.
 - **Kept**: every backup for 7 days, the newest of each day for 60 days, and the newest of each month for 13 months (`prunable`). Each user group's newest backup is never deleted, whatever its age, until account removal drains it (`backup_deletions`) or the bucket object is removed. Railway's buckets only expose simple day-based expiration lifecycle rules, so the server prunes after each backup to apply tiered per-user retention.
 - So anything deleted, even after it has left the 30-day trash, is in a daily backup for two months and a monthly one for a year. Something deleted permanently stays in backups until they expire.
-- A failure (the bucket down, a bad key) is logged as `backup failed` and tried again 15 minutes later; the server goes on serving either way.
+- A failure (the bucket down, a bad key, an account that can't be read) is logged as `backup failed` and tried again 15 minutes later, for the accounts that got none; the others keep theirs, and the server goes on serving either way.
 
 - `GET /api/backups` (`backups:read:self`) lists only the signed-in user's own backups, newest first, with the rule (`{ enabled, every_hours, keep, backups: [{ name, taken_at, bytes }] }`). `GET /api/backups/<name>` (`backups:read:self`) downloads one of your own backups; another user's backup or an unrecognized key answers `404 backupNotFound`.
 - `POST /api/backups` (`backups:write:all`, admin-only) triggers an immediate snapshot of every account and prunes expired files, returning only aggregate totals (`{ taken_at, count, bytes, pruned }`) — never other users' filenames, ids, or archives. A single-flight lock and 60-second cooldown guard against repeated triggers (`429 tooManyRequests`).

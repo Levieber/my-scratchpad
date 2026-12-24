@@ -2,9 +2,11 @@
 // a schedule and pruned by a set rule. The archive rather than the database file, so a backup is
 // the one contract every deployment reads: it restores with `pad import` into any of them, whatever
 // it stores in, and outlives a change of database. How to restore one: docs/backups.md.
+import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/server/storage/store";
@@ -128,32 +130,47 @@ export const prunable = (backups: readonly Backup[], now: number) => {
   return backups.filter((b) => !keep.has(b.name));
 };
 
-/**
- * Writes a backup for every user now (`backups/pad-<user_id>-<ts>.json.gz`): notes with history,
- * views, pins, and trash. Every user's data is protected from day one.
- */
-export const takeBackup = (store: Store["Service"], bucket: Bucket) =>
+const backupUser = (store: Store["Service"], bucket: Bucket, userId: string) =>
   Effect.gen(function* () {
-    const users = yield* store.users;
-    const written: Backup[] = [];
-    for (const user of users) {
-      const archive = yield* buildArchive(
-        store.forUser(user.id),
-        {},
-        { history: true, deleted: true },
-      );
-      const data = Bun.gzipSync(JSON.stringify(archive));
-      const name = backupName(archive.exported_at, user.id);
-      yield* call(() => bucket.write(PREFIX + name, data));
-      written.push({ name, taken_at: archive.exported_at, bytes: data.byteLength });
-    }
-    return written;
+    const archive = yield* buildArchive(
+      store.forUser(userId),
+      {},
+      { history: true, deleted: true },
+    );
+    const data = Bun.gzipSync(JSON.stringify(archive));
+    const name = backupName(archive.exported_at, userId);
+    yield* call(() => bucket.write(PREFIX + name, data));
+    return { name, taken_at: archive.exported_at, bytes: data.byteLength } satisfies Backup;
+  });
+
+/**
+ * Writes a backup now (`backups/pad-<user_id>-<ts>.json.gz`: notes with history, views, pins and
+ * trash) for every user, or those `wanted`. One that fails doesn't cost the others theirs: the
+ * failure is told once all were tried.
+ */
+export const takeBackup = (
+  store: Store["Service"],
+  bucket: Bucket,
+  wanted: (userId: string) => boolean = () => true,
+) =>
+  Effect.gen(function* () {
+    const users = (yield* store.users).filter(({ id }) => wanted(id));
+    const tries = yield* Effect.forEach(users, ({ id }) =>
+      Effect.exit(backupUser(store, bucket, id)),
+    );
+    const failed = tries.find(Exit.isFailure);
+    if (failed) return yield* Effect.failCause(failed.cause);
+    return tries.filter(Exit.isSuccess).map(({ value }) => value);
   });
 
 /** Runs a full snapshot and prunes stale files, returning only aggregate stats. */
-export const runBackup = (store: Store["Service"], bucket: Bucket) =>
+export const runBackup = (
+  store: Store["Service"],
+  bucket: Bucket,
+  wanted?: (userId: string) => boolean,
+) =>
   Effect.gen(function* () {
-    const written = yield* takeBackup(store, bucket);
+    const written = yield* takeBackup(store, bucket, wanted);
     const pruned = yield* prune(bucket);
     const now = yield* Clock.currentTimeMillis;
     const bytes = written.reduce((sum, item) => sum + item.bytes, 0);
@@ -238,14 +255,15 @@ export const drainBackupDeletions = (store: Store["Service"], bucket: Bucket) =>
   });
 
 /**
- * Takes a backup whenever the newest is `BACKUP_EVERY` old, at start too, then prunes; forever.
- * Timed from the bucket rather than from the start, so redeploys neither skip nor pile them up. A
- * failure is logged and tried again in a while: the server goes on serving either way.
+ * Takes a user's backup whenever their newest is `BACKUP_EVERY` old, at start too, then prunes;
+ * forever. Timed from the bucket rather than from the start, so redeploys neither skip nor pile
+ * them up, and per user, so one left out by a failure or a stop is due at once. Whatever fails is
+ * logged and tried again in a while: the server goes on serving either way.
  */
 export const backupLoop = (store: Store["Service"], bucket: Bucket) =>
   Effect.gen(function* () {
     // A bucket that can't be read is a backup that isn't taken; one that can is no run yet.
-    const [newest] = yield* job(
+    const taken = yield* job(
       "backup",
       Effect.gen(function* () {
         const deleted = yield* drainBackupDeletions(store, bucket);
@@ -258,16 +276,30 @@ export const backupLoop = (store: Store["Service"], bucket: Bucket) =>
       { quiet: true },
     );
     const now = yield* Clock.currentTimeMillis;
-    const due = newest ? Date.parse(newest.taken_at) + BACKUP_EVERY : now;
-    if (due > now) yield* Effect.sleep(due - now);
-    const result = yield* job("backup", runBackup(store, bucket));
+    const dueAt = (userId: string) => {
+      const newest = taken.find(({ name }) => parseBackupKey(name)?.group === userId);
+      return newest ? Date.parse(newest.taken_at) + BACKUP_EVERY : now;
+    };
+    const users = yield* store.users;
+    const next = Math.min(now + BACKUP_EVERY, ...users.map(({ id }) => dueAt(id)));
+    if (next > now) yield* Effect.sleep(next - now);
+    // Those due soon after go along, so users whose backups are moments apart share a run.
+    const result = yield* job(
+      "backup",
+      runBackup(store, bucket, (userId) => dueAt(userId) <= next + RETRY_AFTER),
+    );
     yield* Effect.log("backup taken").pipe(
       Effect.annotateLogs({ count: result.count, bytes: result.bytes, pruned: result.pruned }),
     );
   }).pipe(
-    Effect.catchTag("BucketError", (e) =>
-      Effect.logError("backup failed", e.cause).pipe(Effect.andThen(Effect.sleep(RETRY_AFTER))),
-    ),
+    // Any failure, not only the bucket's: one that got past here would end the backups for good.
+    Effect.catchCause((cause) => {
+      const error = Cause.squash(cause);
+      return Effect.logError(
+        "backup failed",
+        error instanceof BucketError ? error.cause : error,
+      ).pipe(Effect.andThen(Effect.sleep(RETRY_AFTER)));
+    }),
     Effect.forever,
   );
 

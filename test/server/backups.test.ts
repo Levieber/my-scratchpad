@@ -17,7 +17,7 @@ import {
   takeBackup,
 } from "@/server/backups";
 import { Store } from "@/server/storage/store";
-import { DEFAULT_OWNER_ID } from "@/server/storage/users";
+import { DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
 import type { ExportArchive } from "@/shared/archive";
 
 const HOUR = 3_600_000;
@@ -172,6 +172,52 @@ describe("taking backups", () => {
     await until(() =>
       objects.has(PREFIX + backupName("2027-01-01T06:00:00.000Z", DEFAULT_OWNER_ID)),
     );
+    await store.run(Fiber.interrupt(fiber));
+  });
+
+  test("an account whose backup failed gets it at the next try, not six hours later", async () => {
+    store = await testStore("2027-01-01T00:00:00.000Z");
+    const { bucket, objects } = memoryBucket();
+    const bob = await store.run(Effect.flatMap(Store, (s) => s.createUser("Bob", MEMBER_ROLE_ID)));
+    const cat = await store.run(Effect.flatMap(Store, (s) => s.createUser("Cat", MEMBER_ROLE_ID)));
+    let refused = false;
+    const write = (key: string, data: Uint8Array) => {
+      if (refused || !key.includes(bob.id)) return bucket.write(key, data);
+      refused = true;
+      return Promise.reject(new Error("refused once"));
+    };
+    const fiber = await store.run(
+      Effect.flatMap(Store, (s) => Effect.forkDetach(backupLoop(s, { ...bucket, write }))),
+    );
+    const keys = (at: string, ...ids: string[]) =>
+      ids.map((id) => PREFIX + backupName(`2027-01-01T${at}:00.000Z`, id));
+    const first = keys("00:00", DEFAULT_OWNER_ID, cat.id);
+    await until(() => objects.size === 2);
+    expect([...objects.keys()].toSorted()).toEqual(first.toSorted());
+    // Asleep until the next try.
+    await Bun.sleep(20);
+    await store.run(TestClock.adjust(15 * 60 * 1000));
+    await until(() => objects.size === 3);
+    expect(objects.has(keys("00:15", bob.id)[0]!)).toBe(true);
+    await store.run(Fiber.interrupt(fiber));
+  });
+
+  test("a failure that isn't the bucket's doesn't end the backups", async () => {
+    store = await testStore("2027-01-01T00:00:00.000Z");
+    const { bucket, objects } = memoryBucket();
+    let failures = 0;
+    const fiber = await store.run(
+      Effect.flatMap(Store, (s) => {
+        const users = Effect.suspend(() =>
+          ++failures === 1 ? Effect.die(new Error("the database is busy")) : s.users,
+        );
+        return Effect.forkDetach(backupLoop({ ...s, users }, bucket));
+      }),
+    );
+    await until(() => failures === 1);
+    await Bun.sleep(20);
+    await store.run(TestClock.adjust(15 * 60 * 1000));
+    await until(() => objects.size === 1);
     await store.run(Fiber.interrupt(fiber));
   });
 
