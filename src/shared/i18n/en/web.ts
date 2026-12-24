@@ -201,6 +201,16 @@ export const web = {
     unknownDevice: "Unknown device",
     deviceOn: (browser: string, system: string) => `${browser} on ${system}`,
     lastUsed: (when: string) => `Last used ${when}`,
+    password: "Password",
+    passwordDescription:
+      "Changing it signs out your other browsers. Connected apps and access tokens keep working: revoke the ones you don't trust on their own pages.",
+    passwordOffline: "Offline: you can't change your password right now.",
+    currentPassword: "Current password",
+    newPassword: "New password",
+    newPasswordAgain: "New password again",
+    passwordsDiffer: "The two new passwords are different.",
+    changePassword: "Change password",
+    passwordChanged: "Password changed. Your other browsers are signed out.",
     account: "Account",
     accountDescription:
       "Leave this instance. Your sessions, connected apps, shared links, and scheduled backups are removed right away.",

@@ -29,6 +29,7 @@ export const USER_RULES = {
   usernameFormat: () =>
     `username must be ${USERNAME_MIN}-${USERNAME_MAX} characters using letters, digits, dots, underscores, or hyphens`,
   passwordLength: () => `password must be ${PASSWORD_MIN}-${PASSWORD_MAX} characters`,
+  wrongPassword: () => "The current password is wrong",
   nameRequired: () => "name is required",
   templateAmbiguous: (title: string, ...ids: string[]) =>
     `More than one template is titled "${title}": use the id of the one you mean (${ids.join(", ")})`,
@@ -95,6 +96,7 @@ const DETAIL_RULES = {
   activityList: () => "activity must be a list",
   badVersion: () => "The archive's version must be a whole number.",
   credentialsType: () => "username and password must be strings",
+  passwordsType: () => "current_password and new_password must be strings",
   setupTokenType: () => "setup_token must be a string",
   notText: (field: string) => `${field} must be a string`,
   emptyText: (field: string) => `${field} must be a non-empty string`,

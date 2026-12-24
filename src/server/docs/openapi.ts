@@ -28,6 +28,7 @@ import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
 import { SPACE_TAG } from "@/shared/spaces";
 import { TEMPLATE_TAG } from "@/shared/templates";
 import { TRASH_DAYS } from "@/shared/trash";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/shared/users";
 import { VERSION } from "@/shared/version";
 
 import { objectOf, queryParams } from "./from-domain";
@@ -1631,6 +1632,36 @@ export const openapi = {
           401: error("Not signed in (unauthorized)"),
           403: error("Credential lacks sessions:manage:self (forbidden)"),
           409: error("Cannot remove the last active admin (lastAdmin)"),
+        },
+      },
+    },
+    "/api/account/password": {
+      put: {
+        operationId: "changePassword",
+        summary:
+          "Change your own password: signs out your other browsers; connected apps and access tokens keep working",
+        requestBody: {
+          required: true,
+          ...json({
+            type: "object",
+            required: ["current_password", "new_password"],
+            properties: {
+              current_password: { type: "string" },
+              new_password: { type: "string", minLength: PASSWORD_MIN, maxLength: PASSWORD_MAX },
+            },
+          }),
+        },
+        responses: {
+          204: { description: "Changed" },
+          400: error(
+            "A field is missing, the new password's length isn't accepted, or the body is over 16 KiB (invalidBody, invalidJson)",
+          ),
+          401: error("Not signed in (unauthorized)"),
+          403: error(
+            "The current password is wrong (`rule`: wrongPassword), the credential lacks sessions:manage:self, or another site's page sent it (forbidden)",
+          ),
+          415: unsupportedMediaType(["application/json"]),
+          429: error("Too many attempts (tooManyRequests)"),
         },
       },
     },

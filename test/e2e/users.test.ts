@@ -104,6 +104,63 @@ describeE2E("account and access", () => {
     await memberContext.close();
   });
 
+  test("changes the password, which signs the other browser out", async () => {
+    const NEXT = "a-brand-new-password";
+    const adminPage = await app.open(1280, "/account/invites");
+    await signIn(adminPage, TEST_OWNER.password);
+    await signInScreen(adminPage).waitFor({ state: "detached" });
+    await adminPage.getByRole("button", { name: "Create invite" }).click();
+    const linkField = adminPage.getByRole("textbox", { name: "Invite link created" });
+    await linkField.waitFor();
+
+    const page = await (await app.context()).newPage();
+    await page.goto(await linkField.inputValue());
+    await page.getByLabel("Username").fill("carol");
+    await page.getByLabel("Password").fill("carol-long-password");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByRole("heading", { name: "Accept invite" }).waitFor({ state: "detached" });
+    const elsewhere = await fetch(new URL("/api/session", app.server.url), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "carol", password: "carol-long-password" }),
+    });
+    const cookie = elsewhere.headers.getSetCookie()[0]!.split(";")[0]!;
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(new URL("/account", page.url()).toString());
+    const current = page.getByLabel("Current password");
+    const next = page.getByLabel("New password", { exact: true });
+    const again = page.getByLabel("New password again");
+    const submit = page.getByRole("button", { name: "Change password" });
+    await current.fill("not-the-password");
+    await next.fill("short");
+    await submit.click();
+    await page.getByText("Use 10–128 characters.").waitFor();
+    await next.fill(NEXT);
+    await again.fill(`${NEXT}r`);
+    await submit.click();
+    await page.getByText("The two new passwords are different.").waitFor();
+    expect(await again.evaluate((el) => el === document.activeElement)).toBe(true);
+
+    // The wrong current password is said in place: what was typed stays, and nobody is signed out.
+    await again.fill(NEXT);
+    await submit.click();
+    await page.getByText("The current password is wrong").waitFor();
+    expect(await next.inputValue()).toBe(NEXT);
+    expect(await signInScreen(page).count()).toBe(0);
+    // A field's hint takes no height from its input.
+    const heights = [current, next, again].map(async (f) => (await f.boundingBox())!.height);
+    expect(new Set(await Promise.all(heights)).size).toBe(1);
+    expect(await violations(page)).toEqual([]);
+
+    await current.fill("carol-long-password");
+    await submit.click();
+    await page.getByText("Password changed. Your other browsers are signed out.").waitFor();
+    expect(await current.inputValue()).toBe("");
+    const other = await fetch(new URL("/api/session", app.server.url), { headers: { cookie } });
+    expect(other.status).toBe(401);
+  }, 30_000);
+
   test("account hub stays usable on a 320px phone", async () => {
     const page = await app.open(320, "/account/tokens");
     await signIn(page, TEST_OWNER.password);

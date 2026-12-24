@@ -44,12 +44,12 @@ export function FormField({
       </FieldLabel>
       <InFormField value>{children}</InFormField>
       {hint && (
-        <FieldDescription className="basis-full text-xs text-muted-foreground">
+        <FieldDescription className={cn("text-xs text-muted-foreground", inline && "basis-full")}>
           {hint}
         </FieldDescription>
       )}
       {error && (
-        <FieldError match className="basis-full text-xs text-destructive">
+        <FieldError match className={cn("text-xs text-destructive", inline && "basis-full")}>
           {error}
         </FieldError>
       )}

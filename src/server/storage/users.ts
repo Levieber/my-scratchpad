@@ -202,6 +202,23 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
     ),
 
     /**
+     * Replaces the password that `from` is the hash of, and signs out every session but `keep`.
+     * False, changing nothing, when the password is no longer that one: another change won.
+     */
+    changePassword: (input: { userId: string; from: string; to: string; keep?: string }) =>
+      run(
+        Effect.gen(function* () {
+          const changed = yield* sql`UPDATE users SET password_hash = ${input.to}
+            WHERE id = ${input.userId} AND password_hash = ${input.from} AND deleted_at IS NULL
+            RETURNING id`;
+          if (!changed.length) return false;
+          yield* sql`DELETE FROM sessions
+            WHERE owner_id = ${input.userId} AND id <> ${input.keep ?? ""}`;
+          return true;
+        }).pipe(sql.withTransaction),
+      ),
+
+    /**
      * Removes an active user: revokes sessions, OAuth grants/codes, and public shares immediately,
      * queues deletion of their per-user backups, and either soft-deletes (`deleted_at`, keeping
      * their username reserved until purge) or purges all rows right away when `purge` is true.

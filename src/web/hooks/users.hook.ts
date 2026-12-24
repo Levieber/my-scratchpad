@@ -1,9 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import type { CreatedInvite, InviteSummary } from "@/shared/users";
 import { api } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
+import { t } from "@/web/lib/lang";
+import { keys } from "@/web/lib/queries";
 
 const USERS_KEY = ["users"] as const;
 const ROLES_KEY = ["roles"] as const;
@@ -39,6 +42,31 @@ export function useRemoveUser() {
   };
 
   return { remove, busy, error, removedName };
+}
+
+/** Changes the signed-in person's password, which signs their other browsers out. */
+export function useChangePassword() {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const change = async (current: string, next: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.changePassword(current, next);
+      toast.success(t.settings.passwordChanged);
+      void queryClient.invalidateQueries({ queryKey: keys.sessions });
+      return true;
+    } catch (e) {
+      setError(refusal(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { change, busy, error };
 }
 
 export function useLeaveAccount() {

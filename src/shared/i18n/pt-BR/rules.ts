@@ -19,6 +19,7 @@ export const rules: typeof USER_RULES = {
   usernameFormat: () =>
     `O usuário precisa ter de ${USERNAME_MIN} a ${USERNAME_MAX} caracteres (letras, números, pontos, sublinhados ou hifens)`,
   passwordLength: () => `A senha precisa ter de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`,
+  wrongPassword: () => "A senha atual está errada",
   nameRequired: () => "Informe name",
   templateAmbiguous: (title, ...ids) =>
     `Mais de um modelo tem o título "${title}": use o id do que você quer (${ids.join(", ")})`,
