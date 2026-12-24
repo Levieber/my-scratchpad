@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
-import { formatComponentsMarkdown } from "@/shared/components";
+import { formatComponentsMarkdown } from "@/modules/blocks/domain/components";
 
 export const components = Command.make(
   "components",

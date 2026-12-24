@@ -5,7 +5,7 @@
 // its own, so a code fence or a table split across two runs would render broken, and a line
 // indented under an item would stand alone as code. A change anywhere in such a block marks it
 // whole, the old block removed and the new one added.
-import { inFences } from "@/shared/checklist";
+import { inFences } from "@/modules/notes/domain/checklist";
 import { diffLines, lines } from "@/shared/diff/lines";
 
 export type Mark = "kept" | "removed" | "added";

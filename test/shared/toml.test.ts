@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { parseToml } from "@/shared/toml";
+import { parseToml } from "@/modules/blocks/domain/toml";
 
 describe("parseToml", () => {
   test("parses tables, arrays of tables, primitives and comments", () => {

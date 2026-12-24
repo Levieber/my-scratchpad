@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { setInputValue } from "@/shared/block-inputs";
-import { componentsInBody, inputsIn } from "@/shared/components";
+import { setInputValue } from "@/modules/blocks/domain/block-inputs";
+import { componentsInBody, inputsIn } from "@/modules/blocks/domain/components";
 
 const body = [
   "# Budget",

@@ -4,15 +4,15 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { noteProgress } from "@/shared/checklist";
-import type { Note, NoteInput, Tag } from "@/shared/domain";
-import { newId } from "@/shared/ids";
-import { propertiesIn } from "@/shared/properties";
-import { kindOf } from "@/shared/reference";
-import { applyEdits, type Edit } from "@/shared/replace";
-import { ruled } from "@/shared/rules";
-import { normTags } from "@/shared/tags";
-import { deriveTitle } from "@/shared/title";
+import { noteProgress } from "@/modules/notes/domain/checklist";
+import { kindOf } from "@/modules/notes/domain/reference";
+import { applyEdits, type Edit } from "@/modules/notes/domain/replace";
+import { deriveTitle } from "@/modules/notes/domain/title";
+import { propertiesIn } from "@/modules/properties/domain/properties";
+import { normTags } from "@/modules/properties/domain/tags";
+import type { Note, NoteInput, Tag } from "@/shared/domain/domain";
+import { newId } from "@/shared/domain/ids";
+import { ruled } from "@/shared/domain/rules";
 
 import type { ActivityLog } from "./activity";
 import { EditRefused, InvalidParent, NoteChanged, NoteExists, NoteNotFound } from "./errors";
@@ -311,8 +311,8 @@ export const makeNotes = (
                GROUP BY value ORDER BY count DESC, tag`,
     ).pipe(Effect.map((rows) => [...rows])),
 
-    /** The properties the live notes' tags name, read by shared/properties.ts. */
-    /** Only the prefixed tags are read, in SQL; grouped per note here for shared/properties.ts. */
+    /** The properties the live notes' tags name, read by properties/domain/properties.ts. */
+    /** Only the prefixed tags are read, in SQL; grouped per note here for properties/domain/properties.ts. */
     properties: run(
       sql<{ id: string; tag: string }>`SELECT n.id AS id, t.value AS tag
                FROM notes n, json_each(n.tags) t

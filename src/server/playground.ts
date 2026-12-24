@@ -6,19 +6,19 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { componentsIn, sharedNote, Trial } from "@/server/shares";
-import { Store } from "@/server/storage/store";
-import { componentProblems } from "@/shared/component-problems";
-import { leafComponents } from "@/shared/components";
+import { componentProblems } from "@/modules/blocks/domain/component-problems";
+import { leafComponents } from "@/modules/blocks/domain/components";
 import {
   overLimit,
   PLAYGROUND_LIMITS,
   type PlaygroundInput,
   type PlaygroundResult,
-} from "@/shared/playground";
-import type { Problem } from "@/shared/problems";
-import { dayIn } from "@/shared/properties";
-import { ruled } from "@/shared/rules";
+} from "@/modules/docs/domain/playground";
+import { dayIn } from "@/modules/properties/domain/properties";
+import { componentsIn, sharedNote, Trial } from "@/server/shares";
+import { Store } from "@/server/storage/store";
+import type { Problem } from "@/shared/domain/problems";
+import { ruled } from "@/shared/domain/rules";
 
 import { readJson, readListQuery, refuse, type Request } from "./http";
 

@@ -1,6 +1,6 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
-import { type Origin, originWords } from "@/shared/author";
-import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain";
+import { type Origin, originWords } from "@/modules/access/domain/author";
+import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain/domain";
 
 const ago = (iso: string) => {
   const s = (Date.now() - Date.parse(iso)) / 1000;

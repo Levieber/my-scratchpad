@@ -13,8 +13,8 @@ import { Author, chomp, notAnAgents, out, readText, reported, usage } from "@/cl
 import { ApiError, Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
-import type { StoredOAuth } from "@/shared/oauth";
-import { openCommand } from "@/shared/platform";
+import type { StoredOAuth } from "@/modules/access/domain/oauth";
+import { openCommand } from "@/shared/domain/platform";
 
 export const status = Command.make(
   "status",

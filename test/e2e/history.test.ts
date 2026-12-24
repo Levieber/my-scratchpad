@@ -16,7 +16,7 @@ import {
 } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { Note } from "@/shared/domain";
+import type { Note } from "@/shared/domain/domain";
 
 const DRAFT = [
   "Ship the public beta; see [[Release notes]].",

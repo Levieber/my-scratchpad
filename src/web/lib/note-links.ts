@@ -1,9 +1,9 @@
-// `[[Note title]]`, `[[id]]` and `[[target|text]]` (shared/links.ts) as the Read view shows them:
+// `[[Note title]]`, `[[id]]` and `[[target|text]]` (notes/domain/links.ts) as the Read view shows them:
 // an element that opens the note, in place of the text. Read where the parser stands, so code
 // spans, already read by then, keep the brackets as text.
 import type { MarkdownExtension } from "@tanstack/markdown";
 
-import { NOTE_LINK } from "@/shared/links";
+import { NOTE_LINK } from "@/modules/notes/domain/links";
 
 /** The element the document asks for in place of a link to a note. */
 export const NOTE_LINK_TAG = "pad-note-link";

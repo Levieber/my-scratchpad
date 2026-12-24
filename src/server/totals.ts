@@ -1,10 +1,8 @@
 // Totals as the API answers them: a view's formulas evaluated over every note a search finds,
-// for all of them and for each group, the same for every client (shared/formula.ts).
+// for all of them and for each group, the same for every client (formulas/domain/formula.ts).
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { ListQuery } from "@/server/storage/note-search";
-import type { UserStoreShape } from "@/server/storage/store";
 import {
   type Context,
   evaluateFormula,
@@ -18,9 +16,11 @@ import {
   usesRunningSum,
   type Total,
   type TotalGroup,
-} from "@/shared/formula";
-import { dayIn } from "@/shared/properties";
-import { ruled } from "@/shared/rules";
+} from "@/modules/formulas/domain/formula";
+import { dayIn } from "@/modules/properties/domain/properties";
+import type { ListQuery } from "@/server/storage/note-search";
+import type { UserStoreShape } from "@/server/storage/store";
+import { ruled } from "@/shared/domain/rules";
 
 import { accumulation, computingSearches, idsOf, readComputing, runningFormula } from "./computed";
 import { historyLoader } from "./history-lookups";

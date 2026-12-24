@@ -8,10 +8,10 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { ERROR_MESSAGES } from "@/shared/errors";
-import { MCP_PATH } from "@/shared/oauth";
-import { REQUEST_ID_HEADER } from "@/shared/operations";
-import type { Scope } from "@/shared/scopes";
+import { MCP_PATH } from "@/modules/access/domain/oauth";
+import type { Scope } from "@/modules/access/domain/scopes";
+import { ERROR_MESSAGES } from "@/shared/domain/errors";
+import { REQUEST_ID_HEADER } from "@/shared/domain/operations";
 
 /**
  * What the tools need between them, asked for by the challenge so a client requests no more:

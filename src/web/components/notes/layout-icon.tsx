@@ -8,7 +8,7 @@ import {
   Table2Icon,
 } from "lucide-react";
 
-import { isLayout, type Layout } from "@/shared/layouts";
+import { isLayout, type Layout } from "@/modules/views/domain/layouts";
 
 const ICONS: Record<Layout, LucideIcon> = {
   list: ListIcon,

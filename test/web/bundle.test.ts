@@ -28,7 +28,7 @@ const bundled = () => outputs.flatMap((o) => o.inputs);
 const chunkOf = (source: string) => outputs.find((o) => o.inputs.some((i) => i.endsWith(source)));
 
 test("no Effect reaches the browser, however indirectly", () => {
-  // shared/domain.ts, archive.ts and validation.ts are Schemas: the PWA takes their types only. A
+  // shared/domain/domain.ts, archive.ts and validation.ts are Schemas: the PWA takes their types only. A
   // value it needs from them (an id's pattern, say) belongs in a shared module without Effect.
   expect(bundled().filter((i) => /node_modules\/(effect|@effect\/)/.test(i))).toEqual([]);
   expect(bundled().filter((i) => /src\/shared\/(domain|archive|validation)\.ts$/.test(i))).toEqual(

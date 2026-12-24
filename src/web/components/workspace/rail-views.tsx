@@ -1,6 +1,6 @@
 import { ListIcon, SearchIcon } from "lucide-react";
 
-import { isLayout } from "@/shared/layouts";
+import { isLayout } from "@/modules/views/domain/layouts";
 import { LayoutIcon } from "@/web/components/notes/layout-icon";
 import { Loading } from "@/web/components/shell/loading";
 import { RailGroup } from "@/web/components/shell/rail-group";

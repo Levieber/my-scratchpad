@@ -2,8 +2,8 @@
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
+import { purgeAt, type Trash, TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { UserStore } from "@/server/storage/store";
-import { purgeAt, type Trash, TRASH_DAYS } from "@/shared/trash";
 
 import { authorOf, noContent, routeId } from "./http";
 import { polledUser, type Resource } from "./resource";

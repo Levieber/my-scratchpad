@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { revoke } from "@/client/oauth";
 import { agentFile, ClientConfig } from "@/config/client";
-import { openCommand } from "@/shared/platform";
+import { openCommand } from "@/shared/domain/platform";
 
 import { type Adapter, ADAPTERS, adapterNamed, type Context, type Server } from "./adapters";
 import { hasOurSkill, installAgent, markedSkill, uninstallAgent, wiringOf } from "./engine";

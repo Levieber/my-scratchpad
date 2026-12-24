@@ -2,11 +2,11 @@
 // formula functions. Names,
 // values and examples aren't translated. `REVIEWED` holds the hash of the English each group was
 // last compared with, so a changed text fails test/server/manual.test.ts until it is read again.
-import type { ComponentName } from "@/shared/components";
-import type { FunctionName } from "@/shared/formula";
-import { RANGES } from "@/shared/properties";
-import { asCode, type OperatorExample } from "@/shared/search-operators";
-import type { SpecialTag } from "@/shared/special-tags";
+import type { ComponentName } from "@/modules/blocks/domain/components";
+import type { FunctionName } from "@/modules/formulas/domain/formula";
+import { RANGES } from "@/modules/properties/domain/properties";
+import type { SpecialTag } from "@/modules/properties/domain/special-tags";
+import { asCode, type OperatorExample } from "@/modules/search/domain/search-operators";
 
 type ComponentText = {
   summary: string;

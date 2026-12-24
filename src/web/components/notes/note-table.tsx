@@ -2,9 +2,13 @@ import { functionalUpdate, useTable } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import { runningNames } from "@/shared/formula";
-import { readTableColumns, readTableNarrow, type TableColumn } from "@/shared/layouts";
-import { optionOf, sortOfOption } from "@/shared/sorting";
+import { runningNames } from "@/modules/formulas/domain/formula";
+import {
+  readTableColumns,
+  readTableNarrow,
+  type TableColumn,
+} from "@/modules/views/domain/layouts";
+import { optionOf, sortOfOption } from "@/modules/views/domain/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import {

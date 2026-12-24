@@ -2,7 +2,7 @@
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { SERVER_AUTHOR } from "@/shared/activity";
+import { SERVER_AUTHOR } from "@/modules/activity/domain/activity";
 import {
   type Onboarding,
   ONBOARDING_STEPS,
@@ -13,7 +13,7 @@ import {
   type StarterNote,
   type StarterResult,
   type StarterText,
-} from "@/shared/onboarding";
+} from "@/modules/docs/domain/onboarding";
 
 import type { makeNotes } from "./notes";
 import { byServer } from "./origin";

@@ -9,7 +9,7 @@ import { id, many, tz } from "@/cli/flags";
 import { out, outSaved, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { submitForm } from "@/client/forms";
-import { deviceTimeZone } from "@/shared/properties";
+import { deviceTimeZone } from "@/modules/properties/domain/properties";
 
 /** `name=value` pairs, the value being everything after the first `=`. */
 const readAnswers = (pairs: readonly string[]) => {

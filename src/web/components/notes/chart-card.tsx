@@ -1,6 +1,6 @@
-import { chartOfHistory, chartOfTotals } from "@/shared/chart";
-import type { PadChartData } from "@/shared/components";
-import { HISTORY_LIMITS } from "@/shared/property-history";
+import { chartOfHistory, chartOfTotals } from "@/modules/blocks/domain/chart";
+import type { PadChartData } from "@/modules/blocks/domain/components";
+import { HISTORY_LIMITS } from "@/modules/properties/domain/property-history";
 import { Failed, NotShared } from "@/web/components/notes/card-said";
 import { ChartCard } from "@/web/components/notes/chart-view";
 import { usePropertyHistory } from "@/web/hooks/property-history.hook";

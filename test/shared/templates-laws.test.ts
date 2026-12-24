@@ -1,10 +1,10 @@
-// Template rendering laws (src/shared/templates.ts): what any template and request make.
+// Template rendering laws (src/modules/notes/domain/templates.ts): what any template and request make.
 import { expect } from "bun:test";
 
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { renderTemplate, TEMPLATE_TAG } from "@/shared/templates";
+import { renderTemplate, TEMPLATE_TAG } from "@/modules/notes/domain/templates";
 
 const text = fc
   .array(
@@ -23,7 +23,7 @@ const tag = fc.oneof(
 law("renderTemplate: a note made from a template is never a template", {
   statement:
     "For any template and request, renderTemplate gives tags without kind:template, none repeated, and never leaves a {{date}}, {{time}} or {{datetime}} token in the body or title.",
-  authority: "src/shared/templates.ts",
+  authority: "src/modules/notes/domain/templates.ts",
   limits:
     "A given body or title is filled too; tokens a person's own text spells inside another (`{{{{date}}}}`) aren't generated.",
   inputs: fc.record({

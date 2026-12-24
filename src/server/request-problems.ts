@@ -6,10 +6,10 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { isObject } from "@/shared/layouts";
-import { type Problem, PROBLEMS_HEADER } from "@/shared/problems";
-import { queryProblems } from "@/shared/query-problems";
-import { type JsonSchema, unknownInside, unknownNames } from "@/shared/unknown-names";
+import { queryProblems } from "@/modules/search/domain/query-problems";
+import { isObject } from "@/modules/views/domain/layouts";
+import { type Problem, PROBLEMS_HEADER } from "@/shared/domain/problems";
+import { type JsonSchema, unknownInside, unknownNames } from "@/shared/domain/unknown-names";
 
 import { openapi, searchParam } from "./docs/openapi";
 

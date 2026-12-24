@@ -1,7 +1,12 @@
 // The documentation pages, in the order they are listed. Each is one markdown file per language,
 // imported as text so a compiled server carries them. test/server/manual.test.ts holds the
 // languages to the same structure and the files to this list.
-import { DOCS_GROUPS, type DocsEntry, type DocsGroup, type DocsPage } from "@/shared/docs";
+import {
+  DOCS_GROUPS,
+  type DocsEntry,
+  type DocsGroup,
+  type DocsPage,
+} from "@/modules/docs/domain/docs";
 import type { Lang } from "@/shared/i18n";
 
 import componentsEn from "./en/components.md" with { type: "text" };

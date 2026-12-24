@@ -7,7 +7,7 @@ import { closeSync, openSync, rmSync, statSync } from "node:fs";
 import * as Effect from "effect/Effect";
 
 import { readClientFile, writeClientFile } from "@/config/client";
-import type { StoredOAuth } from "@/shared/oauth";
+import type { StoredOAuth } from "@/modules/access/domain/oauth";
 
 import { renewHeld } from "./oauth";
 

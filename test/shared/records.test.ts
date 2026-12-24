@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { isEverydayList, isRecordPage, withRecordRole } from "@/shared/records";
+import { isEverydayList, isRecordPage, withRecordRole } from "@/modules/notes/domain/records";
 
-describe("shared/records", () => {
+describe("notes/records", () => {
   test("only the kind:records tag makes a page of records", () => {
     expect(isRecordPage({ tags: ["kind:records"] })).toBe(true);
     expect(isRecordPage({ tags: ["record", "kind:space"] })).toBe(false);

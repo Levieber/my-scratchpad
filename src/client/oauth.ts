@@ -4,8 +4,13 @@
 // in the CLI and in the MCP server, and none of it needs the API's own client.
 import { createHash, randomBytes } from "node:crypto";
 
-import { type AskedAttribution, GRANTABLE_SCOPES, HINTS, type StoredOAuth } from "@/shared/oauth";
-import { REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
+import {
+  type AskedAttribution,
+  GRANTABLE_SCOPES,
+  HINTS,
+  type StoredOAuth,
+} from "@/modules/access/domain/oauth";
+import { REQUEST_ID_HEADER, withRequestId } from "@/shared/domain/operations";
 
 export type Endpoints = {
   authorization_endpoint: string;

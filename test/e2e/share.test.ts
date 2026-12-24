@@ -6,7 +6,7 @@ import { describeE2E, eventually, openNote, test, useApp, violations } from "@te
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import type { ShareResult } from "@/shared/domain";
+import type { ShareResult } from "@/shared/domain/domain";
 
 const block = (lines: string) => "```pad-view\n" + lines + "\n```";
 

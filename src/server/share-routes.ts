@@ -5,7 +5,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { type Store, UserStore } from "@/server/storage/store";
-import type { ShareResult } from "@/shared/domain";
+import type { ShareResult } from "@/shared/domain/domain";
 
 import {
   authorOf,

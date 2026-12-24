@@ -1,7 +1,7 @@
 import { SearchIcon } from "lucide-react";
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 
-import { linkTo } from "@/shared/links";
+import { linkTo } from "@/modules/notes/domain/links";
 import { NoteLinkDialog } from "@/web/components/editor/note-link-dialog";
 import { caretActiveId, CaretList, type CaretListOption } from "@/web/components/shell/caret-list";
 import { bodyRef } from "@/web/hooks/focus";

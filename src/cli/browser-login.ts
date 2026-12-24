@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 
 import { authorizeUrl, discover, exchangeCode, OAuthRefused, pkce, register } from "@/client/oauth";
-import type { AskedAttribution, StoredOAuth } from "@/shared/oauth";
+import type { AskedAttribution, StoredOAuth } from "@/modules/access/domain/oauth";
 
 const WAIT_MS = 5 * 60 * 1000;
 

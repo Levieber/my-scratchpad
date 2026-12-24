@@ -1,6 +1,6 @@
 // A note's tags as the editor shows them: plain tags in the tag field, properties as rows. Both
 // live in one comma-separated text (the draft), so these keep every other tag as it was typed.
-import { propertyOf } from "@/shared/properties";
+import { propertyOf } from "@/modules/properties/domain/properties";
 
 type Part = { raw: string; property: { name: string; value: string } | null };
 

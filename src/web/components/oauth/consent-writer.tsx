@@ -1,4 +1,4 @@
-import type { AuthorizationRequest } from "@/shared/oauth";
+import type { AuthorizationRequest } from "@/modules/access/domain/oauth";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { FormField } from "@/web/components/shell/form-field";
 import { Input } from "@/web/components/shell/text-input";

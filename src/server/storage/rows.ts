@@ -2,10 +2,10 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { noteProgress } from "@/shared/checklist";
-import { FullRevision, type Note } from "@/shared/domain";
-import { withStoredKind } from "@/shared/reference";
-import { SPACE_TAG } from "@/shared/spaces";
+import { noteProgress } from "@/modules/notes/domain/checklist";
+import { withStoredKind } from "@/modules/notes/domain/reference";
+import { SPACE_TAG } from "@/modules/notes/domain/spaces";
+import { FullRevision, type Note } from "@/shared/domain/domain";
 
 // Tags are a JSON array in one column; the rest of a row is already the API's shape.
 export const StoredTags = Schema.fromJsonString(Schema.mutable(Schema.Array(Schema.String)));
@@ -34,7 +34,7 @@ const RevisionRow = Schema.Struct({
 });
 
 /**
- * A note's (`n`) Space (shared/domain.ts Note.space_id): up from it through live pages, as its
+ * A note's (`n`) Space (shared/domain/domain.ts Note.space_id): up from it through live pages, as its
  * `parent_id` reads them, to the nearest tagged `kind:space`. Deep enough for any tree a person makes;
  * the bound only stops a loop an old database might hold.
  */

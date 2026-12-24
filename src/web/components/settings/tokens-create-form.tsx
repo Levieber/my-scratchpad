@@ -1,7 +1,11 @@
 import { useState } from "react";
 
-import type { Scope } from "@/shared/scopes";
-import type { CreateTokenInput, TokenAuthorMode, TokenExpiry } from "@/shared/tokens";
+import type { Scope } from "@/modules/access/domain/scopes";
+import type {
+  CreateTokenInput,
+  TokenAuthorMode,
+  TokenExpiry,
+} from "@/modules/access/domain/tokens";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { PermissionsPicker } from "@/web/components/shell/permissions";

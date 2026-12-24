@@ -1,5 +1,5 @@
 // The activity log's words, apart from the rest so the PWA can take these alone.
-import type { ActivityAction, RevertReason } from "@/shared/activity";
+import type { ActivityAction, RevertReason } from "@/modules/activity/domain/activity";
 
 const verbs: Record<ActivityAction, [verb: string, how?: string]> = {
   "note.create": ["Created"],

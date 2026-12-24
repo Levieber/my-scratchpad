@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
 import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
-import { ruled } from "@/shared/rules";
-import { SESSION_DAYS, SIGNED_IN_COOKIE } from "@/shared/sessions";
+import { SESSION_DAYS, SIGNED_IN_COOKIE } from "@/modules/access/domain/sessions";
+import { ruled } from "@/shared/domain/rules";
 
 import { refuse } from "./http";
 
@@ -112,7 +112,7 @@ export const markerOutdated = (req: Request, signed: Signed) => {
   return sent !== undefined && sent !== markerOf(signed);
 };
 
-/** The session's cookie and, beside it, the marker the page reads (shared/sessions.ts). */
+/** The session's cookie and, beside it, the marker the page reads (access/domain/sessions.ts). */
 const withCookies = (
   res: HttpServerResponse.HttpServerResponse,
   req: Request,

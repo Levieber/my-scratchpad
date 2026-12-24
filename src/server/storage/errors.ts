@@ -3,7 +3,7 @@
 import * as Data from "effect/Data";
 import * as Schema from "effect/Schema";
 
-import type { Ruled } from "@/shared/rules";
+import type { Ruled } from "@/shared/domain/rules";
 
 export class NoteNotFound extends Schema.TaggedError<NoteNotFound>()("NoteNotFound", {
   id: Schema.String,

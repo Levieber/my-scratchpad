@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { mergeViewOptions } from "@/shared/layouts";
+import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { useViews } from "@/web/hooks/notes.hook";
 import { useSearch } from "@/web/hooks/search.hook";
 import { api, isApiError, type NewView, TimedOut, type View, type ViewPatch } from "@/web/lib/api";
@@ -53,7 +53,7 @@ export function useActiveView() {
   return viewOf(views, q);
 }
 
-/** `view` as `patch` leaves it: the server merges options the same way (shared/layouts.ts). */
+/** `view` as `patch` leaves it: the server merges options the same way (views/domain/layouts.ts). */
 const patched = (view: View, { options, ...fields }: ViewPatch): View => ({
   ...view,
   ...fields,

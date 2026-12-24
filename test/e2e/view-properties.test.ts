@@ -1,4 +1,4 @@
-// A view's properties and highlight rules (shared/layouts.ts LAYOUTS_VERSION 4) in a real browser:
+// A view's properties and highlight rules (views/domain/layouts.ts LAYOUTS_VERSION 4) in a real browser:
 // chosen in the toolbar, shown as table columns and as labelled values, values highlighted by rules.
 import { expect } from "bun:test";
 

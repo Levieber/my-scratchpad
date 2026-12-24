@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { mergeViewOptions } from "@/shared/layouts";
-import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
+import { mergeViewOptions } from "@/modules/views/domain/layouts";
+import { optionOf, readNoteSort, sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import type { LayoutOptions } from "@/web/components/notes/layout-settings";
 import { useSearch } from "@/web/hooks/search.hook";
 import { useStore } from "@/web/hooks/store.hook";
@@ -82,7 +82,7 @@ export function usePageOptions(base: Record<string, unknown>): LayoutOptions {
 }
 
 /**
- * An embedded view's options: what its block sets (`own`, shared/embeds.ts embedOptions) over what
+ * An embedded view's options: what its block sets (`own`, blocks/domain/embeds.ts embedOptions) over what
  * the view it names keeps. A change is kept by that view, as the main list's view keeps it, unless
  * the block sets that option, which the view couldn't change; a search's own (`query:`) are this
  * page's alone, apart from the main list's.

@@ -9,7 +9,7 @@ import {
   nextOnOrAfter,
   parseCycle,
   printCycle,
-} from "@/shared/recurrence";
+} from "@/modules/notes/domain/recurrence";
 
 describe("cycles", () => {
   test("names and counts parse, and print back", () => {
@@ -59,7 +59,7 @@ const dates = fc
 law("a step of a cycle is strictly later, and a month step lands the right number of months on", {
   statement:
     "nextOccurrence is later than its date, a day or week step moves by exactly that many days, and a month or year step moves the month by exactly its count.",
-  authority: "src/shared/recurrence.ts (the module's own contract)",
+  authority: "src/modules/notes/domain/recurrence.ts (the module's own contract)",
   limits: "Dates from 1990 to 2090 and the cycles daily, weekly, monthly, yearly, 2d, 5w, 3m, 2y.",
   inputs: fc.record({
     date: dates,

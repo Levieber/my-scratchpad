@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { originWords } from "@/shared/author";
+import { originWords } from "@/modules/access/domain/author";
 import { HistoryChanges } from "@/web/components/editor/history-changes";
 import { HistoryDiff } from "@/web/components/editor/history-diff";
 import { HistoryVersion } from "@/web/components/editor/history-version";

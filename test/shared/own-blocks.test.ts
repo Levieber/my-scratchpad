@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { withOwnBlocks } from "@/shared/components";
+import { withOwnBlocks } from "@/modules/blocks/domain/components";
 
 const fence = (lang: string, ...lines: string[]) => ["```" + lang, ...lines, "```"].join("\n");
 

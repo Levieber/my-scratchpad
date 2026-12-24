@@ -1,4 +1,4 @@
-import { queryProblems } from "@/shared/query-problems";
+import { queryProblems } from "@/modules/search/domain/query-problems";
 import { AuthoringReasons } from "@/web/components/notes/component-error";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { useSettled } from "@/web/hooks/settled.hook";

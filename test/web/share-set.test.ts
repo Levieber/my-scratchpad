@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { SharedNote, SharePreview } from "@/shared/domain";
+import type { SharedNote, SharePreview } from "@/shared/domain/domain";
 import { shareSet } from "@/web/lib/share-set";
 import { leavesOut, linkPaths } from "@/web/lib/shared-note";
 

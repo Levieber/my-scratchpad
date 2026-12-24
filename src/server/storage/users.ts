@@ -4,9 +4,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { newId } from "@/shared/ids";
-import { SCOPES, type Scope } from "@/shared/scopes";
-import type { UserSummary } from "@/shared/users";
+import { SCOPES, type Scope } from "@/modules/access/domain/scopes";
+import type { UserSummary } from "@/modules/access/domain/users";
+import { newId } from "@/shared/domain/ids";
 
 import { LastAdmin, SetupClosed, UsernameTaken, UserNotFound } from "./errors";
 import { nowIso, run } from "./sql";

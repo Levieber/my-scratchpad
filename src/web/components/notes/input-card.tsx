@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import type { PadInputData } from "@/shared/components";
-import { isInputValue } from "@/shared/formula";
+import type { PadInputData } from "@/modules/blocks/domain/components";
+import { isInputValue } from "@/modules/formulas/domain/formula";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { Input } from "@/web/components/shell/text-input";
 import { t } from "@/web/lib/lang";

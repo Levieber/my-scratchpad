@@ -15,8 +15,8 @@ import {
 } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { View } from "@/shared/domain";
-import type { Trash } from "@/shared/trash";
+import type { Trash } from "@/modules/notes/domain/trash";
+import type { View } from "@/shared/domain/domain";
 
 describeE2E("trash", () => {
   const app = useApp();

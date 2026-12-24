@@ -6,21 +6,21 @@ import { TEST_OWNER, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { starterNotes } from "@/server/starter/notes";
-import { Store } from "@/server/storage/store";
-import { componentProblems } from "@/shared/component-problems";
-import { componentsInBody, viewsIn } from "@/shared/components";
-import { DOCS_LANGS } from "@/shared/docs";
-import type { Note } from "@/shared/domain";
-import { sameTitle, targetsIn } from "@/shared/links";
+import { componentProblems } from "@/modules/blocks/domain/component-problems";
+import { componentsInBody, viewsIn } from "@/modules/blocks/domain/components";
+import { DOCS_LANGS } from "@/modules/docs/domain/docs";
 import {
   type Onboarding,
   ONBOARDING_STEPS,
   STARTER_NAMES,
   type StarterResult,
-} from "@/shared/onboarding";
-import { docsNameOf } from "@/shared/pages";
-import { parseQuery } from "@/shared/query";
+} from "@/modules/docs/domain/onboarding";
+import { sameTitle, targetsIn } from "@/modules/notes/domain/links";
+import { parseQuery } from "@/modules/search/domain/query";
+import { starterNotes } from "@/server/starter/notes";
+import { Store } from "@/server/storage/store";
+import type { Note } from "@/shared/domain/domain";
+import { docsNameOf } from "@/shared/domain/pages";
 
 const SETUP = "setup-token-for-starter-notes";
 const PASSWORD = "correct-horse-battery";

@@ -1,12 +1,19 @@
-import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/shared/activity";
-import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/shared/archive";
-import { CHART_KINDS } from "@/shared/chart";
-import { COMPONENT_NAMES } from "@/shared/components";
-import { DOCS_GROUPS, DOCS_LANGS } from "@/shared/docs";
-import * as domain from "@/shared/domain";
-import { ERROR_CODES } from "@/shared/errors";
-import { NOTE_ID, SHARE_TOKEN } from "@/shared/ids";
-import { IMPORT_PARTS } from "@/shared/import-parts";
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/modules/access/domain/users";
+import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/modules/activity/domain/activity";
+import { CHART_KINDS } from "@/modules/blocks/domain/chart";
+import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
+import { DIALECT } from "@/modules/blocks/domain/markdown";
+import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/modules/data/domain/archive";
+import { IMPORT_PARTS } from "@/modules/data/domain/import-parts";
+import { DOCS_GROUPS, DOCS_LANGS } from "@/modules/docs/domain/docs";
+import { ONBOARDING_STEPS, REPORTED_STEPS, STARTER_NAMES } from "@/modules/docs/domain/onboarding";
+import { PLAYGROUND_LIMITS } from "@/modules/docs/domain/playground";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import { LEGACY_KINDS, REFERENCE_TAG } from "@/modules/notes/domain/reference";
+import { SPACE_TAG } from "@/modules/notes/domain/spaces";
+import { TEMPLATE_TAG } from "@/modules/notes/domain/templates";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
@@ -16,20 +23,13 @@ import {
   ROWS_BY,
   TABLE_COLUMNS,
   TABLE_NARROW,
-} from "@/shared/layouts";
-import { DIALECT } from "@/shared/markdown";
-import { ONBOARDING_STEPS, REPORTED_STEPS, STARTER_NAMES } from "@/shared/onboarding";
-import { MAX_PINS } from "@/shared/pins";
-import { PLAYGROUND_LIMITS } from "@/shared/playground";
-import { PROBLEMS } from "@/shared/problems";
-import { LEGACY_KINDS, REFERENCE_TAG } from "@/shared/reference";
-import { RULES } from "@/shared/rules";
-import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
-import { SPACE_TAG } from "@/shared/spaces";
-import { TEMPLATE_TAG } from "@/shared/templates";
-import { TRASH_DAYS } from "@/shared/trash";
-import { PASSWORD_MAX, PASSWORD_MIN } from "@/shared/users";
-import { VERSION } from "@/shared/version";
+} from "@/modules/views/domain/layouts";
+import * as domain from "@/shared/domain/domain";
+import { ERROR_CODES } from "@/shared/domain/errors";
+import { NOTE_ID, SHARE_TOKEN } from "@/shared/domain/ids";
+import { PROBLEMS } from "@/shared/domain/problems";
+import { RULES } from "@/shared/domain/rules";
+import { VERSION } from "@/shared/domain/version";
 
 import { objectOf, queryParams } from "./from-domain";
 

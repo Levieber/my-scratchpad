@@ -1,9 +1,9 @@
 // What the view endpoints read: a view's name and query, and how it is shown.
 import * as Effect from "effect/Effect";
 
-import type { NewView, ViewPatch } from "@/shared/domain";
-import { isLayout, isObject, LAYOUT_KEYS } from "@/shared/layouts";
-import { ruled } from "@/shared/rules";
+import { isLayout, isObject, LAYOUT_KEYS } from "@/modules/views/domain/layouts";
+import type { NewView, ViewPatch } from "@/shared/domain/domain";
+import { ruled } from "@/shared/domain/rules";
 
 import { type Request, readJson, readOptionalObject, refuse, together } from "./http";
 

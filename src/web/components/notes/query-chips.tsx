@@ -1,4 +1,4 @@
-import { removeToken } from "@/shared/query";
+import { removeToken } from "@/modules/search/domain/query";
 import { ChipRemove } from "@/web/components/shell/chip";
 import { usePageTitle } from "@/web/hooks/pages.hook";
 import { useSearch } from "@/web/hooks/search.hook";

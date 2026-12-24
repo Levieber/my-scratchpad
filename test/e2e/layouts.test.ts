@@ -1,4 +1,4 @@
-// Each layout of the notes (shared/layouts.ts) in a real browser: at a phone's widths and a
+// Each layout of the notes (views/domain/layouts.ts) in a real browser: at a phone's widths and a
 // desktop's, from the keyboard, offline, and from a link opened somewhere else.
 import { expect } from "bun:test";
 
@@ -17,9 +17,9 @@ import {
 } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { View } from "@/shared/domain";
+import { LAYOUTS } from "@/modules/views/domain/layouts";
+import type { View } from "@/shared/domain/domain";
 import { en } from "@/shared/i18n";
-import { LAYOUTS } from "@/shared/layouts";
 
 const WIDTHS = [320, 390, 1280];
 

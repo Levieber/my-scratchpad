@@ -7,7 +7,7 @@ import {
   sortOfOption,
   sortText,
   tableValue,
-} from "@/shared/sorting";
+} from "@/modules/views/domain/sorting";
 
 const note = (over: Partial<Parameters<typeof tableValue>[0]> = {}) => ({
   title: "T",

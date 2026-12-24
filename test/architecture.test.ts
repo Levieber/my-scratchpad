@@ -35,7 +35,23 @@ const CLIENTS = [
 ];
 
 const SHARED_BECAUSE =
-  "shared/ is what the server, the clients and the PWA all use: it knows no process, so nothing in it may reach into one";
+  "shared/ and a module's domain/ are what the server, the clients and the PWA all use: they know no process, so nothing in them may reach into one";
+
+/**
+ * Shared files that name what every module has: the API's schemas, its errors and what they say.
+ * No others, and one that stops needing a module leaves the list.
+ */
+const NAMES_MODULES = [
+  "src/shared/domain/domain.ts",
+  "src/shared/domain/errors.ts",
+  "src/shared/domain/rules.ts",
+  "src/shared/domain/unknown-names.ts",
+  "src/shared/i18n/en/web.ts",
+  "src/shared/i18n/index.ts",
+  "src/shared/i18n/pt-BR/index.ts",
+  "src/shared/i18n/pt-BR/rules.ts",
+  "src/shared/i18n/pt-BR/web.ts",
+];
 
 const RULES: Rule[] = [
   {
@@ -121,6 +137,17 @@ const RULES: Rule[] = [
     files: ["src/shared/**/*.ts"],
     mayNotImport: [
       {
+        specifier: under("modules"),
+        because:
+          "modules build on shared/, not the other way round: what one module alone uses lives in that module",
+        except: NAMES_MODULES,
+      },
+    ],
+  },
+  {
+    files: ["src/shared/**/*.ts", "src/modules/*/domain/**/*.ts"],
+    mayNotImport: [
+      {
         specifier: new RegExp(
           ["server", "client", "cli", "mcp", "config", "web"]
             .map((name) => under(name).source)
@@ -138,8 +165,8 @@ const RULES: Rule[] = [
       {
         specifier: /^smol-toml(\/|$)/,
         because:
-          "TOML parsing sits behind src/shared/toml.ts so swapping the library changes that one file only",
-        except: ["src/shared/toml.ts"],
+          "TOML parsing sits behind src/modules/blocks/domain/toml.ts so swapping the library changes that one file only",
+        except: ["src/modules/blocks/domain/toml.ts"],
       },
     ],
   },
@@ -286,6 +313,21 @@ describe("architecture", () => {
       expect([specifier, outsideStorage.test(specifier)]).toEqual([specifier, true]);
     for (const specifier of ["@/server/storage/store", "@/server/storage", "@/serverless"])
       expect([specifier, outsideStorage.test(specifier)]).toEqual([specifier, false]);
+  });
+
+  test("a shared file allowed to name modules does", () => {
+    const needless = NAMES_MODULES.filter(
+      (file) =>
+        !importsOf(readFileSync(join(ROOT, file), "utf8")).some(
+          (i) => !i.typeOnly && under("modules").test(i.specifier),
+        ),
+    );
+    expect(needless).toEqual([]);
+  });
+
+  test("shared/ and modules/ hold folders, so a file is placed by what it is about", () => {
+    const loose = filesFor(["src/shared/*", "src/modules/*", "src/modules/*/*"], true);
+    expect(loose).toEqual([]);
   });
 
   test("every rule matches at least one file (a typo would silently disable it)", () => {

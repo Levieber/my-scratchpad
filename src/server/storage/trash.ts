@@ -4,9 +4,9 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 // The trash as a whole: what is in it, and deleting what has been there past its days. Moving one
 // note or view in and out is in notes.ts and views.ts.
-import { SERVER_AUTHOR } from "@/shared/activity";
-import type { TrashedNote } from "@/shared/trash";
-import { purgeAt, TRASH_DAYS } from "@/shared/trash";
+import { SERVER_AUTHOR } from "@/modules/activity/domain/activity";
+import type { TrashedNote } from "@/modules/notes/domain/trash";
+import { purgeAt, TRASH_DAYS } from "@/modules/notes/domain/trash";
 
 import type { ActivityLog } from "./activity";
 import { nowIso, run } from "./sql";

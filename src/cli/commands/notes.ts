@@ -14,12 +14,12 @@ import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line } from "@/cli/format";
 import { chomp, out, outSaved, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
-import { sameTitle } from "@/shared/links";
-import { defaultEditor } from "@/shared/platform";
-import { editTags } from "@/shared/tags";
-import { localNow } from "@/shared/templates";
-import { deriveTitle } from "@/shared/title";
-import { TRASH_DAYS } from "@/shared/trash";
+import { sameTitle } from "@/modules/notes/domain/links";
+import { localNow } from "@/modules/notes/domain/templates";
+import { deriveTitle } from "@/modules/notes/domain/title";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { editTags } from "@/modules/properties/domain/tags";
+import { defaultEditor } from "@/shared/domain/platform";
 
 // No --tag means "leave the tags alone", not "no tags".
 const tagsOrUndefined = (tags: readonly string[]) => (tags.length ? [...tags] : undefined);

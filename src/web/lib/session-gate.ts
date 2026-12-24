@@ -1,6 +1,6 @@
 // Whether this browser is signed in, as far as the app knows: what needs a session isn't asked
 // for while it isn't, so a signed-out page sends nothing to be refused and doesn't poll.
-import { inviteTokenOf, shareTokenOf } from "@/shared/pages";
+import { inviteTokenOf, shareTokenOf } from "@/shared/domain/pages";
 import { Unauthorized } from "@/web/lib/api-error";
 import { accountOf, authHint, clearMarker, marker } from "@/web/lib/auth-hint";
 import { forgetCached } from "@/web/lib/offline-cache";

@@ -1,4 +1,4 @@
-import { TABLE_COLUMNS } from "@/shared/layouts";
+import { TABLE_COLUMNS } from "@/modules/views/domain/layouts";
 import { NoteLayout, useShownLayout } from "@/web/components/notes/note-layout";
 import { useLayout } from "@/web/hooks/layout.hook";
 import { useListed } from "@/web/hooks/listed.hook";

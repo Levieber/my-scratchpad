@@ -7,7 +7,7 @@ import { openHistory } from "@test/e2e/steps";
 import { describeE2E, test, type App, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { Note } from "@/shared/domain";
+import type { Note } from "@/shared/domain/domain";
 
 const sheet = (page: Page) => page.locator('[data-slot="pad-note-sheet"]');
 const history = (page: Page) => page.getByRole("region", { name: "History" });

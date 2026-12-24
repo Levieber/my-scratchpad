@@ -1,11 +1,11 @@
-// The search grammar (src/shared/query.ts) as laws: arbitrary strings for what must never break,
+// The search grammar (src/modules/search/domain/query.ts) as laws: arbitrary strings for what must never break,
 // generated operator combinations for what each one means.
 import { expect } from "bun:test";
 
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { type ParsedQuery, parseQuery, tokens, tokenSpans } from "@/shared/query";
+import { type ParsedQuery, parseQuery, tokens, tokenSpans } from "@/modules/search/domain/query";
 
 // Characters that steer the tokenizer, mixed with any unicode (lone surrogates and all).
 const steering = fc.string({
@@ -17,7 +17,7 @@ const anything = fc.oneof(steering, fc.string({ unit: "binary", maxLength: 30 })
 law("tokenSpans: the words of a query slice back out of it", {
   statement:
     "For any string, tokenSpans and parseQuery don't throw; each span is the exact, non-empty substring it claims, the spans come in order with whitespace, and only whitespace, between them, a span holds whitespace only between closed quotes or in a page title still being typed, and tokens are the spans' texts.",
-  authority: "src/shared/query.ts",
+  authority: "src/modules/search/domain/query.ts",
   limits: "Up to 30 characters.",
   inputs: anything,
   runs: 500,
@@ -131,7 +131,7 @@ const render = ({ clauses, gaps, open }: Query) => {
 law("parseQuery: each operator lands in its field", {
   statement:
     "A query of words and operators parses to: the words, in order, as text; the last author and page; plain tags in `tags`; prefixes and OR groups in `anyTags`; exclusions in `notTags` and `notAuthors`; a retired `kind:` as the `reference` tag (`kind:reference` and `-kind:note` need it, once; `kind:note` and `-kind:reference` exclude it, once); operators and tags lowercased, page titles kept as written; half-typed operators nowhere.",
-  authority: "src/shared/query.ts parseQuery",
+  authority: "src/modules/search/domain/query.ts parseQuery",
   limits:
     "Quotes appear only around page titles (a quote elsewhere pairs with the next one: the previous law covers that); any whitespace separates.",
   inputs: fc

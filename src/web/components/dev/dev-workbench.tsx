@@ -1,7 +1,7 @@
 import { ArrowLeftIcon, ComponentIcon, FileCodeIcon, LayoutTemplateIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-import { devRouteOf } from "@/shared/pages";
+import { devRouteOf } from "@/shared/domain/pages";
 import { ComponentsView } from "@/web/components/dev/components-view";
 import { PrototypesView } from "@/web/components/dev/prototypes-view";
 import { PROTOTYPES, prototypeBySlug } from "@/web/components/dev/prototypes/registry";

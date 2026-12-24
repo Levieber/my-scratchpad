@@ -9,7 +9,7 @@ FNH:9
 LF:100
 LH:95
 end_of_record
-SF:src/shared/query.ts
+SF:src/modules/search/domain/query.ts
 FNF:5
 FNH:5
 LF:50

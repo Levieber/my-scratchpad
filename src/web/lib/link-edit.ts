@@ -1,5 +1,5 @@
 // Writing a `[[link]]` in the Write view's textarea: the helpers beside those of text-edit.ts.
-import { inFences } from "@/shared/checklist";
+import { inFences } from "@/modules/notes/domain/checklist";
 
 import type { TextSel } from "./text-edit";
 

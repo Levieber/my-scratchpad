@@ -1,9 +1,9 @@
-// Exact-text edits of a note's body (src/shared/replace.ts) as a law: generated bodies and
+// Exact-text edits of a note's body (src/modules/notes/domain/replace.ts) as a law: generated bodies and
 // edits, checked against a model that scans with indexOf and shares no code with replace.ts.
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { applyEdits, type Edit } from "@/shared/replace";
+import { applyEdits, type Edit } from "@/modules/notes/domain/replace";
 
 type Outcome =
   | { ok: true; body: string }
@@ -48,7 +48,7 @@ const edit: fc.Arbitrary<Edit> = fc
 law("applyEdits: the edits in order, each on what the one before left, or the first that fails", {
   statement:
     "applyEdits(body, edits) applies each edit to the text the previous ones left, replacing its old text's one occurrence (or every non-overlapping one with replace_all) by its new text written as is; it stops at the first edit whose old text is missing (matchNotFound) or found more than once without replace_all (ambiguousMatch, with the count), naming that edit's index.",
-  authority: "src/shared/replace.ts",
+  authority: "src/modules/notes/domain/replace.ts",
   limits: "Bodies of up to 10 pieces and up to 4 edits, from a small alphabet.",
   inputs: fc.record({ body: text, edits: fc.array(edit, { minLength: 1, maxLength: 4 }) }),
   runs: 300,

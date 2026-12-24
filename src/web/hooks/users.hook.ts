@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import type { CreatedInvite, InviteSummary } from "@/shared/users";
+import type { CreatedInvite, InviteSummary } from "@/modules/access/domain/users";
 import { api } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";

@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 
-import type { DocsEntry } from "@/shared/docs";
-import { docsPath } from "@/shared/pages";
+import type { DocsEntry } from "@/modules/docs/domain/docs";
+import { docsPath } from "@/shared/domain/pages";
 import { ClickableCard, CoverButton } from "@/web/components/shell/clickable-card";
 import { opensElsewhere } from "@/web/lib/routes";
 

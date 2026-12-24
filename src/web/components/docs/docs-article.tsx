@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-import type { ComponentPreview } from "@/shared/components";
-import type { DocsPage } from "@/shared/docs";
+import type { ComponentPreview } from "@/modules/blocks/domain/components";
+import type { DocsPage } from "@/modules/docs/domain/docs";
 import { DocsExample } from "@/web/components/docs/docs-example";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/web/components/shell/tabs";

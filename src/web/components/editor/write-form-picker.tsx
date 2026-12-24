@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { formTemplate } from "@/shared/forms";
+import { formTemplate } from "@/modules/blocks/domain/forms";
 import { NoteLinkDialog } from "@/web/components/editor/note-link-dialog";
 import type { PendingInsert } from "@/web/components/editor/write-links";
 import { bodyRef } from "@/web/hooks/focus";

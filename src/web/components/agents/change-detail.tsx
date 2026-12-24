@@ -1,6 +1,6 @@
 import { memo } from "react";
 
-import { fieldsOf } from "@/shared/activity";
+import { fieldsOf } from "@/modules/activity/domain/activity";
 import { FieldChanges, HistoryDiff } from "@/web/components/editor/history-diff";
 import { ListMessage } from "@/web/components/shell/list-message";
 import { Loading } from "@/web/components/shell/loading";

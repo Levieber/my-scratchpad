@@ -1,10 +1,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { type ComponentExample, componentsInBody, leafComponents } from "@/shared/components";
-import { PLAYGROUND } from "@/shared/pages";
-import { overLimit } from "@/shared/playground";
-import { deviceTimeZone } from "@/shared/properties";
+import {
+  type ComponentExample,
+  componentsInBody,
+  leafComponents,
+} from "@/modules/blocks/domain/components";
+import { overLimit } from "@/modules/docs/domain/playground";
+import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import { PLAYGROUND } from "@/shared/domain/pages";
 import { openDoc } from "@/web/hooks/route.hook";
 import { useSettled } from "@/web/hooks/settled.hook";
 import { useStore } from "@/web/hooks/store.hook";

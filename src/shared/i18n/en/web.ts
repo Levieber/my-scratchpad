@@ -1,9 +1,14 @@
+import {
+  PASSWORD_MAX,
+  PASSWORD_MIN,
+  USERNAME_MAX,
+  USERNAME_MIN,
+} from "@/modules/access/domain/users";
+import type { ImportPart } from "@/modules/data/domain/import-parts";
+import type { Layout } from "@/modules/views/domain/layouts";
 // The PWA's own texts (src/web/). What a person wrote (titles, tags), search operators and the
 // API's names stay as they are in every language.
 import { counter } from "@/shared/i18n/count";
-import type { ImportPart } from "@/shared/import-parts";
-import type { Layout } from "@/shared/layouts";
-import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from "@/shared/users";
 
 const count = counter("en");
 

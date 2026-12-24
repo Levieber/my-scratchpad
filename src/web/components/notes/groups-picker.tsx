@@ -1,4 +1,4 @@
-import type { Layout } from "@/shared/layouts";
+import type { Layout } from "@/modules/views/domain/layouts";
 import { GroupByPicker } from "@/web/components/notes/group-by";
 import { type LayoutOptions, useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { readGroupBy } from "@/web/lib/board";

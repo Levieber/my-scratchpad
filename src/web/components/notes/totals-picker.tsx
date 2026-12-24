@@ -1,7 +1,7 @@
 import { useState } from "react";
 
-import { AUTHORING_LANG, lineError } from "@/shared/authoring-errors";
-import { FormulaError, parseTotal } from "@/shared/formula";
+import { AUTHORING_LANG, lineError } from "@/modules/blocks/domain/authoring-errors";
+import { FormulaError, parseTotal } from "@/modules/formulas/domain/formula";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { Textarea } from "@/web/components/shell/text-input";
@@ -23,7 +23,7 @@ function firstProblem(lines: readonly string[], check: LineCheck): string | null
 }
 
 /**
- * Editing a view's totals, formulas or inputs: one `Name = formula` a line (shared/formula.ts), checked as typed so a
+ * Editing a view's totals, formulas or inputs: one `Name = formula` a line (formulas/domain/formula.ts), checked as typed so a
  * mistake says where it is before it is applied. The draft starts again whenever the stored
  * totals change elsewhere.
  */

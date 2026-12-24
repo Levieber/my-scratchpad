@@ -19,12 +19,12 @@ import {
 import { line } from "@/cli/format";
 import { pad, out, outSaved, tellSearch, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
-import type { View } from "@/shared/domain";
-import { formatResult, inputParams } from "@/shared/formula";
-import { isObject, LAYOUT_KEYS, readFormulaLines } from "@/shared/layouts";
-import { timeZoneFor } from "@/shared/query";
-import { optionOf, readNoteSort, sortOfOption, sortText } from "@/shared/sorting";
-import { TRASH_DAYS } from "@/shared/trash";
+import { formatResult, inputParams } from "@/modules/formulas/domain/formula";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { timeZoneFor } from "@/modules/search/domain/query";
+import { isObject, LAYOUT_KEYS, readFormulaLines } from "@/modules/views/domain/layouts";
+import { optionOf, readNoteSort, sortOfOption, sortText } from "@/modules/views/domain/sorting";
+import type { View } from "@/shared/domain/domain";
 
 const findView = Effect.fn(function* (name: string) {
   const views = yield* (yield* Client).views();

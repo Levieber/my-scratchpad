@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { COMPONENT_DOCS } from "@/modules/blocks/domain/components";
 import { docsPages } from "@/server/manual/pages";
-import { COMPONENT_DOCS } from "@/shared/components";
-import { PLAYGROUND } from "@/shared/pages";
+import { PLAYGROUND } from "@/shared/domain/pages";
 import { draftOf, inputOf, isUntitled } from "@/web/lib/playground-draft";
 
 describe("the playground's draft", () => {

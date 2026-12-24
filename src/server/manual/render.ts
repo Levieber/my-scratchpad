@@ -1,9 +1,9 @@
 // A documentation page from its markdown file: what the code knows (`<<component:pad-view>>`, a
 // button's name as `<<ui:notes.pin>>`) is filled in from the code, so a page can't disagree with it.
-import type { DocsPage } from "@/shared/docs";
+import type { DocsPage } from "@/modules/docs/domain/docs";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { LAYOUT_KEYS } from "@/modules/views/domain/layouts";
 import { DICTIONARIES, type Lang } from "@/shared/i18n";
-import { LAYOUT_KEYS } from "@/shared/layouts";
-import { TRASH_DAYS } from "@/shared/trash";
 
 import {
   componentList,

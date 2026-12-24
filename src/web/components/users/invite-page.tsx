@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 
-import { PAGES } from "@/shared/pages";
-import { isValidPassword, isValidUsername, normalizeUsername } from "@/shared/users";
+import { isValidPassword, isValidUsername, normalizeUsername } from "@/modules/access/domain/users";
+import { PAGES } from "@/shared/domain/pages";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";

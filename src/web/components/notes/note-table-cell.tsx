@@ -1,4 +1,4 @@
-import type { TableColumn } from "@/shared/layouts";
+import type { TableColumn } from "@/modules/views/domain/layouts";
 import { AuthorBadge, byAgent, NoteMarks, Progress } from "@/web/components/notes/note-meta";
 import { NoteOpen } from "@/web/components/notes/note-open";
 import { ParentPage } from "@/web/components/notes/parent-page";

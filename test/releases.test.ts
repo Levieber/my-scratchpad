@@ -4,11 +4,11 @@ import { join } from "node:path";
 
 import { ROOT } from "@test/support";
 
-import { RELEASE_ASSETS, RELEASE_REPO, RELEASE_WORKFLOW } from "@/shared/release";
+import { RELEASE_ASSETS, RELEASE_REPO, RELEASE_WORKFLOW } from "@/shared/domain/release";
 
 // The release machinery spread over files that must agree (docs/releases.md): the workflow that
 // builds and signs, the release-please config that writes the changelog, and what `pad update`
-// expects to find (src/shared/release.ts).
+// expects to find (src/shared/domain/release.ts).
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const pkg = JSON.parse(read("package.json"));
 const workflow = Bun.YAML.parse(read(RELEASE_WORKFLOW)) as {

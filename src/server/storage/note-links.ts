@@ -4,8 +4,7 @@ import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
 
-import { noteProgress } from "@/shared/checklist";
-import type { LinkedNote, Note, ResolvedLink } from "@/shared/domain";
+import { noteProgress } from "@/modules/notes/domain/checklist";
 import {
   isValidLinkTarget,
   noteLinks,
@@ -13,8 +12,9 @@ import {
   sameTitle,
   targetsIn,
   titleKey,
-} from "@/shared/links";
-import { MAX_GROWN_LENGTH } from "@/shared/note-size";
+} from "@/modules/notes/domain/links";
+import { MAX_GROWN_LENGTH } from "@/modules/notes/domain/note-size";
+import type { LinkedNote, Note, ResolvedLink } from "@/shared/domain/domain";
 
 import type { ActivityLog } from "./activity";
 import { NoteChanged, type NoteNotFound, NoteTooLarge } from "./errors";

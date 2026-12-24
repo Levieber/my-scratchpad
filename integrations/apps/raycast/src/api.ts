@@ -4,7 +4,7 @@
 import { Cache, getPreferenceValues, LocalStorage, OAuth } from "@raycast/api";
 
 import { discover, exchangeCode, register } from "@/client/oauth";
-import { HINTS, type StoredOAuth } from "@/shared/oauth";
+import { HINTS, type StoredOAuth } from "@/modules/access/domain/oauth";
 
 import {
   type Auth,

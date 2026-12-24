@@ -1,6 +1,6 @@
 // The app's one editor session, on the outbox and syncer of this browser (storage.ts), and how
 // what it sends settles into the read cache (queries.ts).
-import { newId } from "@/shared/ids";
+import { newId } from "@/shared/domain/ids";
 import { api, Offline, TimedOut, Unauthorized } from "@/web/lib/api";
 import { editorModes } from "@/web/lib/editor-prefs";
 import { EditorSession } from "@/web/lib/editor-session";

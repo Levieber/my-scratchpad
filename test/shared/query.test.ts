@@ -9,7 +9,7 @@ import {
   timeZoneFor,
   toggleToken,
   tokens,
-} from "@/shared/query";
+} from "@/modules/search/domain/query";
 
 describe("parseQuery", () => {
   test("splits tag operators from the search words", () => {

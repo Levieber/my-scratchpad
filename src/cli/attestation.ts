@@ -1,9 +1,9 @@
 // Proof that a downloaded file was built by this repository's release workflow: GitHub's artifact
 // attestation for its digest (a Sigstore bundle, signed keylessly with the workflow's OIDC
-// identity), checked against the signer pinned in shared/release.ts. No key is stored anywhere.
+// identity), checked against the signer pinned in shared/domain/release.ts. No key is stored anywhere.
 import { X509Certificate } from "node:crypto";
 
-import { isReleaseSigner, OIDC_ISSUER } from "@/shared/release";
+import { isReleaseSigner, OIDC_ISSUER } from "@/shared/domain/release";
 
 export type Bundle = {
   verificationMaterial?: {

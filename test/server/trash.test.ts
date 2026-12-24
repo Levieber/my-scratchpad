@@ -5,11 +5,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { memoryBucket, ownerStore, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import type { ExportArchive } from "@/modules/data/domain/archive";
+import type { Trash } from "@/modules/notes/domain/trash";
 import { PREFIX, takeBackup } from "@/server/backups";
 import { Store } from "@/server/storage/store";
-import type { ExportArchive } from "@/shared/archive";
-import type { Note, View } from "@/shared/domain";
-import type { Trash } from "@/shared/trash";
+import type { Note, View } from "@/shared/domain/domain";
 
 const DAY = 24 * 60 * 60 * 1000;
 

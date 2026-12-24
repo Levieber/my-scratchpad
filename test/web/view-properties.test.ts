@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { DEFAULT_GROUP_BY } from "@/shared/layouts";
+import { DEFAULT_GROUP_BY } from "@/modules/views/domain/layouts";
 import {
   formatValue,
   isNumeric,

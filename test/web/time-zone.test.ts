@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { deviceTimeZone } from "@/shared/properties";
+import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { matching } from "@/web/lib/listing";
 import { chosenTimeZone, storedZone, timeZone, zoneChoices } from "@/web/lib/time-zone";
 

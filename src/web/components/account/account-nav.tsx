@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { AccountPage } from "@/shared/pages";
+import type { AccountPage } from "@/shared/domain/pages";
 import { useSessionUser } from "@/web/hooks/session-user.hook";
 import { t } from "@/web/lib/lang";
 

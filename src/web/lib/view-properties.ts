@@ -1,14 +1,3 @@
-// What a view's `properties` and `highlight` options (shared/domain.ts LAYOUT_OPTIONS) show of a
-// note: each property's value as text, and the rule it meets (decided in shared/properties.ts, so
-// every client judges alike). Pure, so tested without React.
-import {
-  type GroupBy,
-  type HighlightRule,
-  inDoneGroup,
-  isFormulaRule,
-  readHighlightRules,
-  readPropertyNames,
-} from "@/shared/layouts";
 import {
   compileRules,
   dayIn,
@@ -18,7 +7,18 @@ import {
   rawValue,
   readValue,
   propertyHeading,
-} from "@/shared/properties";
+} from "@/modules/properties/domain/properties";
+// What a view's `properties` and `highlight` options (shared/domain/domain.ts LAYOUT_OPTIONS) show of a
+// note: each property's value as text, and the rule it meets (decided in properties/domain/properties.ts, so
+// every client judges alike). Pure, so tested without React.
+import {
+  type GroupBy,
+  type HighlightRule,
+  inDoneGroup,
+  isFormulaRule,
+  readHighlightRules,
+  readPropertyNames,
+} from "@/modules/views/domain/layouts";
 import type { Note } from "@/web/lib/api";
 import { computedOf, formatComputed } from "@/web/lib/computing";
 import { locale } from "@/web/lib/lang";

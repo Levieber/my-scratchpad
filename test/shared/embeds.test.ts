@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { EMBED_LIMITS, embedKey, embedOptions, embedVersion, readEmbed } from "@/shared/embeds";
+import {
+  EMBED_LIMITS,
+  embedKey,
+  embedOptions,
+  embedVersion,
+  readEmbed,
+} from "@/modules/blocks/domain/embeds";
 
 describe("readEmbed", () => {
   test("reads a search or a saved view, with a layout and a limit", () => {
@@ -102,7 +108,7 @@ describe("embedOptions", () => {
     expect(embedOptions({ group: "tags", columns: ["a"], none: "show" })).toEqual({
       groupBy: { by: "tags", tags: ["a"] },
     });
-    // No by: it merges into whatever the view groups by (shared/layouts.ts mergeViewOptions).
+    // No by: it merges into whatever the view groups by (views/domain/layouts.ts mergeViewOptions).
     expect(embedOptions({ none: "hide" })).toEqual({ groupBy: { hideNone: true } });
     expect(embedOptions({ none: "show" })).toEqual({ groupBy: { hideNone: null } });
     // A group: it can't show is left out, so none: still changes the view's grouping.

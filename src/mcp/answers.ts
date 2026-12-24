@@ -3,6 +3,7 @@
 // refuse an answer that doesn't fit its schema.
 import * as Schema from "effect/Schema";
 
+import { ONBOARDING_STEPS, STARTER_NAMES } from "@/modules/docs/domain/onboarding";
 import {
   FullRevision,
   Note,
@@ -12,8 +13,7 @@ import {
   Template,
   View,
   ViewSnapshot,
-} from "@/shared/domain";
-import { ONBOARDING_STEPS, STARTER_NAMES } from "@/shared/onboarding";
+} from "@/shared/domain/domain";
 
 const { String: Text, Boolean: Flag, Finite: Count } = Schema;
 const Texts = Schema.Array(Text);

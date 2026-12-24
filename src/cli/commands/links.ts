@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import { id } from "@/cli/flags";
 import { out, reported } from "@/cli/root";
 import { Client } from "@/client/client";
-import type { Note, ResolvedLink } from "@/shared/domain";
+import type { Note, ResolvedLink } from "@/shared/domain/domain";
 
 const linkLine = (l: ResolvedLink) => {
   const ref = l.text === l.target ? `[[${l.target}]]` : `[[${l.target}|${l.text}]]`;

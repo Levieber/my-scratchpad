@@ -9,8 +9,8 @@ import { author, caller, client, parent, space, tag, tz } from "@/cli/flags";
 import { pad, out, readText, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { importFile } from "@/client/transfer";
-import type { ImportResult, ImportTally } from "@/shared/archive";
-import { timeZoneFor } from "@/shared/query";
+import type { ImportResult, ImportTally } from "@/modules/data/domain/archive";
+import { timeZoneFor } from "@/modules/search/domain/query";
 
 export const exportCmd = Command.make(
   "export",

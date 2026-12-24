@@ -1,6 +1,6 @@
 // What the outbox means for what the app shows: notes as they will be once it is sent.
-import { noteProgress } from "@/shared/checklist";
-import { deriveTitle } from "@/shared/title";
+import { noteProgress } from "@/modules/notes/domain/checklist";
+import { deriveTitle } from "@/modules/notes/domain/title";
 import type { Note } from "@/web/lib/api";
 import type { Fields, Pending } from "@/web/lib/outbox";
 import type { Outcome } from "@/web/lib/sync";

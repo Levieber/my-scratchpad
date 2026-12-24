@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { defaultEditor, openCommand } from "@/shared/platform";
+import { defaultEditor, openCommand } from "@/shared/domain/platform";
 
 test("opens the browser with each system's own program", () => {
   const url = "http://127.0.0.1:7777/?a=1&b=2";

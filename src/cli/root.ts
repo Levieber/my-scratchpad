@@ -10,9 +10,9 @@ import { agent, json, model } from "@/cli/flags";
 import { ApiError } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { optional } from "@/config/env";
-import type { AnsweredNote } from "@/shared/domain";
-import { problemText } from "@/shared/problems";
-import { queryProblems } from "@/shared/query-problems";
+import { queryProblems } from "@/modules/search/domain/query-problems";
+import type { AnsweredNote } from "@/shared/domain/domain";
+import { problemText } from "@/shared/domain/problems";
 
 // Who `pad` writes as when its sign-in isn't an agent's: PAD_AUTHOR, else the human.
 export const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("human"));

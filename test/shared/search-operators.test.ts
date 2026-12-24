@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { type ParsedQuery, parseQuery } from "@/shared/query";
-import { SEARCH_OPERATORS } from "@/shared/search-operators";
+import { type ParsedQuery, parseQuery } from "@/modules/search/domain/query";
+import { SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
 
 /** Every part of a parsed query but its words: one added to the parser doesn't compile until it is here. */
 const PARTS = {

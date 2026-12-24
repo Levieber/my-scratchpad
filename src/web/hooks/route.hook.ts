@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-import { shownLayout } from "@/shared/layouts";
-import type { Page } from "@/shared/pages";
+import { shownLayout } from "@/modules/views/domain/layouts";
+import type { Page } from "@/shared/domain/pages";
 import { preferredLayout } from "@/web/lib/layout-prefs";
 import { type HistoryPort, Router } from "@/web/lib/router";
 import { none, type Route } from "@/web/lib/routes";

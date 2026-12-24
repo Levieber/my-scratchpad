@@ -5,11 +5,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { memoryBucket, type TestServer, testServer, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 
+import { ADMIN_SCOPES, MEMBER_SCOPES, outranks } from "@/modules/access/domain/scopes";
+import { parseArchive } from "@/modules/data/domain/archive";
 import { listBackups, prune, takeBackup } from "@/server/backups";
 import { Store } from "@/server/storage/store";
 import { ADMIN_ROLE_ID, DEFAULT_OWNER_ID, MEMBER_ROLE_ID } from "@/server/storage/users";
-import { parseArchive } from "@/shared/archive";
-import { ADMIN_SCOPES, MEMBER_SCOPES, outranks } from "@/shared/scopes";
 
 let server: TestServer | undefined;
 let storeFixture: Awaited<ReturnType<typeof testStore>> | undefined;

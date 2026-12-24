@@ -7,9 +7,9 @@ import { ownerSessionCookies, ownerStore, testServer, type TestServer } from "@t
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import type { ActivityEntry } from "@/modules/activity/domain/activity";
 import type { UserStoreShape } from "@/server/storage/store";
-import type { ActivityEntry } from "@/shared/activity";
-import type { Note, Revision } from "@/shared/domain";
+import type { Note, Revision } from "@/shared/domain/domain";
 
 const TOKEN = "origin-token-for-tests";
 const LOOPBACK = "http://127.0.0.1:43210/callback";

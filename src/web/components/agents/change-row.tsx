@@ -1,4 +1,4 @@
-import { canRevert, changeWords, isViewChange } from "@/shared/activity";
+import { canRevert, changeWords, isViewChange } from "@/modules/activity/domain/activity";
 import {
   AgentContextMenu,
   ReviewButton,

@@ -1,11 +1,11 @@
 import { ArrowLeftIcon } from "lucide-react";
 import { useMemo } from "react";
 
-import { AUTHORING_LANG } from "@/shared/authoring-errors";
-import { withOwnBlocks } from "@/shared/components";
-import type { SharedNote } from "@/shared/domain";
-import { PLAYGROUND_LIMITS } from "@/shared/playground";
-import type { Problem } from "@/shared/problems";
+import { AUTHORING_LANG } from "@/modules/blocks/domain/authoring-errors";
+import { withOwnBlocks } from "@/modules/blocks/domain/components";
+import { PLAYGROUND_LIMITS } from "@/modules/docs/domain/playground";
+import type { SharedNote } from "@/shared/domain/domain";
+import type { Problem } from "@/shared/domain/problems";
 import { DocsSamples } from "@/web/components/docs/docs-samples";
 import { DocsShown } from "@/web/components/docs/docs-shown";
 import { NoteMarkdown } from "@/web/components/editor/note-markdown";

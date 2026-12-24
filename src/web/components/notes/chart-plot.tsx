@@ -1,7 +1,12 @@
 import type { CSSProperties } from "react";
 
-import { type ChartKind, chartScale, type ChartSeries, numberOf } from "@/shared/chart";
-import type { FormulaResult } from "@/shared/formula";
+import {
+  type ChartKind,
+  chartScale,
+  type ChartSeries,
+  numberOf,
+} from "@/modules/blocks/domain/chart";
+import type { FormulaResult } from "@/modules/formulas/domain/formula";
 import { locale } from "@/web/lib/lang";
 import { cn } from "@/web/lib/utils";
 

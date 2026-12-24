@@ -1,7 +1,7 @@
 // Adding a property by name: a name already in use keeps its type, and a new one asks for one.
 import { useRef, useState } from "react";
 
-import type { PropertyUse, Value } from "@/shared/properties";
+import type { PropertyUse, Value } from "@/modules/properties/domain/properties";
 import { suggestionsFor } from "@/web/components/editor/note-property-fields";
 import { Button } from "@/web/components/shell/button";
 import {

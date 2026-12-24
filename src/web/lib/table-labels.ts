@@ -1,4 +1,4 @@
-import type { TableColumn } from "@/shared/layouts";
+import type { TableColumn } from "@/modules/views/domain/layouts";
 import { t } from "@/web/lib/lang";
 
 /** What a table's fixed column is called, in its header and where a view picks its columns. */

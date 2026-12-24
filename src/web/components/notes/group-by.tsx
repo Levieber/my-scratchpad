@@ -1,6 +1,11 @@
 import { useState } from "react";
 
-import { DEFAULT_GROUP_BY, type GroupBy, type GroupRules, type RowsBy } from "@/shared/layouts";
+import {
+  DEFAULT_GROUP_BY,
+  type GroupBy,
+  type GroupRules,
+  type RowsBy,
+} from "@/modules/views/domain/layouts";
 import { BoardRows, GroupRulesTable } from "@/web/components/notes/group-rules";
 import { Button } from "@/web/components/shell/button";
 import { Checkbox } from "@/web/components/shell/checkbox";

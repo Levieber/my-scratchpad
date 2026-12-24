@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
 
-import type { FullRevision, Note } from "@/shared/domain";
+import type { FullRevision, Note } from "@/shared/domain/domain";
 import { EditorSession } from "@/web/lib/editor-session";
 import { baseOf, fieldsOf, Outbox } from "@/web/lib/outbox";
 import { retag } from "@/web/lib/retag";

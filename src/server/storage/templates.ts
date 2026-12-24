@@ -3,8 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { Template } from "@/shared/domain";
-import { TEMPLATE_TAG } from "@/shared/templates";
+import { TEMPLATE_TAG } from "@/modules/notes/domain/templates";
+import { Template } from "@/shared/domain/domain";
 
 import { AmbiguousTemplate, TemplateNotFound } from "./errors";
 import { ALIVE, StoredTags } from "./rows";

@@ -1,7 +1,7 @@
 // Browser history state machine for the PWA's addresses (lib/routes.ts). Plain TypeScript with an
 // injectable history port so unit tests and property laws exercise every push, replace and popstate
 // sequence without a browser.
-import { type Page, PAGES } from "@/shared/pages";
+import { type Page, PAGES } from "@/shared/domain/pages";
 import { hrefOf, none, type Route, routeOf } from "@/web/lib/routes";
 
 export type HistoryPort = {

@@ -1,4 +1,4 @@
-import { parseQuery, toggleToken } from "@/shared/query";
+import { parseQuery, toggleToken } from "@/modules/search/domain/query";
 import { useSearch } from "@/web/hooks/search.hook";
 import { toggled } from "@/web/lib/listing";
 

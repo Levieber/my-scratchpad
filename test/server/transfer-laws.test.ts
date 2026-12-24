@@ -6,9 +6,9 @@ import { ownerStore, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as fc from "fast-check";
 
+import { type ExportArchive, parseArchive } from "@/modules/data/domain/archive";
 import type { UserStoreShape } from "@/server/storage/store";
 import { buildArchive } from "@/server/transfer";
-import { type ExportArchive, parseArchive } from "@/shared/archive";
 
 const MINUTE = 60 * 1000;
 

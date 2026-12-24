@@ -16,7 +16,7 @@ import {
   type AskedAttribution,
   GRANTABLE_SCOPES,
   type StoredOAuth,
-} from "@/shared/oauth";
+} from "@/modules/access/domain/oauth";
 
 /** What the grant needs from the outside, so a test can stand in for the browser and the server. */
 export type Ways = {

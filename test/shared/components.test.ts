@@ -12,9 +12,9 @@ import {
   progressLines,
   statQueriesIn,
   viewsIn,
-} from "@/shared/components";
-import { EMBED_LIMITS, embedOptions } from "@/shared/embeds";
-import { DIALECT_VERSION } from "@/shared/markdown";
+} from "@/modules/blocks/domain/components";
+import { EMBED_LIMITS, embedOptions } from "@/modules/blocks/domain/embeds";
+import { DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
 
 describe("component registry", () => {
   test("lists pad-view, pad-stat, pad-total, pad-chart, pad-form, pad-input and pad-row with fields and canonical TOML examples", () => {
@@ -704,7 +704,7 @@ describe("pad-chart", () => {
 });
 
 test("every key a component's block is read by is a field its documentation has", () => {
-  const source = readFileSync(join(ROOT, "src/shared/components.ts"), "utf8");
+  const source = readFileSync(join(ROOT, "src/modules/blocks/domain/components.ts"), "utf8");
   const read = new Set([...source.matchAll(/\btable\["(\w+)"\]/g)].map((m) => m[1]!));
   // What a field's own description covers: a row item's `type`, and the parts of a `[[field]]`.
   const documented = new Set(COMPONENT_DOCS.flatMap((doc) => doc.fields.map((f) => f.name)));

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { sameTitle } from "@/shared/links";
+import { sameTitle } from "@/modules/notes/domain/links";
 import { useEditor } from "@/web/hooks/editor.hook";
 import { useOnline } from "@/web/hooks/online.hook";
 import { useStore } from "@/web/hooks/store.hook";

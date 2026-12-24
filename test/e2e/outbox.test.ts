@@ -7,7 +7,7 @@ import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
 import type { BrowserContext, Page } from "playwright-core";
 
-import { LINK_HEADER } from "@/shared/pages";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 const BOB = { username: "bob", password: "a-long-enough-password" };
 const RATE = [

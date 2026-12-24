@@ -1,8 +1,19 @@
 // Browser client for the same HTTP API the CLI and agents use.
 
-import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
-import type { ExportArchive, ImportLimits, ImportResult } from "@/shared/archive";
-import type { Health } from "@/shared/build";
+import type { Session } from "@/modules/access/domain/sessions";
+import type {
+  ActivityChange,
+  ActivityEntry,
+  RevertResult,
+} from "@/modules/activity/domain/activity";
+import type { NamedPages } from "@/modules/blocks/domain/forms";
+import type { ExportArchive, ImportLimits, ImportResult } from "@/modules/data/domain/archive";
+import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
+import type { Trash } from "@/modules/notes/domain/trash";
+import { ifMatchHeader } from "@/modules/notes/domain/versions";
+import type { PropertyUse } from "@/modules/properties/domain/properties";
+import { timeZoneFor } from "@/modules/search/domain/query";
+import type { Health } from "@/shared/domain/build";
 import type {
   FullRevision,
   Note,
@@ -21,14 +32,7 @@ import type {
   Template,
   View,
   ViewPatch,
-} from "@/shared/domain";
-import type { NamedPages } from "@/shared/forms";
-import type { TotalsAnswer } from "@/shared/formula";
-import type { PropertyUse } from "@/shared/properties";
-import { timeZoneFor } from "@/shared/query";
-import type { Session } from "@/shared/sessions";
-import type { Trash } from "@/shared/trash";
-import { ifMatchHeader } from "@/shared/versions";
+} from "@/shared/domain/domain";
 import { accessApi, AS_PERSON } from "@/web/lib/api-access";
 import { docsApi } from "@/web/lib/api-docs";
 import { answerOf, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
@@ -125,7 +129,7 @@ export const api = {
   },
   ...accessApi(req),
   ...docsApi(req),
-  // Author and tags travel inside `q` as operators (shared/query.ts). `parent`: only the notes
+  // Author and tags travel inside `q` as operators (search/domain/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
   pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named?${params({ name })}`),
   list: (args: ListArgs) => req<Note[]>("GET", listPath(args)),

@@ -1,8 +1,8 @@
 import { CopyIcon } from "lucide-react";
 import { useState } from "react";
 
-import { outranks } from "@/shared/scopes";
-import type { InviteSummary, SessionUser } from "@/shared/users";
+import { outranks } from "@/modules/access/domain/scopes";
+import type { InviteSummary, SessionUser } from "@/modules/access/domain/users";
 import { Badge } from "@/web/components/shell/badge";
 import { Button } from "@/web/components/shell/button";
 import { ConfirmDialog } from "@/web/components/shell/confirm-dialog";

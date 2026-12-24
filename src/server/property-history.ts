@@ -2,16 +2,16 @@
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import type { UserStoreShape } from "@/server/storage/store";
-import { dayIn, dayRange, propertyName } from "@/shared/properties";
+import { dayIn, dayRange, propertyName } from "@/modules/properties/domain/properties";
 import {
   HISTORY_LIMITS,
   HISTORY_ORDERS,
   type HistoryOrder,
   propertyChanges,
   selectChanges,
-} from "@/shared/property-history";
-import { type RuleName, ruled } from "@/shared/rules";
+} from "@/modules/properties/domain/property-history";
+import type { UserStoreShape } from "@/server/storage/store";
+import { type RuleName, ruled } from "@/shared/domain/rules";
 
 import { readLimit, readTimeZone, together, refuse } from "./http";
 

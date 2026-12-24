@@ -1,4 +1,4 @@
-import { tokenSpans } from "@/shared/query";
+import { tokenSpans } from "@/modules/search/domain/query";
 import { t } from "@/web/lib/lang";
 
 import type { Tag } from "./api";

@@ -7,8 +7,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { hashOpaqueToken } from "@/server/auth";
 import { requestIdOf } from "@/server/observability";
 import { DEFAULT_OWNER_ID } from "@/server/storage/users";
-import { LINK_HEADER } from "@/shared/pages";
-import { isRuleName } from "@/shared/rules";
+import { LINK_HEADER } from "@/shared/domain/pages";
+import { isRuleName } from "@/shared/domain/rules";
 
 let server: TestServer | undefined;
 

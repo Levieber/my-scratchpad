@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { queryProblems } from "@/shared/query-problems";
+import { queryProblems } from "@/modules/search/domain/query-problems";
 
 test("a search that reads, or is still being typed, has nothing wrong with it", () => {
   for (const q of [

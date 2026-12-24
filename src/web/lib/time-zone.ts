@@ -1,6 +1,6 @@
 // The time zone this device reads "today" in: its own, or one chosen in Settings. A per-device
 // convenience like the theme: storage failing (private mode) means the device's.
-import { deviceTimeZone, isTimeZone } from "@/shared/properties";
+import { deviceTimeZone, isTimeZone } from "@/modules/properties/domain/properties";
 import { Store } from "@/web/lib/store";
 
 const KEY = "pad-time-zone";

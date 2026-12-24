@@ -1,7 +1,7 @@
 import { WifiOffIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { isValidPassword, isValidUsername, normalizeUsername } from "@/shared/users";
+import { isValidPassword, isValidUsername, normalizeUsername } from "@/modules/access/domain/users";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";
 import { Notice } from "@/web/components/shell/notice";

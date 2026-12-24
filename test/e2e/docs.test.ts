@@ -4,7 +4,7 @@ import { expect } from "bun:test";
 
 import { describeE2E, eventually, rail, test, useApp, violations } from "@test/e2e/support";
 
-import { COMPONENT_DOCS } from "@/shared/components";
+import { COMPONENT_DOCS } from "@/modules/blocks/domain/components";
 
 describeE2E("documentation", () => {
   const app = useApp();

@@ -1,6 +1,6 @@
 import type { Row } from "@tanstack/react-table";
 
-import type { TableColumn } from "@/shared/layouts";
+import type { TableColumn } from "@/modules/views/domain/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";
 import { Cell } from "@/web/components/notes/note-table-cell";

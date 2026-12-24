@@ -4,11 +4,11 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { COMPONENT_DOCS, type ComponentPreview } from "@/modules/blocks/domain/components";
+import { DIALECT, DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
+import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/modules/views/domain/layouts";
 import { docsPages } from "@/server/manual/pages";
-import { COMPONENT_DOCS, type ComponentPreview } from "@/shared/components";
-import type { Note } from "@/shared/domain";
-import { DEFAULT_GROUP_BY, LAYOUT_KEYS } from "@/shared/layouts";
-import { DIALECT, DIALECT_VERSION } from "@/shared/markdown";
+import type { Note } from "@/shared/domain/domain";
 
 let server: TestServer | undefined;
 

@@ -4,8 +4,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { Note } from "@/shared/domain";
-import { SHARE_TOKEN } from "@/shared/ids";
+import type { Note } from "@/shared/domain/domain";
+import { SHARE_TOKEN } from "@/shared/domain/ids";
 
 import type { ActivityLog } from "./activity";
 import { NoteNotFound, ShareNotFound } from "./errors";

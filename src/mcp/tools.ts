@@ -6,15 +6,15 @@ import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 
 import { ApiError } from "@/client/client";
-import { COMPONENT_NAMES } from "@/shared/components";
-import { DOCS_LANGS } from "@/shared/docs";
-import { NoteId } from "@/shared/domain";
-import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/shared/layouts";
-import { MAX_PINS } from "@/shared/pins";
-import { PLAYGROUND_LIMITS } from "@/shared/playground";
-import { NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
-import { asCode, SEARCH_OPERATORS } from "@/shared/search-operators";
-import { TRASH_DAYS } from "@/shared/trash";
+import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
+import { DOCS_LANGS } from "@/modules/docs/domain/docs";
+import { PLAYGROUND_LIMITS } from "@/modules/docs/domain/playground";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
+import { asCode, SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
+import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/modules/views/domain/layouts";
+import { NoteId } from "@/shared/domain/domain";
 
 import { declared, type ToolName } from "./answers";
 

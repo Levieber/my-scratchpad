@@ -1,4 +1,4 @@
-// Rewriting [[links]] on rename (src/shared/links.ts) as laws: generated markdown bodies
+// Rewriting [[links]] on rename (src/modules/notes/domain/links.ts) as laws: generated markdown bodies
 // with links, custom text, inline code and code fences, checked for link preservation, idempotence,
 // code-fence invariance and case-insensitive matching.
 import { expect } from "bun:test";
@@ -6,8 +6,8 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { inFences } from "@/shared/checklist";
-import { linksById, noteLinks, rewriteLinks, sameTitle } from "@/shared/links";
+import { inFences } from "@/modules/notes/domain/checklist";
+import { linksById, noteLinks, rewriteLinks, sameTitle } from "@/modules/notes/domain/links";
 
 const TITLES = ["Alpha", "Beta", "Café", "Plan $& $1", "Two words"] as const;
 const title = fc.constantFrom(...TITLES);
@@ -34,7 +34,7 @@ law(
   {
     statement:
       "For any markdown body and valid distinct titles from and to, rewriteLinks(body, from, to) replaces every [[from]] and [[from|text]] outside code fences and inline code with [[to]] / [[to|text]] (ignoring case and outer spaces on from), leaves fenced lines byte-for-byte intact, preserves link count and custom texts, leaves no link targeting from, and is idempotent.",
-    authority: "src/shared/links.ts",
+    authority: "src/modules/notes/domain/links.ts",
     limits: "Bodies up to 8 lines built from prose, links, inline code and fences over 5 titles.",
     inputs: fc
       .record({ body, from: title, to: title })
@@ -114,7 +114,7 @@ const resolveKnown = (target: string) => KNOWN.get(target.trim().toLowerCase());
 law("linksById: names the same notes by id, keeps text and code, and is idempotent", {
   statement:
     "For any markdown body, linksById keeps the number of links and each link's visible text, makes every link to a known note name it by id, leaves code lines untouched, and a second pass changes nothing.",
-  authority: "src/shared/links.ts",
+  authority: "src/modules/notes/domain/links.ts",
   limits: "Bodies up to 8 lines over 5 titles that all resolve; resolution itself is the server's.",
   inputs: body,
   runs: 300,

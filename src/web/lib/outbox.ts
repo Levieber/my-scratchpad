@@ -2,7 +2,7 @@
 // so nothing typed is lost to a dropped connection, a closed tab, or someone else's write: an
 // edit carries the version it started from, and if the note changed since, the two are merged
 // (sync.ts). Kept apart from React so it can be tested directly.
-import { withStoredKind } from "@/shared/reference";
+import { withStoredKind } from "@/modules/notes/domain/reference";
 import type { Note } from "@/web/lib/api";
 
 /**

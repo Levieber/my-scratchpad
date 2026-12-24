@@ -1,6 +1,6 @@
 # What each client can do
 
-Every client uses the HTTP API and shares server/`src/shared/` logic: PWA (`src/web/`), `pad` (`src/cli/`), MCP (`src/mcp/`), connected apps (Raycast in `integrations/apps/raycast/`, see [Apps](#apps)), and `pad-view` blocks (`src/shared/embeds.ts` v1, `src/shared/components.ts` v2 TOML).
+Every client uses the HTTP API and shares the logic in the server, `src/modules/*/domain/` and `src/shared/`: PWA (`src/web/`), `pad` (`src/cli/`), MCP (`src/mcp/`), connected apps (Raycast in `integrations/apps/raycast/`, see [Apps](#apps)), and `pad-view` blocks (`src/modules/blocks/domain/embeds.ts` v1, `src/modules/blocks/domain/components.ts` v2 TOML).
 
 Deliberate omissions say `**No**: <reason>`. Any undocumented difference is a bug. `test/clients.test.ts` checks every `openapi.json` endpoint, `pad` command/flag, MCP tool, Raycast API method (invoked against a spy to confirm its real `METHOD /path`), and `pad-view` option against these tables.
 
@@ -25,8 +25,8 @@ Deliberate omissions say `**No**: <reason>`. Any undocumented difference is a bu
 | Update `[[links]]` on rename               | `POST /api/notes/{id}/links/rename`   | "Update links" prompt after rename                                                                                                  | `pad edit --update-links`, `pad set --update-links`                         | `scratchpad_update`                                                 | `renameLinks`                               |
 | List tags with counts                      | `GET /api/tags`                       | tag chips/picker, search suggestions                                                                                                | `pad tags`                                                                  | `scratchpad_tags`                                                   | `listTags`                                  |
 | List properties (names, types, values)     | `GET /api/properties`                 | property rows & value suggestions                                                                                                   | `pad properties`                                                            | `scratchpad_properties`                                             | **No**: opens in PWA                        |
-| List note components (TOML fields/samples) | `GET /api/components`                 | **No**: reads `src/shared/components.ts` directly                                                                                   | `pad components`                                                            | `scratchpad_components`                                             | **No**: opens in PWA                        |
-| Read one component                         | `GET /api/components/{name}`          | **No**: reads `src/shared/components.ts` directly                                                                                   | `pad components`                                                            | `scratchpad_components`                                             | **No**: opens in PWA                        |
+| List note components (TOML fields/samples) | `GET /api/components`                 | **No**: reads `src/modules/blocks/domain/components.ts` directly                                                                    | `pad components`                                                            | `scratchpad_components`                                             | **No**: opens in PWA                        |
+| Read one component                         | `GET /api/components/{name}`          | **No**: reads `src/modules/blocks/domain/components.ts` directly                                                                    | `pad components`                                                            | `scratchpad_components`                                             | **No**: opens in PWA                        |
 | See a component's examples live            | `GET /api/components/{name}/previews` | Docs: a component's page                                                                                                            | **No**: a terminal can't draw them; `pad components` lists the sample notes | **No**: agents read the example and its sample notes                | **No**: opens in PWA                        |
 | Try blocks and searches on sample notes    | `POST /api/playground`                | Docs: Playground (a sample's title and tags only), Try it on an example                                                             | `pad try`                                                                   | `scratchpad_try`                                                    | **No**: an app for quick capture and search |
 | Find documentation pages                   | `GET /api/docs`                       | Docs: search                                                                                                                        | `pad docs`, `pad docs search`                                               | `scratchpad_docs`                                                   | **No**: opens in PWA                        |
@@ -44,11 +44,11 @@ Deliberate omissions say `**No**: <reason>`. Any undocumented difference is a bu
 | Pin a note                                 | `PUT /api/pins/{id}`                  | Pin button in editor                                                                                                                | `pad pin`                                                                   | `scratchpad_pin`                                                    | `pinNote`                                   |
 | Unpin a note                               | `DELETE /api/pins/{id}`               | Unpin button in editor/Pinned                                                                                                       | `pad unpin`                                                                 | `scratchpad_unpin`                                                  | `unpinNote`                                 |
 
-- **Roles (`src/shared/roles.ts`):** `kind:space` = Space (bare `#space` is just a tag); `kind:template` = template (`{{date}}`, `{{time}}`, `{{datetime}}`, `{{title}}`; checkboxes show no progress); `kind:records` = records page (descendants hidden from everyday lists/trees/recent/counts unless searched with words/tag/author/`in:`, saved view, or `records=true`; totals and export always include them). PWA menus toggle `kind:template` and `kind:records`; Properties drawer edits `kind`.
+- **Roles (`src/modules/access/domain/roles.ts`):** `kind:space` = Space (bare `#space` is just a tag); `kind:template` = template (`{{date}}`, `{{time}}`, `{{datetime}}`, `{{title}}`; checkboxes show no progress); `kind:records` = records page (descendants hidden from everyday lists/trees/recent/counts unless searched with words/tag/author/`in:`, saved view, or `records=true`; totals and export always include them). PWA menus toggle `kind:template` and `kind:records`; Properties drawer edits `kind`.
 - **Components:** without a name, `scratchpad_components` answers only what each component is for, so an agent's context isn't filled with fields it won't use; the API and `pad components` answer the whole catalog.
 - **Time zone (`tz`):** relative dates (`#due<today`) and formulas use client `tz` — device zone (overridable in Settings › Dates or `--tz` on `pad ls`/`export`/`share`), or MCP `tz` (default UTC).
 - **`If-Match` (`updated_at`):** guards live-note writes everywhere (`if_match` in MCP, `--if-match` in `pad`, always on `pad edit`, always on Raycast `updateNote`/`deleteNote`/`renameLinks`). No-op `PATCH`/`replace` keeps `updated_at` and adds no revision. PWA omits `If-Match` on delete so offline outbox deletes move to Trash without `412`.
-- **CLI helpers:** `pad set --add-tag`/`--remove-tag` uses `editTags` (`src/shared/tags.ts`) with `If-Match` (MCP sends whole tag list via `scratchpad_update`). `pad show --body` prints raw markdown for pipes.
+- **CLI helpers:** `pad set --add-tag`/`--remove-tag` uses `editTags` (`src/modules/properties/domain/tags.ts`) with `If-Match` (MCP sends whole tag list via `scratchpad_update`). `pad show --body` prints raw markdown for pipes.
 
 ## History
 
@@ -65,9 +65,9 @@ Deliberate omissions say `**No**: <reason>`. Any undocumented difference is a bu
 | Mark reviewed          | `POST /api/activity/reviewed`                                  | Agents: Mark reviewed                 | `pad activity review`    | **No**: reviewing agent edits is for the person                         | **No**: opens in PWA |
 | Revert writes          | `POST /api/activity/revert`                                    | Agents: Revert                        | `pad activity revert`    | **No**: agents undo own writes with restore/delete tools, not as person | **No**: opens in PWA |
 
-- Restoring writes back `title`, `body`, `tags` (`revisionContent`, `src/shared/revisions.ts`), keeps `parent_id`, and records a new revision.
+- Restoring writes back `title`, `body`, `tags` (`revisionContent`, `src/modules/notes/domain/revisions.ts`), keeps `parent_id`, and records a new revision.
 - Attribution (`client`, `caller`, `model`; [http.md](http.md#who-and-where-from)) filters via `client:`/`caller:`/`model:` (plus `--client`/`--caller`/`--model` on `pad ls`/`export`/`activity` and matching MCP args). Agents set model via `--model`/`PAD_MODEL` or MCP `model`.
-- Sessions group one author + client + caller + model with ≤30 min gaps (`sessionsOf`, `src/shared/activity.ts`). CLI/MCP group the fetched slice; PWA fetches the full session before reviewing/undoing.
+- Sessions group one author + client + caller + model with ≤30 min gaps (`sessionsOf`, `src/modules/activity/domain/activity.ts`). CLI/MCP group the fetched slice; PWA fetches the full session before reviewing/undoing.
 
 ## Signing in
 
@@ -138,7 +138,7 @@ Views in the trash: see [Views](#views).
 
 ## View options
 
-`LAYOUT_OPTIONS` (`src/shared/domain.ts`); `pad` (`--options`) and MCP (`options`) merge via `mergeViewOptions` (`src/shared/layouts.ts`: `groupBy` with `by` replaces wholesale per Kubernetes `retainKeys`; else RFC 7396).
+`LAYOUT_OPTIONS` (`src/shared/domain/domain.ts`); `pad` (`--options`) and MCP (`options`) merge via `mergeViewOptions` (`src/modules/views/domain/layouts.ts`: `groupBy` with `by` replaces wholesale per Kubernetes `retainKeys`; else RFC 7396).
 
 | Option             | PWA                                | `pad-view` block |
 | ------------------ | ---------------------------------- | ---------------- |
@@ -176,8 +176,8 @@ Views in the trash: see [Views](#views).
 | Health & version        | `GET /api/health`         | Settings › About; rail                                | `pad status`                                                      | **No**: use `pad status` or HTTP          | **No**: opens in PWA |
 
 - **Timeouts (`src/client/client.ts`):** `pad`/MCP abort after 30 s (10 min export/import); PWA has none (local cache + outbox retries).
-- **Request id:** a failure of the server's (`5xx`) ends with the id that finds it in the log ([deployment.md](deployment.md#logs--builds)) in every client; `pad` and MCP show it on refusals too. `test/clients.test.ts` has each client in `CLIENTS` (`src/shared/operations.ts`) show it.
-- **What an error says beyond its message** (`ErrorDetails`, `src/shared/errors.ts`): `pad` prints every field that is wrong and points at the place in a formula, and with `--json` answers them beside `code` (`error` is the message there); MCP answers the message, then the API's JSON of the error as a second text; Raycast's toast has every field; the PWA words the first. `test/mistakes.ts` holds what each client tells of the same mistakes, or why it can't meet one.
+- **Request id:** a failure of the server's (`5xx`) ends with the id that finds it in the log ([deployment.md](deployment.md#logs--builds)) in every client; `pad` and MCP show it on refusals too. `test/clients.test.ts` has each client in `CLIENTS` (`src/shared/domain/operations.ts`) show it.
+- **What an error says beyond its message** (`ErrorDetails`, `src/shared/domain/errors.ts`): `pad` prints every field that is wrong and points at the place in a formula, and with `--json` answers them beside `code` (`error` is the message there); MCP answers the message, then the API's JSON of the error as a second text; Raycast's toast has every field; the PWA words the first. `test/mistakes.ts` holds what each client tells of the same mistakes, or why it can't meet one.
 - **Locale:** PWA is `en` or `pt-BR` (incl. errors); `pad` is English (CLI keywords, Effect help, agent usage).
 - **Links by id (`[[id|Title]]`):** PWA picker and MCP (`?links=id`) store ids; `pad` and manual typing store raw body text.
 
@@ -195,7 +195,7 @@ Local machine commands (no API endpoint):
 
 Connected apps live under `integrations/apps/<name>/` (own `package.json` and lockfile). Like the PWA, they act as the person (`author: human`, `pad_author=human`, `client:` normalized app name, no `caller`), expose the subset in the tables above, and open everything else in the PWA.
 
-- **Integration rules:** import only `src/shared/` and `src/client/oauth.ts` (`test/architecture.test.ts`; tests in `test/integrations/`). Use `discover`/`register`/`exchangeCode`/`renewHeld`/`revoke` (`src/client/oauth.ts`, [http.md](http.md#signing-apps-in-with-oauth)), `ifMatchHeader` (`src/shared/versions.ts`), `readError` (`src/shared/errors.ts`) with `withRequestId` (`src/shared/operations.ts`), and only used scopes ([tokens.md](tokens.md#pick-the-narrowest-scopes)).
+- **Integration rules:** import only `src/shared/` and `src/client/oauth.ts` (`test/architecture.test.ts`; tests in `test/integrations/`). Use `discover`/`register`/`exchangeCode`/`renewHeld`/`revoke` (`src/client/oauth.ts`, [http.md](http.md#signing-apps-in-with-oauth)), `ifMatchHeader` (`src/modules/notes/domain/versions.ts`), `readError` (`src/shared/domain/errors.ts`) with `withRequestId` (`src/shared/domain/operations.ts`), and only used scopes ([tokens.md](tokens.md#pick-the-narrowest-scopes)).
 - **Errors & renewal:** `401` refreshes once under an app lock via `renewHeld` (re-auth on `invalid_grant`/`invalid_client`); `403` surfaces the missing scope and keeps input; `412` reloads the note. Custom redirect schemes require exact trust in **Account & access › Connected apps › Trusted redirect URIs** or `PAD_OAUTH_REDIRECTS` (loopback always works).
 
 ### Raycast (`integrations/apps/raycast/`)

@@ -7,13 +7,13 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 
+import { type Session, SESSION_DAYS } from "@/modules/access/domain/sessions";
+import { isValidPassword, isValidUsername, normalizeUsername } from "@/modules/access/domain/users";
+import { isObject } from "@/modules/views/domain/layouts";
 import { starterNotes } from "@/server/starter/notes";
 import type { SessionRow } from "@/server/storage/sessions";
 import { type Store, UserStore } from "@/server/storage/store";
-import { isObject } from "@/shared/layouts";
-import { ruled } from "@/shared/rules";
-import { type Session, SESSION_DAYS } from "@/shared/sessions";
-import { isValidPassword, isValidUsername, normalizeUsername } from "@/shared/users";
+import { ruled } from "@/shared/domain/rules";
 
 import {
   clientKey,

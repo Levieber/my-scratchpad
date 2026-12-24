@@ -2,7 +2,7 @@
 // registration (RFC 7591), the authorization code flow with PKCE `S256` required of every client,
 // refresh tokens replaced on use (and a replayed one ending its grant), and revocation (RFC 7009).
 // A person approves in the PWA, signed in with their session, so a grant never holds more than the
-// scopes an app may be given (shared/oauth.ts). The token endpoints answer in OAuth's error shape
+// scopes an app may be given (access/domain/oauth.ts). The token endpoints answer in OAuth's error shape
 // (`{ error, error_description }`) since OAuth clients read that; the routes the PWA calls answer
 // in the API's.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -14,9 +14,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 
-import { type Store, UserStore } from "@/server/storage/store";
-import { normalizeAuthor, normalizeName } from "@/shared/author";
-import { isObject } from "@/shared/layouts";
+import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
 import {
   ACCESS_TTL_S,
   attributionOf,
@@ -31,9 +29,11 @@ import {
   type OAuthRedirects,
   readScopes,
   redirectProblem,
-} from "@/shared/oauth";
-import { type RuleName, ruled } from "@/shared/rules";
-import { intersectScopes } from "@/shared/scopes";
+} from "@/modules/access/domain/oauth";
+import { intersectScopes } from "@/modules/access/domain/scopes";
+import { isObject } from "@/modules/views/domain/layouts";
+import { type Store, UserStore } from "@/server/storage/store";
+import { type RuleName, ruled } from "@/shared/domain/rules";
 
 import { hashOpaqueToken } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";

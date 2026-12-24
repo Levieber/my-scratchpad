@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { ROOT, type TestServer, testServer } from "@test/support";
 
-import { ARCHIVE_VERSION } from "@/shared/archive";
-import type { FullRevision, Note, Revision } from "@/shared/domain";
-import { MAX_PINS } from "@/shared/pins";
+import { ARCHIVE_VERSION } from "@/modules/data/domain/archive";
+import { MAX_PINS } from "@/modules/notes/domain/pins";
+import type { FullRevision, Note, Revision } from "@/shared/domain/domain";
 
 const servers: TestServer[] = [];
 

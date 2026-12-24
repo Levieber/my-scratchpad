@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import type { PropertyUse } from "@/shared/properties";
-import { hasRole, KIND, roleTag, ROLES, withRoles } from "@/shared/roles";
+import { hasRole, KIND, roleTag, ROLES, withRoles } from "@/modules/access/domain/roles";
+import type { PropertyUse } from "@/modules/properties/domain/properties";
 
-describe("shared/roles", () => {
+describe("access/roles", () => {
   test("a role is the kind property's value", () => {
     expect(roleTag("space")).toBe("kind:space");
     expect(hasRole(["kind:space"], "space")).toBe(true);

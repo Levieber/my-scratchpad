@@ -5,8 +5,8 @@ import * as Effect from "effect/Effect";
 
 import { Client } from "@/client/client";
 import { importFile } from "@/client/transfer";
-import { ARCHIVE_VERSION } from "@/shared/archive";
-import type { Revision } from "@/shared/domain";
+import { ARCHIVE_VERSION } from "@/modules/data/domain/archive";
+import type { Revision } from "@/shared/domain/domain";
 
 const servers: TestServer[] = [];
 

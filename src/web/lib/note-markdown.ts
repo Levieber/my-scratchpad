@@ -1,20 +1,20 @@
 // A note body read for the Read view: TanStack Markdown's document, with each task's checkbox
 // numbered as `progress` counts tasks.
 // The renderer gives no source positions, so the Nth rendered box is mapped to the Nth task line
-// (shared/checklist.ts); when the two readings disagree, the boxes stay read-only.
+// (notes/domain/checklist.ts); when the two readings disagree, the boxes stay read-only.
 import type { BlockNode, InlineNode, MarkdownDocument } from "@tanstack/markdown";
 // `<https://…>` (CommonMark's autolink) and a bare `https://…` (GFM's), which the core parser
 // leaves as text. Only http(s), so nothing executable is linked.
 import { autolinksExtension } from "@tanstack/markdown/extensions/autolinks";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 
-import { inFences, tasks } from "@/shared/checklist";
-import { type ComponentBlock, parseComponentBlock } from "@/shared/components";
+import { type ComponentBlock, parseComponentBlock } from "@/modules/blocks/domain/components";
 import {
   readPlaceholder,
   SHARED_FENCE,
   type SharedPlaceholder,
-} from "@/shared/shared-placeholders";
+} from "@/modules/blocks/domain/shared-placeholders";
+import { inFences, tasks } from "@/modules/notes/domain/checklist";
 import { noteLinks } from "@/web/lib/note-links";
 
 /** The element the document asks for in place of a task's checkbox. */

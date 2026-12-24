@@ -9,19 +9,24 @@ import {
   ORIGIN_FILTERS,
   ORIGIN_PARTS,
   type OriginQuery,
-} from "@/shared/author";
-import { noteProgress } from "@/shared/checklist";
-import type { Note } from "@/shared/domain";
-import { matcherOf, parseCondition, type PropertySort, sortKeyOf } from "@/shared/properties";
-import { roleTag } from "@/shared/roles";
-import { columnOf, orderNotes } from "@/shared/sorting";
+} from "@/modules/access/domain/author";
+import { roleTag } from "@/modules/access/domain/roles";
+import { noteProgress } from "@/modules/notes/domain/checklist";
+import {
+  matcherOf,
+  parseCondition,
+  type PropertySort,
+  sortKeyOf,
+} from "@/modules/properties/domain/properties";
+import { columnOf, orderNotes } from "@/modules/views/domain/sorting";
+import type { Note } from "@/shared/domain/domain";
 
 import type { makeNoteLinks } from "./note-links";
 import { ALIVE, decodeNote, NOTE_COLUMNS, SPACE_OF } from "./rows";
 import { nowIso, run } from "./sql";
 
 export type ListQuery = OriginQuery & {
-  /** Full-text search words; the search operators are parsed before this (shared/query.ts). */
+  /** Full-text search words; the search operators are parsed before this (search/domain/query.ts). */
   q?: string | undefined;
   /** `human`, `agent` (anyone else), or an author's name. */
   author?: string | undefined;
@@ -29,7 +34,7 @@ export type ListQuery = OriginQuery & {
   tags?: readonly string[] | undefined;
   /**
    * Notes must carry one tag of each group; a pattern ending in `*` is a prefix (`status:*`), and
-   * one may be a property condition (shared/properties.ts).
+   * one may be a property condition (properties/domain/properties.ts).
    */
   anyTags?: readonly (readonly string[])[] | undefined;
   /** Tags (or prefixes, as in anyTags) the notes must not carry. */
@@ -54,7 +59,7 @@ export type ListQuery = OriginQuery & {
   trash?: boolean | undefined;
   /** Only notes that have a share link (for components on a shared page). */
   shared?: boolean | undefined;
-  /** Leave out the notes under a `kind:records` page, at any depth (shared/records.ts). */
+  /** Leave out the notes under a `kind:records` page, at any depth (notes/domain/records.ts). */
   hideRecords?: boolean | undefined;
 };
 
@@ -96,7 +101,7 @@ export const makeNoteSearch = (
 
   /**
    * For each property condition among `patterns`, the stored tags that meet it. Values are read
-   * by the one code in shared/properties.ts, and SQL only looks the tags up.
+   * by the one code in properties/domain/properties.ts, and SQL only looks the tags up.
    */
   const meeting = (patterns: readonly string[], today: string | undefined) =>
     Effect.gen(function* () {
@@ -183,7 +188,7 @@ export const makeNoteSearch = (
 
   /**
    * A page of the matches in the order of a sort (a column or a property): what the sort reads of
-   * every match is read and ordered here (shared/sorting.ts), then only the page's notes whole.
+   * every match is read and ordered here (views/domain/sorting.ts), then only the page's notes whole.
    */
   const pageBySort = (
     from: Fragment,

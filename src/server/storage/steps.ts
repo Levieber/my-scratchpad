@@ -2,8 +2,8 @@
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { Note } from "@/shared/domain";
-import { ONBOARDING_STEPS, type OnboardingStep, stepsIn } from "@/shared/onboarding";
+import { ONBOARDING_STEPS, type OnboardingStep, stepsIn } from "@/modules/docs/domain/onboarding";
+import type { Note } from "@/shared/domain/domain";
 
 import { nowIso } from "./sql";
 

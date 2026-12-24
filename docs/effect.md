@@ -30,7 +30,7 @@ Effect gives one mechanism, checked by the compiler, for what would otherwise be
 
 **Validation messages are ours.** Schema names the innermost failure (`Expected string at ["tags"][0]`); `inputProblem` maps it to the field's one-line rule (`tags must be an array of strings`), for the API's errors and `pad import`.
 
-**The PWA has no Effect.** Its state is React's and TanStack Query's, and the outbox is already explicit; Effect would only grow the bundle. `test/architecture.test.ts` keeps `web/` from importing it, and `test/web/bundle.test.ts` checks the built bundle, since one runtime value taken from a Schema module (`shared/domain.ts`) pulls Schema in with it: such a value lives in a module without Effect (`shared/ids.ts`).
+**The PWA has no Effect.** Its state is React's and TanStack Query's, and the outbox is already explicit; Effect would only grow the bundle. `test/architecture.test.ts` keeps `web/` from importing it, and `test/web/bundle.test.ts` checks the built bundle, since one runtime value taken from a Schema module (`shared/domain/domain.ts`) pulls Schema in with it: such a value lives in a module without Effect (`shared/domain/ids.ts`).
 
 **Modules by path, never a barrel.** `import { Effect } from "effect"` loads every module Effect has, because Bun doesn't tree-shake at runtime; `import * as Effect from "effect/Effect"` loads one. The architecture test refuses barrels.
 

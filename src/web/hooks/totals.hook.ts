@@ -6,11 +6,11 @@ import {
   type PadProgressData,
   type PadTotalData,
   progressLines,
-} from "@/shared/components";
-import { inputParams } from "@/shared/formula";
+} from "@/modules/blocks/domain/components";
+import { inputParams } from "@/modules/formulas/domain/formula";
+import { readTotalLines } from "@/modules/views/domain/layouts";
+import { sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import { en, type Worded } from "@/shared/i18n";
-import { readTotalLines } from "@/shared/layouts";
-import { sortOfOption, sortText } from "@/shared/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { useNoteInputs } from "@/web/components/notes/note-inputs";
 import { useSearch } from "@/web/hooks/search.hook";
@@ -28,7 +28,7 @@ const totalsProblem = (error: Error): Worded =>
 
 /**
  * The totals a view chose (`options.totals`) over every note of its search, not the page shown:
- * the server computes them (shared/formula.ts), so each client shows the same figures. `grouped`
+ * the server computes them (formulas/domain/formula.ts), so each client shows the same figures. `grouped`
  * asks for each group's too, for the layouts that group notes by a prefix or by month; a grouping
  * by tags or checklist has only the overall.
  */

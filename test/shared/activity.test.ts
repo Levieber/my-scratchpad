@@ -1,4 +1,4 @@
-// The activity log's sessions and words (shared/activity.ts), which `pad`, MCP and the PWA share.
+// The activity log's sessions and words (activity/domain/activity.ts), which `pad`, MCP and the PWA share.
 import { describe, expect, test } from "bun:test";
 
 import { law } from "@test/laws";
@@ -14,7 +14,7 @@ import {
   isAgent,
   SESSION_GAP_MS,
   sessionsOf,
-} from "@/shared/activity";
+} from "@/modules/activity/domain/activity";
 
 const START = Date.parse("2026-12-01T10:00:00.000Z");
 
@@ -112,7 +112,7 @@ law("whole sessions", {
 law("sessions", {
   statement:
     "Every change is in one session, newest first; a session is one author's with no gap over 30 minutes, and two of one author's are further apart than that.",
-  authority: "src/shared/activity.ts sessionsOf",
+  authority: "src/modules/activity/domain/activity.ts sessionsOf",
   limits: "Doesn't say how a session is shown, nor what a page of the log cut off.",
   inputs: fc.array(
     fc.tuple(fc.constantFrom("claude", "codex", "human"), fc.integer({ min: 0, max: 400 })),

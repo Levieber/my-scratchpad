@@ -8,9 +8,9 @@ import {
   FormulaError,
   parseFormula,
   parseInput,
-} from "@/shared/formula";
-import { FORMULA_RULES } from "@/shared/formula-rules";
-import { ruled } from "@/shared/rules";
+} from "@/modules/formulas/domain/formula";
+import { FORMULA_RULES } from "@/modules/formulas/domain/formula-rules";
+import { ruled } from "@/shared/domain/rules";
 
 const row = { id: "a", tags: ["amount:brl-10", "n:3", "when:2026-12-01", "word:hi"] };
 const money = { id: "b", tags: ["x:brl-10"] };

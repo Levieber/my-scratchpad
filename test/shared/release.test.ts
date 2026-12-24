@@ -11,7 +11,7 @@ import {
   parseChecksums,
   RETRY_INTERVAL_MS,
   updateNotice,
-} from "@/shared/release";
+} from "@/shared/domain/release";
 
 describe("releases", () => {
   test("orders versions numerically, not as text", () => {

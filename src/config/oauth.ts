@@ -4,7 +4,7 @@ import * as Config from "effect/Config";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { redirectProblem } from "@/shared/oauth";
+import { redirectProblem } from "@/modules/access/domain/oauth";
 
 /** Where claude.ai (web, desktop and mobile alike) sends the person back to. */
 export const DEFAULT_OAUTH_REDIRECTS = [

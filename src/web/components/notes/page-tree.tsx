@@ -1,6 +1,6 @@
 import { ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
 
-import { sortOfOption } from "@/shared/sorting";
+import { sortOfOption } from "@/modules/views/domain/sorting";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ListEnd } from "@/web/components/notes/list-end";
 import { NoteContextMenu, NoteMenu } from "@/web/components/notes/note-menu";

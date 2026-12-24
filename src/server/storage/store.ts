@@ -4,8 +4,8 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
-import type { StarterText } from "@/shared/onboarding";
-import type { UserSummary } from "@/shared/users";
+import type { UserSummary } from "@/modules/access/domain/users";
+import type { StarterText } from "@/modules/docs/domain/onboarding";
 
 import { makeActivity } from "./activity";
 import { DatabaseUnavailable } from "./errors";

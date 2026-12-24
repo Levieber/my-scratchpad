@@ -3,10 +3,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { sameOrigin } from "@/shared/author";
+import { sameOrigin } from "@/modules/access/domain/author";
+import { kindOf } from "@/modules/notes/domain/reference";
 import { diffStats } from "@/shared/diff/lines";
-import { type Note, withoutBody } from "@/shared/domain";
-import { kindOf } from "@/shared/reference";
+import { type Note, withoutBody } from "@/shared/domain/domain";
 
 import { RevisionNotFound } from "./errors";
 import { WritingFrom } from "./origin";

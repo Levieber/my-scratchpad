@@ -3,7 +3,7 @@
 // is ordinary properties (every:, next:, until:, tz:, into:), edited in the Properties drawer.
 import { RepeatIcon } from "lucide-react";
 
-import { type Cycle, endedSchedule, parseCycle } from "@/shared/recurrence";
+import { type Cycle, endedSchedule, parseCycle } from "@/modules/notes/domain/recurrence";
 import { AuthoringReasons } from "@/web/components/notes/component-error";
 import { AlertCard } from "@/web/components/shell/alert-card";
 import { Button } from "@/web/components/shell/button";

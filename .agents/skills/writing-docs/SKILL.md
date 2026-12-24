@@ -40,7 +40,7 @@ First match wins, and it goes there only. Everywhere else links to it.
 
 - **Present tense, true on its own:** no dates, issue or PR numbers, "now", "new", "no longer", "legacy". `docs/releases.md` and the changelog tell the history.
 - **Decision first, then why.** One idea per sentence, everyday words, and the name the code uses (`owner_id`, not "the owner field").
-- **Point to the source** instead of copying a list that changes: "scopes: `SCOPES` in `src/shared/scopes.ts`". Copy it only when a test compares the two.
+- **Point to the source** instead of copying a list that changes: "scopes: `SCOPES` in `src/modules/access/domain/scopes.ts`". Copy it only when a test compares the two.
 - **Shorten by deleting facts that are elsewhere,** not by squeezing words out: a line of fragments and symbols costs the reader more than two sentences. Before deleting a passage, name the home of each fact in it, or say in the PR that it is gone.
 - **A skill** is steps with a way to tell each is done. Its `description` says what it does and when to load it, since that is all an agent sees first; its `name` is its folder's. Details only some runs need go in `references/`.
 - **Run every command you write down,** or copy it from a script. Put a warning beside the step it is about.

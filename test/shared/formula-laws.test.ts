@@ -1,4 +1,4 @@
-// Formulas (src/shared/formula.ts) as laws: amounts are generated as whole minor units, spelled
+// Formulas (src/modules/formulas/domain/formula.ts) as laws: amounts are generated as whole minor units, spelled
 // into tags, and totalled by a model that is plain integer arithmetic.
 import { expect } from "bun:test";
 
@@ -12,7 +12,7 @@ import {
   groupRows,
   parseFormula,
   printFormula,
-} from "@/shared/formula";
+} from "@/modules/formulas/domain/formula";
 
 const CURRENCIES = ["brl", "usd", "jpy", "kwd"] as const;
 const EXPONENT = { brl: 2, usd: 2, jpy: 0, kwd: 3 } as const;
@@ -141,7 +141,7 @@ const meaning = (e: unknown): unknown =>
 
 law("printing a formula reads back as the same formula", {
   statement: "parse(print(tree)) is the tree, whatever its nesting and operators.",
-  authority: "src/shared/formula.ts",
+  authority: "src/modules/formulas/domain/formula.ts",
   limits:
     "Trees of numbers, properties, money, arithmetic, comparisons, negation and sum(); nested aggregates are refused by the parser (an example test), so the law prints only what the parser can read back.",
   inputs: expr,

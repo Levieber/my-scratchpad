@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { ActivityEntry } from "@/shared/activity";
+import type { ActivityEntry } from "@/modules/activity/domain/activity";
 import { agentsIn, keptSessions, revertSummary, targetsIn, touched } from "@/web/lib/agents";
 
 const START = Date.parse("2026-12-01T10:00:00.000Z");

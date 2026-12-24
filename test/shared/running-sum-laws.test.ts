@@ -9,7 +9,7 @@ import {
   evaluateFormula,
   evaluateNote,
   parseFormula,
-} from "@/shared/formula";
+} from "@/modules/formulas/domain/formula";
 
 const month = { by: "month", property: "date" } as const;
 

@@ -1,14 +1,22 @@
-// The PWA's addresses, read and built in one place: the page (shared/pages.ts) and, on the notes,
+import { readNoteSort } from "@/modules/views/domain/sorting";
+// The PWA's addresses, read and built in one place: the page (shared/domain/pages.ts) and, on the notes,
 // what they show: `/notes/<id>?view=…&q=…&layout=…&space=…` (the open note is the path, the list
 // it came from a query). A link or a reload reopens the same view from them, shown the same way
 // and kept to the same Space.
 // Measured against TanStack Router (+28 KB gz, about a fifth of the app): this is all it needed.
-import { docsNameOf, docsPath, type Page, noteIdOf, notePath, pageOf, PAGES } from "@/shared/pages";
-import { readNoteSort } from "@/shared/sorting";
+import {
+  docsNameOf,
+  docsPath,
+  type Page,
+  noteIdOf,
+  notePath,
+  pageOf,
+  PAGES,
+} from "@/shared/domain/pages";
 
 export type Route = {
   page: Page;
-  /** The search, operators included (shared/query.ts). */
+  /** The search, operators included (search/domain/query.ts). */
   q: string;
   /** As written: possibly a layout from a newer app, which shows as the list. */
   layout: string | null;
@@ -18,7 +26,7 @@ export type Route = {
   view: string | null;
   /** The Space the notes keep to (a Space note's id), or `none` for those in no Space. */
   space: string | null;
-  /** How a search with no saved view is ordered (`sort=`, shared/sorting.ts), if the address says. */
+  /** How a search with no saved view is ordered (`sort=`, views/domain/sorting.ts), if the address says. */
   sort: string | null;
   /** The documentation page's name, on /docs. */
   doc: string | null;

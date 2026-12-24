@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { Scope } from "@/shared/scopes";
+import type { Scope } from "@/modules/access/domain/scopes";
 import { api } from "@/web/lib/api";
 import { authHint } from "@/web/lib/auth-hint";
 

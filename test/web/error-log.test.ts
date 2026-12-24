@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } f
 
 import { freshHour } from "@test/web/fresh-hour";
 
-import { ERROR_MESSAGES } from "@/shared/errors";
+import { ERROR_MESSAGES } from "@/shared/domain/errors";
 import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 import { type LoggedError, logError, onErrorEvent } from "@/web/lib/error-log";
 

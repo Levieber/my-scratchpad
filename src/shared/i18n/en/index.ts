@@ -1,6 +1,6 @@
-import { type ErrorCode, ERROR_MESSAGES } from "@/shared/errors";
+import { type ErrorCode, ERROR_MESSAGES } from "@/shared/domain/errors";
+import { USER_RULES } from "@/shared/domain/rules";
 import type { Lang } from "@/shared/i18n/lang";
-import { USER_RULES } from "@/shared/rules";
 
 import { activity } from "./activity";
 import { web } from "./web";

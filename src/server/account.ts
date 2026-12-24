@@ -6,11 +6,11 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
+import { outranks } from "@/modules/access/domain/scopes";
+import { isObject } from "@/modules/views/domain/layouts";
 import { type Bucket, deleteUserBackups } from "@/server/backups";
 import { type Store, UserStore } from "@/server/storage/store";
-import { isObject } from "@/shared/layouts";
-import { ruled } from "@/shared/rules";
-import { outranks } from "@/shared/scopes";
+import { ruled } from "@/shared/domain/rules";
 
 import { noContent, readFlag, readJson, refuse, routeId, searchParams } from "./http";
 import type { resourceWith } from "./resource";

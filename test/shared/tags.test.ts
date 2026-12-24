@@ -3,8 +3,8 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { propertyOf } from "@/shared/properties";
-import { editTags, mergeTags, normTags } from "@/shared/tags";
+import { propertyOf } from "@/modules/properties/domain/properties";
+import { editTags, mergeTags, normTags } from "@/modules/properties/domain/tags";
 
 describe("normTags", () => {
   test("trims, lowercases and drops blanks and repeats, keeping the order", () => {
@@ -68,7 +68,7 @@ const tagSet = fc
 law("mergeTags: 3-way set diff for plain tags and per-name merge for properties", {
   statement:
     "Plain tag additions from either side are kept and removals from either side are applied; disjoint property edits survive, same-property conflicts keep mine, and no property name is duplicated.",
-  authority: "src/shared/tags.ts mergeTags",
+  authority: "src/modules/properties/domain/tags.ts mergeTags",
   limits: "Normalized tag lists with at most one value per property name.",
   inputs: fc.record({ base: tagSet, mine: tagSet, theirs: tagSet }),
   runs: 250,

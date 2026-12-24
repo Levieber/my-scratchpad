@@ -1,7 +1,8 @@
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
-import { parseFormula } from "@/shared/formula";
+import { parseFormula } from "@/modules/formulas/domain/formula";
+import { parseWhen } from "@/modules/properties/domain/properties";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
@@ -9,8 +10,7 @@ import {
   type HighlightRule,
   formulaOfRule,
   isFormulaRule,
-} from "@/shared/layouts";
-import { parseWhen } from "@/shared/properties";
+} from "@/modules/views/domain/layouts";
 import { Button } from "@/web/components/shell/button";
 import { SingleChoice, SingleChoiceItem } from "@/web/components/shell/choice";
 import { FormField } from "@/web/components/shell/form-field";

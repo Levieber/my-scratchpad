@@ -1,6 +1,6 @@
 import { Link2Icon, PinIcon } from "lucide-react";
 
-import { isAgent } from "@/shared/activity";
+import { isAgent } from "@/modules/activity/domain/activity";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { ParentPage } from "@/web/components/notes/parent-page";
 import { usePropertyContext } from "@/web/components/notes/property-context";

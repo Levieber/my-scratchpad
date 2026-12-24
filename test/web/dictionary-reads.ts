@@ -1,6 +1,6 @@
 // Follows what the code reads from the PWA's texts and the activity log's, through the syntax tree:
 // `t.section.key` from the `t` of src/web/lib/lang, `dictionary.web.…` or `dictionary.activity.…`,
-// and the activity words where src/shared/activity.ts reads them.
+// and the activity words where src/modules/activity/domain/activity.ts reads them.
 import { parseSync } from "oxc-parser";
 
 type Node = { type: string; [key: string]: unknown };
@@ -77,7 +77,7 @@ export function reads(path: string, source: string, params: Roots = {}): string[
     if (read && Object.hasOwn(roots, read.root)) {
       const full = [...roots[read.root]!, ...read.names];
       // Handed on whole, they don't count as all read: the dictionary goes to `wordError`, which
-      // reads its errors, and the activity words to src/shared/activity.ts, whose reads are followed.
+      // reads its errors, and the activity words to src/modules/activity/domain/activity.ts, whose reads are followed.
       if (full.length > 0 && !(full.length === 1 && full[0] === "activity")) found.push(full);
     }
     if (read) {

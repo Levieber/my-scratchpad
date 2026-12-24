@@ -1,6 +1,6 @@
 // What the Read view does to a body: tick a task. The edit touches one line and leaves every
 // other byte alone, so history shows a one-line diff and the outbox merges it like typing.
-import { tasks } from "@/shared/checklist";
+import { tasks } from "@/modules/notes/domain/checklist";
 
 const MARK = /^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])\]/;
 

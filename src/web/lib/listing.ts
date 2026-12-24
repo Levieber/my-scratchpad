@@ -1,7 +1,7 @@
+import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 // Pure helpers behind the note list, kept apart from React so they can be tested directly.
-import { unclosedFence } from "@/shared/checklist";
-import { COMPONENT_NAMES } from "@/shared/components";
-import type { Note } from "@/shared/domain";
+import { unclosedFence } from "@/modules/notes/domain/checklist";
+import type { Note } from "@/shared/domain/domain";
 import { locale, t } from "@/web/lib/lang";
 
 import type { Tag } from "./api";

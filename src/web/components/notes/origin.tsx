@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { type Origin, originNames } from "@/shared/author";
+import { type Origin, originNames } from "@/modules/access/domain/author";
 import { t } from "@/web/lib/lang";
 
 /**

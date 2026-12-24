@@ -11,10 +11,10 @@ import type {
   ActivityEntry,
   RevertConflict,
   RevertReason,
-} from "@/shared/activity";
-import { REVERT_REASONS } from "@/shared/activity";
-import type { NoteInput } from "@/shared/domain";
-import { revisionContent } from "@/shared/revisions";
+} from "@/modules/activity/domain/activity";
+import { REVERT_REASONS } from "@/modules/activity/domain/activity";
+import { revisionContent } from "@/modules/notes/domain/revisions";
+import type { NoteInput } from "@/shared/domain/domain";
 
 import { type ActivityLog, IS_MOVE } from "./activity";
 import type { makeNotes } from "./notes";

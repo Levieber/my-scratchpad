@@ -3,8 +3,8 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { evaluateFormula, historyKey, parseFormula } from "@/shared/formula";
-import { propertyChanges, type TaggedRevision } from "@/shared/property-history";
+import { evaluateFormula, historyKey, parseFormula } from "@/modules/formulas/domain/formula";
+import { propertyChanges, type TaggedRevision } from "@/modules/properties/domain/property-history";
 
 const value = fc.option(fc.constantFrom("brl1", "brl2.50", "brl3"), { nil: null });
 

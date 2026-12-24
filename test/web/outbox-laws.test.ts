@@ -5,7 +5,7 @@ import { law } from "@test/laws";
 import { fakeServer, fields, memoryStorage } from "@test/web/fake-server";
 import * as fc from "fast-check";
 
-import type { Note } from "@/shared/domain";
+import type { Note } from "@/shared/domain/domain";
 import { baseOf, Outbox } from "@/web/lib/outbox";
 import { Syncer } from "@/web/lib/sync";
 

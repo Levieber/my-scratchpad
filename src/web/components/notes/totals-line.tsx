@@ -1,4 +1,4 @@
-import { type FormulaResult, formatResult } from "@/shared/formula";
+import { type FormulaResult, formatResult } from "@/modules/formulas/domain/formula";
 import { Refused } from "@/web/components/notes/card-said";
 import { useViewTotals } from "@/web/hooks/totals.hook";
 import { locale, t } from "@/web/lib/lang";

@@ -10,9 +10,9 @@ import { ROOT } from "@test/support";
 import { TOOLS } from "@/cli/agents/allowed";
 import { AGENT_NAMES } from "@/cli/agents/names";
 import { Notes } from "@/mcp/tools";
+import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
+import { DOCS_LANGS } from "@/modules/docs/domain/docs";
 import { docsPage, docsPages } from "@/server/manual/pages";
-import { DOCS_LANGS } from "@/shared/docs";
-import { GRANTABLE_SCOPES } from "@/shared/oauth";
 
 const read = (file: string) => readFileSync(join(ROOT, "integrations/agents", file), "utf8");
 const skill = read("skill/SKILL.md");

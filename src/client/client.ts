@@ -12,13 +12,32 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { ClientConfig } from "@/config/client";
-import type { ActivityChange, ActivityEntry, RevertResult } from "@/shared/activity";
-import type { ExportArchive, ImportResult } from "@/shared/archive";
-import { normalizeModel } from "@/shared/author";
-import type { BackupList, BackupRunResult } from "@/shared/backups";
-import type { Health } from "@/shared/build";
-import type { ComponentsCatalog } from "@/shared/components";
-import type { DocsEntry, DocsPage } from "@/shared/docs";
+import { normalizeModel } from "@/modules/access/domain/author";
+import type { AGENT_CLIENTS } from "@/modules/access/domain/oauth";
+import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/modules/access/domain/tokens";
+import type {
+  ActivityChange,
+  ActivityEntry,
+  RevertResult,
+} from "@/modules/activity/domain/activity";
+import type { ComponentsCatalog } from "@/modules/blocks/domain/components";
+import type { NamedPages } from "@/modules/blocks/domain/forms";
+import type { ExportArchive, ImportResult } from "@/modules/data/domain/archive";
+import type { BackupList, BackupRunResult } from "@/modules/data/domain/backups";
+import type { DocsEntry, DocsPage } from "@/modules/docs/domain/docs";
+import type { Onboarding, OnboardingPatch, StarterResult } from "@/modules/docs/domain/onboarding";
+import type { PlaygroundInput, PlaygroundResult } from "@/modules/docs/domain/playground";
+import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
+import type { Edit } from "@/modules/notes/domain/replace";
+import type { Trash } from "@/modules/notes/domain/trash";
+import { ifMatchHeader } from "@/modules/notes/domain/versions";
+import type { PropertyUse } from "@/modules/properties/domain/properties";
+import type {
+  FilterValues,
+  NOTE_FILTERS,
+  WRITER_FILTERS,
+} from "@/modules/search/domain/search-filters";
+import type { Health } from "@/shared/domain/build";
 import type {
   FullRevision,
   AnsweredNote,
@@ -40,21 +59,10 @@ import type {
   Tag,
   View,
   ViewPatch,
-} from "@/shared/domain";
-import { type ErrorDetails, readError } from "@/shared/errors";
-import type { NamedPages } from "@/shared/forms";
-import type { TotalsAnswer } from "@/shared/formula";
+} from "@/shared/domain/domain";
+import { type ErrorDetails, readError } from "@/shared/domain/errors";
+import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/domain/operations";
 import type { Lang } from "@/shared/i18n";
-import type { AGENT_CLIENTS } from "@/shared/oauth";
-import type { Onboarding, OnboardingPatch, StarterResult } from "@/shared/onboarding";
-import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/operations";
-import type { PlaygroundInput, PlaygroundResult } from "@/shared/playground";
-import type { PropertyUse } from "@/shared/properties";
-import type { Edit } from "@/shared/replace";
-import type { FilterValues, NOTE_FILTERS, WRITER_FILTERS } from "@/shared/search-filters";
-import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
-import type { Trash } from "@/shared/trash";
-import { ifMatchHeader } from "@/shared/versions";
 
 import { renewSignIn } from "./oauth-file";
 
@@ -76,7 +84,7 @@ export type ListParams = FilterValues<typeof WRITER_FILTERS & typeof NOTE_FILTER
 /** `GET /api/totals` parameters. */
 export type TotalsParams = {
   q?: string | undefined;
-  /** Each `Name = formula`, as shared/formula.ts reads them. */
+  /** Each `Name = formula`, as formulas/domain/formula.ts reads them. */
   total: readonly string[];
   /** `category:` (a prefix's values) or `month:<date property>`. */
   group?: string | undefined;
@@ -119,7 +127,7 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
   /** The HTTP status; 0 when the server couldn't be reached. */
   status: Schema.Number,
   message: Schema.String,
-  /** The API's stable error code (see shared/errors.ts), when the server sent one. */
+  /** The API's stable error code (see shared/domain/errors.ts), when the server sent one. */
   code: Schema.optional(Schema.String),
   /** The id of the request the server refused, which finds it in the server's log. */
   requestId: Schema.optional(Schema.String),
@@ -171,7 +179,7 @@ export const CallerToken = Context.Reference<Option.Option<Redacted.Redacted>>(
   { defaultValue: () => Option.none() },
 );
 
-/** The command or tool one call is made for (shared/operations.ts), in place of the Client's own. */
+/** The command or tool one call is made for (shared/domain/operations.ts), in place of the Client's own. */
 export const Operation = Context.Reference<string | undefined>("pad/Client/Operation", {
   defaultValue: () => undefined,
 });

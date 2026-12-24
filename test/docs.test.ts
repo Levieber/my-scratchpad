@@ -7,7 +7,7 @@ import { ROOT } from "@test/support";
 import { Glob } from "bun";
 
 import { openapi } from "@/server/docs/openapi";
-import { GROUP_BY_SHAPES } from "@/shared/domain";
+import { GROUP_BY_SHAPES } from "@/shared/domain/domain";
 
 const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/**/*.md"];
 const REPO_PATH_PREFIX =

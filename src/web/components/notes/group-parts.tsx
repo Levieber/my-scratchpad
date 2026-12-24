@@ -1,6 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react";
 
-import type { GroupBy } from "@/shared/layouts";
+import type { GroupBy } from "@/modules/views/domain/layouts";
 import { useLayoutSettings } from "@/web/components/notes/layout-settings";
 import { GroupTotals } from "@/web/components/notes/totals-line";
 import { QuietLink } from "@/web/components/shell/quiet";

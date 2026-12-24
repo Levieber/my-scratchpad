@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { PAGES } from "@/shared/pages";
-import type { InvitePreview } from "@/shared/users";
+import type { InvitePreview } from "@/modules/access/domain/users";
+import { PAGES } from "@/shared/domain/pages";
 import { api, Offline, TimedOut } from "@/web/lib/api";
 import { refusal } from "@/web/lib/failures";
 import { t } from "@/web/lib/lang";

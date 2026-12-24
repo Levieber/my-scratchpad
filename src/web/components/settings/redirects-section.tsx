@@ -1,7 +1,7 @@
 import { useState } from "react";
 
+import { redirectProblem } from "@/modules/access/domain/oauth";
 import { wordRule } from "@/shared/i18n";
-import { redirectProblem } from "@/shared/oauth";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { FormField } from "@/web/components/shell/form-field";

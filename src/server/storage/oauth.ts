@@ -6,15 +6,15 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import { normalizeAuthor } from "@/shared/author";
-import { newId } from "@/shared/ids";
+import { normalizeAuthor } from "@/modules/access/domain/author";
 import {
   type Attribution,
   type AuthMethod,
   REFRESH_TTL_S,
   type UserRedirect,
-} from "@/shared/oauth";
-import type { Scope } from "@/shared/scopes";
+} from "@/modules/access/domain/oauth";
+import type { Scope } from "@/modules/access/domain/scopes";
+import { newId } from "@/shared/domain/ids";
 
 import { GrantNotFound, RedirectNotFound } from "./errors";
 import { nowIso, run } from "./sql";

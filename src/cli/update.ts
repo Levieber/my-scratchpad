@@ -17,7 +17,7 @@ import {
   RELEASE_REPO,
   RETRY_INTERVAL_MS,
   updateNotice,
-} from "@/shared/release";
+} from "@/shared/domain/release";
 
 export const RELEASES_API = "https://api.github.com";
 

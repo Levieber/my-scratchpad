@@ -1,7 +1,7 @@
 // Which steps of the checklist a write to a note takes.
 import { expect, test } from "bun:test";
 
-import { stepsIn } from "@/shared/onboarding";
+import { stepsIn } from "@/modules/docs/domain/onboarding";
 
 const note = (body: string, ...tags: string[]) => ({ body, tags });
 

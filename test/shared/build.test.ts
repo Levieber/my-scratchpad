@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { BUILD, commitUrl, runsAnother, shortCommit } from "@/shared/build";
+import { BUILD, commitUrl, runsAnother, shortCommit } from "@/shared/domain/build";
 
 describe("what a build is", () => {
   test("running from source, it is dev", () => {

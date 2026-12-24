@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 
-import { BUILD, runsAnother, shortCommit } from "@/shared/build";
+import { BUILD, runsAnother, shortCommit } from "@/shared/domain/build";
 import { useServerVersion } from "@/web/hooks/version.hook";
 import { t } from "@/web/lib/lang";
 

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { flushSync } from "react-dom";
 
-import { renderTemplate, localNow } from "@/shared/templates";
+import { renderTemplate, localNow } from "@/modules/notes/domain/templates";
 import { bodyRef } from "@/web/hooks/focus";
 import { navigateCloseNote, currentRoute } from "@/web/hooks/route.hook";
 import { api, type Template } from "@/web/lib/api";

@@ -2,11 +2,15 @@
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
+import {
+  type OnboardingPatch,
+  REPORTED_STEPS,
+  type ReportedStep,
+} from "@/modules/docs/domain/onboarding";
+import { isObject } from "@/modules/views/domain/layouts";
 import { starterNotes } from "@/server/starter/notes";
 import { UserStore } from "@/server/storage/store";
-import { isObject } from "@/shared/layouts";
-import { type OnboardingPatch, REPORTED_STEPS, type ReportedStep } from "@/shared/onboarding";
-import { ruled } from "@/shared/rules";
+import { ruled } from "@/shared/domain/rules";
 
 import { json, readDocsLang, readJson, refuse, searchParams } from "./http";
 import { polledUser, type Resource } from "./resource";

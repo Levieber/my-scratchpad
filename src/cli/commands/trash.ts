@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 
 import { out, outSaved, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
-import { type Trash, TRASH_DAYS } from "@/shared/trash";
+import { type Trash, TRASH_DAYS } from "@/modules/notes/domain/trash";
 
 const day = (iso: string) => iso.slice(0, 10);
 

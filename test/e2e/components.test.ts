@@ -13,7 +13,7 @@ import {
   violations,
 } from "@test/e2e/support";
 
-import type { ShareResult } from "@/shared/domain";
+import type { ShareResult } from "@/shared/domain/domain";
 
 describeE2E("note components", () => {
   const app = useApp();

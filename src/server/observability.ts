@@ -10,13 +10,13 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Tracer from "effect/Tracer";
 
-import { readError } from "@/shared/errors";
+import { readError } from "@/shared/domain/errors";
 import {
   loggedClient,
   loggedOperation,
   OPERATION_HEADER,
   REQUEST_ID_HEADER,
-} from "@/shared/operations";
+} from "@/shared/domain/operations";
 
 // The platform's id first, so a line in its access log leads to ours (and to any error logged while
 // handling the request); `x-request-id` lets a caller pick one; a request with neither gets its own.

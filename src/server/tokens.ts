@@ -8,13 +8,18 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
+import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
+import { intersectScopes, SCOPES, type Scope } from "@/modules/access/domain/scopes";
+import {
+  type CreatedToken,
+  expiryIso,
+  isTokenExpiry,
+  type TokenSummary,
+} from "@/modules/access/domain/tokens";
+import { isObject } from "@/modules/views/domain/layouts";
 import { type Store, UserStore } from "@/server/storage/store";
 import type { PersonalTokenRow } from "@/server/storage/tokens";
-import { normalizeAuthor, normalizeName } from "@/shared/author";
-import { isObject } from "@/shared/layouts";
-import { ruled } from "@/shared/rules";
-import { intersectScopes, SCOPES, type Scope } from "@/shared/scopes";
-import { type CreatedToken, expiryIso, isTokenExpiry, type TokenSummary } from "@/shared/tokens";
+import { ruled } from "@/shared/domain/rules";
 
 import { hashOpaqueToken, mintOpaqueToken } from "./auth";
 import { json, noContent, readJson, refuse, routeId } from "./http";

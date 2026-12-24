@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import type { Page } from "@/shared/pages";
+import type { Page } from "@/shared/domain/pages";
 import { type HistoryPort, Router } from "@/web/lib/router";
 
 const PAGES = ["home", "notes", "agents", "shared", "trash", "settings"] as const;

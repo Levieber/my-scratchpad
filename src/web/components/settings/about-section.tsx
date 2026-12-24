@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 
-import { BUILD } from "@/shared/build";
-import { LAYOUTS_VERSION } from "@/shared/layouts";
-import { DIALECT_VERSION } from "@/shared/markdown";
-import { releaseUrl } from "@/shared/release";
-import { VERSION } from "@/shared/version";
+import { DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
+import { LAYOUTS_VERSION } from "@/modules/views/domain/layouts";
+import { BUILD } from "@/shared/domain/build";
+import { releaseUrl } from "@/shared/domain/release";
+import { VERSION } from "@/shared/domain/version";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { AppVersion } from "@/web/components/shell/app-version";
 import { Loading } from "@/web/components/shell/loading";

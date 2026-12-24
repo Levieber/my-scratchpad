@@ -3,7 +3,7 @@
 // settles into this cache.
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 
-import type { PlaygroundInput } from "@/shared/playground";
+import type { PlaygroundInput } from "@/modules/docs/domain/playground";
 import { isApiError, type Note, Offline, Unauthorized } from "@/web/lib/api";
 import { type Computing, NO_COMPUTING } from "@/web/lib/computing";
 import { logError } from "@/web/lib/error-log";

@@ -1,6 +1,6 @@
+import { mergeTags } from "@/modules/properties/domain/tags";
 // 3-way merging of a note's editable fields (title, body, tags, parent) during offline sync.
 import { merge3 } from "@/shared/diff/merge";
-import { mergeTags } from "@/shared/tags";
 import type { Fields } from "@/web/lib/outbox";
 
 export type TitleConflict = { title: string; author?: string };

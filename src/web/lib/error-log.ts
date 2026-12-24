@@ -1,8 +1,8 @@
 // The one place the PWA's failures are recorded: the console, and whoever listens (diagnostics, a
 // report). What it records can leave the device, so it never holds what a person wrote, nor a
 // token: no message is copied, since one may quote a note, a title or an address.
-import { ERROR_MESSAGES, isErrorCode } from "@/shared/errors";
-import type { RuleName } from "@/shared/rules";
+import { ERROR_MESSAGES, isErrorCode } from "@/shared/domain/errors";
+import type { RuleName } from "@/shared/domain/rules";
 import { ApiError, Offline, TimedOut, Unauthorized } from "@/web/lib/api-error";
 
 /** What the app was doing: a fixed list, so an action can't carry content. */

@@ -1,4 +1,4 @@
-import type { ConnectedApp } from "@/shared/oauth";
+import type { ConnectedApp } from "@/modules/access/domain/oauth";
 import { SettingsSection } from "@/web/components/settings/settings-section";
 import { Button } from "@/web/components/shell/button";
 import { Loading } from "@/web/components/shell/loading";

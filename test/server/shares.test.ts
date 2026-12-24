@@ -4,8 +4,8 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain";
-import { LINK_HEADER } from "@/shared/pages";
+import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain/domain";
+import { LINK_HEADER } from "@/shared/domain/pages";
 
 let server: TestServer | undefined;
 

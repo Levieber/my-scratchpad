@@ -5,9 +5,9 @@ import { expect } from "bun:test";
 import { describeE2E, eventually, test, useApp, violations } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
-import type { ShareResult } from "@/shared/domain";
+import { LAYOUTS } from "@/modules/views/domain/layouts";
+import type { ShareResult } from "@/shared/domain/domain";
 import { en } from "@/shared/i18n";
-import { LAYOUTS } from "@/shared/layouts";
 
 const block = (lines: string) => "```pad-view\n" + lines + "\n```";
 

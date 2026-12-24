@@ -3,26 +3,26 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type {
-  ActivityAction,
-  ActivityDetail,
-  ActivityEntry,
-  MovedPage,
-  ViewSnapshot,
-} from "@/shared/activity";
-import { SERVER_AUTHOR } from "@/shared/activity";
 import {
   authorNames,
   type Origin,
   ORIGIN_PARTS,
   originOf,
   type OriginQuery,
-} from "@/shared/author";
+} from "@/modules/access/domain/author";
+import type {
+  ActivityAction,
+  ActivityDetail,
+  ActivityEntry,
+  MovedPage,
+  ViewSnapshot,
+} from "@/modules/activity/domain/activity";
+import { SERVER_AUTHOR } from "@/modules/activity/domain/activity";
 import {
   ActivityDetail as ActivityDetailSchema,
   ActivityEntry as ActivityEntrySchema,
   ViewSnapshot as ViewSnapshotSchema,
-} from "@/shared/domain";
+} from "@/shared/domain/domain";
 
 import { ActivityNotFound } from "./errors";
 import { WritingFrom } from "./origin";

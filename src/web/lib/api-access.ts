@@ -1,14 +1,11 @@
-import type { BackupList, BackupRunResult } from "@/shared/backups";
 import type {
   AuthorizationRequest,
   ConnectedApp,
   OAuthRedirects,
   UserRedirect,
-} from "@/shared/oauth";
-import type { Onboarding, OnboardingPatch, StarterResult } from "@/shared/onboarding";
-import { LINK_HEADER } from "@/shared/pages";
-import type { Session } from "@/shared/sessions";
-import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/shared/tokens";
+} from "@/modules/access/domain/oauth";
+import type { Session } from "@/modules/access/domain/sessions";
+import type { CreatedToken, CreateTokenInput, TokenSummary } from "@/modules/access/domain/tokens";
 import type {
   AuthStatus,
   CreatedInvite,
@@ -17,7 +14,10 @@ import type {
   RoleSummary,
   SessionUser,
   UserSummary,
-} from "@/shared/users";
+} from "@/modules/access/domain/users";
+import type { BackupList, BackupRunResult } from "@/modules/data/domain/backups";
+import type { Onboarding, OnboardingPatch, StarterResult } from "@/modules/docs/domain/onboarding";
+import { LINK_HEADER } from "@/shared/domain/pages";
 import { params } from "@/web/lib/api-query";
 import { lang } from "@/web/lib/lang";
 
