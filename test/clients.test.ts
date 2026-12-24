@@ -116,6 +116,7 @@ function normalizeEndpoint(method: string, pathAndQuery: string): string {
   const path = pathAndQuery
     .split("?")[0]!
     .replace(/^\/api\/notes\/[^/]+/, "/api/notes/{id}")
+    .replace(/\/revisions\/[^/]+$/, "/revisions/{rev}")
     .replace(/^\/api\/pins\/[^/]+/, "/api/pins/{id}");
   return `${method.toUpperCase()} ${path}`;
 }
@@ -136,6 +137,7 @@ async function raycastEndpoints(): Promise<Map<string, string>> {
     getNote: () => api.getNote("n1"),
     createNote: () => api.createNote({ body: "x" }),
     updateNote: () => api.updateNote(note, { body: "y" }),
+    appendNote: () => api.appendNote("n1", "z"),
     deleteNote: () => api.deleteNote(note),
     restoreNote: () => api.restoreNote("n1"),
     previewLinkRename: () => api.previewLinkRename("n1", "Old"),
@@ -143,6 +145,9 @@ async function raycastEndpoints(): Promise<Map<string, string>> {
     listPins: () => api.listPins(),
     pinNote: () => api.pinNote("n1"),
     unpinNote: () => api.unpinNote("n1"),
+    listTemplates: () => api.listTemplates(),
+    listRevisions: () => api.listRevisions("n1"),
+    getRevision: () => api.getRevision("n1", 1),
     listTags: () => api.listTags(),
     listViews: () => api.listViews(),
     shareNote: () => api.shareNote("n1"),

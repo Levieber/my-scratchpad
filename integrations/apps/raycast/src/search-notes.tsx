@@ -27,17 +27,22 @@ import {
   listPins,
   Note,
   noteUrl,
+  PAGE_SIZE,
+  pageOf,
   pinNote,
   updateNote,
   restoreNote,
   ScratchpadError,
   shareNote,
   signOut,
+  trashUrl,
   unpinNote,
   unshareNote,
 } from "./api";
+import { AppendForm } from "./append-text";
 import { CreateNoteForm } from "./create-note";
 import { EditNoteForm, offerLinkUpdate } from "./edit-note";
+import { History } from "./history";
 
 // `initialSearch` from a saved view: the list opens on its search, still editable.
 // `focusNoteId` from the widget's "Open in Raycast": that note comes first, so it's selected, until the search changes.
@@ -57,9 +62,14 @@ export function NotesList({
     error,
     revalidate,
     mutate,
-  } = usePromise(listNotes, [search], {
-    failureToastOptions: { title: "Could not list notes" },
-  });
+    pagination,
+  } = usePromise(
+    (q: string) =>
+      async ({ page }: { page: number }) =>
+        pageOf(await listNotes(q, PAGE_SIZE, page * PAGE_SIZE)),
+    [search],
+    { failureToastOptions: { title: "Could not list notes" } },
+  );
   const {
     data: focused,
     isLoading: isLoadingFocused,
@@ -80,7 +90,9 @@ export function NotesList({
     focused && !focusDismissed && search === initialSearch
       ? (listed?.find((n) => n.id === focused.id) ?? focused)
       : undefined;
-  const data = top ? [top, ...(listed ?? []).filter((n) => n.id !== top.id)] : listed;
+  // Once each: a note saved while the person scrolls moves up, and the next page repeats another.
+  const shown = [...(top ? [top] : []), ...(listed ?? [])];
+  const data = [...new Map(shown.map((n) => [n.id, n])).values()];
 
   // The pins are another list: a failure to read them only hides the pin state, so no toast of its own.
   const { data: pins, mutate: mutatePins } = usePromise(listPins, [], { onError: () => {} });
@@ -147,14 +159,15 @@ export function NotesList({
     <List
       navigationTitle={navigationTitle}
       isLoading={isLoading || isLoadingFocused}
-      isShowingDetail={(data?.length ?? 0) > 0}
+      isShowingDetail={data.length > 0}
       filtering={false}
       throttle
+      pagination={pagination}
       searchText={search}
       searchBarPlaceholder="Search (supports #tag, author:agent, in:page)…"
       onSearchTextChange={setSearch}
     >
-      {error && !data?.length ? (
+      {error && data.length === 0 ? (
         <List.EmptyView
           icon={Icon.Warning}
           title={describeError(error).title}
@@ -168,7 +181,7 @@ export function NotesList({
                 onAction={reload}
               />
               <Action
-                title="Open Preferences"
+                title="Change Server…"
                 icon={Icon.Gear}
                 onAction={() => void openExtensionPreferences()}
               />
@@ -191,7 +204,7 @@ export function NotesList({
         />
       )}
       <List.Section title="Notes" subtitle={mistakes}>
-        {data?.map((note) => (
+        {data.map((note) => (
           <List.Item
             key={note.id}
             title={note.title || "Untitled"}
@@ -227,6 +240,24 @@ export function NotesList({
                     icon={Icon.Pencil}
                     shortcut={Keyboard.Shortcut.Common.Edit}
                     target={<EditNoteForm note={note} onSaved={reload} />}
+                  />
+                  <Action.Push
+                    title="Append Text"
+                    icon={Icon.TextInput}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+                    }}
+                    target={<AppendForm note={note} onAppended={reload} />}
+                  />
+                  <Action.Push
+                    title="Show History"
+                    icon={Icon.Clock}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "h" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "h" },
+                    }}
+                    target={<History note={note} />}
                   />
                   <Action.CopyToClipboard title="Copy Body" content={note.body} />
                   <Action.CopyToClipboard
@@ -291,6 +322,17 @@ export function NotesList({
                     icon={Icon.ArrowClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                     onAction={reload}
+                  />
+                  <Action.OpenInBrowser
+                    title="Open Recently Deleted"
+                    icon={Icon.Trash}
+                    url={trashUrl()}
+                  />
+                  {/* Signing out keeps the address, so Raycast doesn't ask for it again. */}
+                  <Action
+                    title="Change Server…"
+                    icon={Icon.Gear}
+                    onAction={() => void openExtensionPreferences()}
                   />
                   <Action title="Sign out" icon={Icon.Logout} onAction={() => void leave(reload)} />
                 </ActionPanel.Section>

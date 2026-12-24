@@ -1,7 +1,7 @@
 // Raycast's side of the connection: the server's address from the preferences, the sign-in through
 // Raycast's OAuth overlay, and the tokens in its encrypted storage, which every command and the
 // widget share. The requests themselves are client.ts.
-import { getPreferenceValues, LocalStorage, OAuth } from "@raycast/api";
+import { Cache, getPreferenceValues, LocalStorage, OAuth } from "@raycast/api";
 
 import { discover, exchangeCode, register } from "@/client/oauth";
 import { HINTS, type StoredOAuth } from "@/shared/oauth";
@@ -21,8 +21,12 @@ export {
   describeSaved,
   describeSearch,
   notePreview,
+  PAGE_SIZE,
+  pageOf,
   ScratchpadError,
   type Note,
+  type Revision,
+  type Template,
   type View,
 } from "./client";
 
@@ -45,6 +49,13 @@ const oauth = new OAuth.PKCEClient({
 // The tokens are Raycast's; which app and server they belong to is kept beside them.
 const CLIENT_KEY = "signed-in";
 const LOCK_KEY = "renewing";
+
+// Whose notes the widget keeps between refreshes: read at once, which LocalStorage can't be.
+const cache = new Cache();
+const ACCOUNT_KEY = "account";
+
+/** Names the server and the sign-in, for what is kept of one never to show under another. */
+export const account = () => `${url} ${cache.get(ACCOUNT_KEY) ?? ""}`;
 
 type SignedIn = { url: string; client_id: string };
 
@@ -115,11 +126,13 @@ async function write(next: StoredOAuth) {
     expiresIn: Math.max(0, Math.floor((next.expires_at - Date.now()) / 1000)),
   });
   await LocalStorage.setItem(CLIENT_KEY, JSON.stringify({ url, client_id: next.client_id }));
+  cache.set(ACCOUNT_KEY, next.client_id);
 }
 
 async function clear() {
   await oauth.removeTokens();
   await LocalStorage.removeItem(CLIENT_KEY);
+  cache.remove(ACCOUNT_KEY);
 }
 
 /**
@@ -160,10 +173,12 @@ export const { signOut } = connection;
 export const {
   noteUrl,
   viewUrl,
+  trashUrl,
   listNotes,
   getNote,
   createNote,
   updateNote,
+  appendNote,
   deleteNote,
   restoreNote,
   previewLinkRename,
@@ -171,6 +186,9 @@ export const {
   listPins,
   pinNote,
   unpinNote,
+  listTemplates,
+  listRevisions,
+  getRevision,
   listTags,
   listViews,
   shareNote,

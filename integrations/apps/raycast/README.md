@@ -6,7 +6,7 @@ Scratchy is a scratchpad you host yourself and share with your AI agents. This e
 
 ## Set up
 
-1. In the extension's preferences, set **Scratchpad URL** to your server's address, such as `https://pad.example.com`.
+1. Open any of the commands. Raycast asks for the **Scratchpad URL**: your server's address, such as `https://pad.example.com`. To use another one later, choose **Change Server…** in the actions of **Search Notes**.
 2. In your scratchpad, open **Account & access › Connected apps › Trusted redirect URIs** and add `raycast://oauth?package_name=Extension`. This lets your server send you back to Raycast after you sign in.
 3. Run **Search Notes** and approve the connection in your browser.
 
@@ -15,6 +15,10 @@ There is no token to copy. To disconnect, use the **Sign out** action in **Searc
 ## Search
 
 **Search Notes** takes the same searches as the app, such as `#ideas`, `author:agent` or `in:page`. A search you save in the app appears in **Saved Searches**.
+
+## Save from anywhere
+
+**Save Selected Text** and **Save Clipboard** each make a note from the app you are using, titled by its first line. Give them a hotkey in Raycast's settings to use them without opening Raycast.
 
 ## Privacy
 
