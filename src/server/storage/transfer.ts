@@ -106,16 +106,26 @@ const rewriteRemappedIds = (body: string, renamed: ReadonlyMap<string, string>) 
 export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Parts) => {
   const mine = sql`owner_id = ${userId}`;
 
+  const ownerOf = (id: string) =>
+    Effect.map(
+      sql<{ owner_id: string }>`SELECT owner_id FROM notes WHERE id = ${id}`,
+      ([row]) => row?.owner_id,
+    );
+
+  /**
+   * The id an archive's note is written with: its own, or one made from it while another account
+   * holds that. A note already here under the made one keeps it once the other account's is gone,
+   * or importing the same archive again would write a copy.
+   */
   const chooseId = (original: string) =>
     Effect.gen(function* () {
-      const [existing] = yield* sql<{ owner_id: string }>`
-        SELECT owner_id FROM notes WHERE id = ${original}`;
-      if (!existing || existing.owner_id === userId) return original;
+      const holder = yield* ownerOf(original);
+      if (holder === userId) return original;
       for (let attempt = 0; ; attempt++) {
         const candidate = remappedId(userId, original, attempt);
-        const [taken] = yield* sql<{ owner_id: string }>`
-          SELECT owner_id FROM notes WHERE id = ${candidate}`;
-        if (!taken || taken.owner_id === userId) return candidate;
+        const taken = yield* ownerOf(candidate);
+        if (taken === userId) return candidate;
+        if (!taken) return holder ? candidate : original;
       }
     });
 
@@ -442,11 +452,9 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
             reviewed_at: entry.reviewed_at ?? null,
           });
         }
-        if (toImport.length) {
-          const restored = yield* parts.activity.importActivities(toImport);
-          activityTally.created += restored.created;
-          activityTally.skipped += restored.skipped;
-        }
+        const restored = yield* parts.activity.importActivities(toImport);
+        activityTally.created += restored.created;
+        activityTally.skipped += restored.skipped;
 
         return result;
       }),

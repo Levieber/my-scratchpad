@@ -350,6 +350,9 @@ export const makeActivity = (
             created++;
           }
         }
+        // The archive's notes and pins are written without an entry of their own, so a client that
+        // polls learns of them here, even when every entry was already logged.
+        yield* touch();
         return { created, skipped };
       }).pipe(sql.withTransaction),
     );
