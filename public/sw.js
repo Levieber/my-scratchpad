@@ -40,6 +40,8 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname === "/api/export") return;
   // A shared note is read as it is now or not at all: a copy kept here would outlive its link.
   if (url.pathname.startsWith("/api/shared/")) return;
+  // Nor is its page the app's: it may name the note, and is no page to open the app with offline.
+  if (url.pathname === "/s" || url.pathname.startsWith("/s/")) return;
   // Every invite is previewed at one address, so a copy would answer for another.
   if (url.pathname === "/api/invites/preview") return;
   // Which build the server is says nothing offline: a cached answer would name a server that may

@@ -4,6 +4,7 @@ import { type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import type { ActivityEntry } from "@/modules/activity/domain/activity";
 import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain/domain";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
@@ -97,10 +98,147 @@ describe("links made with the secret in the path", () => {
 
     const listed = (await call("GET", "/api/shares")).data as Share[];
     expect(listed.map((s) => s.path)).toEqual([`/s/${made.token}`, `/s#${linked.token}`]);
+    expect(listed.map((s) => s.address)).toEqual([null, "private"]);
     // How a link is kept is the server's own business.
     expect(listed[0]).not.toHaveProperty("options");
     const { data } = await visit(again.share.path);
     expect((data as SharedNote).links.map((l) => l.path)).toEqual([linked.path]);
+  });
+});
+
+describe("the address of a link", () => {
+  const older = (id: string) =>
+    server!.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE shares SET options = '{}' WHERE note_id = ${id}`,
+      ),
+    );
+  /** The page a chat app is answered at a link's path. */
+  const page = async (token: string) => {
+    const res = await fetch(new URL(`/s/${token}`, server!.url));
+    return { cache: res.headers.get("cache-control"), html: await res.text() };
+  };
+
+  test("is private unless asked, and standard keeps the link people hold", async () => {
+    const { id } = await post("# Trip");
+    const { share: made } = await share(id);
+    expect(made.address).toBe("private");
+    const { status, share: standard } = await share(id, { address: "standard" });
+    expect([status, standard]).toEqual([
+      200,
+      { ...made, address: "standard", path: `/s/${made.token}`, url: standard.url },
+    ]);
+    expect(standard.url).toEndWith(standard.path);
+    expect((await share(id)).share).toEqual(standard);
+    expect((await share(id, { address: "standard" })).share).toEqual(standard);
+    // Asked for twice, changed once, and without the secret.
+    const log = (await call("GET", "/api/activity")).data as ActivityEntry[];
+    const shared = log.filter((e) => e.action === "note.share");
+    expect(shared.map((e) => e.detail)).toEqual([{ address: "standard" }, null]);
+    expect(JSON.stringify(log)).not.toContain(made.token);
+  });
+
+  test("goes back to private only with a new secret, and nothing is shared by asking", async () => {
+    const linked = await post("# Linked");
+    const { id } = await post(`# Trip [[${linked.id}]]`);
+    const { share: made } = await share(id, { address: "standard" });
+    const refused = await call("POST", `/api/notes/${id}/share`, {
+      address: "private",
+      links: true,
+    });
+    expect([refused.status, refused.data.error]).toEqual([409, "shareExposed"]);
+    expect((await call("GET", "/api/shares")).data).toEqual([made]);
+
+    const renew = async (body?: unknown) =>
+      (await call("POST", `/api/notes/${id}/share/renew`, body)).data as Share;
+    // A leaked link's new one is of the kind its owner chose, unless they say otherwise.
+    expect((await renew()).address).toBe("standard");
+    const back = await renew({ address: "private" });
+    expect([back.address, back.path]).toEqual(["private", `/s#${back.token}`]);
+    expect((await renew({ address: "standard" })).address).toBe("standard");
+    expect((await call("POST", `/api/notes/${id}/share/renew`, { address: 1 })).status).toBe(400);
+    expect((await visit(made.path)).status).toBe(404);
+  });
+
+  test("of a link nobody chose one for: kept as it is, or renewed as private", async () => {
+    const [kept, renewed] = [await post("# Kept"), await post("# Renewed")];
+    const { share: made } = await share(kept.id);
+    await share(renewed.id);
+    await older(kept.id);
+    await older(renewed.id);
+    const { share: now } = await share(kept.id, { address: "standard" });
+    expect([now.address, now.token]).toEqual(["standard", made.token]);
+    const { data } = await call("POST", `/api/notes/${renewed.id}/share/renew`);
+    expect((data as Share).address).toBe("private");
+  });
+
+  test("is the note's own: what its link brings in is private", async () => {
+    const linked = await post("# Linked");
+    const { id } = await post(`# Trip [[${linked.id}]]`);
+    const made = await share(id, { address: "standard", links: true });
+    expect([made.share.address, made.linked[0]?.address]).toEqual(["standard", "private"]);
+  });
+
+  test("is stored so that code that knows only `hash` reads it as the link in the path it is", async () => {
+    const { id } = await post("# Trip");
+    await share(id, { address: "standard" });
+    const [row] = await server!.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql<{ options: string }>`SELECT options FROM shares`,
+      ),
+    );
+    expect(JSON.parse(row!.options)).not.toHaveProperty("secret");
+  });
+
+  test("standard names the note to chat apps, as its page reads now, until revoked", async () => {
+    const { id } = await post(
+      "# Trip plan\n\n```pad-view\nquery: #secret\n```\n\n> ```pad-view\n> query: #secret\n> ```\n\nDay **1**: museum\n",
+      ["hidden-tag"],
+    );
+    const { share: made } = await share(id, { address: "standard" });
+    const { cache, html } = await page(made.token);
+    expect(cache).toBe("no-store");
+    expect(html).toContain("<title>Trip plan</title>");
+    expect(html).toContain('<meta property="og:title" content="Trip plan">');
+    expect(html).toContain('<meta property="og:description" content="Day 1: museum">');
+    for (const hidden of ["secret", "hidden-tag", id, made.token])
+      expect(html).not.toContain(hidden);
+    await call("DELETE", `/api/notes/${id}/share`);
+    expect((await page(made.token)).html).not.toContain("Trip plan");
+  });
+
+  test("private or never chosen, the page names nothing, even asked for at the standard address", async () => {
+    const { id } = await post("# Trip plan");
+    const { share: made } = await share(id);
+    const nothing = await page("x".repeat(43));
+    expect(await page(made.token)).toEqual(nothing);
+    await older(id);
+    expect(await page(made.token)).toEqual(nothing);
+    for (const bad of ["short", "%E0%A4%A", "a%2Fb"]) expect(await page(bad)).toEqual(nothing);
+  });
+
+  test("a title and a line written to break out of the page stay text", async () => {
+    const title = `"><script>alert(1)</script> $' $& $\``;
+    const { id } = (await call("POST", "/api/notes", { title, body: `${title}!` })).data as Note;
+    const plain = await page("x".repeat(43));
+    const { share: made } = await share(id, { address: "standard" });
+    const { html } = await page(made.token);
+    const said = "&quot;>&lt;script>alert(1)&lt;/script> $' $&amp; $`";
+    expect(html).toContain(`<title>${said}</title>`);
+    expect(html).toContain(`<meta property="og:title" content="${said}">`);
+    const count = (text: string, tag: string) => text.split(tag).length;
+    for (const tag of ["<script", "</head>", "<body", "</html>"])
+      expect([tag, count(html, tag)]).toEqual([tag, count(plain.html, tag)]);
+  });
+
+  test("is the owner's to choose, not another account's or a visitor's", async () => {
+    const { id } = await post("# Trip");
+    await share(id);
+    const asked = { address: "standard" };
+    expect((await call("POST", `/api/notes/${id}/share`, asked, {})).status).toBe(401);
+    expect(((await call("GET", "/api/shares")).data as Share[])[0]?.address).toBe("private");
   });
 });
 
@@ -455,7 +593,7 @@ describe("share links", () => {
     expect(doc.components.schemas.Error.properties.error.enum).toContain("shareNotFound");
     expect(doc.components.schemas.SharedNote.required).toContain("links");
     const body = doc.paths["/api/notes/{id}/share"].post.requestBody.content["application/json"];
-    expect(Object.keys(body.schema.properties)).toEqual(["embeds", "links"]);
+    expect(Object.keys(body.schema.properties)).toEqual(["embeds", "links", "address"]);
   });
 });
 

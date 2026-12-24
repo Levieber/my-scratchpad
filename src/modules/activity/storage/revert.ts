@@ -250,7 +250,8 @@ export const makeRevert = (
       if (via === undefined) yield* shares.share(target, [], BY);
       else if (yield* isThere("shares", via)) yield* shares.share(via, [target], BY);
       else yield* leave("linkGone");
-    });
+      // Refuses only an address asked for, and none is.
+    }).pipe(Effect.catchTag("ShareExposed", Effect.die));
 
   const undoViewUpdate = (entry: ActivityEntry, until: number) =>
     Effect.gen(function* () {
@@ -298,6 +299,9 @@ export const makeRevert = (
         case "note.share":
           // It was shared before too, by a link whose secret is gone for good.
           if (entry.detail?.renewed) return;
+          // Hosts may have logged its secret since: only a new one, for the person to hand out,
+          // makes it private.
+          if (entry.detail?.address) yield* leave("linkExposed");
           yield* undoShare(entry, until);
           return;
         case "note.unshare":

@@ -388,6 +388,14 @@ describe("reverting", () => {
     expect(left.find((s) => s.note_id === hub.id)?.token).toBe(token);
   });
 
+  test("a link an agent gave a standard address stays, and the person is told why", async () => {
+    const { id } = await create("hub");
+    await store((s) => s.share(id, [], "human"));
+    await store((s) => s.share(id, [], AGENT, "standard"));
+    expect(reasons(await revert(...(await byAgent())))).toEqual([["note.share", "linkExposed"]]);
+    expect(await store((s) => s.shares)).toHaveLength(1);
+  });
+
   test("a share the person made or added to since stays", async () => {
     const [hub, linked] = [await create("hub"), await create("linked")];
     await store((s) => s.share(hub.id, [], AGENT));

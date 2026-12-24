@@ -6,9 +6,10 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ActivityLog } from "@/modules/activity/storage/activity";
 import { decodeNote, NOTE_COLUMNS } from "@/modules/notes/storage/rows";
+import type { ShareAddress } from "@/modules/sharing/domain/share-address";
 import type { Note } from "@/shared/domain/domain";
 import { SHARE_TOKEN } from "@/shared/domain/ids";
-import { NoteNotFound, ShareNotFound } from "@/shared/storage/errors";
+import { NoteNotFound, ShareExposed, ShareNotFound } from "@/shared/storage/errors";
 import { nowIso, run } from "@/shared/storage/sql";
 
 /**
@@ -18,10 +19,22 @@ import { nowIso, run } from "@/shared/storage/sql";
 const ShareOptions = Schema.Struct({
   /** `hash`: the link's secret follows `#`, unseen by hosts. Without it, it is in the path. */
   secret: Schema.optionalKey(Schema.Literal("hash")),
+  /**
+   * `standard`: its owner chose the path. A key of its own and not another `secret`, which code
+   * that knows only `hash` couldn't read: it reads this one as the link in the path that it is.
+   */
+  address: Schema.optionalKey(Schema.Literal("standard")),
 });
 type ShareOptions = typeof ShareOptions.Type;
 
-const NEW_LINK: ShareOptions = { secret: "hash" };
+const OPTIONS: Record<ShareAddress, ShareOptions> = {
+  private: { secret: "hash" },
+  standard: { address: "standard" },
+};
+
+/** The address its owner chose; null for a link in the path that nobody chose to have there. */
+export const addressOf = ({ secret, address }: ShareOptions): ShareAddress | null =>
+  secret === "hash" ? "private" : (address ?? null);
 
 const readOptions = Schema.decodeUnknownEffect(Schema.fromJsonString(ShareOptions));
 
@@ -61,12 +74,28 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
       (rows) => rows.length > 0,
     );
 
-  const insert = (id: string, via: string | null, author: string) =>
+  const insert = (id: string, via: string | null, author: string, address: ShareAddress) =>
     Effect.gen(function* () {
       const now = yield* nowIso;
-      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), options: JSON.stringify(NEW_LINK), created_at: now, via })}`;
+      yield* sql`INSERT INTO shares ${sql.insert({ note_id: id, token: mintToken(), options: JSON.stringify(OPTIONS[address]), created_at: now, via })}`;
       // Never store the share token in activity: it is a secret.
       yield* activity.append({ created_at: now, author, action: "note.share", target: id });
+    });
+
+  /** Gives a link the address asked for, its secret and those who hold it left as they are. */
+  const readdress = (id: string, now: ShareAddress | null, to: ShareAddress, author: string) =>
+    Effect.gen(function* () {
+      if (now === to) return undefined;
+      if (to === "private") return yield* new ShareExposed();
+      yield* sql`UPDATE shares SET options = ${JSON.stringify(OPTIONS[to])} WHERE note_id = ${id}`;
+      yield* activity.append({
+        created_at: yield* nowIso,
+        author,
+        action: "note.share",
+        target: id,
+        detail: { address: to },
+      });
+      return undefined;
     });
 
   return {
@@ -92,17 +121,25 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
      * Shares the note, unless it is already (its link stays the same), and with it each of
      * `members` that exists and isn't shared yet, as brought in by it. A note shared on its own
      * stays that way. Answers each member's share by its id, and whether the note's own is new.
+     * `address` is for the note's own link, new or not; those it brings in are private.
      */
-    share: (id: string, members: readonly string[] = [], author = "human") =>
+    share: (
+      id: string,
+      members: readonly string[] = [],
+      author = "human",
+      address?: ShareAddress,
+    ) =>
       run(
         Effect.gen(function* () {
           if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
           const before = yield* shareRow(id);
-          if (Option.isNone(before)) yield* insert(id, null, author);
+          if (Option.isNone(before)) yield* insert(id, null, author, address ?? "private");
+          else if (address) yield* readdress(id, addressOf(before.value.options), address, author);
           const shared = new Map<string, ShareRow>();
           for (const member of new Set(members)) {
             if (member === id || !(yield* exists(member))) continue;
-            if (Option.isNone(yield* shareRow(member))) yield* insert(member, id, author);
+            if (Option.isNone(yield* shareRow(member)))
+              yield* insert(member, id, author, "private");
             shared.set(member, Option.getOrThrow(yield* shareRow(member)));
           }
           const share = Option.getOrThrow(yield* shareRow(id));
@@ -111,17 +148,19 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
       ),
 
     /**
-     * Gives the note's link a new secret, ending the old one, in the form new links have. The notes
-     * it brought in keep theirs, and it stays brought in by another's if it was.
+     * Gives the note's link a new secret, ending the old one, at `address`, or else the one its
+     * owner chose: private when nobody did. The notes it brought in keep theirs, and it stays
+     * brought in by another's if it was.
      */
-    renewShare: (id: string, author = "human") =>
+    renewShare: (id: string, author = "human", address?: ShareAddress) =>
       run(
         Effect.gen(function* () {
           if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
           const before = yield* shareRow(id);
           if (Option.isNone(before)) return yield* new ShareNotFound();
           const now = yield* nowIso;
-          const options = JSON.stringify({ ...before.value.options, ...NEW_LINK });
+          const chosen = address ?? addressOf(before.value.options) ?? "private";
+          const options = JSON.stringify(OPTIONS[chosen]);
           yield* sql`UPDATE shares SET ${sql.update({ token: mintToken(), options, created_at: now })}
                      WHERE note_id = ${id}`;
           yield* activity.append({
@@ -187,10 +226,16 @@ export const findSharedNote = (sql: SqlClient.SqlClient, token: string) =>
   run(
     Effect.gen(function* () {
       if (!SHARE_TOKEN.test(token)) return yield* new ShareNotFound();
-      const rows = yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)}, n.owner_id FROM shares s
+      const rows =
+        yield* sql`SELECT ${sql.literal(NOTE_COLUMNS)}, n.owner_id, s.options FROM shares s
                               JOIN notes n ON n.id = s.note_id WHERE s.token = ${token}`;
-      const row = rows[0] as { owner_id: string } | undefined;
+      const row = rows[0] as { owner_id: string; options: string } | undefined;
       if (!row) return yield* new ShareNotFound();
-      return { note: yield* decodeNote(row), ownerId: row.owner_id };
+      const { options, ...rest } = yield* decodeOptions(row);
+      return {
+        note: yield* decodeNote(rest),
+        ownerId: rest.owner_id,
+        address: addressOf(options),
+      };
     }),
   );

@@ -303,6 +303,7 @@ export const resourceWith = (
         InvalidViewOptions: (e) => Effect.succeed(errorJson("invalidViewOptions", 400, e.said)),
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
+        ShareExposed: () => Effect.succeed(errorJson("shareExposed", 409)),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
         GrantNotFound: () => Effect.succeed(errorJson("grantNotFound", 404)),
         RedirectNotFound: () => Effect.succeed(errorJson("redirectNotFound", 404)),

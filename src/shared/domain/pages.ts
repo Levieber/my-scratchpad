@@ -109,7 +109,7 @@ export const LINK_HEADER = "x-pad-link";
 /** Where a page was opened: `location`, or what a test says. */
 type Address = { pathname: string; hash: string };
 
-/** The secret after `#` on `page`, or in the path under it as older links have it; else null. */
+/** The secret after `#` on `page`, or in the path under it as a standard address has it; else null. */
 const secretIn = (page: string, { pathname, hash }: Address) => {
   const path = pathname.replace(/\/+$/, "");
   if (path === page) return hash.slice(1);
@@ -134,15 +134,14 @@ export const inviteTokenOf = ({ pathname, hash }: Address) =>
  */
 export const SHARE_PAGE = "/s";
 
-/** Both pages, plus older `/s/<token>` share links whose secret is in the path. */
-export const LINK_PAGES = [SHARE_PAGE, `${SHARE_PAGE}/:token`, INVITE_PAGE];
+/** The same page at a link's standard address, with the secret in the path. */
+export const STANDARD_SHARE_PAGE = `${SHARE_PAGE}/:token`;
 
-/** `inPath`: as older links have it. */
+export const LINK_PAGES = [SHARE_PAGE, STANDARD_SHARE_PAGE, INVITE_PAGE];
+
+/** `inPath`: as a standard address has it. */
 export const sharePath = (token: string, { inPath = false } = {}) =>
   `${SHARE_PAGE}${inPath ? "/" : "#"}${token}`;
-
-/** Whether a link's path or URL has its secret where hosts log it; renewing it moves it. */
-export const hasLoggedSecret = (link: string) => !link.includes("#");
 
 /**
  * The token a share page's address carries, as written; null for any other address. Not checked

@@ -110,14 +110,16 @@ Views in the trash: see [Views](#views).
 
 ## Shares
 
-| Feature                 | API                                | PWA                                   | `pad`                 | MCP                                        | Raycast              |
-| ----------------------- | ---------------------------------- | ------------------------------------- | --------------------- | ------------------------------------------ | -------------------- |
-| List shared notes       | `GET /api/shares`                  | Shared (`/shared`)                    | `pad shares`          | `scratchpad_shares`                        | **No**: opens in PWA |
-| Preview share exposure  | `GET /api/notes/{id}/share`        | Share dialog                          | `pad share --preview` | `scratchpad_share_preview`                 | **No**: opens in PWA |
-| Share by read-only link | `POST /api/notes/{id}/share`       | Share dialog: Create link / Share too | `pad share`           | `scratchpad_share`                         | `shareNote`          |
-| Renew share link        | `POST /api/notes/{id}/share/renew` | Shared: Renew, on older links         | `pad share --renew`   | `scratchpad_renew_share`                   | **No**: opens in PWA |
-| Revoke share link       | `DELETE /api/notes/{id}/share`     | Share dialog / Shared: Revoke         | `pad unshare`         | `scratchpad_unshare`                       | `unshareNote`        |
-| Read as visitor         | `GET /api/shared/note`             | public `/s#<token>`                   | **No**: visitor link  | **No**: visitor link; use `scratchpad_get` | **No**: visitor link |
+| Feature                 | API                                | PWA                                                             | `pad`                 | MCP                                        | Raycast              |
+| ----------------------- | ---------------------------------- | --------------------------------------------------------------- | --------------------- | ------------------------------------------ | -------------------- |
+| List shared notes       | `GET /api/shares`                  | Shared (`/shared`)                                              | `pad shares`          | `scratchpad_shares`                        | **No**: opens in PWA |
+| Preview share exposure  | `GET /api/notes/{id}/share`        | Share dialog                                                    | `pad share --preview` | `scratchpad_share_preview`                 | **No**: opens in PWA |
+| Share by read-only link | `POST /api/notes/{id}/share`       | Share dialog: Create link / Share too / Link previews           | `pad share`           | `scratchpad_share`                         | `shareNote`          |
+| Renew share link        | `POST /api/notes/{id}/share/renew` | Shared: Renew, on older links; Share dialog: Link previews, off | `pad share --renew`   | `scratchpad_renew_share`                   | **No**: opens in PWA |
+| Revoke share link       | `DELETE /api/notes/{id}/share`     | Share dialog / Shared: Revoke                                   | `pad unshare`         | `scratchpad_unshare`                       | `unshareNote`        |
+| Read as visitor         | `GET /api/shared/note`             | public `/s#<token>` or `/s/<token>`                             | **No**: visitor link  | **No**: visitor link; use `scratchpad_get` | **No**: visitor link |
+
+- A link's address (`private` or `standard`) is chosen with `address` in sharing and renewing: **Link previews** in the PWA (and **Keep link**, on an older one), `--address` in `pad`, `address` in MCP. Raycast doesn't ask, so its links are private.
 
 ## Views
 

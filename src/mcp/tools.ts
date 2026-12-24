@@ -13,6 +13,7 @@ import { MAX_PINS } from "@/modules/notes/domain/pins";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
 import { asCode, SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
+import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/modules/views/domain/layouts";
 import { NoteId } from "@/shared/domain/domain";
 
@@ -458,6 +459,12 @@ const Share = change(
         "Also share the notes it links to with [[…]]; otherwise only links to notes already shared can be followed",
       ),
     ),
+    address: Schema.optional(
+      described(
+        Schema.Literals(SHARE_ADDRESSES),
+        "`private` (a new link's default): hosts never see the secret. `standard`: chat apps show the note's title and first line, and hosts may log the link; only when the user asks for previews, or to keep an older link (`address: null`) as it is. The link stays the same; to make a standard one private, renew it",
+      ),
+    ),
     tz,
   },
 )
@@ -467,8 +474,16 @@ const Share = change(
 
 const RenewShare = change(
   "scratchpad_renew_share",
-  "Give a note's link a new secret: the old link stops working at once, and whoever had it needs the new one. For a link that leaked, or an older one with its secret in the path (`/s/…` rather than `/s#…`), which hosts log. Only do this when the user asks.",
-  { id },
+  "Give a note's link a new secret: the old link stops working at once, and whoever had it needs the new one. For a link that leaked, one to make private, or an older one (`address: null`), whose secret hosts may have logged. Only do this when the user asks.",
+  {
+    id,
+    address: Schema.optional(
+      described(
+        Schema.Literals(SHARE_ADDRESSES),
+        "The new link's address, as in scratchpad_share; without it, the one chosen for the old link, or private",
+      ),
+    ),
+  },
 ).annotate(Tool.Title, "Renew share link");
 
 const Unshare = change(

@@ -414,6 +414,10 @@ describe("MCP server", () => {
     const renewed = await call("scratchpad_renew_share", { id: note.data.id });
     expect(renewed.data.note_id).toBe(note.data.id);
     expect(renewed.data.token).not.toBe(shared.data.share.token);
+    const standard = await call("scratchpad_share", { id: note.data.id, address: "standard" });
+    expect(standard.data.share).toMatchObject({ address: "standard", token: renewed.data.token });
+    const back = await call("scratchpad_renew_share", { id: note.data.id, address: "private" });
+    expect(back.data.address).toBe("private");
     expect((await call("scratchpad_unshare", { id: note.data.id })).data).toEqual({
       unshared: note.data.id,
     });

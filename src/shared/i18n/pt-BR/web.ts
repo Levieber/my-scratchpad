@@ -687,7 +687,15 @@ export const web: typeof en = {
     copyLinkOf: (title) => `Copiar o link de "${title}"`,
     older: "Link antigo",
     olderExplained:
-      "Links antigos funcionam, mas servidores de hospedagem podem registrá-los em seus logs. Renove um deles para trocá-lo por um link mais seguro.",
+      "Links antigos funcionam, mas servidores de hospedagem podem registrá-los em seus logs. Renove um deles para trocá-lo por um link mais seguro, ou mantenha-o: o link continua o mesmo, e aplicativos de conversa mostram o título e a primeira linha da nota.",
+    keep: "Manter link",
+    keepOf: (title) => `Manter o link de "${title}"`,
+    previews: "Prévia do link",
+    previewsExplained:
+      "Aplicativos de conversa mostram o título e a primeira linha da nota. Servidores de hospedagem podem registrar o link em seus logs.",
+    previewsOn: (title) => `A prévia do link de "${title}" está ativada`,
+    previewsOffTitle: (title) => `Desativar a prévia do link de "${title}"?`,
+    previewsOff: "Desativar",
     renew: "Renovar",
     renewOf: (title) => `Renovar o link de "${title}"`,
     renewTitle: (title) => `Renovar o link de "${title}"?`,

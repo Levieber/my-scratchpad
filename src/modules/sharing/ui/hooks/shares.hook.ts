@@ -8,6 +8,7 @@ import { keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
+import type { ShareInput } from "@/shared/domain/domain";
 import { t } from "@/shared/ui/helpers/lang";
 import { Store } from "@/shared/ui/helpers/store";
 
@@ -82,8 +83,13 @@ const settled = () => queryClient.invalidateQueries({ queryKey: keys.shares });
 /** Making and revoking links: never optimistic, since a link is only real once the server has it. */
 export function useShareActions() {
   const share = useMutation({
-    mutationFn: ({ id, with_ }: { id: string; with_: { embeds: boolean; links: boolean } }) =>
-      api.share(id, with_),
+    mutationFn: ({ id, asked }: { id: string; asked: ShareInput }) => api.share(id, asked),
+    onError: handle,
+    onSettled: thenRead(settled),
+  });
+  const standard = useMutation({
+    mutationFn: ({ id }: { id: string; title: string }) => api.share(id, { address: "standard" }),
+    onSuccess: (_, { title }) => done(t.share.previewsOn(title)),
     onError: handle,
     onSettled: thenRead(settled),
   });
@@ -98,17 +104,18 @@ export function useShareActions() {
     }),
   });
   const renew = useMutation({
-    mutationFn: ({ id }: { id: string; title: string }) => api.renewShare(id),
+    mutationFn: ({ id }: { id: string; title: string }) => api.renewShare(id, "private"),
     onSuccess: (_, { title }) => done(t.share.renewed(title)),
     onError: handle,
     onSettled: thenRead(settled),
   });
   return {
-    /** Ends the note's link for a new one, with the secret where no host logs it. */
+    /** Ends the note's link for a new one, private: its secret where no host logs it. */
     renew: (id: string, title: string) => renew.mutate({ id, title }),
-    /** `with_`: also share what its embedded views show, and the notes it links to. */
-    share: (id: string, with_ = { embeds: false, links: false }) =>
-      share.mutateAsync({ id, with_ }).catch(() => null),
+    /** Gives the link it has a standard address, for previews: whoever holds it still can read it. */
+    showPreviews: (id: string, title: string) => standard.mutate({ id, title }),
+    /** `asked`: what to share with it, and its link's address. */
+    share: (id: string, asked: ShareInput) => share.mutateAsync({ id, asked }).catch(() => null),
     /** Resolves whether the link is gone, so a dialog closes only then. */
     unshare: (id: string, title: string) =>
       unshare.isPending
@@ -117,9 +124,11 @@ export function useShareActions() {
             () => true,
             () => false,
           ),
-    busy: share.isPending || unshare.isPending || renew.isPending,
+    busy: share.isPending || standard.isPending || unshare.isPending || renew.isPending,
     /** The note whose link is being made or revoked, so its own button can say so. */
     making: share.isPending ? share.variables.id : undefined,
+    /** The one being given a standard address. */
+    standardizing: standard.isPending ? standard.variables.id : undefined,
     renewing: renew.isPending ? renew.variables.id : undefined,
     revoking: unshare.isPending ? unshare.variables.id : undefined,
   };

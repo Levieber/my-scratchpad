@@ -15,6 +15,7 @@ import { SPACE_TAG } from "@/modules/notes/domain/spaces";
 import { TEMPLATE_TAG } from "@/modules/notes/domain/templates";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
+import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
@@ -487,13 +488,14 @@ const ActivityEntry = {
         {
           type: "object",
           description:
-            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, previous (name, query, layout, options) for a view update, or via (the id of the note whose link had brought this one's in) when a link is revoked, or renewed (true) when a link already there got a new secret. Never holds a share token.",
+            "What undoing this change needs: revision_id for a note edit or creation, previous_parent_id when a note moved pages, previous (name, query, layout, options) for a view update, or via (the id of the note whose link had brought this one's in) when a link is revoked, or renewed (true) when a link already there got a new secret, or address (`standard`) when it got that address. Never holds a share token.",
           properties: {
             revision_id: { type: "integer" },
             previous_parent_id: { type: ["string", "null"] },
             previous: ViewSnapshot,
             via: { type: "string" },
             renewed: { type: "boolean" },
+            address: { type: "string", enum: ["standard"] },
           },
         },
         { type: "null" },
@@ -1098,7 +1100,7 @@ const Space = {
 
 const Share = {
   type: "object",
-  required: ["note_id", "title", "token", "path", "url", "created_at", "via"],
+  required: ["note_id", "title", "token", "path", "url", "address", "created_at", "via"],
   properties: {
     note_id: { type: "string" },
     title: { type: "string" },
@@ -1106,13 +1108,19 @@ const Share = {
     path: {
       type: "string",
       description:
-        "The page anyone holding the link reads: `/s#<token>`, or `/s/<token>` for a link made before that form, whose secret hosts may log",
+        "The page anyone holding the link reads: `/s#<token>` when `address` is private, else `/s/<token>`. Either opens the note",
     },
     url: {
       type: "string",
       format: "uri",
       description:
         "The whole link, on the server's public origin (PAD_PUBLIC_URL, else the one the request came to)",
+    },
+    address: {
+      type: ["string", "null"],
+      enum: [...SHARE_ADDRESSES, null],
+      description:
+        "Where the link has its secret, as its owner chose. Null for a link made before there was a choice, with it in the path and no preview: keep it by sharing again with `address: standard`, or renew it",
     },
     created_at: { type: "string", format: "date-time" },
     via: {
@@ -1121,6 +1129,13 @@ const Share = {
         "The note whose share brought this one in, since its embedded views show it: revoking that share revokes this one too. Null when shared on its own",
     },
   },
+};
+
+const shareAddress = {
+  type: "string",
+  enum: [...SHARE_ADDRESSES],
+  description:
+    "`private`: the secret follows `#`, which no server is sent. `standard`: it is in the path, so chat apps can show the note's title and first line, and hosts may log it",
 };
 
 const SharedNote = {
@@ -3259,6 +3274,10 @@ export const openapi = {
                     default: false,
                     description: "Also share the notes it links to with `[[…]]`",
                   },
+                  address: {
+                    ...shareAddress,
+                    description: `${shareAddress.description}. For the note's own link: a new one is private without it, and one it has keeps its secret and changes to \`standard\` only (409 shareExposed otherwise). The links it brings in are private`,
+                  },
                 },
               },
             },
@@ -3272,6 +3291,7 @@ export const openapi = {
           ),
           400: error("invalidJson, invalidBody or invalidParam"),
           404: notFound,
+          409: error("shareExposed: the link's address can't be made private without renewing it"),
           415: unsupportedMediaType(["application/json"]),
         },
       },
@@ -3288,10 +3308,28 @@ export const openapi = {
         operationId: "renewShare",
         summary: "Give the note's link a new secret: the old link stops working at once",
         description:
-          "Use it for a link that leaked, or one made with its secret in the path (`/s/<token>`). The links of the notes it brought in don't change. Each call makes another link, so a retry ends the one before.",
+          "Use it for a link that leaked, or to make one with a standard address private. The links of the notes it brought in don't change. Each call makes another link, so a retry ends the one before.",
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  address: {
+                    ...shareAddress,
+                    description: `${shareAddress.description}. Without it, the new link has the address chosen for the old one, or a private one`,
+                  },
+                },
+              },
+            },
+          },
+        },
         responses: {
           200: { description: "The new link", ...json({ $ref: "#/components/schemas/Share" }) },
+          400: error("invalidJson or invalidBody"),
           404: error("noteNotFound, or shareNotFound: the note has no link to renew"),
+          415: unsupportedMediaType(["application/json"]),
         },
       },
     },

@@ -12,6 +12,7 @@ import { REPORTED_STEPS } from "@/modules/docs/domain/onboarding";
 import { FORMULA_RULES } from "@/modules/formulas/domain/formula-rules";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
 import { LEGACY_KINDS } from "@/modules/notes/domain/reference";
+import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 
 /** `a, b or c`, with the language's own `or`. */
 export const oneOf = (names: readonly string[], or: string) =>
@@ -115,6 +116,7 @@ const DETAIL_RULES = {
   notDateTime: (field: string) => `${field} must be an ISO date-time`,
   contentType: (type: string, ...accepted: string[]) =>
     `Unsupported Content-Type "${type}"; send ${oneOf(accepted, "or")}`,
+  shareAddress: () => `address must be ${oneOf(SHARE_ADDRESSES, "or")}`,
   objectOrNothing: () => "send an object, or nothing",
   templateOnEdit: () => "template and now apply only when creating a note",
   templateNow: () => "now must be an ISO date and time",

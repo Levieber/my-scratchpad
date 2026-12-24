@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { Note } from "@/app/ui/helpers/api";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
+import { PreviewsSwitch, SharePreviews } from "@/modules/sharing/ui/components/share-previews";
 import { shareSet } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
@@ -46,9 +47,11 @@ export function ShareDialog() {
 function ShareBody({ note }: { note: Note }) {
   const preview = useSharePreview(note.id).data;
   const share = useShareOf()(note.id) ?? preview?.share ?? null;
-  const { share: makeLink, unshare, busy, making, revoking } = useShareActions();
+  const actions = useShareActions();
+  const { share: makeLink, unshare, busy, making, revoking } = actions;
   const online = useOnline();
   const [along, setAlong] = useState(true);
+  const [previews, setPreviews] = useState(false);
   const set = shareSet(preview);
   const disabled = !online || busy || !preview;
 
@@ -102,6 +105,17 @@ function ShareBody({ note }: { note: Note }) {
         </p>
       )}
 
+      {share ? (
+        <SharePreviews
+          share={share}
+          title={note.title || t.common.untitled}
+          actions={actions}
+          disabled={disabled}
+        />
+      ) : (
+        <PreviewsSwitch value={previews} onValueChange={setPreviews} />
+      )}
+
       <DialogFooter>
         {!online && (
           <Notice tone="warning" icon={WifiOffIcon} className="mr-auto">
@@ -126,7 +140,10 @@ function ShareBody({ note }: { note: Note }) {
             disabled={disabled && making !== note.id}
             pending={making === note.id}
             onClick={() =>
-              void makeLink(note.id, along ? set.flags : { embeds: false, links: false })
+              void makeLink(note.id, {
+                ...(along ? set.flags : {}),
+                address: previews ? "standard" : "private",
+              })
             }
           >
             {t.share.create}

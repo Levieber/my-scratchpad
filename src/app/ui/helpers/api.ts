@@ -25,6 +25,7 @@ import type { Trash } from "@/modules/notes/domain/trash";
 import { ifMatchHeader } from "@/modules/notes/domain/versions";
 import type { PropertyUse } from "@/modules/properties/domain/properties";
 import { timeZoneFor } from "@/modules/search/domain/query";
+import type { ShareAddress } from "@/modules/sharing/domain/share-address";
 import type { Health } from "@/shared/domain/build";
 import type {
   FullRevision,
@@ -37,6 +38,7 @@ import type {
   PropertyChange,
   Revision,
   Share,
+  ShareInput,
   SharedNote,
   SharePreview,
   ShareResult,
@@ -200,14 +202,14 @@ export const api = {
   shares: () => req<Share[]>("GET", "/api/shares"),
   sharePreview: (id: string) =>
     req<SharePreview>("GET", `/api/notes/${id}/share?${params({ tz: timeZone() })}`),
-  /** The same link if it has one; `embeds` and `links` also share what its views show and links name. */
-  share: (id: string, with_: { embeds: boolean; links: boolean }) =>
-    req<ShareResult>(
-      "POST",
-      `/api/notes/${id}/share?${params({ tz: timeZone() })}`,
-      with_.embeds || with_.links ? with_ : undefined,
-    ),
-  renewShare: (id: string) => req<Share>("POST", `/api/notes/${id}/share/renew`),
+  /**
+   * The same link if it has one; `embeds` and `links` also share what its views show and links name.
+   * `address` is for its own link.
+   */
+  share: (id: string, asked: ShareInput) =>
+    req<ShareResult>("POST", `/api/notes/${id}/share?${params({ tz: timeZone() })}`, asked),
+  renewShare: (id: string, address: ShareAddress) =>
+    req<Share>("POST", `/api/notes/${id}/share/renew`, { address }),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
   propertyHistory: (...args: Parameters<typeof historyPath>) =>
     req<PropertyChange[]>("GET", historyPath(...args)),

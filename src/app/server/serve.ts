@@ -15,6 +15,7 @@ import { Store } from "@/app/storage/store";
 import { production, ServerConfig } from "@/config/server";
 import { mintOpaqueToken } from "@/modules/access/server/auth";
 import { backupLoop, type Bucket, s3Bucket } from "@/modules/data/server/backups";
+import { linkPreview } from "@/modules/sharing/server/shares";
 import { COMPILED } from "@/shared/domain/build";
 import { job } from "@/shared/server/jobs";
 import { logsLayer, requestLogging } from "@/shared/server/observability";
@@ -72,44 +73,59 @@ export const serverLayer = ({
   trustCfProxy = false,
   extraRoutes = Layer.empty,
 }: ServerOptions) => {
-  const pages = pagesOf(development, prebuilt, { token: auth, publicUrl });
-  return HttpRouter.serve(
-    Layer.merge(
-      routes(
-        auth,
-        maxImportBytes,
-        publicUrl,
-        bucket,
-        timeZone,
-        pages.missing,
-        oauthRedirects,
-        setupToken,
-        trustCfProxy,
-      ),
-      Layer.mergeAll(
-        defaultBodyLimitMiddleware,
-        requestLogging,
-        securityHeadersMiddleware(publicUrl),
-        extraRoutes,
-      ),
-    ),
-    {
-      disableLogger: true,
-      disableListenLog: true,
-    },
-  ).pipe(
-    Layer.provideMerge(
-      BunHttpServer.layer({
-        hostname,
-        port,
-        // Served by Bun itself, ahead of the Effect router: Bun bundles the HTML import on the
-        // fly in development (with HMR, and browser console logs streamed to the terminal), and
-        // on the first request otherwise, unless the app was built ahead of time. Every page's
-        // address serves it, so a reload or a bookmark opens that page, under the CSP (pages.ts).
-        routes: pages.routes,
-        development: development && { hmr: true, console: true },
-      }),
-    ),
+  return Layer.unwrap(
+    Effect.gen(function* () {
+      const store = yield* Store;
+      const run = Effect.runPromiseWith(yield* Effect.context());
+      // The page is worth having without its preview, whatever went wrong with it.
+      const previewOf = (token: string) =>
+        run(
+          linkPreview(store, token).pipe(
+            Effect.catchCause((cause) =>
+              Effect.as(Effect.logError("no link preview", cause), null),
+            ),
+          ),
+        );
+      const pages = pagesOf(development, prebuilt, { token: auth, publicUrl }, previewOf);
+      return HttpRouter.serve(
+        Layer.merge(
+          routes(
+            auth,
+            maxImportBytes,
+            publicUrl,
+            bucket,
+            timeZone,
+            pages.missing,
+            oauthRedirects,
+            setupToken,
+            trustCfProxy,
+          ),
+          Layer.mergeAll(
+            defaultBodyLimitMiddleware,
+            requestLogging,
+            securityHeadersMiddleware(publicUrl),
+            extraRoutes,
+          ),
+        ),
+        {
+          disableLogger: true,
+          disableListenLog: true,
+        },
+      ).pipe(
+        Layer.provideMerge(
+          BunHttpServer.layer({
+            hostname,
+            port,
+            // Served by Bun itself, ahead of the Effect router: Bun bundles the HTML import on the
+            // fly in development (with HMR, and browser console logs streamed to the terminal), and
+            // on the first request otherwise, unless the app was built ahead of time. Every page's
+            // address serves it, so a reload or a bookmark opens that page, under the CSP (pages.ts).
+            routes: pages.routes,
+            development: development && { hmr: true, console: true },
+          }),
+        ),
+      );
+    }),
   );
 };
 

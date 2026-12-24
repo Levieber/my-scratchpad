@@ -85,6 +85,13 @@ const REFUSED: [
     { edits: [{ old: "same", new: "" }] },
   ],
   ["notBoolean", "links must be a boolean", "POST", "/api/notes/:id/share", { links: 1 }],
+  [
+    "shareAddress",
+    "address must be private or standard",
+    "POST",
+    "/api/notes/:id/share",
+    { address: null },
+  ],
   ["objectOrNothing", "send an object, or nothing", "POST", "/api/notes/:id/share", []],
   ["entryIds", "ids must be a non-empty array of entry ids", "POST", "/api/activity/revert", {}],
   ["notDateTime", "since must be an ISO date-time", "GET", "/api/activity?since=x"],

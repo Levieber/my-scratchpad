@@ -7,10 +7,12 @@ Open the note and choose <<ui:common.share>>, then <<ui:share.create>>. Whoever 
 
 Notes it links to or shows in a list aren't shared with it. <<ui:share.shareThem>> includes them.
 
+<<ui:share.previews>> lets chat apps show the note's title and first line when you send the link. Leave it off for anything private: the link may then be recorded in the logs of the servers it goes through.
+
 <<ui:shell.shared>>, in the sidebar, lists every link. There, <<ui:share.revoke>> ends one at once, and <<ui:share.renew>> replaces it with a new link.
 
 <!-- advanced -->
 
-`pad share <id>` makes the link and `pad share <id> --preview` says what it would show without making it. The options `embeds` and `links` include the notes its views show and those it links to.
+`pad share <id>` makes the link and `pad share <id> --preview` says what it would show without making it. The options `embeds` and `links` include the notes its views show and those it links to. `--address standard` turns link previews on. Turning them off takes a new link: `pad share <id> --renew --address private`.
 
 A shared note is public to whoever holds its link, so an agent shares or revokes one only when asked to.

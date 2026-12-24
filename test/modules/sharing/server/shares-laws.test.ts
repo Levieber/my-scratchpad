@@ -9,11 +9,13 @@ import * as Option from "effect/Option";
 import * as fc from "fast-check";
 
 import { Store, type UserStoreShape } from "@/app/storage/store";
+import type { ShareAddress } from "@/modules/sharing/domain/share-address";
+import { addressOf } from "@/modules/sharing/storage/shares";
 
 type Slot = 0 | 1 | 2 | 3;
 type Op =
   | { do: "share"; on: Slot; with: Slot[] }
-  | { do: "unshare" | "renew" | "trash" | "restore"; on: Slot };
+  | { do: "unshare" | "renew" | "standard" | "private" | "trash" | "restore"; on: Slot };
 
 type State =
   | "shared"
@@ -21,6 +23,8 @@ type State =
   | "revoked"
   | "revoked-with-host"
   | "renewed"
+  | "standard"
+  | "kept-exposed"
   | "revoked-by-trash"
   | "restored-unshared";
 
@@ -40,6 +44,8 @@ const op: fc.Arbitrary<Op> = fc.oneof(
       do: fc.constantFrom(
         "unshare" as const,
         "renew" as const,
+        "standard" as const,
+        "private" as const,
         "trash" as const,
         "restore" as const,
       ),
@@ -48,12 +54,12 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   },
 );
 
-/** A note's link: the secret that opens it, and the note whose link brought it in. */
-type Link = { token: string; via: Slot | null };
+/** A note's link: the secret that opens it, the note whose link brought it in, and its address. */
+type Link = { token: string; via: Slot | null; address: ShareAddress };
 
 law<Op[], void, State>("shares: which links open which notes", {
   statement:
-    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; renewing one ends its old secret alone. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
+    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; renewing one ends its old secret alone. A new address keeps the secret, so one that hosts may have logged never becomes private. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
   authority: "src/modules/sharing/storage/shares.ts; docs/architecture.md, Security & access",
   limits:
     "What the public page shows of a note, and links made with the secret in the path, are test/modules/sharing/server/shares.test.ts.",
@@ -65,6 +71,8 @@ law<Op[], void, State>("shares: which links open which notes", {
     "revoked",
     "revoked-with-host",
     "renewed",
+    "standard",
+    "kept-exposed",
     "revoked-by-trash",
     "restored-unshared",
   ],
@@ -92,6 +100,16 @@ law<Op[], void, State>("shares: which links open which notes", {
       enters: ["renewed", "brought-in"],
       input: [
         { do: "share", on: 0, with: [1] },
+        { do: "renew", on: 0 },
+      ],
+    },
+    {
+      name: "a link given a standard address opens as before, and isn't private again by asking",
+      enters: ["shared", "standard", "kept-exposed", "renewed"],
+      input: [
+        { do: "share", on: 0, with: [] },
+        { do: "standard", on: 0 },
+        { do: "private", on: 0 },
         { do: "renew", on: 0 },
       ],
     },
@@ -140,6 +158,9 @@ law<Op[], void, State>("shares: which links open which notes", {
               return Effect.option(s.unshare(id));
             case "renew":
               return Effect.option(s.renewShare(id));
+            case "standard":
+            case "private":
+              return Effect.option(s.share(id, [], "human", step.do));
             case "trash":
               return Effect.option(s.delete(id));
             case "restore":
@@ -153,10 +174,13 @@ law<Op[], void, State>("shares: which links open which notes", {
           share: !inTrash,
           unshare: !inTrash,
           renew: links.has(step.on),
+          standard: !inTrash,
+          private: !inTrash && links.get(step.on)?.address !== "standard",
           trash: !inTrash,
           restore: inTrash,
         }[step.do];
         expect([step.do, Option.isSome(outcome)]).toEqual([step.do, allowed]);
+        if (step.do === "private" && !inTrash && !allowed) reach("kept-exposed");
         if (!allowed) continue;
 
         const rows = new Map((await store((s) => s.shares)).map((r) => [slotOf(r.note_id), r]));
@@ -164,9 +188,14 @@ law<Op[], void, State>("shares: which links open which notes", {
           for (const on of [step.on, ...step.with]) {
             if (links.has(on) || trashed.has(on)) continue;
             const via = on === step.on ? null : step.on;
-            links.set(on, { token: rows.get(on)?.token ?? "none", via });
+            links.set(on, { token: rows.get(on)?.token ?? "none", via, address: "private" });
             reach(via === null ? "shared" : "brought-in");
           }
+        } else if (step.do === "standard" || step.do === "private") {
+          const token = links.get(step.on)?.token ?? rows.get(step.on)?.token ?? "none";
+          const via = links.get(step.on)?.via ?? null;
+          links.set(step.on, { token, via, address: step.do });
+          reach(step.do === "standard" ? "standard" : "shared");
         } else if (step.do === "renew") {
           const old = links.get(step.on)!;
           ended.add(old.token);
@@ -195,14 +224,20 @@ law<Op[], void, State>("shares: which links open which notes", {
           new Map(
             [...rows].map(([on, r]): [Slot, Link] => [
               on,
-              { token: r.token, via: r.via === null ? null : slotOf(r.via) },
+              {
+                token: r.token,
+                via: r.via === null ? null : slotOf(r.via),
+                address: addressOf(r.options) ?? "private",
+              },
             ]),
           ),
         ).toEqual(links);
         const open = (token: string) =>
           fixture.run(Effect.flatMap(Store, (s) => Effect.option(s.sharedNote(token))));
-        for (const [on, { token }] of links)
-          expect(Option.map(await open(token), (r) => r.note.id)).toEqual(Option.some(idOf(on)));
+        for (const [on, { token, address }] of links)
+          expect(Option.map(await open(token), (r) => [r.note.id, r.address])).toEqual(
+            Option.some([idOf(on), address]),
+          );
         for (const token of ended)
           expect([token, Option.isNone(await open(token))]).toEqual([token, true]);
       }

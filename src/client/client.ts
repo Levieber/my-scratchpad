@@ -37,6 +37,7 @@ import type {
   NOTE_FILTERS,
   WRITER_FILTERS,
 } from "@/modules/search/domain/search-filters";
+import type { ShareAddress } from "@/modules/sharing/domain/share-address";
 import type { Health } from "@/shared/domain/build";
 import type {
   FullRevision,
@@ -455,27 +456,30 @@ const make = Effect.fnUntraced(function* ({
       req<SharePreview>("GET", `${note(id)}/share${query({ tz })}`),
     /**
      * A read-only link to the note (the same one if it has one); `embeds` also shares what its
-     * embedded views show, `links` the notes it links to.
+     * embedded views show, `links` the notes it links to. `address` is for its own link.
      */
     share: (
       id: string,
       {
         embeds = false,
         links = false,
+        address,
         tz,
       }: {
         embeds?: boolean | undefined;
         links?: boolean | undefined;
+        address?: ShareAddress | undefined;
         tz?: string | undefined;
       } = {},
     ) =>
       req<ShareResult>(
         "POST",
         `${note(id)}/share${query({ tz })}`,
-        embeds || links ? { embeds, links } : undefined,
+        embeds || links || address ? { embeds, links, address } : undefined,
       ),
-    /** Gives its link a new secret; the old link stops working. */
-    renewShare: (id: string) => req<Share>("POST", `${note(id)}/share/renew`),
+    /** Gives its link a new secret, at `address` or the one it has; the old link stops working. */
+    renewShare: (id: string, address?: ShareAddress) =>
+      req<Share>("POST", `${note(id)}/share/renew`, address && { address }),
     /** Revokes its link, and those it brought in. */
     unshare: (id: string) => req<void>("DELETE", `${note(id)}/share`),
     /**

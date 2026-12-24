@@ -8,6 +8,7 @@ import {
   json,
   linkSecret,
   noContent,
+  readShareAddress,
   readShareInput,
   readTimeZone,
   routeId,
@@ -65,6 +66,7 @@ export const shareRoutes = (
             id,
             [...embedded, ...linked].map((n) => n.id),
             authorOf(req),
+            asked.address,
           );
           const at = yield* origin;
           const membersOf = (notes: readonly { id: string }[]) =>
@@ -95,7 +97,10 @@ export const shareRoutes = (
     resource("/api/notes/:id/share/renew", "shares:write:self", {
       POST: Effect.gen(function* () {
         const store = yield* UserStore;
-        const row = yield* store.renewShare(yield* routeId, authorOf(yield* request));
+        const req = yield* request;
+        const id = yield* routeId;
+        const address = yield* readShareAddress(req);
+        const row = yield* store.renewShare(id, authorOf(req), address);
         return json(shareOf(row, yield* origin));
       }),
     }),

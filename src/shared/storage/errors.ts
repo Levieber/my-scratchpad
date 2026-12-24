@@ -74,6 +74,8 @@ export class PinLimit extends Schema.TaggedError<PinLimit>()("PinLimit", {
 }) {}
 /** No note is shared under this token: revoked, deleted, or never minted. */
 export class ShareNotFound extends Schema.TaggedError<ShareNotFound>()("ShareNotFound", {}) {}
+/** Its secret has been where hosts log it: only a new one makes the link private. */
+export class ShareExposed extends Schema.TaggedError<ShareExposed>()("ShareExposed", {}) {}
 
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {}) {}
 export class GrantNotFound extends Schema.TaggedError<GrantNotFound>()("GrantNotFound", {}) {}

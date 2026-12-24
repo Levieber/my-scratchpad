@@ -29,6 +29,7 @@ import {
 } from "@/modules/blocks/domain/shared-placeholders";
 import { inputParams, type TotalsAnswer } from "@/modules/formulas/domain/formula";
 import { sameTitle, targetsIn, withoutIds } from "@/modules/notes/domain/links";
+import { spaceDescription } from "@/modules/notes/domain/spaces";
 import {
   dayIn,
   parseWhen,
@@ -37,7 +38,7 @@ import {
 } from "@/modules/properties/domain/properties";
 import { HISTORY_LIMITS } from "@/modules/properties/domain/property-history";
 import { propertyHistory } from "@/modules/properties/server/property-history";
-import type { ShareRow } from "@/modules/sharing/storage/shares";
+import { addressOf, type ShareRow } from "@/modules/sharing/storage/shares";
 import {
   DEFAULT_GROUP_BY,
   isObject,
@@ -93,12 +94,12 @@ const orShow =
 
 /** A link keeps the form it was handed out in, so what is shown is what people hold. */
 const pathTo = ({ token, options }: Pick<ShareRow, "token" | "options">) =>
-  sharePath(token, { inPath: options.secret !== "hash" });
+  sharePath(token, { inPath: addressOf(options) !== "private" });
 
 /** A stored share with its note's address: on `origin`, the server's public one or the request's. */
 export const shareOf = ({ options, ...row }: ShareRow, origin: string): Share => {
   const path = pathTo({ token: row.token, options });
-  return { ...row, path, url: origin + path };
+  return { ...row, path, url: origin + path, address: addressOf(options) };
 };
 
 /**
@@ -440,6 +441,23 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
 export const sharedNote = (store: Store["Service"], token: string, timeZone: string) =>
   Effect.flatMap(store.sharedNote(token), ({ note, ownerId }) =>
     sharedIn(store.forUser(ownerId), note, timeZone),
+  );
+
+/**
+ * What a chat app is told of a shared note: its title and first line, both of which a visitor reads
+ * on its page. Null unless its owner chose a standard address, whichever form was asked for.
+ */
+export const linkPreview = (store: Store["Service"], token: string) =>
+  store.sharedNote(token).pipe(
+    Effect.map(({ note, address }) =>
+      address === "standard"
+        ? {
+            title: note.title,
+            description: spaceDescription(withoutComponents(note.body), note.title),
+          }
+        : null,
+    ),
+    Effect.catchTag("ShareNotFound", () => Effect.succeed(null)),
   );
 
 const sharedIn = (store: Shares, note: Note, timeZone: string) =>
