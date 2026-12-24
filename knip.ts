@@ -20,7 +20,7 @@ const knipConfig = {
     // A project of its own, with its own lockfile.
     "integrations/apps/raycast": {
       entry: ["src/*.{ts,tsx}", "src/widgets/*.tsx"],
-      // Loaded by path in .oxlintrc.json, where knip doesn't look.
+      // Loaded by the extension's .oxlintrc.json, where knip doesn't look.
       ignoreDependencies: ["@raycast/eslint-plugin"],
     },
   },

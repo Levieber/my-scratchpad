@@ -2,4 +2,4 @@
 [install]
 exact = true
 minimumReleaseAge = 86400 # 1 day in seconds
-peer = false # @raycast/eslint-plugin runs in oxlint (.oxlintrc.json), so ESLint, its peer, stays out
+peer = false # @raycast/eslint-plugin runs in oxlint (.oxlintrc.json here), so ESLint, its peer, stays out

@@ -8,7 +8,7 @@
 // its own folder, so the files it reaches are copied under src/scratchpad/, where `@/` then points:
 // no import is rewritten. npm runs here only for its lockfile, which Raycast's CI installs from, and
 // Node because `ray` needs it. ESLint and Prettier stay out, so `ray lint` skips them: `bun run lint`
-// holds Raycast's rules (.oxlintrc.json) and the format.
+// holds Raycast's rules and the format.
 import { existsSync } from "node:fs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { dirname, join, normalize, relative, resolve } from "node:path";
