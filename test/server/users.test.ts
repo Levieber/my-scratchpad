@@ -191,6 +191,41 @@ describe("store.forUser isolation", () => {
   });
 });
 
+test("what names a note by its id still finds it when another account has that id", async () => {
+  const { alice, bob, withStore } = await twoUsers();
+  const block = (page: string) =>
+    `Example: in:${page}\n\n\`\`\`pad-view\nquery = "in:${page} #open"\n\`\`\`\n\n\`\`\`pad-form\ninto = "${page}"\n\`\`\``;
+  await withStore(alice.id, (u) => u.create({ id: "LogPage001", title: "Log" }));
+  await withStore(alice.id, (u) =>
+    u.create({
+      title: "Daily",
+      body: block("LogPage001"),
+      tags: ["kind:template", "every:1d", "next:2027-01-01", "into:LogPage001"],
+    }),
+  );
+  await withStore(alice.id, (u) => u.createView({ name: "Logs", query: "in:LogPage001 -#done" }));
+  const parsed = parseArchive({
+    format: "pad-export",
+    version: 2,
+    ...(await withStore(alice.id, (u) => u.exportData({}, { history: true }))),
+  });
+  if (!parsed.ok) throw new Error(parsed.message);
+  await withStore(bob.id, (u) => u.importArchive(parsed.archive, "human"));
+
+  const notes = await withStore(bob.id, (u) => u.list());
+  const page = notes.find((n) => n.title === "Log")!;
+  expect(page.id).not.toBe("LogPage001");
+  // Outside a block it is text, which stays as written.
+  expect(notes.find((n) => n.title === "Daily")!.body).toBe(
+    block(page.id).replace(`Example: in:${page.id}`, "Example: in:LogPage001"),
+  );
+  expect((await withStore(bob.id, (u) => u.views)).map((v) => v.query)).toEqual([
+    `in:${page.id} -#done`,
+  ]);
+  const [rule] = await withStore(bob.id, (u) => u.recurring);
+  expect(rule).toMatchObject({ target: { id: page.id }, problems: [] });
+});
+
 describe("per-user backups", () => {
   test("backs up every user separately and prunes per user without deleting another user's backup", async () => {
     const { run, advance, alice, withStore } = await twoUsers();
