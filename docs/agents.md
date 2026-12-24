@@ -39,11 +39,11 @@ Browser consent approves one OAuth grant per agent (`~/.config/scratchpad/agents
 - **What the skill holds:** how to reach the scratchpad, conventions and safety. What a feature does is a documentation page the agent looks up (`src/modules/docs/server/manual/`).
 - **Instructions:** `integrations/agents/instructions.md` between `<!-- scratchpad:start/end -->` markers.
 - **Shell env:** `PAD_AGENT=<name>` (or instructions saying `pad --agent <name>`).
-- **Permissions:** allow what `src/cli/agents/allowed.ts` does (tools marked read-only, and those that save a note); prompt on the rest.
+- **Permissions:** allow what `integrations/agents/setup/allowed.ts` does (tools marked read-only, and those that save a note); prompt on the rest.
 
 ## The adapters
 
-Defined in `src/cli/agents/adapters.ts` (`formats.ts`, `engine.ts`, shared `wiring.ts`). No `gemini-cli` (use `antigravity`) or `cursor` adapter.
+Each agent is a file in `integrations/agents/adapters/`; `integrations/agents/setup/` has what they share (`formats.ts`, `engine.ts`, `wiring.ts`). No `gemini-cli` (use `antigravity`) or `cursor` adapter.
 
 | Agent         | Writes                                                                                                                                                                                                     | Lacks / notes                                                                                                                                           | Docs                                                                                                                                                                 |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { dropGrant, ensureGrant, scopesFor, type Ways } from "@/cli/agents/grant";
+import { dropGrant, ensureGrant, scopesFor, type Ways } from "@integrations/agents/setup/grant";
+
 import { NoOAuth } from "@/client/oauth";
 import {
   AGENT_SCOPES,

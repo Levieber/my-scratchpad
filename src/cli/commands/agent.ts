@@ -1,11 +1,11 @@
+import { AGENT_NAMES } from "@integrations/agents/setup/names";
+import type { Failed, Listed, Source } from "@integrations/agents/setup/wiring";
 // Setting up the coding agents on this machine, each with a narrow sign-in of its own. What it
-// writes where is in cli/agents/, loaded only here: no other command needs it.
+// writes where is in integrations/agents/setup/, loaded only here: no other command needs it.
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
-import { AGENT_NAMES } from "@/cli/agents/names";
-import type { Failed, Listed, Source } from "@/cli/agents/wiring";
 import { many } from "@/cli/flags";
 import { padCommand } from "@/cli/program";
 import { notAnAgents, out, reported, usage } from "@/cli/root";
@@ -18,7 +18,7 @@ const doing = <A>(act: () => Promise<A>) =>
   });
 
 const load = Effect.map(
-  Effect.promise(() => import("@/cli/agents/wiring")),
+  Effect.promise(() => import("@integrations/agents/setup/wiring")),
   (agents) => {
     const [command, ...before] = padCommand();
     // The agents run this very program, which carries the skill it writes.

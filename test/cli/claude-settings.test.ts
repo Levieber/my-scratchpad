@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { ALLOW, type Settings, withOurs, withoutOurs } from "@/cli/agents/claude-settings";
+import {
+  ALLOW,
+  type Settings,
+  withOurs,
+  withoutOurs,
+} from "@integrations/agents/adapters/claude-settings";
 
 const mine: Settings = {
   model: "opus",

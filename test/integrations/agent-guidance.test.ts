@@ -4,11 +4,11 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { TOOLS } from "@integrations/agents/setup/allowed";
+import { AGENT_NAMES } from "@integrations/agents/setup/names";
 import { isPadCommand, padCommandsIn } from "@test/pad-commands";
 import { ROOT } from "@test/support";
 
-import { TOOLS } from "@/cli/agents/allowed";
-import { AGENT_NAMES } from "@/cli/agents/names";
 import { Notes } from "@/mcp/tools";
 import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";

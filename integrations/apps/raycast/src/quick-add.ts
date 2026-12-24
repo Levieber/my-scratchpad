@@ -1,6 +1,6 @@
 import { Clipboard, LaunchProps, showHUD, showToast, Toast } from "@raycast/api";
 
-import { createNote, describeError } from "./api";
+import { createNote, describeError } from "./helpers/api";
 
 // Raycast arguments are a single line: the whole text becomes the title, as a quick capture.
 export default async function Command(props: LaunchProps<{ arguments: Arguments.QuickAdd }>) {

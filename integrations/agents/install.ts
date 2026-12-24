@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Wires coding agents to this checkout, for developing the scratchpad: what `pad agent` does (the
-// code is the same, src/cli/agents/), but with the MCP server run from source and the skill a link,
+// code is the same, integrations/agents/setup/), but with the MCP server run from source and the skill a link,
 // so both follow every change. It installs no `pad` and no service. Idempotent; safe to re-run.
 //   bun run setup --agent codex [--agent opencode …]        each agent's wiring and sign-in
 //   bun run setup --agent codex --scope notes:delete:self   widen that agent's sign-in (re-run without it to narrow)
@@ -11,10 +11,15 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
+import { AGENT_NAMES, type AgentName } from "@integrations/agents/setup/names";
+import {
+  addAgents,
+  type Failed,
+  removeAgents,
+  scopesFor,
+  type Source,
+} from "@integrations/agents/setup/wiring";
 import { $ } from "bun";
-
-import { AGENT_NAMES, type AgentName } from "@/cli/agents/names";
-import { addAgents, type Failed, removeAgents, scopesFor, type Source } from "@/cli/agents/wiring";
 
 const REPO = resolve(import.meta.dir, "../..");
 // Prefer the PATH entry (e.g. a mise shim) over execPath, which pins a version directory that upgrades remove.

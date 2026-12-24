@@ -1,7 +1,11 @@
+import {
+  appendNote,
+  describeError,
+  describeSaved,
+  Note,
+} from "@integrations/apps/raycast/src/helpers/api";
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
-
-import { appendNote, describeError, describeSaved, Note } from "./api";
 
 /** Adds to the end of a note without opening the rest of it, so nothing written since is lost. */
 export function AppendForm({ note, onAppended }: { note: Note; onAppended: () => void }) {

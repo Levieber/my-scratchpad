@@ -19,7 +19,7 @@ import {
   ScratchpadError,
   SCOPES,
   serverUrl,
-} from "@integrations/apps/raycast/src/client";
+} from "@integrations/apps/raycast/src/helpers/client";
 import { ownerSessionCookies, ROOT, testServer, type TestServer } from "@test/support";
 
 import { discover, exchangeCode, register } from "@/client/oauth";

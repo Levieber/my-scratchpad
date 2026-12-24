@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { HOME_VARIABLES } from "@/cli/agents/adapters";
+import { HOME_VARIABLES } from "@integrations/agents/setup/adapter";
 
 const REPO = resolve(import.meta.dir, "..");
 

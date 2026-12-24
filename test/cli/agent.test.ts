@@ -17,12 +17,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { ADAPTERS } from "@integrations/agents/adapters/all";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { buildTarget, decideAs, sessionCookie, snapshot } from "@test/cli/support";
 import { ROOT, testServer, type TestServer } from "@test/support";
 
-import { ADAPTERS } from "@/cli/agents/adapters";
 import { Notes } from "@/mcp/tools";
 
 const TOKEN = "s3cret-token-for-tests";

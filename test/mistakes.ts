@@ -1,6 +1,6 @@
 // What people and agents get wrong, and what each client has to say of it: one list for all of them,
 // so a mistake can't be told in one place and accepted in silence in another.
-import type { Api } from "@integrations/apps/raycast/src/client";
+import type { Api } from "@integrations/apps/raycast/src/helpers/client";
 
 import type { Note, NoteInput, RecurringRule } from "@/shared/domain/domain";
 import type { ErrorBody } from "@/shared/domain/errors";

@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 
-import { describeError, listViews, viewUrl } from "./api";
+import { describeError, listViews, viewUrl } from "./helpers/api";
 import { NotesList } from "./search-notes";
 
 export default function Command() {

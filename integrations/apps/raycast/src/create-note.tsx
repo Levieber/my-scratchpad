@@ -10,7 +10,7 @@ import {
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
 
-import { createNote, describeError, describeSaved, listTags, Note, noteUrl } from "./api";
+import { createNote, describeError, describeSaved, listTags, Note, noteUrl } from "./helpers/api";
 
 type Values = { title: string; body: string; tags: string[] };
 
