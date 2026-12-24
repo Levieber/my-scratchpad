@@ -151,7 +151,9 @@ describeE2E("dev workbench in development", () => {
     await page.keyboard.press("Escape");
     await multi.waitFor({ state: "detached" });
 
-    // CaretList showcases structured options, scrolling, empty state, and footer action.
+    // CaretList showcases structured options, scrolling, empty state, and footer action. Escape
+    // closes it before each click: open, it can lie over the card's buttons, and a click made while
+    // it follows a scroll can press the button and release on the list, which clicks neither.
     await page.getByRole("button", { name: "Show caret list" }).click();
     const caretList = page.getByRole("listbox", { name: "Sample link suggestions" });
     await caretList.waitFor();
@@ -160,10 +162,13 @@ describeE2E("dev workbench in development", () => {
     expect(await page.locator('[data-slot="pad-caret-option-secondary"]').count()).toBe(12);
     expect(await page.locator('[data-slot="pad-caret-footer-action"]').count()).toBe(1);
     expect(await page.getByRole("button", { name: "Browse all…" }).isVisible()).toBe(true);
+    await page.keyboard.press("Escape");
+    await caretList.waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Show empty state" }).click();
+    await caretList.waitFor();
     expect(await page.locator('[data-slot="pad-caret-empty"]').count()).toBe(1);
     expect(await caretList.textContent()).toContain("No matching notes");
-    await page.getByRole("button", { name: "Hide empty state" }).click();
+    await page.keyboard.press("Escape");
     await caretList.waitFor({ state: "detached" });
 
     // Navigation between /_dev/components and /_dev/prototypes and a prototype screen.
