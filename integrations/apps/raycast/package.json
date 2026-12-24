@@ -85,8 +85,7 @@
       "description": "Where your scratchpad server responds, such as https://pad.example.com",
       "type": "textfield",
       "required": true,
-      "placeholder": "https://pad.example.com",
-      "default": "http://127.0.0.1:7777"
+      "placeholder": "https://pad.example.com"
     }
   ],
   "title": "Scratchy",

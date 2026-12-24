@@ -397,5 +397,10 @@ test("the server's address defaults to the local server, without trailing slashe
 test("the extension's package.json holds the manifest (`bun manifest.ts` writes it)", () => {
   const text = readFileSync(join(ROOT, "integrations/apps/raycast/package.json"), "utf8");
   expect(holdsManifest(text)).toBe(true);
-  expect(manifest.preferences.find((p) => p.name === "url")?.default).toBe(DEFAULT_URL);
+});
+
+test("Raycast asks for the server's address before the first sign-in: it is required, with none filled in", () => {
+  const address = manifest.preferences.find((p) => p.name === "url")!;
+  expect(address.required).toBe(true);
+  expect(address).not.toHaveProperty("default");
 });

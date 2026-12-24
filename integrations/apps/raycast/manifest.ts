@@ -1,12 +1,10 @@
 // What Raycast reads from package.json to list the extension's commands, widget and preferences,
-// written here so a value the code also uses (the default address) has one home. `bun manifest.ts`
+// written here so they are typed and can say why. `bun manifest.ts`
 // (run by `bun run dev` and `bun run build`) writes them into package.json, which `ray` reads; the
 // dependencies there stay hand-kept, for Bun and Dependabot. A test fails while the two differ.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-
-import { DEFAULT_URL } from "./src/client";
 
 type Dropdown = { title: string; value: string }[];
 
@@ -101,7 +99,8 @@ export const manifest = {
       ],
     },
   ],
-  // No token: the extension signs in through the browser, and keeps what it gets in Raycast.
+  // No token: the extension signs in through the browser, and keeps what it gets in Raycast. No
+  // default address either: Raycast asks for a required one only while it is empty.
   preferences: [
     {
       name: "url",
@@ -110,7 +109,6 @@ export const manifest = {
       type: "textfield",
       required: true,
       placeholder: "https://pad.example.com",
-      default: DEFAULT_URL,
     },
   ],
 };
