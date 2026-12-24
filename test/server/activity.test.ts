@@ -333,11 +333,15 @@ describe("activity log: folding and expiry", () => {
     expect(afterAgent).toHaveLength(3);
     expect(afterAgent[0]).toMatchObject({ action: "note.edit", author: "claude-code" });
 
-    // Edit typed and undone within the window drops both the folded revision and its activity entry
+    // Going back to an earlier text is a revision, so it is an entry too
     await store((s) => s.update(n.id, { body: "a\nb\nc\nd" }, "claude-code"));
     const afterUndo = await store((s) => s.activity());
-    expect(afterUndo).toHaveLength(2);
-    expect(afterUndo.map((e) => e.author)).toEqual(["human", "human"]);
+    expect(afterUndo.map((e) => e.author)).toEqual([
+      "claude-code",
+      "claude-code",
+      "human",
+      "human",
+    ]);
   });
 
   test("lists writes newest first in the order they were made, within one millisecond too", async () => {

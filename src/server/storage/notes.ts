@@ -186,9 +186,7 @@ export const makeNotes = (
                 ...(previousParent !== undefined && { previous_parent_id: previousParent }),
               },
             });
-          else if (rev.kind === "folded")
-            yield* activity.foldRevision(id, rev.id, next.updated_at, author, previousParent);
-          else yield* activity.dropRevision(id, rev.id, next.updated_at, author, previousParent);
+          else yield* activity.foldRevision(id, rev.id, next.updated_at, author, previousParent);
         } else {
           yield* activity.append({
             created_at: next.updated_at,
