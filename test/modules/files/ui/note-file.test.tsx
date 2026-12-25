@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { NoteMarkdown } from "@/modules/editor/ui/components/note-markdown";
 import type { StoredFile } from "@/modules/files/domain/schemas";
-import { type NoteFiles, NoteFilesContext } from "@/modules/files/ui/components/note-file";
+import { type NoteFiles, NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
 
 const file = (id: string, name: string, type: string): StoredFile => ({
   id,

@@ -16,8 +16,10 @@ import {
 } from "@/modules/blocks/ui/helpers/note-markdown";
 import { codeBlock, sectionHeading } from "@/modules/editor/ui/components/reading-tools";
 import { fileIdIn, filePath } from "@/modules/files/domain/files";
-import { NoteFile, NoteFilesContext, NoteImage } from "@/modules/files/ui/components/note-file";
+import { NoteFile } from "@/modules/files/ui/components/note-file";
+import { NoteImage } from "@/modules/files/ui/components/note-image";
 import { FILE_TAG, type FileProps } from "@/modules/files/ui/helpers/file-blocks";
+import { NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
 import { NOTE_LINK_TAG } from "@/modules/notes/ui/helpers/note-links";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { Hint } from "@/shared/ui/components/overlays/hint";

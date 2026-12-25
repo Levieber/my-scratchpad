@@ -4,8 +4,8 @@ import { useMemo } from "react";
 import { api } from "@/app/ui/helpers/api";
 import { keys, SAYS_WHY } from "@/app/ui/helpers/queries";
 import { filesIn } from "@/modules/files/domain/files";
-import type { NoteFiles } from "@/modules/files/ui/components/note-file";
 import { uploads } from "@/modules/files/ui/helpers/browser-uploads";
+import type { NoteFiles } from "@/modules/files/ui/helpers/note-files";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
 /** How often a file the server doesn't have yet is asked for: another device may be sending it. */
