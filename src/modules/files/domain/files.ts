@@ -7,12 +7,14 @@ export type FileLimits = typeof DEFAULT_FILE_LIMITS;
 
 /**
  * What can be attached, by the ending of its name: browsers and `curl` often send no type, or a
- * wrong one. HTML and SVG are absent because they can run code.
+ * wrong one. HTML and SVG are absent because they can run code. JPEG is first because Safari on a
+ * Mac turns a picked HEIC photo into the first image type here, and as a PNG one is often over the
+ * limit.
  */
 export const FILE_TYPES = {
-  png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
+  png: "image/png",
   webp: "image/webp",
   gif: "image/gif",
   pdf: "application/pdf",

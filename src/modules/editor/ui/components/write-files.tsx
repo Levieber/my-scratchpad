@@ -111,7 +111,7 @@ export function useWriteFiles({
           type="file"
           multiple
           hidden
-          // Without HEIC among them, an iPhone hands its photos over as JPEG.
+          // Without HEIC among them, an iPhone, and Safari on a Mac, hand its photos over as JPEG.
           accept={ACCEPT}
           aria-label={t.files.add}
           onChange={(e) => {
