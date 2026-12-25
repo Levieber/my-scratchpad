@@ -88,6 +88,8 @@ jobs:
   browsers:
     name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-latest
+    # Over twice what it takes: a download of the browser can hang, for hours without a limit.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:

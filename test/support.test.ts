@@ -34,7 +34,9 @@ describe("test servers name themselves", () => {
     expect(error).toBeInstanceOf(Error);
     const message = (error as Error).message;
     expect(message).toContain(`was answered by ${a.id}, not by ${b.id}`);
-    expect(message).toContain(`held ${a.url.origin}: ${a.id}`);
+    // Beside whoever held that port earlier in the run.
+    const held = message.split("\n").find((line) => line.startsWith(`held ${a.url.origin}: `));
+    expect(held).toContain(`${a.id} (`);
     expect(message).toContain(`answering server: ${a.id}`);
   });
 });
