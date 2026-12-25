@@ -81,3 +81,16 @@ test("CI and the image run the same Bun", () => {
   expect(pinned).toBeDefined();
   expect(built).toBe(pinned);
 });
+
+test("CI runs WebKit in the image of the playwright-core in use", () => {
+  const version = declared(manifest("."))["playwright-core"];
+  const images = ["ci", "flakes"].map(
+    (name) =>
+      read(`.github/workflows/${name}.yml`).match(/mcr\.microsoft\.com\/playwright:\S+/g) ?? [],
+  );
+  // Playwright's own WebKit is tied to its version: another image has none that it can open.
+  expect(images[0]).toEqual([
+    expect.stringMatching(new RegExp(`:v${RegExp.escape(version!)}-\\w+@sha256:[0-9a-f]{64}$`)),
+  ]);
+  expect(images[1]).toEqual(images[0]);
+});

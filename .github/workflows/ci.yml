@@ -88,12 +88,23 @@ jobs:
   browsers:
     name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-latest
-    # Over twice what it takes: a download of the browser can hang, for hours without a limit.
+    # Over twice what it takes: a download of the browser or its image can hang, for hours without a limit.
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
+        include:
+          - browser: firefox
+          - browser: webkit
+            # WebKit with the system libraries it needs, over a hundred packages. Installed on each run
+            # they come from Ubuntu's servers, which are now and then too slow to finish in time.
+            # Its version is playwright-core's (test/dependencies.test.ts).
+            image: mcr.microsoft.com/playwright:v1.66.1-resolute@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7
+    # Firefox needs few packages, which arrive in time: with no image it runs on the machine itself.
+    container:
+      image: ${{ matrix.image }}
+      # WebKit's processes share more memory than a container has by default.
+      options: --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,7 +112,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
       # The build playwright-core is made for, and the system libraries it needs.
-      - run: bunx playwright-core install --with-deps "$E2E_BROWSER"
+      - if: ${{ !matrix.image }}
+        run: bunx playwright-core install --with-deps "$E2E_BROWSER"
         env:
           E2E_BROWSER: ${{ matrix.browser }}
       - run: bun run test:e2e
