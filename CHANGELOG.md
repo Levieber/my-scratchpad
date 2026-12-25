@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/Levieber/my-scratchpad/compare/v0.14.0...v0.14.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **mcp:** stop telling agents their model is ignored ([#566](https://github.com/Levieber/my-scratchpad/issues/566)) ([a4016df](https://github.com/Levieber/my-scratchpad/commit/a4016dfbf5619d5d8499f93dffff45706ca3204f))
+* **pwa:** take HEIC photos in Safari and say what to do elsewhere ([#568](https://github.com/Levieber/my-scratchpad/issues/568)) ([bc57499](https://github.com/Levieber/my-scratchpad/commit/bc574997f5f8d41dfdf710c926ffe607489667bc))
+
 ## [0.14.0](https://github.com/Levieber/my-scratchpad/compare/v0.13.0...v0.14.0) (2026-12-25)
 
 
