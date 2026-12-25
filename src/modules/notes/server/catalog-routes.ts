@@ -19,11 +19,12 @@ import { UserStore } from "@/app/storage/store";
 import { componentCatalog, componentsCatalog } from "@/modules/blocks/domain/components";
 import { docsPage, searchDocs } from "@/modules/docs/server/manual/pages";
 import { componentPreviews } from "@/modules/docs/server/manual/previews";
+import type { DocsSettings } from "@/modules/docs/server/manual/settings";
 import { oneOfFew, readPlayground, runPlayground } from "@/modules/docs/server/playground";
 
 const request = HttpServerRequest.HttpServerRequest;
 
-export const catalogRoutes = (resource: Resource) => [
+export const catalogRoutes = (resource: Resource, settings: DocsSettings) => [
   resource("/api/tags", "notes:read:self", { GET: polledUser((store) => store.tags) }),
 
   resource("/api/properties", "notes:read:self", {
@@ -65,14 +66,14 @@ export const catalogRoutes = (resource: Resource) => [
   resource("/api/docs", "notes:read:self", {
     GET: Effect.gen(function* () {
       const params = searchParams(yield* request);
-      return json(searchDocs(params.get("q") ?? "", yield* readDocsLang(params)));
+      return json(searchDocs(params.get("q") ?? "", yield* readDocsLang(params), settings));
     }),
   }),
 
   resource("/api/docs/:name", "notes:read:self", {
     GET: Effect.gen(function* () {
       const { name = "" } = yield* HttpRouter.params;
-      const page = docsPage(name, yield* readDocsLang(searchParams(yield* request)));
+      const page = docsPage(name, yield* readDocsLang(searchParams(yield* request)), settings);
       if (!page) return yield* refuse("docsPageNotFound", 404);
       return json(page);
     }),

@@ -1,7 +1,7 @@
 // Which of the files a person gives go in a note, and what the note says of them.
 import { fileMarkdown, fileTypeOf } from "@/modules/files/domain/files";
+import { formatBytes } from "@/shared/domain/format-bytes";
 import { newId } from "@/shared/domain/ids";
-import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 
 export type Limits = { off: boolean; maxBytes: number };

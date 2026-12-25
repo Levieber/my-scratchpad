@@ -5,11 +5,11 @@ import { useSessionUser } from "@/modules/access/ui/hooks/session-user.hook";
 import { useBackups } from "@/modules/data/ui/hooks/backups.hook";
 import { dateTime } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
+import { formatBytes } from "@/shared/domain/format-bytes";
 import { Button } from "@/shared/ui/components/controls/button";
 import { AlertCard } from "@/shared/ui/components/messages/alert-card";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { Notice } from "@/shared/ui/components/messages/notice";
-import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 
 /**

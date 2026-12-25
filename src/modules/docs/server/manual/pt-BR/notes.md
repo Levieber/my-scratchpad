@@ -1,7 +1,7 @@
 ---
 title: Escrevendo notas
 summary: Escreva, formate e ligue notas, marque tarefas e volte a uma versão anterior.
-english: 751f06838d46
+english: ea30bbc7137f
 ---
 
 <<ui:shell.newNote>> abre uma nota vazia, que é salva enquanto você digita, mesmo sem conexão. <<ui:editor.write>> é onde você digita, e <<ui:editor.read>> mostra o resultado.
@@ -9,6 +9,7 @@ english: 751f06838d46
 - **Formate** com os botões acima do texto, como <<ui:write.bold>>, <<ui:write.heading>> e <<ui:write.bulletedList>>.
 - **Ligue** a outra nota com <<ui:write.linkToNote>>. A outra nota mostra isso em <<ui:editor.linkedFrom>>.
 - **Adicione uma imagem ou um arquivo** com <<ui:files.add>>, colando ou soltando sobre o texto. Imagens aparecem em <<ui:editor.read>>, um PDF abre no navegador com <<ui:files.preview>> e os outros arquivos são baixados. Adicionado sem conexão, ele espera neste dispositivo e é enviado depois.
+- **Tamanho máximo:** um arquivo pode ter até <<setting:file-limit>> ao ser enviado, e todos os seus arquivos juntos, até <<setting:file-space>>. As imagens são convertidas ao chegar e costumam ficar menores: é esse tamanho que conta no seu espaço.
 - **Adicione a partir de outro aplicativo:** com o Scratchpad instalado no Android, ou pelo Chrome ou Edge no computador, escolha-o no menu de compartilhar do outro aplicativo. O que você compartilha, incluindo fotos e arquivos, vira uma nota nova.
 - **Veja todos os arquivos** em <<ui:accountNav.files>>, dentro de <<ui:accountNav.title>>: quais notas usam cada um, e quando um que nenhuma nota usa é removido. Para excluir um arquivo na hora, tire-o das notas e escolha <<ui:trash.forever>> ali. Nenhum backup pode trazê-lo de volta.
 - **Marque tarefas** em <<ui:editor.read>>: clique na caixa de uma tarefa.

@@ -62,6 +62,7 @@ import templatesPt from "./pt-BR/templates.md" with { type: "text" };
 import viewsPt from "./pt-BR/views.md" with { type: "text" };
 import workingWithAgentsPt from "./pt-BR/working-with-agents.md" with { type: "text" };
 import { renderPage } from "./render";
+import { DEFAULT_SETTINGS } from "./settings";
 
 const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
   features: {
@@ -100,36 +101,37 @@ const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
   },
 };
 
-const rendered = new Map<Lang, readonly DocsPage[]>();
+const rendered = new Map<string, readonly DocsPage[]>();
 
-/** Every page in `lang`. The texts are the build's, so each language is rendered once. */
-export const docsPages = (lang: Lang) => {
+/** Every page in `lang`, rendered once for each `settings`: the rest of a page is the build's. */
+export const docsPages = (lang: Lang, settings = DEFAULT_SETTINGS) => {
+  const key = JSON.stringify([lang, settings]);
   const pages =
-    rendered.get(lang) ??
+    rendered.get(key) ??
     DOCS_GROUPS.flatMap((group) =>
       Object.entries(SOURCES[group]).map(([name, source]) =>
-        renderPage({ name, group, lang }, source[lang]),
+        renderPage({ name, group, lang }, source[lang], settings),
       ),
     );
-  rendered.set(lang, pages);
+  rendered.set(key, pages);
   return pages;
 };
 
-export const docsPage = (name: string, lang: Lang) =>
-  docsPages(lang).find((page) => page.name === name);
+export const docsPage = (name: string, lang: Lang, settings = DEFAULT_SETTINGS) =>
+  docsPages(lang, settings).find((page) => page.name === name);
 
 /** Without case or accents, so "formulario" finds "Formulário". */
 const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** The pages holding every word of `q`, those with them nearer the top (title, summary, text) first. */
-export const searchDocs = (q: string, lang: Lang): DocsEntry[] => {
+export const searchDocs = (q: string, lang: Lang, settings = DEFAULT_SETTINGS): DocsEntry[] => {
   const words = folded(q).split(/\s+/).filter(Boolean);
   const depthOf = ({ name, title, summary, app, advanced }: DocsPage) => {
     const parts = [`${name} ${title}`, summary, `${app} ${advanced ?? ""}`].map(folded);
     const depths = words.map((word) => parts.findIndex((part) => part.includes(word)));
     return depths.includes(-1) ? null : Math.max(0, ...depths);
   };
-  return docsPages(lang)
+  return docsPages(lang, settings)
     .flatMap((page) => {
       const depth = depthOf(page);
       return depth === null ? [] : [{ page, depth }];

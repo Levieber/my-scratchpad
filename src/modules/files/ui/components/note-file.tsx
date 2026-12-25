@@ -20,9 +20,9 @@ import {
   type ShownFile,
 } from "@/modules/files/ui/helpers/note-files";
 import { openFile } from "@/modules/files/ui/helpers/open-file";
+import { formatBytes } from "@/shared/domain/format-bytes";
 import { ClickableCard, CoverButton } from "@/shared/ui/components/content/clickable-card";
 import { IconButton } from "@/shared/ui/components/controls/icon-button";
-import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 
 const endingOf = (name: string) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();

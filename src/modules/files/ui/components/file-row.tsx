@@ -6,9 +6,9 @@ import { opensInBrowser } from "@/modules/files/domain/files";
 import type { FileUse, ListedFile, RemovedFile } from "@/modules/files/domain/schemas";
 import { NEW_TAB } from "@/modules/files/ui/helpers/note-files";
 import { ago, daysLeft } from "@/modules/notes/ui/helpers/listing";
+import { formatBytes } from "@/shared/domain/format-bytes";
 import { QuietLink, QuietLinkButton } from "@/shared/ui/components/content/quiet";
 import { Button, LinkButton } from "@/shared/ui/components/controls/button";
-import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { locale, t } from "@/shared/ui/helpers/lang";
 
 /** How many of the notes that use a file are named before they are only counted. */
