@@ -2,7 +2,7 @@ import { accountOf, authHint, clearMarker, marker } from "@/modules/access/ui/he
 import { forgetCached } from "@/modules/offline/ui/helpers/offline-cache";
 // Whether this browser is signed in, as far as the app knows: what needs a session isn't asked
 // for while it isn't, so a signed-out page sends nothing to be refused and doesn't poll.
-import { inviteTokenOf, shareTokenOf } from "@/shared/domain/pages";
+import { inviteTokenOf, resetTokenOf, shareTokenOf } from "@/shared/domain/pages";
 import { Unauthorized } from "@/shared/ui/helpers/api-error";
 import { Store } from "@/shared/ui/helpers/store";
 
@@ -69,7 +69,7 @@ export const gate = new SessionGate((open) => {
 export function startAuth() {
   // A shared note's page is a visitor's: the layouts it borrows from the app ask for nothing that
   // takes a session, and the owner's cache is left alone when they read their own link.
-  if (shareTokenOf(location) !== null || inviteTokenOf(location) !== null) return;
+  if ([shareTokenOf, inviteTokenOf, resetTokenOf].some((of) => of(location) !== null)) return;
   opened = marker();
   // A page that says nothing is taken for one that asks for a token.
   if (authHint() !== "none" && marker() === undefined) {
@@ -114,6 +114,8 @@ const OPEN_TO_ALL = new Set([
   "/api/auth/setup",
   "/api/invites/preview",
   "/api/invites/accept",
+  "/api/password-resets/preview",
+  "/api/password-resets/accept",
 ]);
 
 export const throughGate = <T extends { status: number }>(

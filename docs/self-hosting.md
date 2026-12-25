@@ -74,6 +74,22 @@ Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to
 
 Sign in with your username and password. The server exchanges them for a host-only `HttpOnly` session cookie (`SameSite=Strict`, `Secure` off loopback) that no script on the page can read. A browser stays signed in until it goes 30 days without use; **Account & access › Devices** lists active sessions and signs any out. **Account & access › Account** changes your password, which signs out your other browsers and leaves connected apps and access tokens working.
 
+## A forgotten password
+
+Someone with a higher role makes a link in **Account & access › Members › Reset password** and sends it to its person, who sets a new password with it and is signed in. It works once, for an hour, and a newer link, or changing the password, ends it. Using it signs out the account's other browsers and leaves connected apps and access tokens working.
+
+The server sends no email, so nothing but the link says who is asking: **whoever opens it can sign in as that account**, the person who made it included. They can't do so unnoticed, since the old password stops working. The server's log has who made each link and when it was used.
+
+An account nobody ranks above has nobody to ask, so its link comes from the server itself. Run this where the server runs, as the user it runs as and with its `PAD_DB` and `PAD_PUBLIC_URL`; the server may stay up:
+
+```sh
+bun src/server.ts reset-password                     # from a clone
+docker exec <container> /app/pad-server reset-password
+railway ssh -- /app/pad-services reset-password
+```
+
+It prints the link and nothing else changes until the link is used. With several such accounts, add the username.
+
 ## Restoring a removed account
 
 An account that was removed, or that left, is kept for 30 days unless it was deleted immediately. **Account & access › Members** lists it with the date it is erased, and an admin restores it there: its notes, history, views, pins and password are back. Its sessions, connected apps, access tokens, share links and earlier backups are not; new backups start again. What was in its trash has the days left that it had when the account was removed.

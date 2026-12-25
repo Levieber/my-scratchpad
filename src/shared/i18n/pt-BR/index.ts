@@ -20,6 +20,8 @@ const errors: Dictionary["errors"] = {
   tokenNotFound: "Nenhum token de acesso pessoal tem este id",
   inviteNotFound: "Link de convite não encontrado ou revogado",
   inviteExpired: "Este link de convite expirou ou já foi usado",
+  resetNotFound: "Link de redefinição de senha não encontrado ou não mais válido",
+  resetExpired: "Este link de redefinição de senha expirou ou já foi usado",
   usernameTaken: "Esse nome de usuário já está em uso",
   setupClosed: "A configuração inicial já foi concluída",
   userNotFound: "Usuário não encontrado",

@@ -3,13 +3,16 @@ import * as Schema from "effect/Schema";
 
 import {
   CreatedInvite,
+  CreatedReset,
   CreatedToken,
   InvitePreview,
   InviteSummary,
   NewAccount,
   NewInvite,
+  NewPassword,
   NewToken,
   RemovedUser,
+  ResetPreview,
   TokenSummary,
 } from "@/modules/access/domain/schemas";
 import { described, operation } from "@/modules/docs/server/api/operation";
@@ -151,6 +154,59 @@ const restoreUser = operation({
 export const removedUserPaths = {
   "/api/users/removed": described({ get: listRemovedUsers }),
   "/api/users/{id}/restore": described({ post: restoreUser }),
+};
+
+export const createReset = operation({
+  id: "createPasswordReset",
+  summary: "Create a single-use link for a strictly lower-ranked account to set a new password",
+  description:
+    "Lasts an hour and replaces any link the account had. Whoever opens it is signed in as that account, so it goes to its person alone.",
+  parameters: [idParam],
+  gives: {
+    status: 200,
+    what: "The link with its secret token, returned once",
+    as: CreatedReset,
+  },
+  refuses: {
+    401: NOT_SIGNED_IN,
+    403: "Credential lacks users:reset:all or target role is equal/higher (forbidden)",
+    404: "User not found (userNotFound)",
+  },
+});
+
+const NO_RESET = "Link unknown, replaced, or its creator lost the right to it (resetNotFound)";
+
+export const previewReset = operation({
+  id: "previewPasswordReset",
+  summary: "Preview whose password a reset link sets, its expiry and status",
+  open: true,
+  parameters: [linkHeader],
+  gives: { status: 200, what: "Reset preview", as: ResetPreview },
+  refuses: { 404: NO_RESET },
+});
+
+export const acceptReset = operation({
+  id: "acceptPasswordReset",
+  summary: "Set a new password with a reset link, sign out every session, and sign in",
+  description: "Connected apps and access tokens keep working.",
+  open: true,
+  parameters: [linkHeader],
+  takes: NewPassword,
+  rules: { body: ruled("notText", "password") },
+  gives: { status: 204, what: "Password set and signed in" },
+  refuses: {
+    400: "Invalid password (invalidBody, invalidJson)",
+    403: "Sent by another site's page (forbidden)",
+    404: NO_RESET,
+    410: "Link expired or already used (resetExpired)",
+    429: "Too many attempts (tooManyRequests)",
+  },
+});
+
+export const resetPaths = {
+  "/api/users/{id}/password-reset": described({ post: createReset }),
+  "/api/password-resets/preview": described({ get: previewReset }),
+  "/api/password-resets/accept": described({ post: acceptReset }),
 };
 
 export const tokenPaths = {

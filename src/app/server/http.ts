@@ -64,6 +64,8 @@ import type {
   TokenNotFound,
   InviteNotFound,
   InviteExpired,
+  ResetNotFound,
+  ResetExpired,
   UsernameTaken,
   SetupClosed,
   UserNotFound,
@@ -119,6 +121,8 @@ export type Failure =
   | TokenNotFound
   | InviteNotFound
   | InviteExpired
+  | ResetNotFound
+  | ResetExpired
   | UsernameTaken
   | SetupClosed
   | UserNotFound

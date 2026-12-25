@@ -5,7 +5,13 @@ import { createRoot } from "react-dom/client";
 import { queryClient } from "@/app/ui/helpers/queries";
 import { startAuth } from "@/modules/access/ui/helpers/session-gate";
 import { SharedFrame, SharedLoading } from "@/modules/sharing/ui/components/shared-frame";
-import { devRouteOf, inviteTokenOf, isAppAddress, shareTokenOf } from "@/shared/domain/pages";
+import {
+  devRouteOf,
+  inviteTokenOf,
+  isAppAddress,
+  resetTokenOf,
+  shareTokenOf,
+} from "@/shared/domain/pages";
 import { BootEnd } from "@/shared/ui/components/frame/boot-end";
 import { ErrorBoundary } from "@/shared/ui/components/messages/error-boundary";
 import { PageLoading } from "@/shared/ui/components/messages/loading";
@@ -35,10 +41,14 @@ const SharedPage = lazy(() =>
 const InvitePage = lazy(() =>
   import("@/modules/access/ui/components/invite-page").then((m) => ({ default: m.InvitePage })),
 );
+const ResetPage = lazy(() =>
+  import("@/modules/access/ui/components/reset-page").then((m) => ({ default: m.ResetPage })),
+);
 const shared = dev ? null : shareTokenOf(location);
 const invite = dev ? null : inviteTokenOf(location);
+const reset = dev ? null : resetTokenOf(location);
 // Someone with a link, who sees its page and nothing of the app.
-const visiting = shared !== null || invite !== null;
+const visiting = shared !== null || invite !== null || reset !== null;
 // An address that is none of the app's: said by a page that asks the server nothing, so it shows
 // signed out and offline too (the worker serves the app at any address offline).
 const missing = !dev && !isAppAddress(location.pathname);
@@ -90,6 +100,10 @@ createRoot(document.getElementById("root")!).render(
         ) : invite !== null ? (
           <Suspense fallback={<PageLoading />}>
             <InvitePage token={invite} />
+          </Suspense>
+        ) : reset !== null ? (
+          <Suspense fallback={<PageLoading />}>
+            <ResetPage token={reset} />
           </Suspense>
         ) : (
           <App />

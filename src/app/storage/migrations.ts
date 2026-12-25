@@ -440,6 +440,24 @@ export const MIGRATIONS: Migration[] = [
        )`,
     ],
   },
+  {
+    // One link per account, the newest. Both references cascade, so erasing either account never
+    // waits on a link.
+    id: "0028.password_resets",
+    statements: [
+      `CREATE TABLE password_resets (
+         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+         token_hash TEXT NOT NULL UNIQUE,
+         created_by TEXT REFERENCES users(id) ON DELETE CASCADE,
+         created_at TEXT NOT NULL,
+         expires_at TEXT NOT NULL,
+         used_at TEXT
+       )`,
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'users:reset:all')
+       WHERE id = 'admin'`,
+    ],
+  },
 ];
 
 /**

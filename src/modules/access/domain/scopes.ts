@@ -27,6 +27,7 @@ export const SCOPES = [
   "users:read:all",
   "invites:manage:all",
   "users:remove:all",
+  "users:reset:all",
   "tokens:manage:self",
   // What anyone may do with no credential: the anonymous principal holds exactly these.
   "health:read:public",
@@ -37,6 +38,7 @@ export const SCOPES = [
   "session:end:public",
   "invites:read:public",
   "invites:accept:public",
+  "passwords:reset:public",
   "oauth:use:public",
 ] as const;
 
@@ -101,6 +103,12 @@ export const SCOPE_GROUPS: readonly { id: ScopeGroupId; scopes: readonly Scope[]
   },
   {
     id: "admin",
-    scopes: ["backups:write:all", "users:read:all", "invites:manage:all", "users:remove:all"],
+    scopes: [
+      "backups:write:all",
+      "users:read:all",
+      "invites:manage:all",
+      "users:remove:all",
+      "users:reset:all",
+    ],
   },
 ];

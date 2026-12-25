@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { InviteId, InviteSummary } from "@/modules/access/domain/schemas";
-import { inviteStatus, type UserSummary } from "@/modules/access/domain/users";
+import { linkStatus, type UserSummary } from "@/modules/access/domain/users";
 import { newId } from "@/shared/domain/ids";
 import { InviteExpired, InviteNotFound, UsernameTaken } from "@/shared/storage/errors";
 import { nowIso, run } from "@/shared/storage/sql";
@@ -14,7 +14,7 @@ type RawInviteRow = Omit<InviteSummary, "status">;
 
 const toSummary = (row: RawInviteRow, nowIsoString: string): InviteSummary => ({
   ...row,
-  status: inviteStatus(row, nowIsoString),
+  status: linkStatus(row, nowIsoString),
 });
 
 const INVITE_SELECT = `

@@ -21,6 +21,7 @@ import {
   DEV_PAGES,
   DOCS_PAGE,
   INVITE_PAGE,
+  RESET_PAGE,
   NOTE_PAGE,
   PAGES,
   SHARE_PAGE,
@@ -210,6 +211,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
       [NOTE_PAGE]: page(),
       [DOCS_PAGE]: page(),
       [INVITE_PAGE]: page(SHARED),
+      [RESET_PAGE]: page(SHARED),
     },
     share: page(SHARED, bootless(body)),
     missing: async () => notFound(page({}, missingBody)()),
@@ -285,6 +287,7 @@ function appPagesOf(development: boolean, prebuilt: string | undefined, auth: Au
       [DOCS_PAGE]: page(),
       ...devRoutes,
       [INVITE_PAGE]: page(SHARED),
+      [RESET_PAGE]: page(SHARED),
     },
     share: page(SHARED, undefined, false),
     missing: async (origin: string) =>

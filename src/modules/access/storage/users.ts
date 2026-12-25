@@ -202,8 +202,21 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
       ),
     ),
 
+    /** The accounts with a password that nobody ranks above. */
+    topUsers: run(
+      Effect.map(
+        sql<UserSummary>`
+          SELECT ${sql.literal(SUMMARY_COLUMNS)}
+          FROM users u JOIN roles r ON r.id = u.role_id
+          WHERE u.deleted_at IS NULL AND u.password_hash IS NOT NULL
+          ORDER BY r.position DESC, u.created_at, u.id`,
+        (rows) => rows.filter((user) => user.role_position === rows[0]?.role_position),
+      ),
+    ),
+
     /**
-     * Replaces the password that `from` is the hash of, and signs out every session but `keep`.
+     * Replaces the password that `from` is the hash of, signs out every session but `keep`, and ends
+     * a reset link nobody needs any more.
      * False, changing nothing, when the password is no longer that one: another change won.
      */
     changePassword: (input: { userId: string; from: string; to: string; keep?: string }) =>
@@ -215,6 +228,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
           if (!changed.length) return false;
           yield* sql`DELETE FROM sessions
             WHERE owner_id = ${input.userId} AND id <> ${input.keep ?? ""}`;
+          yield* sql`DELETE FROM password_resets WHERE user_id = ${input.userId}`;
           return true;
         }).pipe(sql.withTransaction),
       ),
@@ -242,6 +256,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
           yield* sql`DELETE FROM oauth_codes WHERE owner_id = ${targetId}`;
           yield* sql`DELETE FROM personal_tokens WHERE owner_id = ${targetId}`;
           yield* sql`DELETE FROM shares WHERE note_id IN (SELECT id FROM notes WHERE owner_id = ${targetId})`;
+          yield* sql`DELETE FROM password_resets WHERE user_id = ${targetId}`;
           yield* sql`INSERT INTO backup_deletions (user_id, requested_at)
             VALUES (${targetId}, ${now})
             ON CONFLICT(user_id) DO NOTHING`;

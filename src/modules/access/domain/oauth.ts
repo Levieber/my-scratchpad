@@ -56,8 +56,9 @@ export const isAllowedRedirect = (uri: string, allowed: readonly string[]) =>
   allowed.includes(uri) || isLoopbackRedirect(uri);
 
 /**
- * The scopes an app may be granted: never the ones that manage who is signed in, or approve
- * apps, so a grant can't widen itself, and never the public ones, which everyone holds.
+ * The scopes an app may be granted: never the ones that manage who is signed in, approve apps, or
+ * let their holder into another account, so a grant can't widen itself, and never the public ones,
+ * which everyone holds.
  */
 export const GRANTABLE_SCOPES: readonly Scope[] = SCOPES.filter(
   (scope) =>
@@ -65,7 +66,8 @@ export const GRANTABLE_SCOPES: readonly Scope[] = SCOPES.filter(
     scope !== "sessions:manage:self" &&
     scope !== "grants:manage:self" &&
     scope !== "oauth:approve:self" &&
-    scope !== "tokens:manage:self",
+    scope !== "tokens:manage:self" &&
+    scope !== "users:reset:all",
 );
 
 /**

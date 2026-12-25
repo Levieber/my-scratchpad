@@ -8,6 +8,7 @@ import type { TokenId } from "@/modules/access/domain/schemas";
 import type { UserSummary } from "@/modules/access/domain/users";
 import { makeInvites } from "@/modules/access/storage/invites";
 import { makeOAuth } from "@/modules/access/storage/oauth";
+import { makePasswordResets } from "@/modules/access/storage/password-resets";
 import { makeRateLimits } from "@/modules/access/storage/rate-limits";
 import { makeSessions } from "@/modules/access/storage/sessions";
 import { makeTokens } from "@/modules/access/storage/tokens";
@@ -114,6 +115,7 @@ const make = Effect.gen(function* () {
   return {
     ...users,
     ...invites,
+    ...makePasswordResets(sql),
     acceptInvite: (
       tokenHash: string,
       input: Parameters<typeof invites.acceptInvite>[1],

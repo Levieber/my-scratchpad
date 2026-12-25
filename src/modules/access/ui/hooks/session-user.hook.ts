@@ -24,6 +24,7 @@ export function useSessionUser() {
     canWriteBackups: hasScope("backups:write:all"),
     canReadUsers: hasScope("users:read:all"),
     canRemoveUsers: hasScope("users:remove:all"),
+    canResetPasswords: hasScope("users:reset:all"),
     canManageInvites: hasScope("invites:manage:all"),
     isLoading: query.isLoading,
   };

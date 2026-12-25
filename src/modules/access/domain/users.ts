@@ -10,6 +10,10 @@ export const PASSWORD_MAX = 128;
 
 export const INVITE_DAYS = 7;
 
+/** Short: a reset link opens an account that exists, and is asked for by someone waiting for it. */
+export const RESET_MINUTES = 60;
+export const RESET_LASTS_MS = RESET_MINUTES * 60 * 1000;
+
 /** How long a removed account's data is kept, and so how long it can be restored. */
 export const REMOVED_DAYS = 30;
 const REMOVED_MS = REMOVED_DAYS * 24 * 60 * 60 * 1000;
@@ -55,8 +59,9 @@ export type SessionUser = UserSummary & {
   scopes: Scope[];
 };
 
-/** Whether an invite can still be accepted. */
-export const inviteStatus = (
+/** Whether a single-use link, an invite's or a password reset's, can still be used. */
+export const linkStatus = (
   { used_at, expires_at }: { used_at: string | null; expires_at: string },
   now: string,
-) => (used_at !== null ? "used" : expires_at <= now ? "expired" : "valid");
+): "valid" | "used" | "expired" =>
+  used_at !== null ? "used" : expires_at <= now ? "expired" : "valid";

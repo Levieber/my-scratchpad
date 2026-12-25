@@ -86,6 +86,8 @@ export class RedirectNotFound extends Schema.TaggedError<RedirectNotFound>()(
 export class TokenNotFound extends Schema.TaggedError<TokenNotFound>()("TokenNotFound", {}) {}
 export class InviteNotFound extends Schema.TaggedError<InviteNotFound>()("InviteNotFound", {}) {}
 export class InviteExpired extends Schema.TaggedError<InviteExpired>()("InviteExpired", {}) {}
+export class ResetNotFound extends Schema.TaggedError<ResetNotFound>()("ResetNotFound", {}) {}
+export class ResetExpired extends Schema.TaggedError<ResetExpired>()("ResetExpired", {}) {}
 export class UsernameTaken extends Schema.TaggedError<UsernameTaken>()("UsernameTaken", {}) {}
 export class SetupClosed extends Schema.TaggedError<SetupClosed>()("SetupClosed", {}) {}
 export class UserNotFound extends Schema.TaggedError<UserNotFound>()("UserNotFound", {}) {}

@@ -9,6 +9,7 @@ import type * as Redacted from "effect/Redacted";
 import { Store } from "@/app/storage/store";
 import { accountRoutes } from "@/modules/access/server/account";
 import { oauthRoutes } from "@/modules/access/server/oauth";
+import { resetRoutes } from "@/modules/access/server/resets";
 import { sessionRoutes } from "@/modules/access/server/sessions";
 import { tokenRoutes } from "@/modules/access/server/tokens";
 import { userRoutes } from "@/modules/access/server/users";
@@ -72,6 +73,7 @@ export const routes = (
 
         ...sessionRoutes(resource, globalStore, auth, publicUrl, setupToken, trustCfProxy),
         ...userRoutes(resource, globalStore, auth, publicUrl, trustCfProxy),
+        ...resetRoutes(resource, globalStore, auth, publicUrl, trustCfProxy),
         ...accountRoutes(resource, globalStore, publicUrl, bucket),
         ...tokenRoutes(resource, globalStore),
         ...oauthRoutes(resource, globalStore, auth, publicUrl, oauthRedirects),

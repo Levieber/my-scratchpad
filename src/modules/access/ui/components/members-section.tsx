@@ -2,9 +2,15 @@ import { useState } from "react";
 
 import { outranks } from "@/modules/access/domain/scopes";
 import type { UserSummary } from "@/modules/access/domain/users";
+import { CreatedLink } from "@/modules/access/ui/components/created-link";
 import { PermissionsButton } from "@/modules/access/ui/components/permissions";
 import { useSessionUser } from "@/modules/access/ui/hooks/session-user.hook";
-import { useRemoveUser, useRoles, useUsersDirectory } from "@/modules/access/ui/hooks/users.hook";
+import {
+  useCreateReset,
+  useRemoveUser,
+  useRoles,
+  useUsersDirectory,
+} from "@/modules/access/ui/hooks/users.hook";
 import { dateTime } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { Badge } from "@/shared/ui/components/content/badge";
@@ -19,12 +25,19 @@ import { t } from "@/shared/ui/helpers/lang";
 
 /** Instance member directory with role permissions popover and removal for lower-ranked users. */
 export function MembersSection() {
-  const { user: me, canReadUsers, canRemoveUsers, canManageInvites } = useSessionUser();
+  const {
+    user: me,
+    canReadUsers,
+    canRemoveUsers,
+    canResetPasswords,
+    canManageInvites,
+  } = useSessionUser();
   const online = useOnline();
   const usersQuery = useUsersDirectory(canReadUsers);
   const rolesQuery = useRoles(canManageInvites);
   const rolesById = new Map((rolesQuery.data ?? []).map((r) => [r.id, r]));
   const { remove, busy: removing, error: removeError } = useRemoveUser();
+  const { create, created, busy: resetting, error: resetError } = useCreateReset();
   const [target, setTarget] = useState<UserSummary | null>(null);
   const [purge, setPurge] = useState(false);
 
@@ -35,6 +48,16 @@ export function MembersSection() {
         <p className="text-caption text-muted-foreground">{t.users.directoryDescription}</p>
       </div>
       {removeError && <Notice tone="error">{removeError}</Notice>}
+      {resetError && <Notice tone="error">{resetError}</Notice>}
+      {created && (
+        <CreatedLink
+          key={created.reset.token}
+          title={t.users.resetCreatedTitle(created.name)}
+          hint={t.users.resetCreatedHint(dateTime(created.reset.expires_at))}
+          url={created.reset.url}
+          copiedNotice={t.users.resetCopied}
+        />
+      )}
       {usersQuery.isLoading ? (
         <Loading shape="rows" />
       ) : (usersQuery.data?.length ?? 0) === 0 ? (
@@ -42,18 +65,14 @@ export function MembersSection() {
       ) : (
         <ul className="flex flex-col gap-2">
           {usersQuery.data?.map((member) => {
-            const canRemove =
-              canRemoveUsers &&
-              me !== null &&
-              me.id !== member.id &&
-              outranks(me.role_position, member.role_position);
+            const ranksBelow = me !== null && outranks(me.role_position, member.role_position);
             const roleScopes = rolesById.get(member.role_id)?.scopes;
             return (
               <li
                 key={member.id}
                 className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-card p-3.5 max-wide:p-3"
               >
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     <span className="truncate">{member.name}</span>
                     {roleScopes ? (
@@ -73,19 +92,31 @@ export function MembersSection() {
                     {t.users.joined(dateTime(member.created_at))}
                   </span>
                 </span>
-                {canRemove && (
-                  <Button
-                    variant="outline"
-                    disabled={!online || removing}
-                    aria-label={t.users.removeUserNamed(member.name)}
-                    onClick={() => {
-                      setPurge(false);
-                      setTarget(member);
-                    }}
-                  >
-                    {t.users.removeUser}
-                  </Button>
-                )}
+                <span className="flex flex-wrap gap-2 empty:hidden">
+                  {ranksBelow && canResetPasswords && member.username && (
+                    <Button
+                      variant="outline"
+                      disabled={!online || resetting}
+                      aria-label={t.users.resetPasswordNamed(member.name)}
+                      onClick={() => void create(member.id, member.name)}
+                    >
+                      {t.users.resetPassword}
+                    </Button>
+                  )}
+                  {ranksBelow && canRemoveUsers && (
+                    <Button
+                      variant="outline"
+                      disabled={!online || removing}
+                      aria-label={t.users.removeUserNamed(member.name)}
+                      onClick={() => {
+                        setPurge(false);
+                        setTarget(member);
+                      }}
+                    >
+                      {t.users.removeUser}
+                    </Button>
+                  )}
+                </span>
               </li>
             );
           })}
