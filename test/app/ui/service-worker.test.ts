@@ -8,7 +8,7 @@ import { ROOT } from "@test/support";
 // (and so caches) and what it leaves to the network.
 const source = await Bun.file(join(ROOT, "public/sw.js")).text();
 
-function worker() {
+function worker(asked: unknown[][] = []) {
   const listeners: Record<string, (event: unknown) => void> = {};
   const scope = {
     addEventListener: (type: string, fn: (event: unknown) => void) => void (listeners[type] = fn),
@@ -23,7 +23,10 @@ function worker() {
     },
     location: new URL("http://pad.test"),
     // The network never answers: only whether the worker took the request is asked.
-    fetch: () => new Promise(() => {}),
+    fetch: (...args: unknown[]) => {
+      asked.push(args);
+      return new Promise(() => {});
+    },
     URL,
     Headers,
     Response,
@@ -79,8 +82,10 @@ describe("service worker", () => {
     expect(takes("/api/health")).toBe(false);
   });
 
-  test("leaves the manifest to the network: its name never changes, so a kept one stays old", () => {
-    expect(takes("/manifest.webmanifest")).toBe(false);
+  test("asks the server for the manifest each time, past a copy the browser may take for fresh", () => {
+    const asked: unknown[][] = [];
+    worker(asked)("/manifest.webmanifest");
+    expect(asked).toEqual([["http://pad.test/manifest.webmanifest", { cache: "reload" }]]);
   });
 
   test("takes what another app shares, which a page not open yet can't", () => {

@@ -125,6 +125,21 @@ describeE2E("sharing to the app from another", () => {
     });
   });
 
+  test("a photo of a kind that can't be kept says so, beside one that can", async () => {
+    await installed(app, async (page) => {
+      const heic = {
+        name: "20261225_101500.heic",
+        mimeType: "image/heic",
+        buffer: Buffer.from("x"),
+      };
+      await share(page, {}, [heic, PHOTO]);
+      await page.getByText("20261225_101500.heic wasn't added").waitFor();
+      await eventually(async () =>
+        expect(await body(page).inputValue()).toMatch(/^!\[IMG_2041\]\(\/api\/files\/[\w-]+\)$/),
+      );
+    });
+  });
+
   test("the system is told what the app takes now, not what it took when first opened", async () => {
     await installed(app, async (page, context) => {
       await page.evaluate(async () => {
