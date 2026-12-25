@@ -27,6 +27,8 @@ import { typeInto } from "@/shared/ui/helpers/type-into";
 import { cn } from "@/shared/ui/helpers/utils";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
+const ROOM_AFTER = "pb-[max(1rem,calc(40dvh-7rem))] max-wide:pb-[max(0.75rem,calc(40dvh-7rem))]";
+
 /** The markdown itself, in a textarea, with helpers for those who don't know it. */
 export function WriteView({
   value,
@@ -113,7 +115,8 @@ export function WriteView({
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" {...files.dropArea}>
       <div
-        className="flex flex-wrap items-center gap-0.5 px-4 pt-2 max-wide:px-2"
+        // On a small phone the buttons narrow a little to stay on one line.
+        className="flex items-center gap-0.5 px-4 pt-2 max-wide:px-2 max-wide:*:min-w-6 max-wide:*:shrink"
         role="toolbar"
         aria-label={t.write.formatting}
       >
@@ -187,6 +190,8 @@ export function WriteView({
             // Above what is under it, which would cover its focus ring.
             "relative min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
             font === "mono" ? "font-mono" : "font-sans",
+            // As much as the strip may take, and never more than the text is tall.
+            files.roomAfter && ROOM_AFTER,
           )}
           aria-label={t.write.body}
           aria-description={readOnly ? undefined : t.write.tabHelp}

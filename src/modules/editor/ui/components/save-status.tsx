@@ -23,10 +23,10 @@ export function SaveStatus({ state, label }: { state: SaveState; label: string }
     <output
       data-slot="pad-save-status"
       data-state={state || undefined}
-      className={cn("flex min-h-4.5 min-w-0 items-center gap-1.5", tone && "justify-end")}
+      className={cn("flex min-h-4.5 min-w-min items-center gap-1.5", tone && "justify-end")}
     >
       {tone && <ToneIcon tone={tone} compact />}
-      <span className="min-w-0 wrap-anywhere">{wholeId(label)}</span>
+      <span className="wrap-break-word">{wholeId(label)}</span>
     </output>
   );
 }

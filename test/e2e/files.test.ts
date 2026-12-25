@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 
 import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
 import { memoryBucket } from "@test/support";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 
 import { notePath } from "@/shared/domain/pages";
 
@@ -159,8 +159,75 @@ describeE2E("a note's files", () => {
     await next.locator(`img[src='/api/files/${id}']`).waitFor();
   });
 
+  test("the text under an image stays where it is as the server's takes the place of the device's", async () => {
+    const note = await app.api.create({ title: "Still", body: "Above\n\nBelow" });
+    const page = await app.open(390, notePath(note.id));
+    const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
+    const { promise: shown, resolve: show } = Promise.withResolvers<void>();
+    await page.route("**/api/files?*", async (route) => {
+      await arrived;
+      await route.continue();
+    });
+    await page.route("**/api/files/*", async (route) => {
+      await shown;
+      await route.continue();
+    });
+    await page.getByRole("tab", { name: "Write" }).click();
+    const body = page.getByRole("textbox", { name: "Body" });
+    await body.evaluate((el: HTMLTextAreaElement) => {
+      el.focus();
+      el.setSelectionRange(5, 5);
+    });
+    const photo = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(900, 600);
+      canvas.getContext("2d")!.fillRect(0, 0, 900, 600);
+      return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+    });
+    await give(page, "paste", [{ name: "photo.png", bytes: photo }]);
+    await page.getByRole("tab", { name: "Read" }).click();
+    const top = () =>
+      page.getByText("Below", { exact: true }).evaluate((el) => el.getBoundingClientRect().top);
+    const picture = page.getByRole("img", { name: "photo" });
+    await page.waitForFunction(
+      () => document.querySelector<HTMLImageElement>("img[alt='photo']")?.naturalWidth === 900,
+    );
+    const before = await top();
+    arrive();
+    await eventually(async () =>
+      expect(await picture.getAttribute("src")).toStartWith("/api/files/"),
+    );
+    // The server's image is asked for and hasn't come.
+    expect(await top()).toBe(before);
+    show();
+    await page.waitForFunction(
+      () => document.querySelector<HTMLImageElement>("img[alt='photo']")?.naturalWidth === 900,
+    );
+    expect(await top()).toBe(before);
+  });
+
+  test("writing at the end of a long note, the text stays where it is as a file finishes", async () => {
+    const { page, text } = await write("line\n".repeat(80), 390);
+    const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
+    await page.route("**/api/files?*", async (route) => {
+      await arrived;
+      await route.continue();
+    });
+    await text.press("Control+End");
+    await give(page, "paste", [image]);
+    const list = page.getByRole("list", { name: "Files being sent" });
+    await list.waitFor();
+    await text.press("Control+End");
+    await text.pressSequentially("more");
+    const scrolled = () => text.evaluate((el) => el.scrollTop);
+    const before = await scrolled();
+    expect(before).toBeGreaterThan(0);
+    arrive();
+    await list.waitFor({ state: "detached" });
+    expect(await scrolled()).toBe(before);
+  });
+
   test("a refused file says why and can be tried again, or given up with its line", async () => {
-    const { page, text } = await write("note");
+    const { page, text } = await write("note", 320);
     let refuse = true;
     await page.route(/\/api\/files\?/, (route) =>
       refuse
@@ -171,6 +238,11 @@ describeE2E("a note's files", () => {
     const list = page.getByRole("list", { name: "Files being sent" });
     const again = list.getByRole("button", { name: "Try again" });
     await eventually(async () => expect(await again.count()).toBe(2));
+    // The smallest phone has room for it all: the tools on one line, and the strip over nothing.
+    const box = async (of: Locator) => (await of.boundingBox())!;
+    expect((await box(page.getByRole("toolbar"))).height).toBeLessThan(50);
+    const strip = await box(list.locator(".."));
+    expect(strip.y + strip.height).toBeLessThanOrEqual((await box(page.locator("main footer"))).y);
     await list.getByRole("button", { name: "Remove tram.png" }).click();
     expect(await text.inputValue()).toMatch(/^note\n\n\[plan\.pdf\]\([^)]+\)$/);
     refuse = false;

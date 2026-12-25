@@ -17,8 +17,9 @@ import { useStore } from "@/shared/ui/hooks/store.hook";
 
 const ACCEPT = FILE_ENDINGS.map((ending) => `.${ending}`).join(",");
 
+/** Over the whole editor, and the focus ring around its text. */
 const DropHere = ({ limit }: { limit: number }) => (
-  <div className="pointer-events-none absolute inset-2 z-10 grid place-content-center justify-items-center gap-1 rounded-lg border-2 border-dashed border-primary bg-accent/95 p-4 text-center">
+  <div className="pointer-events-none absolute -inset-x-1 top-0 -bottom-1 z-10 grid place-content-center justify-items-center gap-1 rounded-lg border-2 border-dashed border-primary bg-accent p-4 text-center">
     <UploadIcon className="mb-2 size-6 text-primary" aria-hidden />
     <p className="font-semibold">{t.files.drop}</p>
     <p className="text-sm text-muted-foreground">{t.files.dropHint(formatBytes(limit))}</p>
@@ -69,8 +70,11 @@ export function useWriteFiles({
     placed.current = true;
   };
 
+  // Kept once the strip goes: without room after the last line, the text there would slide down.
+  const [roomAfter, setRoomAfter] = useState(false);
   const mentioned = new Set(filesIn(value));
   const here = all.filter(({ id }) => mentioned.has(id));
+  if (!roomAfter && (here.length > 0 || refused)) setRoomAfter(true);
   const remove = ({ id }: Upload) => {
     void uploads.remove(id);
     onChange(withoutFile(value, id));
@@ -78,6 +82,7 @@ export function useWriteFiles({
 
   return {
     off,
+    roomAfter,
     pick: () => input.current?.click(),
     onFocus: () => {
       placed.current = true;

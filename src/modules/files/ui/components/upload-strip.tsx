@@ -39,7 +39,7 @@ export function UploadStrip({
       {uploads.length > 0 && (
         <ul aria-label={t.files.uploads}>
           {uploads.map((upload) => (
-            <li key={upload.id} className="flex items-center gap-3 py-1.5">
+            <li key={upload.id} className="flex flex-wrap items-center gap-x-3 py-1.5">
               {upload.preview ? (
                 <img
                   src={upload.preview}
@@ -55,7 +55,10 @@ export function UploadStrip({
                 <span className="truncate text-sm font-semibold">{upload.name}</span>
                 <UploadStatus upload={upload} />
               </div>
-              <TryAgain upload={upload} onRetry={onRetry} />
+              {/* On a phone it has a line of its own: beside the reason, it would leave it no room. */}
+              <div className="max-wide:order-last max-wide:w-full max-wide:pl-12 max-wide:*:mt-1.5">
+                <TryAgain upload={upload} onRetry={onRetry} />
+              </div>
               <IconButton
                 label={t.files.remove(upload.name)}
                 size="icon-sm"
