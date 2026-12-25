@@ -85,8 +85,32 @@ describe("pad files", () => {
     expect((await pad("files", "get", id, "-")).out).toBe("the plan");
   });
 
+  test("says what uses each file, and deletes only one no note shows", async () => {
+    const note = await noteWith("# Lease");
+    writeFileSync(join(dir, "lease.txt"), "signed");
+    writeFileSync(join(dir, "loose.txt"), "by mistake");
+    const [used] = JSON.parse(
+      (await pad("files", "add", "lease.txt", "--note", note.id, "--json")).out,
+    ).files;
+    const loose = (await pad("files", "add", "loose.txt")).out;
+    expect((await pad("files")).out).toMatch(/lease\.txt {2}\(6 B, now\) {2}in Lease/);
+    const unused = (await pad("files", "--unused")).out;
+    expect(unused).toMatch(/loose\.txt {2}\(10 B, now\) {2}unused, removed \d{4}-\d\d-\d\d/);
+    expect(unused).not.toContain("lease.txt");
+
+    expect(await pad("files", "rm", used.id)).toMatchObject({
+      code: 1,
+      err: expect.stringContaining("take it out of the note first"),
+    });
+    expect((await pad("files", "rm", loose)).out).toContain("for good");
+    expect((await pad("files", "--unused")).out).not.toContain("loose.txt");
+  });
+
   test("what can't be added is said, and nothing of it is left", async () => {
-    const kept = async () => (await fetch(new URL("/api/files", server.url))).text();
+    const kept = async () => {
+      const { files, used_bytes } = await apiOn(server.url)("GET", "/api/files");
+      return [used_bytes, ...files.map((f: { id: string }) => f.id)];
+    };
     const before = await kept();
     writeFileSync(join(dir, "new.txt"), "new");
     const [refused, gone, lost, never] = await Promise.all([
@@ -100,6 +124,6 @@ describe("pad files", () => {
     expect(gone.err).toContain("Can't read gone.txt.");
     expect(lost.err).toContain("Note not found");
     expect(never.err).toContain("File not found");
-    expect(await kept()).toBe(before);
+    expect(await kept()).toEqual(before);
   });
 });

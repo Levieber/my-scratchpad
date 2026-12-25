@@ -61,6 +61,13 @@ A file is used while a note, a note in the trash or a saved version of either me
 1. **30 days** after the last mention is gone, a file is hidden: it doesn't open, isn't listed or exported, and takes no room. A note that mentions it again, the same file sent again, or an import of a backup that lists it brings it back.
 2. **13 months** later its bytes are deleted, and only once none of the account's backups is from before it was hidden. An export kept elsewhere can outlive them: the `.tar` holds its files itself ([export-format.md](export-format.md#with-its-files-a-tar)).
 
+`GET /api/files` says which notes use each file and when an unused one is hidden, and lists the hidden ones still in the bucket under `removed`. What nothing uses goes by itself; `DELETE /api/files/{id}` is for what mustn't wait, such as something private added by mistake:
+
+- **Its bytes are deleted at once, whatever backup lists it.** Restoring that backup then says the file is missing.
+- **It is refused while a note outside the trash mentions the file** (`fileInUse`), so no note is left with a hole by accident. A trashed note or an older version doesn't prevent it.
+- **Its id is refused until the next clean-up**, which is what forgets the row: freed sooner, a clean-up already under way could delete the bytes of a new file with that id. Bytes the bucket failed to delete go then too.
+- **A browser that opened it may keep a copy** for as long as its cache does; the one that deletes it drops its own.
+
 ### Accounts
 
 An account erased for good loses its files at once, and a removed one that can still be restored keeps them.

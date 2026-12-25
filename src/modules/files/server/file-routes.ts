@@ -7,14 +7,24 @@ import * as Effect from "effect/Effect";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
-import { answered, json, readBytes, refuse, routeId, searchParams } from "@/app/server/http";
-import type { Resource } from "@/app/server/resource";
+import {
+  answered,
+  json,
+  noContent,
+  readBytes,
+  refuse,
+  routeId,
+  searchParams,
+} from "@/app/server/http";
+import { CurrentCredential, missingScope, type Resource } from "@/app/server/resource";
 import { UserStore } from "@/app/storage/store";
+import { BACKUPS_KEPT } from "@/modules/data/server/backups";
 import { FILE_ENDINGS, type FileLimits, filePath, filesIn } from "@/modules/files/domain/files";
 import { NOTE_ID, newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
-import type { Bucket } from "@/shared/server/bucket";
+import { type Bucket, callBucket } from "@/shared/server/bucket";
 
+import { fileKey } from "./file-key";
 import { answerOf, checkedType, fileTooLarge, keepFile } from "./keep-file";
 import { listFiles, uploadFile } from "./operations";
 import { sendFile } from "./send-file";
@@ -43,15 +53,23 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
           const note = searchParams(yield* request).get("note");
           const mentioned = note === null ? undefined : filesIn((yield* store.get(note)).body);
           const files = yield* store.files;
+          const untitled = missingScope(yield* CurrentCredential, "notes:read:self");
           return answered(listFiles, {
             enabled: bucket !== undefined,
             max_bytes: limits.maxBytes,
             quota_bytes: limits.quotaBytes,
             used_bytes: yield* store.fileBytesUsed,
             endings: FILE_ENDINGS,
-            files: (mentioned ? files.filter(({ id }) => mentioned.includes(id)) : files).map(
-              answerOf,
-            ),
+            files: files
+              .filter(({ id }) => !mentioned || mentioned.includes(id))
+              .map((file) => ({
+                ...answerOf(file),
+                used_in: file.used_in.map((use) => (untitled ? { ...use, title: null } : use)),
+              })),
+            removed: (mentioned ? [] : yield* store.removedFiles).map((file) => ({
+              ...answerOf(file),
+              erase_at: new Date(Date.parse(file.removed_at) + BACKUPS_KEPT).toISOString(),
+            })),
           });
         }),
         POST: Effect.gen(function* () {
@@ -78,13 +96,35 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
       },
     ),
 
-    resource("/api/files/:id", "files:read:self", {
-      GET: Effect.gen(function* () {
-        const store = yield* UserStore;
-        const file = yield* store.file(yield* routeId);
-        // Its id never names other bytes.
-        return yield* sendFile(bucket, store.userId, file, "private, max-age=31536000, immutable");
-      }),
-    }),
+    resource(
+      "/api/files/:id",
+      { GET: "files:read:self", DELETE: "trash:purge:self" },
+      {
+        GET: Effect.gen(function* () {
+          const store = yield* UserStore;
+          const file = yield* store.file(yield* routeId);
+          // Its id never names other bytes.
+          return yield* sendFile(
+            bucket,
+            store.userId,
+            file,
+            "private, max-age=31536000, immutable",
+          );
+        }),
+        DELETE: Effect.gen(function* () {
+          if (!bucket) return yield* refuse("filesDisabled", 503);
+          const store = yield* UserStore;
+          const id = yield* routeId;
+          yield* store.deleteFile(id);
+          // Nobody reaches it any more. What the bucket fails to delete now, the clean-up does.
+          yield* callBucket(() => bucket.remove(fileKey(store.userId, id))).pipe(
+            Effect.catchTag("BucketError", (e) =>
+              Effect.logWarning("deleted file still in the bucket", e.cause),
+            ),
+          );
+          return noContent;
+        }).pipe(Effect.uninterruptible),
+      },
+    ),
   ];
 };

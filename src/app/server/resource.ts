@@ -305,6 +305,7 @@ export const resourceWith = (
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         ShareExposed: () => Effect.succeed(errorJson("shareExposed", 409)),
         FileNotFound: () => Effect.succeed(errorJson("fileNotFound", 404)),
+        FileInUse: () => Effect.succeed(errorJson("fileInUse", 409)),
         FileExists: () => Effect.succeed(errorJson("fileExists", 409)),
         UploadNotFound: () => Effect.succeed(errorJson("uploadNotFound", 404)),
         FileLeaving: () => Effect.succeed(errorJson("filesUnavailable", 502)),

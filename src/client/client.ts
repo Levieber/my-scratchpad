@@ -532,6 +532,8 @@ const make = Effect.fnUntraced(function* ({
     files: (q: { note?: string | undefined } = {}) => req<FileList>("GET", `/api/files${query(q)}`),
     readFile: (id: string, within?: Duration.Input) =>
       req<Uint8Array<ArrayBuffer>>("GET", filePath(id), undefined, {}, within, "bytes"),
+    /** For good: no backup brings it back. Refused while a note uses it. */
+    deleteFile: (id: string) => req<void>("DELETE", filePath(id)),
     /** Under an id of the caller's, so sending it again is no second file. */
     uploadFile: (id: string, name: string, data: Uint8Array, within?: Duration.Input) =>
       req<StoredFile>("POST", `/api/files${query({ id, name })}`, data, {}, within),

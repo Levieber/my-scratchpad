@@ -48,6 +48,7 @@ export const PAD_OPERATIONS = [
   "files",
   "files add",
   "files get",
+  "files rm",
   "export",
   "import",
   "backups",

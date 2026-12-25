@@ -70,6 +70,7 @@ export const ERROR_MESSAGES = {
   backupsUnavailable: "The backup bucket can't be reached right now",
   fileNotFound: "File not found",
   fileExists: "Another file has this id",
+  fileInUse: "A note still uses this file: take it out of the note first",
   fileTooLarge: "The file is larger than this server accepts",
   fileTypeRefused: "This type of file can't be attached",
   fileQuotaReached: "There is no space left for this file",

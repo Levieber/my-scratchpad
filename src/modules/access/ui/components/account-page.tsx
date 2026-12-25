@@ -16,6 +16,7 @@ import { useSessionUser } from "@/modules/access/ui/hooks/session-user.hook";
 import { useRoles } from "@/modules/access/ui/hooks/users.hook";
 import { BackupsSection } from "@/modules/data/ui/components/backups-section";
 import { DataSection } from "@/modules/data/ui/components/data-section";
+import { FilesSection } from "@/modules/files/ui/components/files-section";
 import { type AccountPage, PAGES } from "@/shared/domain/pages";
 import { Row } from "@/shared/ui/components/content/row";
 import { Page, PageHeader } from "@/shared/ui/components/frame/page";
@@ -97,6 +98,7 @@ export function AccountPageView({ active }: { active: AccountPage }) {
             </>
           )}
           {current === "tokens" && <TokensSection />}
+          {current === "files" && <FilesSection />}
           {current === "backups" && (
             <>
               <DataSection />

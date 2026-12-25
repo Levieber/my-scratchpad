@@ -14,6 +14,32 @@ export const StoredFile = Schema.Struct({
 });
 export type StoredFile = typeof StoredFile.Type;
 
+/** A note that mentions a file: in its text, there but in the trash, or only in an older version. */
+const FileUse = Schema.Struct({
+  id: Schema.String,
+  /** Null for a credential that can't read notes. */
+  title: Schema.NullOr(Schema.String),
+  where: Schema.Literals(["note", "trash", "history"]),
+});
+export type FileUse = typeof FileUse.Type;
+
+const ListedFile = Schema.Struct({
+  ...StoredFile.fields,
+  used_in: Schema.Array(FileUse),
+  /** When it is removed unless a note mentions it by then; null while anything uses it. */
+  remove_at: Schema.NullOr(Schema.String),
+});
+export type ListedFile = typeof ListedFile.Type;
+
+/** It opens no more and takes no room; a note that mentions it again brings it back. */
+const RemovedFile = Schema.Struct({
+  ...StoredFile.fields,
+  removed_at: Schema.String,
+  /** The earliest its bytes are deleted: later while an older backup still lists it. */
+  erase_at: Schema.String,
+});
+export type RemovedFile = typeof RemovedFile.Type;
+
 /** What starts an upload in parts, and goes on with one that was cut. */
 export const NewUpload = Schema.Struct({
   id: Schema.String.pipe(Schema.check(Schema.isPattern(NOTE_ID))),
@@ -43,6 +69,8 @@ export const FileList = Schema.Struct({
   used_bytes: Schema.Int,
   /** The endings a file's name may have. */
   endings: Schema.Array(Schema.String),
-  files: Schema.Array(StoredFile),
+  files: Schema.Array(ListedFile),
+  /** Removed for being unused, and kept only so a backup can bring them back. */
+  removed: Schema.Array(RemovedFile),
 });
 export type FileList = typeof FileList.Type;

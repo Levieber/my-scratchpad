@@ -45,6 +45,7 @@ import type {
   DatabaseUnavailable,
   EditRefused,
   FileExists,
+  FileInUse,
   FileLeaving,
   UploadNotFound,
   FileNotFound,
@@ -122,6 +123,7 @@ export type Failure =
   | ShareNotFound
   | FileNotFound
   | FileExists
+  | FileInUse
   | FileLeaving
   | UploadNotFound
   | FileQuotaReached

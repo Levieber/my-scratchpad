@@ -65,6 +65,7 @@ const errors: Dictionary["errors"] = {
   backupsUnavailable: "Não é possível acessar o bucket de backups agora",
   fileNotFound: "Arquivo não encontrado",
   fileExists: "Outro arquivo tem este id",
+  fileInUse: "Uma nota ainda usa este arquivo: tire-o da nota primeiro",
   fileTooLarge: "O arquivo é maior do que este servidor aceita",
   fileTypeRefused: "Este tipo de arquivo não pode ser anexado",
   fileQuotaReached: "Não há espaço para este arquivo",

@@ -33,6 +33,7 @@ const wire = (req: Send): Wire => ({
 /** The files of the notes: listed, read and sent. */
 export const filesApi = (req: Send) => ({
   files: () => req<FileList>("GET", "/api/files"),
+  deleteFile: (id: string) => req<void>("DELETE", `/api/files/${id}`),
   readFile: (id: string) =>
     persistReading(failureOf)((within) =>
       req<Blob>("GET", filePath(id), undefined, {}, within, "blob"),

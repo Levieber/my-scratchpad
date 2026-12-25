@@ -9,6 +9,12 @@ export async function forgetCached() {
   }
 }
 
+/** The same for one address, such as an image's that was deleted for good. */
+export async function forgetPath(path: string) {
+  if (!("caches" in globalThis)) return;
+  for (const name of await caches.keys()) await (await caches.open(name)).delete(path);
+}
+
 /**
  * What the service worker last kept for `path` (`GET /api/…`), if anything. Read before the first
  * network answer arrives so reopening a screen on the same device paints at once (marked

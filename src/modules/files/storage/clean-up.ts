@@ -8,6 +8,8 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import { mentionedIn, UNUSED_DAYS } from "@/modules/files/domain/files";
 import { run } from "@/shared/storage/sql";
 
+import { makeMentions } from "./file-use";
+
 const DAY = 24 * 60 * 60 * 1000;
 /** An upload that hasn't ended by then never will. */
 const UPLOAD_GIVEN_UP = DAY;
@@ -33,12 +35,8 @@ export const makeFileCleanUp = (sql: SqlClient.SqlClient, userId: string) => ({
         const files = yield* sql<Row>`SELECT id, stored_at, unused_at, removed_at FROM files
           WHERE owner_id = ${userId}`;
         if (!files.length) return { removed: 0, erase: [] as string[] };
-        const texts = yield* sql<{ text: string }>`
-          SELECT title || ' ' || body AS text FROM notes
-            WHERE owner_id = ${userId} AND instr(title || ' ' || body, '/api/files/')
-          UNION ALL
-          SELECT r.title || ' ' || r.body FROM note_revisions r JOIN notes n ON n.id = r.note_id
-            WHERE n.owner_id = ${userId} AND instr(r.title || ' ' || r.body, '/api/files/')`;
+        const mentions = makeMentions(sql, userId);
+        const texts = [...(yield* mentions.inNotes), ...(yield* mentions.inVersions)];
         const mentioned = mentionedIn(texts.map(({ text }) => text));
         const now = yield* Clock.currentTimeMillis;
         const erase: string[] = [];
