@@ -15,30 +15,30 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildInfo, web } from "@scripts/builds";
-import { findChrome } from "@scripts/chrome";
+import { e2eBrowser } from "@scripts/e2e-browser";
 import { failureContext } from "@test/e2e/failure-context";
 import { rail } from "@test/e2e/steps";
 import { type Api, apiOn, ensureTestOwner, type TestServer, testServer } from "@test/support";
-import {
-  type Browser,
-  type BrowserContext,
-  chromium,
-  type Page,
-  type Route,
-} from "playwright-core";
+import type { Browser, BrowserContext, Page, Route } from "playwright-core";
 
 import type { NewView, Note, NoteInput, ShareResult, View } from "@/shared/domain/domain";
 import type { Bucket } from "@/shared/server/bucket";
 
-const chrome = findChrome();
+const chosen = e2eBrowser();
 
-if (!chrome)
+if (!chosen)
   console.warn(
     "test/e2e: no Chrome found (set CHROME to its path); the browser tests are skipped.",
   );
 
 /** `describe`, or `describe.skip` when there is no Chrome to run it in. */
-export const describeE2E = chrome ? describe : describe.skip;
+export const describeE2E = chosen ? describe : describe.skip;
+
+/** The browser of `scripts/run-tests.ts`, or one of this file's own for a plain `bun test <file>`. */
+export function openBrowser(): Promise<Browser> {
+  const shared = process.env["E2E_BROWSER_WS"];
+  return shared ? chosen!.type.connect(shared) : chosen!.type.launch(chosen!.options);
+}
 
 // What a failing test is described from: each file runs in a worker of its own, so these are its.
 const watched: { browser: Browser; logs: TestServer["logs"] }[] = [];
@@ -80,6 +80,13 @@ export function test(name: string, body: () => unknown, timeout?: number) {
     timeout,
   );
 }
+
+/**
+ * `test`, in these browsers only and skipped in another: for what Playwright does in Chrome alone,
+ * or what a browser does its own way. The reason goes beside its use.
+ */
+export const testIn = (...names: ("chrome" | "firefox" | "webkit")[]): typeof test =>
+  names.some((name) => name === chosen?.name) ? test : bunTest.skip;
 
 export type App = {
   server: TestServer;
@@ -157,15 +164,7 @@ export function useApp({
       ...(bucket && { bucket }),
     });
     if (token) await ensureTestOwner(app.server);
-    // Reuse the shared Chromium server under `scripts/run-tests.ts`, else launch on demand for
-    // standalone `bun test <file>` runs. Scrollbars drawn as a person sees them (`scroll.test.ts`).
-    const ws = process.env["E2E_BROWSER_WS"];
-    app.browser = ws
-      ? await chromium.connect(ws)
-      : await chromium.launch({
-          executablePath: chrome!,
-          ignoreDefaultArgs: ["--hide-scrollbars"],
-        });
+    app.browser = await openBrowser();
     watch(app.browser, app.server.logs);
   }, 30_000);
   afterEach(async () => {
