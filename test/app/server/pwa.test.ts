@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy, pageRoutes } from "@/app/server/pages";
 import { buildPwaTo, PREBUILT } from "@/app/server/pwa-build";
+import { FILE_ENDINGS, FILE_TYPES } from "@/modules/files/domain/files";
 import { LINK_PAGES, notePath, PAGES } from "@/shared/domain/pages";
 
 let server: TestServer;
@@ -49,6 +50,27 @@ const png = async (path: string) => {
   expect([path, res.status, res.headers.get("content-type")]).toEqual([path, 200, "image/png"]);
   return inspectPng(Buffer.from(await res.arrayBuffer()));
 };
+
+describe("sharing to the app from another", () => {
+  test("the share menu offers it for every type of file a note can hold", async () => {
+    const { share_target } = (await (await get("/manifest.webmanifest")).json()) as {
+      share_target: { params: { files: { accept: string[] }[] } };
+    };
+    // Android reads the types, and a computer the endings too.
+    expect(share_target.params.files[0]!.accept.toSorted()).toEqual(
+      [...new Set(Object.values(FILE_TYPES)), ...FILE_ENDINGS.map((e) => `.${e}`)].toSorted(),
+    );
+  });
+
+  test("without a service worker to take it, the app opens and says it didn't arrive", async () => {
+    const res = await fetch(new URL("/share-target", server.url), {
+      method: "POST",
+      body: new FormData(),
+      redirect: "manual",
+    });
+    expect([res.status, res.headers.get("location")]).toEqual([303, "/?shared=lost"]);
+  });
+});
 
 describe("PWA icons", () => {
   test("every icon the manifest names is served, at the size it declares", async () => {

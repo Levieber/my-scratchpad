@@ -11,6 +11,7 @@ import icon from "@public/icon.svg" with { type: "file" };
 import manifest from "@public/manifest.webmanifest" with { type: "file" };
 import serviceWorker from "@public/sw.js" with { type: "file" };
 import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { staticFile } from "./http";
 
@@ -28,6 +29,13 @@ export const pwaRoutes = [
     "GET",
     "/manifest.webmanifest",
     staticFile(manifest, "application/manifest+json"),
+  ),
+  // The service worker takes what another app shares (public/sw.js). Without one, the app opens and
+  // says it didn't arrive.
+  HttpRouter.route(
+    "POST",
+    "/share-target",
+    HttpServerResponse.redirect("/?shared=lost", { status: 303 }),
   ),
   HttpRouter.route("GET", "/icon.svg", staticFile(icon, "image/svg+xml", daily)),
   HttpRouter.route("GET", "/icon-192.png", staticFile(icon192, "image/png", daily)),

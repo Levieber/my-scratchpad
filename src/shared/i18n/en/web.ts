@@ -926,6 +926,7 @@ export const web = {
     downloadHint: "Download",
     missing: "This file isn't here: it is still being sent, or it was removed",
     notShared: (name: string) => `${name} isn't shared any more`,
+    shareLost: "What you shared didn't arrive: share it again",
     notOpened: (name: string) => `${name} couldn't be opened`,
     imageMissing: "the image can't be shown now",
   },

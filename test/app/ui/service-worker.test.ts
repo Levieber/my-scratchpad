@@ -79,6 +79,11 @@ describe("service worker", () => {
     expect(takes("/api/health")).toBe(false);
   });
 
+  test("takes what another app shares, which a page not open yet can't", () => {
+    expect(takes("/share-target", "POST")).toBe(true);
+    expect(takes("/api/files", "POST")).toBe(false);
+  });
+
   test("leaves writes alone", () => {
     expect(takes("/api/import", "POST")).toBe(false);
   });
