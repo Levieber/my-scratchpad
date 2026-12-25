@@ -86,6 +86,10 @@ describeE2E("the files page", () => {
     await rowOf(page, "draft.pdf").getByText("(an older version)").waitFor();
     await eventually(async () => expect(await rowOf(page, "final.pdf").count()).toBe(0));
     expect(await scrollsSideways(page)).toEqual([]);
+    // A PDF opens from its name, so this is how to keep a copy before deleting it.
+    const download = page.waitForEvent("download");
+    await rowOf(page, "draft.pdf").getByLabel("Download draft.pdf").click();
+    expect((await download).suggestedFilename()).toBe("draft.pdf");
     await rowOf(page, "draft.pdf")
       .getByRole("button", { name: /^Delete/ })
       .click();
@@ -115,7 +119,7 @@ describeE2E("the files page", () => {
       await page.goto(PAGES.files);
       const row = rowOf(page, "private.webp");
       await row.getByText("Oops (in the trash)").waitFor();
-      await row.getByRole("button").click();
+      await row.getByRole("button", { name: /^Delete/ }).click();
       await page.getByRole("alertdialog").getByText("no backup can bring it back").waitFor();
       await page.getByText("are left without it").waitFor();
       await confirm(page);
@@ -132,7 +136,9 @@ describeE2E("the files page", () => {
     const file = await send("plan.txt");
     const page = await app.open(1280, PAGES.files);
     await rowOf(page, "plan.txt").getByText("Not in any note").waitFor();
-    await rowOf(page, "plan.txt").getByRole("button").click();
+    await rowOf(page, "plan.txt")
+      .getByRole("button", { name: /^Delete/ })
+      .click();
     await app.api.create({ title: "Plans", body: `[plan](${file.url})` });
     await confirm(page);
     await page.getByText("A note still uses this file").waitFor();

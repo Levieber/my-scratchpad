@@ -1,3 +1,4 @@
+import { DownloadIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
@@ -7,6 +8,7 @@ import { NEW_TAB } from "@/modules/files/ui/helpers/note-files";
 import { ago, daysLeft } from "@/modules/notes/ui/helpers/listing";
 import { QuietLink, QuietLinkButton } from "@/shared/ui/components/content/quiet";
 import { Button } from "@/shared/ui/components/controls/button";
+import { IconButton } from "@/shared/ui/components/controls/icon-button";
 import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { locale, t } from "@/shared/ui/helpers/lang";
 
@@ -52,6 +54,7 @@ function Row({
   file,
   title,
   fate,
+  download,
   deletable = true,
   deleting,
   disabled,
@@ -61,6 +64,7 @@ function Row({
   title: ReactNode;
   /** What uses it, or what becomes of it. */
   fate: ReactNode;
+  download?: ReactNode;
   deletable?: boolean;
 }) {
   return (
@@ -74,19 +78,22 @@ function Row({
           {fate}
         </span>
       </span>
-      {deletable && (
-        <Button
-          variant="outline"
-          size="sm"
-          destructive
-          aria-label={t.allFiles.deleteOf(file.name)}
-          disabled={disabled || (deleting !== undefined && deleting !== file.id)}
-          pending={deleting === file.id}
-          onClick={onDelete}
-        >
-          {t.trash.forever}
-        </Button>
-      )}
+      <span className="flex flex-none items-center gap-1.5">
+        {download}
+        {deletable && (
+          <Button
+            variant="outline"
+            size="sm"
+            destructive
+            aria-label={t.allFiles.deleteOf(file.name)}
+            disabled={disabled || (deleting !== undefined && deleting !== file.id)}
+            pending={deleting === file.id}
+            onClick={onDelete}
+          >
+            {t.trash.forever}
+          </Button>
+        )}
+      </span>
     </li>
   );
 }
@@ -108,6 +115,19 @@ export function FileRow({ file, ...actions }: RowActions & { file: ListedFile })
           {file.name}
           <span className="sr-only"> ({opens ? t.files.newTab : t.files.downloads})</span>
         </QuietLink>
+      }
+      // Deleting can't be undone, and an image or a PDF only opens from its name.
+      download={
+        <IconButton
+          label={t.files.download(file.name)}
+          hint={t.files.downloadHint}
+          nativeButton={false}
+          render={
+            <a href={file.url} download={file.name} aria-label={t.files.download(file.name)} />
+          }
+        >
+          <DownloadIcon />
+        </IconButton>
       }
       fate={
         file.remove_at ? (
