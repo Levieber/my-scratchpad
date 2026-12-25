@@ -44,6 +44,9 @@ export const USER_RULES = {
   fileList: () => "files must be a list",
   fileType: (...endings: string[]) =>
     `This type of file can't be attached; use ${oneOf(endings, "or")}`,
+  filePart: () => "The file has no such part",
+  filePartSize: (bytes: string) => `This part of the file must have ${bytes} bytes`,
+  newUpload: () => "An upload needs an id, a name, its size in bytes and its sha256",
   credentialsRequired: () => "username and password are required",
   usernameFormat: () =>
     `username must be ${USERNAME_MIN}-${USERNAME_MAX} characters using letters, digits, dots, underscores, or hyphens`,

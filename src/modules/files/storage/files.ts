@@ -7,8 +7,15 @@ import { FileExists, FileLeaving, FileNotFound, FileQuotaReached } from "@/share
 import { nowIso, run } from "@/shared/storage/sql";
 
 type FileRow = { id: string; name: string; type: string; bytes: number; created_at: string };
-/** Without `created_at` it is a new file; a restored one keeps when it was added. */
-export type NewFile = Omit<FileRow, "created_at"> & { sha256: string; created_at?: string };
+/**
+ * Without `created_at` it is a new file; a restored one keeps when it was added. With `part_bytes`
+ * it is sent in parts of that size (uploads.ts).
+ */
+export type NewFile = Omit<FileRow, "created_at"> & {
+  sha256: string;
+  created_at?: string;
+  part_bytes?: number;
+};
 
 const COLUMNS = "id, name, type, bytes, created_at";
 
@@ -22,6 +29,9 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
       WHERE owner_id = ${userId} AND removed_at IS NULL`,
     ([row]) => row?.used ?? 0,
   );
+
+  const dropParts = (id: string) =>
+    sql`DELETE FROM file_parts WHERE owner_id = ${userId} AND file_id = ${id}`;
 
   return {
     files: run(
@@ -60,17 +70,28 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
       run(
         Effect.gen(function* () {
           const [held] = yield* sql<
-            FileRow & { sha256: string; stored_at: string | null; removed_at: string | null }
-          >`SELECT ${columns}, sha256, stored_at, removed_at FROM files
+            FileRow & {
+              sha256: string;
+              stored_at: string | null;
+              removed_at: string | null;
+              part_bytes: number | null;
+            }
+          >`SELECT ${columns}, sha256, stored_at, removed_at, part_bytes FROM files
             WHERE id = ${file.id} AND owner_id = ${userId}`;
           if (held) {
-            const { sha256, stored_at, removed_at, ...row } = held;
+            const { sha256, stored_at, removed_at, part_bytes, ...row } = held;
             if (removed_at && !stored_at) return yield* new FileLeaving({ id: file.id });
             if (sha256 !== file.sha256) return yield* new FileExists({ id: file.id });
             if (removed_at && (yield* used) + row.bytes > quotaBytes)
               return yield* new FileQuotaReached({ quota: quotaBytes });
             yield* sql`UPDATE files SET unused_at = NULL, removed_at = NULL
               WHERE id = ${file.id} AND owner_id = ${userId}`;
+            // Sent whole once and now in parts, or the other way: the parts there are don't count.
+            if (!stored_at && !(part_bytes && file.part_bytes)) {
+              yield* sql`UPDATE files SET part_bytes = ${file.part_bytes ?? null}
+                WHERE id = ${file.id} AND owner_id = ${userId}`;
+              yield* dropParts(file.id);
+            }
             return { file: row satisfies FileRow, stored: stored_at !== null };
           }
           const [stray] = yield* sql`SELECT 1 FROM stray_files
@@ -80,21 +101,30 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
             return yield* new FileQuotaReached({ quota: quotaBytes });
           const created_at = file.created_at ?? (yield* nowIso);
           yield* sql`INSERT INTO files ${sql.insert({ ...file, owner_id: userId, created_at })}`;
-          const { sha256: _, ...row } = file;
+          const { sha256: _, part_bytes: __, ...row } = file;
           return { file: { ...row, created_at } satisfies FileRow, stored: false };
         }).pipe(sql.withTransaction),
       ),
 
-    /** Its bytes are in the bucket. False when its place was given up meanwhile. */
-    finishFile: ({ id, sha256 }: Pick<NewFile, "id" | "sha256">) =>
+    /**
+     * Its bytes are in the bucket, as `file` says: an image is another type and size than it was
+     * announced as. False when its place was given up meanwhile.
+     */
+    finishFile: ({ id, sha256, name, type, bytes }: NewFile, quotaBytes: number) =>
       run(
         Effect.gen(function* () {
-          const now = yield* nowIso;
-          const rows = yield* sql`UPDATE files SET stored_at = COALESCE(stored_at, ${now})
-            WHERE id = ${id} AND owner_id = ${userId} AND sha256 = ${sha256}
-              AND removed_at IS NULL RETURNING id`;
-          return rows.length > 0;
-        }),
+          const [held] = yield* sql<{ bytes: number; stored_at: string | null }>`
+            SELECT bytes, stored_at FROM files WHERE id = ${id} AND owner_id = ${userId}
+              AND sha256 = ${sha256} AND removed_at IS NULL`;
+          if (!held || held.stored_at) return held !== undefined;
+          if (bytes > held.bytes && (yield* used) - held.bytes + bytes > quotaBytes)
+            return yield* new FileQuotaReached({ quota: quotaBytes });
+          const stored_at = yield* nowIso;
+          yield* sql`UPDATE files SET ${sql.update({ name, type, bytes, stored_at, part_bytes: null })}
+            WHERE id = ${id} AND owner_id = ${userId}`;
+          yield* dropParts(id);
+          return true;
+        }).pipe(sql.withTransaction),
       ),
 
     /** Gives back the id and the room of a file whose bytes never reached the bucket. */

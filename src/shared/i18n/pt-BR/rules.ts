@@ -32,6 +32,9 @@ export const rules: typeof USER_RULES = {
   fileList: () => "files precisa ser uma lista",
   fileType: (...endings) =>
     `Este tipo de arquivo não pode ser anexado; use ${oneOf(endings, "ou")}`,
+  filePart: () => "O arquivo não tem essa parte",
+  filePartSize: (bytes) => `Esta parte do arquivo precisa ter ${bytes} bytes`,
+  newUpload: () => "Um envio precisa de id, nome, tamanho em bytes e sha256",
   credentialsRequired: () => "Informe usuário e senha",
   usernameFormat: () =>
     `O usuário precisa ter de ${USERNAME_MIN} a ${USERNAME_MAX} caracteres (letras, números, pontos, sublinhados ou hifens)`,

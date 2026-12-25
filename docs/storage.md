@@ -5,9 +5,10 @@ SQLite holds everything but bytes: the notes, and what each file is. Bytes are i
 | Under                                  | What                                              | Who deletes there                      |
 | -------------------------------------- | ------------------------------------------------- | -------------------------------------- |
 | `backups/pad-<user_id>-<when>.json.gz` | Each account's backups ([backups.md](backups.md)) | `src/modules/data/server/backups.ts`   |
+| `uploads/<user_id>/<id>/<part>`        | Parts of files on their way                       | `src/modules/files/server/clean-up.ts` |
 | `files/<user_id>/<id>`                 | The files of each account's notes                 | `src/modules/files/server/clean-up.ts` |
 
-Neither ever lists or deletes outside its own prefix. The bucket has no expiry rule of its own: one knows only an object's age, and would delete old files still in use.
+None of them ever lists or deletes outside its own prefix. The bucket has no expiry rule of its own: one knows only an object's age, and would delete old files still in use.
 
 **One server to a bucket.** Another one, a rehearsal or a copy for testing included, would take this one's files for strays and delete them, and prune its backups.
 
@@ -36,14 +37,22 @@ A file belongs to one account, and is read only through the API, which asks who 
 
 **Images are converted in a process of their own.** What an upload holds is anyone's, so `src/modules/files/server/images/` decodes it outside the server, one at a time, with none of its environment: a crash or a stall ends that process alone. A compiled server runs itself again for it (`convert-image`). `Bun.Image` does the pixels, since a native module such as `sharp` doesn't load in an executable; it reads only a GIF's first frame, so animations are taken apart and put together by our own code, and one WebP can't show exactly stays a GIF.
 
+### Sending in parts
+
+A file can be sent whole (`POST /api/files`) or in parts of `PART_BYTES` (`src/modules/files/domain/files.ts`), which a cut connection costs only one of (`src/modules/files/server/upload-routes.ts`):
+
+1. `POST /api/files/uploads` takes the id, the room and the sha256 of the whole, and answers which parts are missing. Asked again after a cut, it says where to go on.
+2. `PUT …/parts/{part}` sends one, in any order.
+3. `POST …/complete` puts them together, checks the sha256, and from there does as for a file sent whole. Until it has, no read shows the file.
+
+Every step may be repeated, so a client that got no answer asks again. The parts wait in the bucket, where a deploy doesn't lose them. An upload nobody has sent a part of for a day is given up.
+
 ### Unused files
 
 A file is used while a note, a note in the trash or a saved version of either mentions its address. One author's quick edits make one saved version, so a file added and taken out again within one is in none. Every hour:
 
 1. **30 days** after the last mention is gone, a file is hidden: it doesn't open, isn't listed or exported, and takes no room. A note that mentions it again, the same file sent again, or an import of a backup that lists it brings it back.
 2. **13 months** later its bytes are deleted, and only once none of the account's backups is from before it was hidden. An export kept elsewhere can outlive them: the `.tar` holds its files itself ([export-format.md](export-format.md#with-its-files-a-tar)).
-
-An upload that never ended gives its room back after a day.
 
 ### Accounts
 

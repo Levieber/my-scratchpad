@@ -59,7 +59,7 @@ test("a file lost with the database waits in its bucket for the backup in the ot
   expect(keys(backups)).toEqual([expect.stringMatching(/^backups\/pad-owner-/)]);
 
   await loseFiles();
-  expect(await clean()).toEqual([true, true, true]);
+  expect(await clean()).toEqual([true, true, true, true]);
   const imported = await (await call("POST", "/api/import", archive)).json();
   expect(imported).toMatchObject({ files: { created: 1 }, failed: [] });
 
@@ -83,6 +83,6 @@ test("files work with backups off", async () => {
   const { call, clean, upload } = await boot();
   await upload();
   expect(await (await call("GET", "/api/backups")).json()).toMatchObject({ enabled: false });
-  expect(await clean()).toEqual([true, true]);
+  expect(await clean()).toEqual([true, true, true]);
   expect((await call("GET", "/api/files/file-0001")).status).toBe(200);
 });

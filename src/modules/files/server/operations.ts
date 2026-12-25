@@ -3,10 +3,12 @@ import { jsonSchema } from "@/modules/docs/server/api/from-domain";
 import { described, operation } from "@/modules/docs/server/api/operation";
 import { idParam, json } from "@/modules/docs/server/api/parts";
 import { FILE_ENDINGS, UNUSED_DAYS } from "@/modules/files/domain/files";
-import { FileList, StoredFile } from "@/modules/files/domain/schemas";
+import { FileList, NewUpload, StoredFile, Upload } from "@/modules/files/domain/schemas";
 import { NOTE_ID } from "@/shared/domain/ids";
+import { ruled } from "@/shared/domain/rules";
 
 const UNREACHABLE = "The bucket didn't answer (filesUnavailable)";
+const NO_BUCKET = "The server has no bucket to keep files in (filesDisabled)";
 const binary = { schema: { type: "string", format: "binary" } };
 
 export const listFiles = operation({
@@ -42,7 +44,81 @@ export const uploadFile = operation({
     413: "Larger than one file may be, in bytes or an image's pixels (fileTooLarge)",
     415: "A type that can't be attached (fileTypeRefused)",
     502: UNREACHABLE,
-    503: "The server has no bucket to keep files in (filesDisabled)",
+    503: NO_BUCKET,
+  },
+});
+
+const NO_UPLOAD = "No upload of yours under way has this id (uploadNotFound)";
+
+export const startUpload = operation({
+  id: "startUpload",
+  summary: "Start sending a file in parts, or go on with one that was cut",
+  description:
+    "For a file worth not sending twice. Send each part in `missing`, in any order, then complete it. Every step may be repeated; the same id, sha256 and size go on where the upload stopped. What nobody has sent a part of for a day is given up.",
+  takes: NewUpload,
+  rules: { body: ruled("newUpload"), id: ruled("id") },
+  gives: { status: 201, what: "What is left to send", as: Upload, location: "The upload" },
+  refuses: {
+    400: "Not the id, name, size and sha256 of a file (invalidBody, invalidParam)",
+    409: "The id is another file's, or the account's space is full (fileExists, fileQuotaReached)",
+    413: "Larger than one file may be (fileTooLarge)",
+    502: UNREACHABLE,
+    503: NO_BUCKET,
+  },
+});
+
+export const readUpload = operation({
+  id: "readUpload",
+  summary: "What is left to send of a file sent in parts",
+  parameters: [idParam],
+  gives: { status: 200, what: "The parts still missing", as: Upload },
+  refuses: { 404: NO_UPLOAD },
+});
+
+const cancelUpload = operation({
+  id: "cancelUpload",
+  summary: "Give up an upload and the room it takes",
+  parameters: [idParam],
+  gives: { status: 204, what: "Given up" },
+  refuses: { 404: NO_UPLOAD },
+});
+
+export const sendPart = operation({
+  id: "sendPart",
+  summary: "Send one part of a file",
+  description: "The body is the part's bytes: `part_bytes` of them, or what is left for the last.",
+  parameters: [
+    idParam,
+    {
+      name: "part",
+      in: "path",
+      required: true,
+      schema: { type: "integer", minimum: 0 },
+      description: "Counted from 0",
+    },
+  ],
+  gives: { status: 200, what: "What is left to send", as: Upload },
+  refuses: {
+    400: "The file has no such part, or this isn't its size (invalidParam, invalidBody)",
+    404: NO_UPLOAD,
+    502: UNREACHABLE,
+    503: NO_BUCKET,
+  },
+});
+
+export const completeUpload = operation({
+  id: "completeUpload",
+  summary: "Make the parts sent into a file",
+  description: "What it does with an image and what it answers are as for `POST /api/files`.",
+  parameters: [idParam],
+  gives: { status: 201, what: "The stored file", as: StoredFile, location: "The file" },
+  refuses: {
+    400: "An image that can't be read, which ends the upload (imageUnreadable)",
+    404: NO_UPLOAD,
+    409: "Parts are missing, or they don't make the file announced: ask what is missing and send it (uploadIncomplete, uploadDamaged); or the space is full (fileQuotaReached)",
+    413: "An image of too many pixels, which ends the upload (fileTooLarge)",
+    502: UNREACHABLE,
+    503: NO_BUCKET,
   },
 });
 
@@ -59,6 +135,8 @@ const readFile = operation({
 
 const collection = described({ get: listFiles, post: uploadFile });
 const one = described({ get: readFile });
+const part = described({ put: sendPart });
+const complete = described({ post: completeUpload });
 
 export const filePaths = {
   "/api/files": {
@@ -73,6 +151,23 @@ export const filePaths = {
         ...collection["post"]!.responses,
       },
       requestBody: { required: true, content: { "application/octet-stream": binary } },
+    },
+  },
+  "/api/files/uploads": described({ post: startUpload }),
+  "/api/files/uploads/{id}": described({ get: readUpload, delete: cancelUpload }),
+  "/api/files/uploads/{id}/parts/{part}": {
+    put: {
+      ...part["put"]!,
+      requestBody: { required: true, content: { "application/octet-stream": binary } },
+    },
+  },
+  "/api/files/uploads/{id}/complete": {
+    post: {
+      ...complete["post"]!,
+      responses: {
+        200: { description: "Completed before", ...json(jsonSchema(StoredFile)) },
+        ...complete["post"]!.responses,
+      },
     },
   },
   "/api/files/{id}": {

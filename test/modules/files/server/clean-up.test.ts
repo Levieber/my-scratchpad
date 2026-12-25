@@ -69,11 +69,11 @@ describe("deleting the bytes", () => {
     await longHidden("file-0001");
     const { remove } = memory.bucket;
     memory.bucket.remove = () => Promise.reject(new Error("bucket down"));
-    expect(await clean()).toEqual([false, true]);
+    expect(await clean()).toEqual([false, true, true]);
     expect(await rows()).toEqual([{ id: "file-0001" }]);
     expect(await upload("file-0001")).toEqual([502, "filesUnavailable"]);
     memory.bucket.remove = remove;
-    expect(await clean()).toEqual([true, true]);
+    expect(await clean()).toEqual([true, true, true]);
     expect([await rows(), keys()]).toEqual([[], []]);
     expect(await upload("file-0001")).toEqual([201, undefined]);
   });
@@ -138,7 +138,7 @@ describe("a stray, which the database doesn't know", () => {
     await clean();
     expect(keys()).toEqual(["files/nobody/file-lost", KEY]);
     await seen(30);
-    expect(await clean()).toEqual([true, true, true, true]);
+    expect(await clean()).toEqual([true, true, true, true, true]);
     expect([keys(), await strays()]).toEqual([[], []]);
   });
 
@@ -171,7 +171,7 @@ describe("a stray, which the database doesn't know", () => {
     await seen(30);
     const { remove } = memory.bucket;
     memory.bucket.remove = () => Promise.reject(new Error("bucket down"));
-    expect(await clean()).toEqual([true, true, false]);
+    expect(await clean()).toEqual([true, true, true, false]);
     expect(await upload("file-lost")).toEqual([502, "filesUnavailable"]);
     memory.bucket.remove = remove;
     await clean();
@@ -268,7 +268,7 @@ describe("an account removed", () => {
     memory.state.down = true;
     expect((await call("DELETE", `/api/users/${id}?purge=true`)).status).toBe(204);
     memory.state.down = false;
-    expect(await clean()).toEqual([true, true]);
+    expect(await clean()).toEqual([true, true, true]);
     memory.objects.set(`files/${id}/file-late`, new Uint8Array(1));
     await sql((q) => q`UPDATE file_deletions SET requested_at = '2020-01-01T00:00:00.000Z'`);
     await clean();

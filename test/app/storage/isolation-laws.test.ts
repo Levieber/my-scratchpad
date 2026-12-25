@@ -22,6 +22,7 @@ type Target = {
   view: string;
   entry: number;
   file: string;
+  upload: string;
 };
 /** `text` names the actor, so an answer holding the other's name read something of theirs. */
 type Action = (s: UserStoreShape, on: Target, text: string) => Effect.Effect<unknown, unknown>;
@@ -72,7 +73,11 @@ const ACTIONS = {
   logOf: (s, on) => s.activity({ target: on.note }),
   readFile: (s, on) => s.file(on.file),
   replaceFile: (s, on, text) => s.reserveFile(fileOf(on.file, text), 1000),
-  finishFile: (s, on) => s.finishFile({ id: on.file, sha256: "x" }),
+  finishFile: (s, on) => s.finishFile(fileOf(on.file, "x"), 1000),
+  readUpload: (s, on) => s.upload(on.upload),
+  addPart: (s, on) => s.recordPart(on.upload, 1),
+  losePart: (s, on) => s.forgetParts(on.upload, [0]),
+  dropUpload: (s, on) => s.dropUnstoredFile({ id: on.upload, sha256: "x" }),
   dropFile: (s, on) => s.dropUnstoredFile({ id: on.file, sha256: "x" }),
   importOver: (s, on, text) => {
     const parsed = parseArchive({
@@ -167,9 +172,13 @@ law<Step[], void, "refused" | "own-changed">("accounts: two people in one databa
             // Opaque: a refusal repeats the id it was asked for, which would read as the other's name.
             const file = `f-${page.id}`;
             yield* s.reserveFile(fileOf(file, `${who} file`), 1000);
-            yield* s.finishFile({ id: file, sha256: "x" });
+            yield* s.finishFile(fileOf(file, `${who} file`), 1000);
+            const upload = `u-${page.id}`;
+            yield* s.reserveFile({ ...fileOf(upload, `${who} upload`), part_bytes: 1 }, 1000);
+            yield* s.recordPart(upload, 0);
             const target: Target = {
               file,
+              upload,
               note: note.id,
               page: page.id,
               trashed: trashed.id,

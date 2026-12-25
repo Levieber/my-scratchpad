@@ -59,6 +59,17 @@ const NOT_IN_A_NAME = /[\p{Cc}/\\\u202a-\u202e\u2066-\u2069]/u;
 export const isFileName = (name: string) =>
   name.trim() !== "" && name.length <= FILE_NAME_MAX && !NOT_IN_A_NAME.test(name);
 
+/** Files are sent in parts of this size: what a cut connection can cost. */
+export const PART_BYTES = 1024 ** 2;
+
+export const partsOf = (bytes: number, partBytes: number) => Math.ceil(bytes / partBytes);
+
+/** The size of part `part`, counted from 0; undefined when there is none. */
+export const partSize = (bytes: number, partBytes: number, part: number) =>
+  Number.isInteger(part) && part >= 0 && part < partsOf(bytes, partBytes)
+    ? Math.min(partBytes, bytes - part * partBytes)
+    : undefined;
+
 /** Where a file is read: what a note's markdown holds. */
 export const filePath = (id: string) => `/api/files/${id}`;
 

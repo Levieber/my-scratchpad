@@ -118,7 +118,7 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
         const { stored } = yield* s.reserveFile(file, QUOTA);
         if (stored) return;
         yield* Effect.promise(() => bucket.write(fileKey(user, id), new Uint8Array(1), file.type));
-        yield* s.finishFile(file);
+        yield* s.finishFile(file, QUOTA);
       });
 
     // What the law says of each file: whether a note mentions it, and when one last did.
@@ -198,7 +198,7 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
           if (unmentioned.has(k) && day - seen.get(k)! >= 30) reach("kept-by-version");
           seen.set(k, day);
         }
-        expect(await run(cleanUpFiles(store, bucket, bucket))).toEqual([true, true, true]);
+        expect(await run(cleanUpFiles(store, bucket, bucket))).toEqual([true, true, true, true]);
 
         const backups = await run(listBackups(bucket));
         for (const [u, user] of users.entries()) {

@@ -11,58 +11,26 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { answered, json, readBytes, refuse, routeId, searchParams } from "@/app/server/http";
 import type { Resource } from "@/app/server/resource";
 import { UserStore } from "@/app/storage/store";
-import {
-  disposition,
-  FILE_ENDINGS,
-  type FileLimits,
-  filePath,
-  fileTypeOf,
-  isFileName,
-  isImageType,
-  namedAs,
-} from "@/modules/files/domain/files";
+import { disposition, FILE_ENDINGS, type FileLimits, filePath } from "@/modules/files/domain/files";
 import { NOTE_ID, newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 
 import { fileKey } from "./file-key";
-import { type ConversionFailed, convertImage } from "./images/image-process";
-import { type ImageRefused, MAX_PIXELS } from "./images/refusal";
+import { answerOf, bucketDown, checkedType, fileTooLarge, keepFile } from "./keep-file";
 import { listFiles, uploadFile } from "./operations";
-
-// The bucket's own error is for the log; a client learns only that files can't be reached now.
-const bucketDown = (e: BucketError) =>
-  Effect.logError("file bucket unreachable", e.cause).pipe(
-    Effect.andThen(Effect.fail(refuse("filesUnavailable", 502))),
-  );
-
-const badImage = (e: ImageRefused | ConversionFailed) =>
-  "reason" in e
-    ? Effect.fail(
-        e.reason === "pixels"
-          ? refuse("fileTooLarge", 413, ruled("imagePixels", String(MAX_PIXELS / 1_000_000)))
-          : refuse("imageUnreadable", 400),
-      )
-    : Effect.logError("image conversion failed", e.cause).pipe(
-        Effect.andThen(Effect.fail(refuse("imageUnreadable", 400))),
-      );
-
-const answerOf = <F extends { id: string }>(file: F) => ({ ...file, url: filePath(file.id) });
 
 export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Bucket) => {
   const request = HttpServerRequest.HttpServerRequest;
-  const tooLarge = () =>
-    refuse("fileTooLarge", 413, ruled("fileTooLarge", String(limits.maxBytes)));
+  const tooLarge = () => fileTooLarge(limits);
 
   /** The name and id asked for, checked before any of the body is read. */
   const readTarget = Effect.gen(function* () {
     const params = searchParams(yield* request);
     const name = params.get("name") ?? "";
-    if (!isFileName(name)) return yield* refuse("invalidParam", 400, ruled("fileName"));
     const id = params.get("id") ?? newId();
+    const type = yield* checkedType(name);
     if (!NOTE_ID.test(id)) return yield* refuse("invalidParam", 400, ruled("id"));
-    const type = fileTypeOf(name);
-    if (!type) return yield* refuse("fileTypeRefused", 415, ruled("fileType", ...FILE_ENDINGS));
     return { id, name, type };
   });
 
@@ -93,29 +61,15 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
           );
           if (!sent.byteLength) return yield* refuse("emptyFile", 400);
           const sha256 = createHash("sha256").update(sent).digest("hex");
-          const { bytes: data, type } = isImageType(target.type)
-            ? yield* Effect.catch(convertImage(sent), badImage)
-            : { bytes: sent, type: target.type };
-          const name = namedAs(target.name, type);
-          // The hash is of what was sent, so a repeated upload is known for one however it is kept.
-          const wanted = { id: target.id, name, type, bytes: data.byteLength, sha256 };
-
-          // To its end even if the client leaves, so no bytes are left in the bucket unaccounted for.
-          return yield* Effect.uninterruptible(
-            Effect.gen(function* () {
-              const { file, stored } = yield* store.reserveFile(wanted, limits.quotaBytes);
-              if (stored) return json(answerOf(file), 200, { "cache-control": "no-store" });
-              yield* callBucket(() =>
-                bucket.write(fileKey(store.userId, file.id), data, file.type),
-              ).pipe(
-                Effect.tapError(() => store.dropUnstoredFile(wanted)),
-                Effect.catchTag("BucketError", bucketDown),
-              );
-              // The same upload, sent twice at once, failed the other time: the client asks again.
-              if (!(yield* store.finishFile(wanted))) return yield* refuse("filesUnavailable", 502);
-              return answered(uploadFile, answerOf(file), { location: filePath(file.id) });
-            }),
+          const { file, fresh } = yield* keepFile(
+            store,
+            bucket,
+            { ...target, bytes: sent, sha256 },
+            limits.quotaBytes,
           );
+          return fresh
+            ? answered(uploadFile, answerOf(file), { location: filePath(file.id) })
+            : json(answerOf(file), 200, { "cache-control": "no-store" });
         }),
       },
     ),

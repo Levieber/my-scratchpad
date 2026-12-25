@@ -21,6 +21,7 @@ import { openapi } from "@/modules/docs/server/api/openapi";
 import { onboardingRoutes } from "@/modules/docs/server/onboarding-routes";
 import { DEFAULT_FILE_LIMITS } from "@/modules/files/domain/files";
 import { fileRoutes } from "@/modules/files/server/file-routes";
+import { uploadRoutes } from "@/modules/files/server/upload-routes";
 import { catalogRoutes } from "@/modules/notes/server/catalog-routes";
 import { noteRoutes } from "@/modules/notes/server/note-routes";
 import { recurringRoutes } from "@/modules/notes/server/recurring-routes";
@@ -92,6 +93,7 @@ export const routes = (
         ...recurringRoutes(resource, timeZone),
         ...dataRoutes(resource, globalStore, maxImportBytes, fileLimits.quotaBytes, buckets),
         ...fileRoutes(resource, fileLimits, buckets.files),
+        ...uploadRoutes(resource, fileLimits, buckets.files),
       ];
       // After the routes, which declare their scopes as they are made.
       const spec = withScopes(openapi, declared);
