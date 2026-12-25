@@ -1,36 +1,24 @@
-// A file in the Read view: an image as itself, anything else as a card with what it is.
+// A file on a line of its own in the Read view: an image as a figure, anything else as a card.
 import {
   DownloadIcon,
   ExternalLinkIcon,
   FileArchiveIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
-  ImageOffIcon,
   type LucideIcon,
 } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { type ReactNode, useContext } from "react";
 
 import { filePath, isImageType, opensInBrowser } from "@/modules/files/domain/files";
 import type { StoredFile } from "@/modules/files/domain/schemas";
+import { NoteImage } from "@/modules/files/ui/components/note-image";
 import { TryAgain, UploadStatus } from "@/modules/files/ui/components/upload-status";
 import type { FileProps } from "@/modules/files/ui/helpers/file-blocks";
-import type { Upload } from "@/modules/files/ui/helpers/uploads";
+import { NEW_TAB, NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
 import { ClickableCard, CoverButton } from "@/shared/ui/components/content/clickable-card";
 import { IconButton } from "@/shared/ui/components/controls/icon-button";
 import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
-
-export type NoteFiles = {
-  find: (id: string) => StoredFile | undefined;
-  /** Whether the server has said which files there are. */
-  known: boolean;
-  /** One this device is still sending. */
-  upload: (id: string) => Upload | undefined;
-  tryAgain: (id: string) => void;
-};
-
-/** The files a note shows; null where they are only named (a card's glimpse, a shared note). */
-export const NoteFilesContext = createContext<NoteFiles | null>(null);
 
 const endingOf = (name: string) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
 
@@ -39,8 +27,6 @@ const ICONS: Record<string, LucideIcon> = {
   csv: FileSpreadsheetIcon,
   xlsx: FileSpreadsheetIcon,
 };
-
-const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
 
 function CardFrame({
   icon: Icon,
@@ -116,73 +102,6 @@ function FileCard({ file }: { file: StoredFile }) {
         )
       }
     />
-  );
-}
-
-type Size = { width: number; height: number };
-
-/** The room an image of this size takes, so it is there before the image is. */
-const roomFor = ({ width, height }: Size) => ({
-  width: `min(${width}px, ${(80 * width) / height}dvh)`,
-  aspectRatio: `auto ${width} / ${height}`,
-});
-
-/** An image of the note's own; opened alone, it shows at its full size. */
-export function NoteImage({ id, alt }: { id: string; alt: string }) {
-  const files = useContext(NoteFilesContext);
-  const upload = files?.upload(id);
-  // Of the device's image, kept for the server's: the text under it stays where it is meanwhile.
-  const [size, setSize] = useState<Size>();
-  if (upload?.preview)
-    return (
-      <span className="relative block w-fit max-w-full">
-        <img
-          src={upload.preview}
-          alt={alt}
-          onLoad={({ currentTarget: { naturalWidth: width, naturalHeight: height } }) =>
-            setSize({ width, height })
-          }
-          style={size && roomFor(size)}
-          className="max-h-[80dvh] min-h-20 max-w-full min-w-60 rounded-lg border border-border object-cover"
-        />
-        <span className="absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-md border border-border bg-popover px-3 py-2">
-          <UploadStatus upload={upload} />
-          <TryAgain upload={upload} onRetry={files!.tryAgain} />
-        </span>
-      </span>
-    );
-  // Drawn anew once the server has it: a browser asks for a missing image only once.
-  return <SentImage key={String(files?.find(id) !== undefined)} id={id} alt={alt} size={size} />;
-}
-
-function SentImage({ id, alt, size }: { id: string; alt: string; size: Size | undefined }) {
-  const [failed, setFailed] = useState(false);
-  if (failed)
-    return (
-      <span className="my-2 flex items-center gap-2 rounded-lg border border-border p-3 text-sm text-muted-foreground">
-        <ImageOffIcon className="size-4 flex-none" aria-hidden />
-        <span className="min-w-0">
-          {alt && <b className="wrap-anywhere text-foreground">{alt}: </b>}
-          {t.files.imageMissing}
-        </span>
-      </span>
-    );
-  return (
-    <a
-      href={filePath(id)}
-      {...NEW_TAB}
-      aria-label={alt ? undefined : t.editor.image}
-      className="block w-fit max-w-full rounded-lg focus-ring"
-    >
-      <img
-        src={filePath(id)}
-        alt={alt}
-        loading="lazy"
-        style={size && roomFor(size)}
-        onError={() => setFailed(true)}
-        className="max-h-[80dvh] max-w-full rounded-lg border border-border"
-      />
-    </a>
   );
 }
 

@@ -29,10 +29,10 @@ function worker() {
     Response,
   });
   /** Whether the worker answered a request of its own accord, rather than leaving it alone. */
-  return (path: string, method = "GET") => {
+  return (path: string, method = "GET", destination = "") => {
     let taken = false;
     listeners["fetch"]?.({
-      request: { method, url: `http://pad.test${path}`, mode: "cors" },
+      request: { method, url: `http://pad.test${path}`, mode: "cors", destination },
       respondWith: () => void (taken = true),
     });
     return taken;
@@ -52,8 +52,10 @@ describe("service worker", () => {
     expect(takes("/api/export?q=zebra&history=false")).toBe(false);
   });
 
-  test("leaves the bytes of files to the network: an export reads them all, which would fill the cache", () => {
+  test("keeps the images notes show, but no file an export reads, which would be all of them", () => {
+    expect(takes("/api/files/file-0001", "GET", "image")).toBe(true);
     expect(takes("/api/files/file-0001")).toBe(false);
+    expect(takes("/api/files/file-0001", "GET", "document")).toBe(false);
     expect(takes("/api/files")).toBe(true);
   });
 
@@ -79,5 +81,65 @@ describe("service worker", () => {
 
   test("leaves writes alone", () => {
     expect(takes("/api/import", "POST")).toBe(false);
+  });
+});
+
+describe("the images it keeps", () => {
+  /** A worker with a cache in memory; `show` answers as an `<img>` asking for `path`. */
+  function images(answer: () => Response) {
+    const kept = new Map<string, Response>();
+    let asked = 0;
+    let caching: Promise<unknown> = Promise.resolve();
+    let respond: (event: unknown) => void = () => {};
+    runInNewContext(source, {
+      self: {
+        addEventListener: (type: string, fn: typeof respond) => type === "fetch" && (respond = fn),
+      },
+      caches: {
+        open: async () => ({
+          put: async ({ url }: Request, res: Response) => void kept.set(url, res),
+          keys: async () => [...kept.keys()].map((url) => ({ url })),
+          delete: async ({ url }: Request) => kept.delete(url),
+        }),
+        match: async ({ url }: Request) => kept.get(url)?.clone(),
+      },
+      location: new URL("http://pad.test"),
+      fetch: async () => {
+        asked++;
+        return answer();
+      },
+      URL,
+      Headers,
+      Response,
+    });
+    const show = async (path: string) => {
+      let res: Promise<Response> | undefined;
+      respond({
+        request: { method: "GET", url: `http://pad.test${path}`, destination: "image" },
+        respondWith: (r: Promise<Response>) => void (res = r),
+        waitUntil: (work: Promise<unknown>) => void (caching = work),
+      });
+      const status = (await res)?.status;
+      await caching;
+      return status;
+    };
+    return { kept, show, asked: () => asked };
+  }
+
+  test("one seen isn't asked for again, and the oldest goes once there are too many", async () => {
+    const { kept, show, asked } = images(() => new Response("image"));
+    await show("/api/files/file-0000");
+    await show("/api/files/file-0000");
+    expect(asked()).toBe(1);
+    for (let i = 1; i <= 100; i++) await show(`/api/files/file-${String(i).padStart(4, "0")}`);
+    expect(kept.size).toBe(100);
+    expect(kept.has("http://pad.test/api/files/file-0000")).toBe(false);
+    expect(kept.has("http://pad.test/api/files/file-0100")).toBe(true);
+  });
+
+  test("a refusal isn't kept: the file may still be on its way", async () => {
+    const { kept, show } = images(() => new Response("", { status: 404 }));
+    expect(await show("/api/files/file-0001")).toBe(404);
+    expect(kept.size).toBe(0);
   });
 });

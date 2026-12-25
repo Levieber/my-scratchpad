@@ -1,15 +1,22 @@
 // Runtime caching (bundle filenames are content-hashed, so there is no fixed shell list):
 // - pages & API GETs: network-first, cached fallback -> notes stay readable offline
 // - other assets: cache-first (hashed names never change)
+// - images shown in notes: cache-first too, as a file's id never names other bytes
 // Writes are never intercepted: offline, they fail, and the PWA's outbox keeps them (src/modules/offline/ui/helpers/outbox.ts).
 const CACHE = "scratchpad-v4";
+const IMAGES = "scratchpad-images";
+// The oldest go past this many: a browser out of room for a site drops all it keeps, and with it
+// the edits and files not sent yet.
+const MOST_IMAGES = 100;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE && k !== IMAGES).map((k) => caches.delete(k))),
+      )
       .then(() => self.clients.claim()),
   );
 });
@@ -20,6 +27,22 @@ const put = (req, res) => {
     // Fire-and-forget: the response goes back to the page without waiting for the cache write.
     void caches.open(CACHE).then((c) => c.put(req, copy));
   }
+  return res;
+};
+
+const putImage = async (req, res) => {
+  const images = await caches.open(IMAGES);
+  await images.put(req, res);
+  const kept = await images.keys();
+  await Promise.all(kept.slice(0, -MOST_IMAGES).map((old) => images.delete(old)));
+};
+
+const image = async (req, event) => {
+  const kept = await caches.match(req);
+  if (kept) return kept;
+  const res = await fetch(req);
+  // A failed write (no room left) only means it isn't there offline.
+  if (res.ok) event.waitUntil(putImage(req, res.clone()).catch(() => {}));
   return res;
 };
 
@@ -38,8 +61,12 @@ self.addEventListener("fetch", (e) => {
   // An export is every note, made to be saved, never to be read back from here: a copy kept in the
   // cache would sit there as a second dump of the notes, and offline it would pass for a fresh one.
   if (url.pathname === "/api/export") return;
-  // Exporting reads every file of the notes, which would fill the cache with all of them at once.
-  if (url.pathname.startsWith("/api/files/")) return;
+  if (url.pathname.startsWith("/api/files/")) {
+    // Only what a note shows: exporting reads every file of the notes, which would fill the cache
+    // with all of them at once.
+    if (req.destination === "image") e.respondWith(image(req, e));
+    return;
+  }
   // A shared note is read as it is now or not at all: a copy kept here would outlive its link.
   if (url.pathname.startsWith("/api/shared/")) return;
   // Nor is its page the app's: it may name the note, and is no page to open the app with offline.

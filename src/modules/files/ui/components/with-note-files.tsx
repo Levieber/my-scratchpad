@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { NoteFilesContext } from "@/modules/files/ui/components/note-file";
+import { NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
 import { useNoteFiles } from "@/modules/files/ui/hooks/note-files.hook";
 
 /** Shows the files of `body` in the note rendered inside. */

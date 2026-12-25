@@ -261,6 +261,53 @@ describeE2E("a note's files", () => {
     await page.getByRole("button", { name: "Try again" }).waitFor();
     expect(await page.locator("img[src^='blob:']").count()).toBe(0);
   });
+
+  test("an image seen before shows offline; one never seen says so until there is a connection", async () => {
+    const [seen, unseen] = await Promise.all([
+      send("seen.png", new Uint8Array(PNG)),
+      send("unseen.png", new Uint8Array(PNG)),
+    ]);
+    const note = await app.api.create({ title: "Seen", body: `![seen](${seen.url})` });
+    const other = await app.api.create({ title: "Unseen", body: `![unseen](${unseen.url})` });
+    // The service worker, unlike `app.context()`, is allowed.
+    const context = await app.browser.newContext({ baseURL: app.server.url.href, locale: "en-US" });
+    const shown = (page: Page, alt: string) =>
+      page.waitForFunction(
+        (name) =>
+          document.querySelector<HTMLImageElement>(`img[alt='${name}']`)?.naturalWidth === 1,
+        alt,
+      );
+    const kept = (page: Page) =>
+      page.evaluate(async () => {
+        const images = await (await caches.open("scratchpad-images")).keys();
+        return images.map(({ url }) => new URL(url).pathname);
+      });
+    try {
+      const page = await context.newPage();
+      await page.goto(notePath(other.id));
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      // Its text is kept, and its image isn't.
+      await page.reload();
+      await shown(page, "unseen");
+      await eventually(async () => expect(await kept(page)).toEqual([unseen.url]));
+      await page.evaluate(() => caches.delete("scratchpad-images"));
+      await page.goto(notePath(note.id));
+      await shown(page, "seen");
+      await eventually(async () => expect(await kept(page)).toEqual([seen.url]));
+      // The browser's own cache would show both.
+      const cdp = await context.newCDPSession(page);
+      await cdp.send("Network.clearBrowserCache");
+      await context.setOffline(true);
+      await page.goto(notePath(note.id));
+      await shown(page, "seen");
+      await page.goto(notePath(other.id));
+      await page.getByText("the image can't be shown now").waitFor();
+      await context.setOffline(false);
+      await shown(page, "unseen");
+    } finally {
+      await context.close();
+    }
+  }, 40_000);
 });
 
 describeE2E("a server that keeps no files", () => {
