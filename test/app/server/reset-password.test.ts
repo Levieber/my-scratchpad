@@ -99,5 +99,5 @@ test("makes no database where there is none, and starts no server for a mistyped
   expect([none.code, existsSync(missing)]).toEqual([1, false]);
   expect(none.err).toContain(`No database at ${missing}`);
   expect(typo.code).toBe(1);
-  expect(typo.err).toContain("usage: reset-password [username]");
+  expect(typo.err).toContain("reset-pasword");
 }, 20_000);

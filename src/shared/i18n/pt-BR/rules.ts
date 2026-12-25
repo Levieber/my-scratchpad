@@ -21,6 +21,7 @@ export const rules: typeof USER_RULES = {
     `Este arquivo é da versão ${version}; este servidor lê até a versão ${newest}. Atualize o servidor, ou exporte de novo de um que escreva uma versão que ele leia.`,
   tooLarge: (bytes) => `A importação é maior do que este servidor aceita (${bytes} bytes)`,
   fileTooLarge: (bytes) => `Um arquivo pode ter no máximo ${bytes} bytes`,
+  imagePixels: (millions) => `Uma imagem pode ter no máximo ${millions} milhões de pixels`,
   fileQuota: (bytes) => `Seus arquivos passariam dos ${bytes} bytes que você tem`,
   fileType: (...endings) =>
     `Este tipo de arquivo não pode ser anexado; use ${oneOf(endings, "ou")}`,

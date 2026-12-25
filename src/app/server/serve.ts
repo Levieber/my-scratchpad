@@ -1,5 +1,4 @@
 import * as BunHttpServer from "@effect/platform-bun/BunHttpServer";
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -152,21 +151,18 @@ export const teardown: Runtime.Teardown = (exit, onExit) => {
 };
 
 /**
- * Runs a server as the whole process, its start and its end logged like everything between them:
- * a setting it can't read or a database it can't open is a line the platform indexes too. Effect's
- * own report of a failure comes after the logger is gone, so it is off.
+ * A server with its end logged like everything before it: a setting it can't read or a database it
+ * can't open is a line the platform indexes too. Effect's own report of a failure comes after the
+ * logger is gone, so what runs this turns it off (commands.ts).
  */
-export const runServer = <A, E>(server: Effect.Effect<A, E>) =>
-  BunRuntime.runMain(
-    server.pipe(
-      Effect.onExit((exit) =>
-        Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)
-          ? Effect.log("server stopped")
-          : Effect.logError("server failed", exit.cause),
-      ),
-      Effect.provide(configuredLogs),
+export const logged = <A, E>(server: Effect.Effect<A, E>) =>
+  server.pipe(
+    Effect.onExit((exit) =>
+      Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause)
+        ? Effect.log("server stopped")
+        : Effect.logError("server failed", exit.cause),
     ),
-    { teardown, disableErrorReporting: true },
+    Effect.provide(configuredLogs),
   );
 
 /** `pad serve` and `bun src/server.ts`: the server on the configured address and database. */

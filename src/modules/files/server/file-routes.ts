@@ -12,17 +12,21 @@ import { answered, json, readBytes, refuse, routeId, searchParams } from "@/app/
 import type { Resource } from "@/app/server/resource";
 import { UserStore } from "@/app/storage/store";
 import {
-  attachment,
+  disposition,
   FILE_ENDINGS,
   type FileLimits,
   filePath,
   fileTypeOf,
   isFileName,
+  isImageType,
+  namedAs,
 } from "@/modules/files/domain/files";
 import { NOTE_ID, newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 
+import { type ConversionFailed, convertImage } from "./images/image-process";
+import { type ImageRefused, MAX_PIXELS } from "./images/refusal";
 import { listFiles, uploadFile } from "./operations";
 
 /** Under the account's own id, so nothing names another's file by the file's id alone. */
@@ -33,6 +37,17 @@ const bucketDown = (e: BucketError) =>
   Effect.logError("file bucket unreachable", e.cause).pipe(
     Effect.andThen(Effect.fail(refuse("filesUnavailable", 502))),
   );
+
+const badImage = (e: ImageRefused | ConversionFailed) =>
+  "reason" in e
+    ? Effect.fail(
+        e.reason === "pixels"
+          ? refuse("fileTooLarge", 413, ruled("imagePixels", String(MAX_PIXELS / 1_000_000)))
+          : refuse("imageUnreadable", 400),
+      )
+    : Effect.logError("image conversion failed", e.cause).pipe(
+        Effect.andThen(Effect.fail(refuse("imageUnreadable", 400))),
+      );
 
 const answerOf = <F extends { id: string }>(file: F) => ({ ...file, url: filePath(file.id) });
 
@@ -75,12 +90,17 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
           const req = yield* request;
           const target = yield* readTarget;
           if (Number(req.headers["content-length"]) > limits.maxBytes) return yield* tooLarge();
-          const data = yield* readBytes(req, tooLarge).pipe(
+          const sent = yield* readBytes(req, tooLarge).pipe(
             Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(limits.maxBytes)),
           );
-          if (!data.byteLength) return yield* refuse("emptyFile", 400);
-          const sha256 = createHash("sha256").update(data).digest("hex");
-          const wanted = { ...target, bytes: data.byteLength, sha256 };
+          if (!sent.byteLength) return yield* refuse("emptyFile", 400);
+          const sha256 = createHash("sha256").update(sent).digest("hex");
+          const { bytes: data, type } = isImageType(target.type)
+            ? yield* Effect.catch(convertImage(sent), badImage)
+            : { bytes: sent, type: target.type };
+          const name = namedAs(target.name, type);
+          // The hash is of what was sent, so a repeated upload is known for one however it is kept.
+          const wanted = { id: target.id, name, type, bytes: data.byteLength, sha256 };
 
           // To its end even if the client leaves, so no bytes are left in the bucket unaccounted for.
           return yield* Effect.uninterruptible(
@@ -118,8 +138,8 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
         return HttpServerResponse.uint8Array(data, {
           contentType: file.type,
           headers: {
-            // Saved, never opened as a page of this site, whatever is in it.
-            "content-disposition": attachment(file.name),
+            // Never opened as a page of this site, whatever is in it.
+            "content-disposition": disposition(file.name, file.type),
             // Its id never names other bytes.
             "cache-control": "private, max-age=31536000, immutable",
           },

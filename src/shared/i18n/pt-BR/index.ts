@@ -68,6 +68,7 @@ const errors: Dictionary["errors"] = {
   fileTooLarge: "O arquivo é maior do que este servidor aceita",
   fileTypeRefused: "Este tipo de arquivo não pode ser anexado",
   fileQuotaReached: "Não há espaço para este arquivo",
+  imageUnreadable: "Não foi possível ler a imagem como PNG, JPEG, WebP ou GIF",
   emptyFile: "O arquivo está vazio",
   filesDisabled: "O envio de arquivos não está configurado neste servidor",
   filesUnavailable: "Não é possível acessar os arquivos agora",

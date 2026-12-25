@@ -107,7 +107,7 @@ OAuth lifetimes (`CODE_TTL_MS`, `ACCESS_TTL_S`, `REFRESH_TTL_S`) and `AGENT_SCOP
 - JSON endpoints accept `application/json` and `*/*+json` (incl. `application/merge-patch+json`); unknown types return `415 unsupportedMediaType`.
 - `PATCH /api/notes/{id}` accepts JSON or `text/plain` (`Accept-Patch: application/json, text/plain`).
 - `PATCH /api/views/{id}` accepts `application/merge-patch+json` and `application/json` (`Accept-Patch` lists both); `options` merges per RFC 7396 except `groupBy` below.
-- `POST /api/files?name=…` takes the bytes themselves, whatever `Content-Type` says: the name's ending decides the type. `GET /api/files/{id}` always answers an attachment, so nothing uploaded opens as a page of this site.
+- `POST /api/files?name=…` takes the bytes themselves, whatever `Content-Type` says: the name's ending decides the type. `GET /api/files/{id}` answers an image to show and anything else as an attachment, so nothing uploaded opens as a page of this site.
 
 ## Exceptions
 

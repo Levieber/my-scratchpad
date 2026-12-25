@@ -17,13 +17,22 @@ import { updateCheck, RELEASES_API } from "@/cli/update";
 import { Client } from "@/client/client";
 import { ClientConfig } from "@/config/client";
 import { configFile } from "@/config/env";
+import { convertImageCommand } from "@/modules/files/server/images/image-command";
 import { VERSION } from "@/shared/domain/version";
 
 // Checks GitHub every few hours (15 min retry on failure) and prints a line on stderr when a newer
 // release is cached or found. Never for `serve` and `mcp`, which run for days and whose stderr is
 // a log, nor where it would be noise (`update` says it itself, and --version and --help are asked
 // for), and never able to fail the command.
-const QUIET = new Set(["serve", "mcp", "update", "--version", "--help", "-h"]);
+const QUIET = new Set([
+  "serve",
+  "mcp",
+  "update",
+  convertImageCommand.name,
+  "--version",
+  "--help",
+  "-h",
+]);
 const notice = Effect.gen(function* () {
   if (process.argv.slice(2).some((a) => QUIET.has(a))) return;
   const statePath = yield* configFile("update-check.json");
@@ -67,9 +76,23 @@ const presenter = CliOutput.layerPresenter({
   },
 });
 
+// Not provided to `pad` as a whole: `pad serve` converts each image in another process of this
+// program, and what decodes anyone's image has no use for a person's sign-in.
+const withSignIn = Command.provide(Layer.unwrap(Effect.map(pad, signedIn)));
+// What they have in common: each takes its own input, which nothing here reads.
+type AnyCommand = Command.Command<
+  string,
+  unknown,
+  object,
+  unknown,
+  Client | ClientConfig | Command.CommandContext<"pad"> | Command.Environment
+>;
+
 pad.pipe(
-  Command.withSubcommands(commands),
-  Command.provide(({ agent, model }) => signedIn({ agent, model })),
+  Command.withSubcommands([
+    ...commands.map((command) => withSignIn(command as AnyCommand)),
+    convertImageCommand,
+  ]),
   Command.run({ version: VERSION }),
   (run) => Effect.andThen(notice, run),
   Effect.provide(Layer.merge(BunServices.layer, presenter)),

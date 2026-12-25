@@ -73,6 +73,7 @@ export const ERROR_MESSAGES = {
   fileTooLarge: "The file is larger than this server accepts",
   fileTypeRefused: "This type of file can't be attached",
   fileQuotaReached: "There is no space left for this file",
+  imageUnreadable: "The image can't be read as PNG, JPEG, WebP or GIF",
   emptyFile: "The file is empty",
   filesDisabled: "Uploading files is not configured on this server",
   filesUnavailable: "Files can't be reached right now",

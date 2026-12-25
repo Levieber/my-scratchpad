@@ -2,6 +2,8 @@
 // ranks above, so nobody can make it one in the app. Whoever can run it already holds the database.
 import { existsSync } from "node:fs";
 
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
 import * as Console from "effect/Console";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -12,8 +14,6 @@ import { ServerConfig } from "@/config/server";
 import { normalizeUsername, RESET_MINUTES } from "@/modules/access/domain/users";
 import { hashOpaqueToken, mintOpaqueToken } from "@/modules/access/server/auth";
 import { resetPath } from "@/shared/domain/pages";
-
-import { runServer } from "./serve";
 
 class CommandRefused extends Data.TaggedError("CommandRefused")<{ message: string }> {}
 const refused = (message: string) => new CommandRefused({ message });
@@ -41,7 +41,7 @@ const resetLink = (username: string | undefined) =>
     return { username: user.username, path: resetPath(token) };
   });
 
-const resetPassword = (username: string | undefined) =>
+const printLink = (username: string | undefined) =>
   Effect.gen(function* () {
     const { db, port, publicUrl } = yield* ServerConfig;
     // Opening a database that isn't there makes one, and a link to nothing.
@@ -55,25 +55,14 @@ const resetPassword = (username: string | undefined) =>
     );
   });
 
-/** Runs `server`, or the command its arguments name instead. */
-export const runServerOr = <A, E>(server: Effect.Effect<A, E>) => {
-  const [command, ...args] = process.argv.slice(2);
-  if (command === undefined) {
-    runServer(server);
-    return;
-  }
-  const running =
-    command === "reset-password" && args.length <= 1
-      ? resetPassword(args[0])
-      : Effect.fail(refused("usage: reset-password [username], or nothing to start the server"));
-  void Effect.runPromise(
-    running.pipe(
-      Effect.catch((error) =>
-        Effect.sync(() => {
-          console.error(error.message);
-          process.exitCode = 1;
-        }),
+export const resetPassword = Command.make(
+  "reset-password",
+  { username: Argument.String("username").pipe(Argument.optional) },
+  ({ username }) =>
+    Effect.catch(printLink(Option.getOrUndefined(username)), (error) =>
+      Effect.andThen(
+        Console.error(error.message),
+        Effect.sync(() => void (process.exitCode = 1)),
       ),
     ),
-  );
-};
+).pipe(Command.withDescription("Print a link that sets a new password for the highest account"));

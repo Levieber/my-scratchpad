@@ -18,7 +18,7 @@ export const listFiles = operation({
 export const uploadFile = operation({
   id: "uploadFile",
   summary: "Upload a file to use in a note",
-  description: `The body is the file's bytes. Its name decides its type, whatever Content-Type says: ${FILE_ENDINGS.join(", ")}. Repeating an upload with the same id and bytes answers 200 with the same file. Refer to it in a note with its url: \`[name](/api/files/{id})\`.`,
+  description: `The body is the file's bytes. Its name decides its type, whatever Content-Type says: ${FILE_ENDINGS.join(", ")}. An image is converted to WebP, without its metadata, and its name follows; an animated one that WebP can't show exactly stays as it is. Repeating an upload with the same id and bytes answers 200 with the same file. Refer to it in a note with its url: \`[name](/api/files/{id})\`, or \`![what it shows](/api/files/{id})\` for an image.`,
   parameters: [
     {
       name: "name",
@@ -36,9 +36,9 @@ export const uploadFile = operation({
   ],
   gives: { status: 201, what: "The stored file", as: StoredFile, location: "The file" },
   refuses: {
-    400: "No usable name or id, or no bytes (invalidParam, emptyFile)",
+    400: "No usable name or id, no bytes, or an image that can't be read (invalidParam, emptyFile, imageUnreadable)",
     409: "The id is another file's, or the account's space is full (fileExists, fileQuotaReached)",
-    413: "Larger than one file may be (fileTooLarge)",
+    413: "Larger than one file may be, in bytes or an image's pixels (fileTooLarge)",
     415: "A type that can't be attached (fileTypeRefused)",
     502: UNREACHABLE,
     503: "The server has no bucket to keep files in (filesDisabled)",
@@ -49,7 +49,10 @@ const readFile = operation({
   id: "readFile",
   summary: "Download one of your files",
   parameters: [idParam],
-  gives: { status: 200, what: "Its bytes, as an attachment; they never change" },
+  gives: {
+    status: 200,
+    what: "Its bytes, which never change: an image to show, anything else as an attachment",
+  },
   refuses: { 404: "No file of yours has this id (fileNotFound)", 502: UNREACHABLE },
 });
 

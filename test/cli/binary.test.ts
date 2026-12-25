@@ -1209,6 +1209,32 @@ async function checkAllChunks(base: string, page: string) {
 
 // What production runs (scripts/start.sh): each server built into an executable of its own.
 describe("the servers as executables", () => {
+  test("each program that serves converts an image in a process of itself, with an empty environment", async () => {
+    const gif = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    for (const program of ["pad", "pad-server", "pad-services"]) {
+      const convert = async (input: Uint8Array) => {
+        const proc = Bun.spawn([join(dir, program), "convert-image"], {
+          stdin: input,
+          env: {},
+          cwd: "/",
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        const out = await new Response(proc.stdout).bytes();
+        return { out, said: await new Response(proc.stderr).text(), code: await proc.exited };
+      };
+      const { out, said, code } = await convert(Buffer.from(gif, "base64"));
+      expect([program, said, code]).toEqual([program, "", 0]);
+      const line = out.indexOf(10);
+      expect(Buffer.from(out.subarray(0, line)).toString()).toBe("image/webp");
+      expect(await new Bun.Image(out.subarray(line + 1)).metadata()).toMatchObject({
+        width: 1,
+        format: "webp",
+      });
+      expect(await convert(Buffer.from("no image"))).toMatchObject({ said: "unreadable", code: 3 });
+    }
+  });
+
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
     const port = "7797";
     const proc = Bun.spawn([join(dir, "pad-server")], {
