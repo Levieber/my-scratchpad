@@ -350,12 +350,13 @@ describeE2E("a note's files", () => {
     const saved = page.waitForEvent("download");
     await page.getByRole("button", { name: "the photos" }).click();
     expect((await saved).suggestedFilename()).toBe("photos.zip");
+    // A browser that shows no PDF, as Playwright's Firefox and WebKit, saves it instead: at once, so
+    // it is listened for from before the tab opens.
+    let downloaded = "";
+    page.context().on("page", (tab) => tab.on("download", (file) => (downloaded = file.url())));
     const opened = page.waitForEvent("popup");
     await page.getByRole("button", { name: /^plan\.pdf/ }).click();
     const tab = await opened;
-    // A browser that shows no PDF, as Playwright's Firefox and WebKit, saves it instead.
-    let downloaded = "";
-    tab.on("download", (file) => (downloaded = file.url()));
     await eventually(async () => expect(downloaded || tab.url()).toStartWith("blob:"));
     // What isn't here is only named, and nothing the page did was refused.
     expect(await page.getByText("an old map").count()).toBe(1);
