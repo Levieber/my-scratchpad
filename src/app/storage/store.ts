@@ -19,6 +19,7 @@ import { makeTransfer } from "@/modules/data/storage/transfer";
 import type { StarterText } from "@/modules/docs/domain/onboarding";
 import { makeOnboarding } from "@/modules/docs/storage/onboarding";
 import { makeSteps } from "@/modules/docs/storage/steps";
+import { makeFiles } from "@/modules/files/storage/files";
 import { makeNotes } from "@/modules/notes/storage/notes";
 import { makePins } from "@/modules/notes/storage/pins";
 import { makeRecurring } from "@/modules/notes/storage/recurring";
@@ -64,6 +65,7 @@ const makeForUser = (
     ...shares,
     ...makeTransfer(sql, userId, { ...notes, ...views, ...pins, activity }),
     ...makeTrash(sql, userId, activity),
+    ...makeFiles(sql, userId),
     ...activity.reads,
     ...makeRevert(sql, userId, { activity, notes, history, views, pins, shares }),
     sessions: sessions.sessionsFor(userId),

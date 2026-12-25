@@ -182,8 +182,8 @@ describe("taking backups", () => {
     const bob = await store.run(Effect.flatMap(Store, (s) => s.createUser("Bob", MEMBER_ROLE_ID)));
     const cat = await store.run(Effect.flatMap(Store, (s) => s.createUser("Cat", MEMBER_ROLE_ID)));
     let refused = false;
-    const write = (key: string, data: Uint8Array) => {
-      if (refused || !key.includes(bob.id)) return bucket.write(key, data);
+    const write = (key: string, data: Uint8Array, type: string) => {
+      if (refused || !key.includes(bob.id)) return bucket.write(key, data, type);
       refused = true;
       return Promise.reject(new Error("refused once"));
     };

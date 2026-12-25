@@ -77,6 +77,19 @@ export class ShareNotFound extends Schema.TaggedError<ShareNotFound>()("ShareNot
 /** Its secret has been where hosts log it: only a new one makes the link private. */
 export class ShareExposed extends Schema.TaggedError<ShareExposed>()("ShareExposed", {}) {}
 
+/** No file of the account has this id, or its bytes never arrived. */
+export class FileNotFound extends Schema.TaggedError<FileNotFound>()("FileNotFound", {
+  id: Schema.String,
+}) {}
+/** The id is taken by a file with other bytes. */
+export class FileExists extends Schema.TaggedError<FileExists>()("FileExists", {
+  id: Schema.String,
+}) {}
+/** The file would take the account past `quota` bytes. */
+export class FileQuotaReached extends Schema.TaggedError<FileQuotaReached>()("FileQuotaReached", {
+  quota: Schema.Number,
+}) {}
+
 export class SessionNotFound extends Schema.TaggedError<SessionNotFound>()("SessionNotFound", {}) {}
 export class GrantNotFound extends Schema.TaggedError<GrantNotFound>()("GrantNotFound", {}) {}
 export class RedirectNotFound extends Schema.TaggedError<RedirectNotFound>()(

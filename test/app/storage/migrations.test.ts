@@ -392,6 +392,33 @@ describe("migrations", () => {
     expect(left).toEqual([{ user_id: "owner" }]);
   });
 
+  test("0029 lets every account attach files, and erasing one takes only its own", async () => {
+    const [scopes, left] = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* sql`PRAGMA foreign_keys = ON`;
+        yield* before("0029");
+        yield* sql`INSERT INTO users (id, username, name, password_hash, role_id, created_at)
+                   VALUES ('a', 'a', 'a', 'x', 'member', '2026-01-01')`;
+        yield* migrate;
+        for (const owner of ["a", "owner"])
+          yield* sql`INSERT INTO files (owner_id, id, name, type, bytes, sha256, created_at)
+                     VALUES (${owner}, 'same-id', 'n.txt', 'text/plain', 1, 'x', '2026-01-01')`;
+        // As code from before this table erases an account, knowing nothing of it.
+        yield* sql`DELETE FROM users WHERE id = 'a'`;
+        return [
+          yield* sql`SELECT id, instr(scopes, 'files:read:self') > 0 AS reads,
+                       instr(scopes, 'files:write:self') > 0 AS writes FROM roles ORDER BY id`,
+          yield* sql`SELECT owner_id FROM files`,
+        ] as const;
+      }),
+    );
+    expect(scopes).toEqual([
+      { id: "admin", reads: 1, writes: 1 },
+      { id: "member", reads: 1, writes: 1 },
+    ]);
+    expect(left).toEqual([{ owner_id: "owner" }]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

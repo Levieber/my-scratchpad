@@ -9,6 +9,7 @@ import {
 // can load it.
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";
 import { REPORTED_STEPS } from "@/modules/docs/domain/onboarding";
+import { FILE_NAME_MAX } from "@/modules/files/domain/files";
 import { FORMULA_RULES } from "@/modules/formulas/domain/formula-rules";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
 import { LEGACY_KINDS } from "@/modules/notes/domain/reference";
@@ -31,6 +32,10 @@ export const USER_RULES = {
   newerVersion: (version: string, newest: string) =>
     `This archive is version ${version}; this server reads up to version ${newest}. Update the server, or export again from one that writes a version it reads.`,
   tooLarge: (bytes: string) => `The import is larger than this server accepts (${bytes} bytes)`,
+  fileTooLarge: (bytes: string) => `A file can have at most ${bytes} bytes`,
+  fileQuota: (bytes: string) => `Your files would take more than the ${bytes} bytes you have`,
+  fileType: (...endings: string[]) =>
+    `This type of file can't be attached; use ${oneOf(endings, "or")}`,
   credentialsRequired: () => "username and password are required",
   usernameFormat: () =>
     `username must be ${USERNAME_MIN}-${USERNAME_MAX} characters using letters, digits, dots, underscores, or hyphens`,
@@ -102,6 +107,8 @@ const DETAIL_RULES = {
   viewList: () => "views must be a list",
   pinList: () => "pins must be a list",
   activityList: () => "activity must be a list",
+  fileName: () =>
+    `name must be a file's name: 1-${FILE_NAME_MAX} characters, without slashes or control characters`,
   badVersion: () => "The archive's version must be a whole number.",
   credentialsType: () => "username and password must be strings",
   passwordsType: () => "current_password and new_password must be strings",

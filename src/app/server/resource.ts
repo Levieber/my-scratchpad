@@ -304,6 +304,10 @@ export const resourceWith = (
         PinLimit: () => Effect.succeed(errorJson("pinLimit", 409)),
         ShareNotFound: () => Effect.succeed(errorJson("shareNotFound", 404)),
         ShareExposed: () => Effect.succeed(errorJson("shareExposed", 409)),
+        FileNotFound: () => Effect.succeed(errorJson("fileNotFound", 404)),
+        FileExists: () => Effect.succeed(errorJson("fileExists", 409)),
+        FileQuotaReached: (e) =>
+          Effect.succeed(errorJson("fileQuotaReached", 409, ruled("fileQuota", `${e.quota}`))),
         SessionNotFound: () => Effect.succeed(errorJson("sessionNotFound", 404)),
         GrantNotFound: () => Effect.succeed(errorJson("grantNotFound", 404)),
         RedirectNotFound: () => Effect.succeed(errorJson("redirectNotFound", 404)),

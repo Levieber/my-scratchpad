@@ -15,9 +15,11 @@ import { Store } from "@/app/storage/store";
 import { production, ServerConfig } from "@/config/server";
 import { erasureCutoff } from "@/modules/access/domain/users";
 import { mintOpaqueToken } from "@/modules/access/server/auth";
-import { backupLoop, type Bucket, s3Bucket } from "@/modules/data/server/backups";
+import { backupLoop } from "@/modules/data/server/backups";
+import type { FileLimits } from "@/modules/files/domain/files";
 import { linkPreview } from "@/modules/sharing/server/shares";
 import { COMPILED } from "@/shared/domain/build";
+import { type Bucket, s3Bucket } from "@/shared/server/bucket";
 import { job } from "@/shared/server/jobs";
 import { logsLayer, requestLogging } from "@/shared/server/observability";
 
@@ -40,8 +42,10 @@ type ServerOptions = {
   maxImportBytes?: number | undefined;
   /** The origin share links are on; without it, the one each request came to. */
   publicUrl?: string | undefined;
-  /** Where backups are (data/server/backups.ts); without it, `GET /api/backups` says there are none. */
+  /** Where backups and files are; without it there are no backups and nothing can be uploaded. */
   bucket?: Bucket | undefined;
+  /** The most one file, and an account's files together, may hold; see DEFAULT_FILE_LIMITS. */
+  fileLimits?: FileLimits | undefined;
   /** The zone a recurring note's day is read in when it names none (PAD_TZ); UTC without it. */
   timeZone?: string | undefined;
   /** Where an app signed in with OAuth may be sent back to, besides loopback (PAD_OAUTH_REDIRECTS). */
@@ -69,6 +73,7 @@ export const serverLayer = ({
   maxImportBytes,
   publicUrl,
   bucket,
+  fileLimits,
   timeZone,
   oauthRedirects,
   trustCfProxy = false,
@@ -100,6 +105,7 @@ export const serverLayer = ({
             oauthRedirects,
             setupToken,
             trustCfProxy,
+            fileLimits,
           ),
           Layer.mergeAll(
             defaultBodyLimitMiddleware,
@@ -293,6 +299,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           maxImportBytes: config.maxImportBytes,
           publicUrl: Option.getOrUndefined(config.publicUrl),
           bucket,
+          fileLimits: config.fileLimits,
           timeZone: config.timeZone,
           oauthRedirects: config.oauthRedirects,
           trustCfProxy: config.trustCfProxy,
@@ -309,7 +316,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
       Layer.effectDiscard(
         HttpServer.addressFormattedWith((url) =>
           Effect.log(
-            `scratchpad listening on ${url} (db: ${config.db}${bucket ? ", backups on" : ""})`,
+            `scratchpad listening on ${url} (db: ${config.db}${bucket ? ", bucket on" : ""})`,
           ),
         ),
       ).pipe(Layer.provideMerge(live)),

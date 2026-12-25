@@ -54,6 +54,16 @@ describe("server config", () => {
     expect(Exit.isFailure(exit)).toBe(true);
   });
 
+  test("a file may hold 10 MiB and an account 1 GiB unless the operator says otherwise", async () => {
+    expect((await server()).fileLimits).toEqual({
+      maxBytes: 10 * 1024 ** 2,
+      quotaBytes: 1024 ** 3,
+    });
+    expect(
+      (await server({ PAD_MAX_FILE_BYTES: "10", PAD_FILE_QUOTA_BYTES: "20" })).fileLimits,
+    ).toEqual({ maxBytes: 10, quotaBytes: 20 });
+  });
+
   test("recurring days are read in PAD_TZ, UTC without it; a name that is no zone fails", async () => {
     expect((await server()).timeZone).toBe("UTC");
     expect((await server({ PAD_TZ: "America/Sao_Paulo" })).timeZone).toBe("America/Sao_Paulo");

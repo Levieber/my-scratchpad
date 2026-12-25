@@ -15,11 +15,12 @@ import { tokenRoutes } from "@/modules/access/server/tokens";
 import { userRoutes } from "@/modules/access/server/users";
 import { activityRoutes } from "@/modules/activity/server/activity-routes";
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
-import type { Bucket } from "@/modules/data/server/backups";
 import { dataRoutes } from "@/modules/data/server/data-routes";
 import { llmsTxt } from "@/modules/docs/server/api/llms";
 import { openapi } from "@/modules/docs/server/api/openapi";
 import { onboardingRoutes } from "@/modules/docs/server/onboarding-routes";
+import { DEFAULT_FILE_LIMITS } from "@/modules/files/domain/files";
+import { fileRoutes } from "@/modules/files/server/file-routes";
 import { catalogRoutes } from "@/modules/notes/server/catalog-routes";
 import { noteRoutes } from "@/modules/notes/server/note-routes";
 import { recurringRoutes } from "@/modules/notes/server/recurring-routes";
@@ -27,6 +28,7 @@ import { trashRoutes } from "@/modules/notes/server/trash-routes";
 import { shareRoutes } from "@/modules/sharing/server/share-routes";
 import { viewRoutes } from "@/modules/views/server/view-routes";
 import { BUILD, shortCommit } from "@/shared/domain/build";
+import type { Bucket } from "@/shared/server/bucket";
 
 import { errorJson, json } from "./http";
 import { pwaRoutes } from "./pwa";
@@ -41,7 +43,7 @@ const asksForPage = (req: HttpServerRequest.HttpServerRequest) =>
 /**
  * The API's routes, on the Store. With `token`, every route but the health check and a shared
  * note's needs it; `maxImportBytes` is the most one import may send; share links are on
- * `publicUrl`, else on the address each request came to; backups are in `bucket`, if any; a
+ * `publicUrl`, else on the address each request came to; backups and files are in `bucket`, if any; a
  * recurring note's day is read in its own `tz:`, else in `timeZone`.
  */
 export const routes = (
@@ -54,6 +56,7 @@ export const routes = (
   oauthRedirects: readonly string[] = [],
   setupToken?: Redacted.Redacted,
   trustCfProxy = false,
+  fileLimits = DEFAULT_FILE_LIMITS,
 ) =>
   HttpRouter.addAll(
     Effect.gen(function* () {
@@ -88,6 +91,7 @@ export const routes = (
         ...trashRoutes(resource),
         ...recurringRoutes(resource, timeZone),
         ...dataRoutes(resource, globalStore, maxImportBytes, bucket),
+        ...fileRoutes(resource, fileLimits, bucket),
       ];
       // After the routes, which declare their scopes as they are made.
       const spec = withScopes(openapi, declared);

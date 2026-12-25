@@ -9,11 +9,10 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { json, refuse } from "@/app/server/http";
 import type { Resource } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
+import type { Bucket, BucketError } from "@/shared/server/bucket";
 
 import {
   BACKUP_EVERY,
-  type Bucket,
-  type BucketError,
   createBackupTrigger,
   KEEP_RULE,
   listUserBackups,

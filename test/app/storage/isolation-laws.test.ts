@@ -15,9 +15,24 @@ type Who = "ana" | "bia";
 const other = (who: Who): Who => (who === "ana" ? "bia" : "ana");
 
 /** The ids an action is aimed at: the actor's own, or the other person's. */
-type Target = { note: string; page: string; trashed: string; view: string; entry: number };
+type Target = {
+  note: string;
+  page: string;
+  trashed: string;
+  view: string;
+  entry: number;
+  file: string;
+};
 /** `text` names the actor, so an answer holding the other's name read something of theirs. */
 type Action = (s: UserStoreShape, on: Target, text: string) => Effect.Effect<unknown, unknown>;
+
+const fileOf = (id: string, name: string) => ({
+  id,
+  name,
+  type: "text/plain",
+  bytes: 1,
+  sha256: "x",
+});
 
 // Everything the store does to one note, view or log entry that is named by its id.
 const ACTIONS = {
@@ -55,6 +70,10 @@ const ACTIONS = {
   review: (s, on) => s.reviewActivity([on.entry]),
   revert: (s, on) => s.revert([on.entry]),
   logOf: (s, on) => s.activity({ target: on.note }),
+  readFile: (s, on) => s.file(on.file),
+  replaceFile: (s, on, text) => s.reserveFile(fileOf(on.file, text), 1000),
+  finishFile: (s, on) => s.finishFile({ id: on.file, sha256: "x" }),
+  dropFile: (s, on) => s.dropUnstoredFile({ id: on.file, sha256: "x" }),
   importOver: (s, on, text) => {
     const parsed = parseArchive({
       format: ARCHIVE_FORMAT,
@@ -87,6 +106,7 @@ const lists = (s: UserStoreShape) =>
     s.templates,
     s.recurring,
     s.activity({ limit: 200 }),
+    s.files,
     s.notesNamed(["ana text", "bia text", "ana page", "bia page"]),
   ]);
 
@@ -144,7 +164,12 @@ law<Step[], void, "refused" | "own-changed">("accounts: two people in one databa
             yield* s.share(page.id);
             const view = yield* s.createView({ name: `${who} view`, query: who });
             const [entry] = yield* s.activity({ target: note.id });
+            // Opaque: a refusal repeats the id it was asked for, which would read as the other's name.
+            const file = `f-${page.id}`;
+            yield* s.reserveFile(fileOf(file, `${who} file`), 1000);
+            yield* s.finishFile({ id: file, sha256: "x" });
             const target: Target = {
+              file,
               note: note.id,
               page: page.id,
               trashed: trashed.id,
@@ -162,6 +187,8 @@ law<Step[], void, "refused" | "own-changed">("accounts: two people in one databa
             s.exportData({}, { history: true, deleted: true }),
             s.shares,
             s.activity({ limit: 500 }),
+            s.files,
+            s.fileBytesUsed,
             s.version,
           ]),
         );
