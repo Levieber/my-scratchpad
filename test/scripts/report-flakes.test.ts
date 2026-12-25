@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import {
   createArgs,
+  failuresIn,
   formatBody,
   formatComment,
   parseFailures,
@@ -136,6 +137,37 @@ describe("the issue", () => {
   test("is filed as a bug ready to be taken", () => {
     const args = createArgs(failure, run);
     expect(args.filter((_, i) => args[i - 1] === "--label")).toEqual(["bug", "ready"]);
+  });
+});
+
+describe("failures in more than one browser", () => {
+  const found = failuresIn(
+    new Map([
+      ["flake-logs/e2e-2.log", RUN_LOG],
+      ["flake-logs/e2e-webkit.log", RUN_LOG],
+    ]),
+  );
+
+  test("each browser's are counted apart, and one that isn't Chrome is named", () => {
+    expect(found.map(({ name, count }) => [name, count])).toEqual([
+      ["layouts > board keys", 2],
+      ["layouts > board keys [webkit]", 2],
+    ]);
+  });
+
+  test("an issue for one browser isn't commented on for another", () => {
+    const [chrome, webkit] = found.map((f) => f.name) as [string, string];
+    const open = (number: number, name: string) => ({
+      number,
+      title: `Flaky test: ${name}`,
+      body: `- **Test:** \`${name}\``,
+    });
+    expect(planIssueAction(chrome, [open(1, webkit)])).toEqual({ kind: "create" });
+    expect(planIssueAction(webkit, [open(1, chrome)])).toEqual({ kind: "create" });
+    expect(planIssueAction(chrome, [open(1, webkit), open(2, chrome)])).toEqual({
+      kind: "comment",
+      issueNumber: 2,
+    });
   });
 });
 

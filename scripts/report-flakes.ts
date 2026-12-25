@@ -48,6 +48,16 @@ export function readFailures(log: string): Failure[] {
   return [...failures.values()];
 }
 
+/**
+ * The failures of each log, a file's name to what it holds. One from another browser than Chrome
+ * says so in its name: a test can fail in one browser alone, which is an issue of its own.
+ */
+export const failuresIn = (logs: ReadonlyMap<string, string>): Failure[] =>
+  [...logs].flatMap(([file, log]) => {
+    const browser = /\be2e-(firefox|webkit)\.log$/.exec(file)?.[1];
+    return readFailures(log).map((f) => (browser ? { ...f, name: `${f.name} [${browser}]` } : f));
+  });
+
 /** Extracts deduplicated failed test names from `bun test` output. */
 export const parseFailures = (log: string) => readFailures(log).map((f) => f.name);
 
@@ -56,9 +66,9 @@ export function planIssueAction(
   testName: string,
   openBugs: readonly OpenBug[],
 ): { kind: "comment"; issueNumber: number } | { kind: "create" } {
-  const existing = openBugs.find(
-    (issue) => issue.title.includes(testName) || issue.body.includes(testName),
-  );
+  // The same test in another browser is another issue.
+  const names = (text: string) => text.replaceAll(`${testName} [`, "").includes(testName);
+  const existing = openBugs.find((issue) => names(issue.title) || names(issue.body));
   return existing ? { kind: "comment", issueNumber: existing.number } : { kind: "create" };
 }
 
@@ -127,15 +137,22 @@ if (import.meta.main) {
       commit: { type: "string", default: "(unknown commit)" },
     },
   });
-  const combined = positionals
-    .filter((file) => existsSync(file))
-    .map((file) => readFileSync(file, "utf8"))
-    .join("\n");
-  const found = readFailures(combined);
+  const logs = new Map(
+    positionals
+      .filter((file) => existsSync(file))
+      .map((file) => [file, readFileSync(file, "utf8")] as const),
+  );
+  const found = failuresIn(logs);
   // A job can fail with no test named: a crash, or the setup. The end of its log says which.
   const failures = found.length
     ? found
-    : [{ name: "Flake check workflow failure", count: 1, output: combined.trim().slice(-KEPT) }];
+    : [
+        {
+          name: "Flake check workflow failure",
+          count: 1,
+          output: [...logs.values()].join("\n").trim().slice(-KEPT),
+        },
+      ];
   const openBugs = JSON.parse(
     gh([
       "issue",
