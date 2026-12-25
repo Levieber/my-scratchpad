@@ -1,15 +1,8 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout } from "bun:test";
 
 import { contrastProblems } from "@test/e2e/a11y";
-import {
-  describeE2E,
-  headerProblems,
-  openBrowser,
-  test,
-  useApp,
-  violations,
-  watch,
-} from "@test/e2e/support";
+import { openBrowser } from "@test/e2e/browser";
+import { describeE2E, headerProblems, test, useApp, violations, watch } from "@test/e2e/support";
 import { type TestServer, testServer } from "@test/support";
 import type { Browser, BrowserContext } from "playwright-core";
 

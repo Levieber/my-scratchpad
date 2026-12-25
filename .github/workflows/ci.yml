@@ -11,6 +11,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # How long each test file takes, from the last nightly run (flakes.yml), so the browser jobs split
+  # them evenly. Read once and handed to every job, re-runs included: two that split by different
+  # times would each leave a file to the other.
+  timings:
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.read.outputs.files }}
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test-timings.json
+          key: test-timings-${{ github.run_id }}
+          restore-keys: test-timings-
+      - id: read
+        run: |
+          [ -f test-timings.json ] || echo '{"version":1,"files":{}}' > test-timings.json
+          echo "files=$(jq -c . test-timings.json)" >> "$GITHUB_OUTPUT"
+
   unit:
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +52,9 @@ jobs:
 
   e2e:
     name: e2e (${{ matrix.shard }}/4)
+    needs: timings
+    # Without the times the split is uneven, and still whole.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -45,10 +66,15 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
+      - run: mkdir -p node_modules/.cache && printf '%s' "$TIMINGS" > node_modules/.cache/test-timings.json
+        env:
+          TIMINGS: ${{ needs.timings.outputs.files }}
       - run: bun run test:e2e --shard=${{ matrix.shard }}/4
         env:
           E2E_ARTIFACTS_DIR: dist/e2e-failures
-          E2E_TRACE: "1"
+          # A trace slows every test, to be thrown away for each that passes: a failed job run again
+          # makes one, and so does the nightly run.
+          E2E_TRACE: ${{ github.run_attempt > 1 && '1' || '' }}
       # What the failed tests' pages showed (test/e2e/failure-context.ts).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -80,7 +106,7 @@ jobs:
         env:
           E2E_BROWSER: ${{ matrix.browser }}
           E2E_ARTIFACTS_DIR: dist/e2e-failures
-          E2E_TRACE: "1"
+          E2E_TRACE: ${{ github.run_attempt > 1 && '1' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

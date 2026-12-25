@@ -44,7 +44,7 @@
     "lint:fix:quality": "bun --no-script lint --config=.oxlintrc.json --disable-nested-config --ignore-pattern=\".infra/**\" --fix",
     "lint:fix:styles": "bun fmt",
     "test": "bun scripts/run-tests.ts all",
-    "test:unit": "bun test --parallel --timings=test/timings.json --path-ignore-patterns=\"test/e2e/**\"",
+    "test:unit": "bun scripts/run-tests.ts unit",
     "test:e2e": "bun scripts/run-tests.ts e2e",
     "test:changed": "bun scripts/run-tests.ts changed",
     "setup": "bun integrations/agents/install.ts"

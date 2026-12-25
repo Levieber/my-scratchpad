@@ -3,134 +3,99 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 import { ACROSS_BROWSERS, e2eBrowser } from "@scripts/e2e-browser";
-import { planTestRun } from "@scripts/run-tests";
+import { planTestRun, type TestMode, TIMINGS } from "@scripts/run-tests";
 import { ROOT, spawnEnv } from "@test/support";
 
+const plan = (mode: TestMode, extraArgs: string[] = [], browser: string | null = "chrome") =>
+  planTestRun({ mode, extraArgs, cpus: 4, browser });
+const SAVED = [`--timings=${TIMINGS}`, "--update-timings"];
+
 describe("planTestRun", () => {
-  test("e2e runs test/e2e in parallel with timings and shared browser fixtures when there is a browser", () => {
-    const plan = planTestRun({
-      mode: "e2e",
-      extraArgs: [],
-      cpus: 12,
-      browser: "chrome",
-      timingsPath: "test/timings.json",
-    });
-    expect(plan).toEqual({
-      needsBrowser: true,
-      needsPrebuilt: true,
-      args: ["test", "test/e2e", "--parallel=6", "--timings=test/timings.json"],
-    });
+  test("every run reads how long files took and saves it for the next, so nobody has to", () => {
+    expect(plan("e2e").args).toEqual(["test", "test/e2e", "--parallel=4", ...SAVED]);
+    expect(plan("all").args).toEqual(["test", "--parallel=4", ...SAVED]);
+    expect(plan("changed").args).toEqual(["test", "--changed", "--parallel=4", ...SAVED]);
+    expect(plan("unit").args).toEqual([
+      "test",
+      "--path-ignore-patterns=test/e2e/**",
+      "--parallel=4",
+      ...SAVED,
+    ]);
   });
 
-  test("all runs the full suite in parallel with timings and shared browser fixtures when there is a browser", () => {
-    const plan = planTestRun({
-      mode: "all",
-      extraArgs: [],
-      cpus: 12,
-      browser: "chrome",
-      timingsPath: "test/timings.json",
-    });
-    expect(plan).toEqual({
-      needsBrowser: true,
-      needsPrebuilt: true,
-      args: ["test", "--parallel=6", "--timings=test/timings.json"],
-    });
+  test("a run of some tests, or in another browser, saves no time a whole file would be taken for", () => {
+    for (const args of [
+      plan("unit", ["-t", "contrast"]).args,
+      plan("unit", ["--test-name-pattern=contrast"]).args,
+      plan("e2e", [], "webkit").args,
+    ])
+      expect(args).not.toContain("--update-timings");
   });
 
   test("another browser runs the files where browsers differ, each of which exists", async () => {
-    const { args } = planTestRun({
-      mode: "e2e",
-      extraArgs: [],
-      cpus: 4,
-      browser: "webkit",
-      timingsPath: null,
-    });
-    expect(args).toEqual(["test", ...ACROSS_BROWSERS, "--parallel=4"]);
+    expect(plan("e2e", [], "webkit").args).toEqual([
+      "test",
+      ...ACROSS_BROWSERS,
+      "--parallel=4",
+      `--timings=${TIMINGS}`,
+    ]);
     // `bun test` runs the others without a word when one is gone.
     for (const file of ACROSS_BROWSERS)
       expect([file, await Bun.file(join(ROOT, file)).exists()]).toEqual([file, true]);
   });
 
-  test("skips shared browser fixtures when there is no browser", () => {
-    const plan = planTestRun({
-      mode: "all",
-      extraArgs: [],
-      cpus: 8,
-      browser: null,
-      timingsPath: "test/timings.json",
-    });
-    expect(plan).toEqual({
-      needsBrowser: false,
-      needsPrebuilt: false,
-      args: ["test", "--parallel=6", "--timings=test/timings.json"],
-    });
+  test("only a run with browser tests, and a browser for them, builds the PWA", () => {
+    expect(plan("e2e").needsPrebuilt).toBe(true);
+    expect(plan("all", [], null).needsPrebuilt).toBe(false);
+    expect(plan("unit").needsPrebuilt).toBe(false);
   });
 
-  test("preserves caller flags, shards, and explicit --parallel or --timings overrides", () => {
-    const sharded = planTestRun({
-      mode: "e2e",
-      extraArgs: ["--shard=2/4", "-t", "contrast"],
-      cpus: 2,
-      browser: "chrome",
-      timingsPath: "test/timings.json",
-    });
-    expect(sharded.args).toEqual([
+  test("only WebKit is shared by the files, and not when no test needs a browser", () => {
+    const shared = (mode: TestMode, browser: string | null) =>
+      plan(mode, [], browser).sharesBrowser;
+    expect(["chrome", "firefox", "webkit", null].map((name) => shared("e2e", name))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect(shared("unit", "webkit")).toBe(false);
+  });
+
+  test("what the caller asks for is passed on, in the place of the runner's own", () => {
+    expect(plan("e2e", ["--shard=2/4"]).args).toEqual([
       "test",
       "test/e2e",
-      "--parallel=2",
-      "--timings=test/timings.json",
+      "--parallel=4",
+      ...SAVED,
       "--shard=2/4",
-      "-t",
-      "contrast",
     ]);
-
-    const custom = planTestRun({
-      mode: "e2e",
-      extraArgs: ["--parallel=3", "--timings=/tmp/custom.json"],
-      cpus: 12,
-      browser: "chrome",
-      timingsPath: "test/timings.json",
-    });
-    expect(custom.args).toEqual(["test", "test/e2e", "--parallel=3", "--timings=/tmp/custom.json"]);
-  });
-
-  test("omits --timings when no timings file is provided", () => {
-    const plan = planTestRun({
-      mode: "e2e",
-      extraArgs: [],
-      cpus: 4,
-      browser: "chrome",
-      timingsPath: null,
-    });
-    expect(plan.args).toEqual(["test", "test/e2e", "--parallel=4"]);
-  });
-
-  test("changed adds --changed unless the caller passed an explicit --changed=<ref>", () => {
-    const plain = planTestRun({
-      mode: "changed",
-      extraArgs: [],
-      cpus: 8,
-      browser: "chrome",
-      timingsPath: "test/timings.json",
-    });
-    expect(plain).toEqual({
-      needsBrowser: true,
-      needsPrebuilt: true,
-      args: ["test", "--changed", "--parallel=6", "--timings=test/timings.json"],
-    });
-
-    const withRef = planTestRun({
-      mode: "changed",
-      extraArgs: ["--changed=origin/main"],
-      cpus: 8,
-      browser: "chrome",
-      timingsPath: "test/timings.json",
-    });
-    expect(withRef.args).toEqual([
+    expect(plan("e2e", ["--parallel=3", "--timings=/tmp/custom.json"]).args).toEqual([
       "test",
-      "--parallel=6",
-      "--timings=test/timings.json",
+      "test/e2e",
+      "--parallel=3",
+      "--timings=/tmp/custom.json",
+    ]);
+    expect(plan("changed", ["--changed=origin/main"]).args).toEqual([
+      "test",
+      "--parallel=4",
+      ...SAVED,
       "--changed=origin/main",
+    ]);
+  });
+
+  test("a machine with many cores keeps some free, as two files on one core run into time limits", () => {
+    const workers = (mode: TestMode) => (cpus: number) =>
+      planTestRun({ mode, extraArgs: [], cpus, browser: "chrome" }).args[2];
+    expect([2, 4, 12].map(workers("unit"))).toEqual([
+      "--parallel=2",
+      "--parallel=4",
+      "--parallel=8",
+    ]);
+    expect([2, 4, 12].map(workers("e2e"))).toEqual([
+      "--parallel=2",
+      "--parallel=4",
+      "--parallel=6",
     ]);
   });
 });

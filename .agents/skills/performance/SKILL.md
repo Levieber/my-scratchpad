@@ -20,7 +20,7 @@ Measure, change one thing, measure again. Without a number that got better, keep
 | A screen               | It with the busy workspace (`bun run screenshots:busy`): typing, scrolling and opening stay immediate | Move state down to what uses it; show a page of rows, then more on scroll; memoize only what a measurement shows                                           |
 | Startup (`pad`)        | `time ./dist/pad --version` after `bun run build:pad`                                                 | Import by path, never a barrel; import what one command needs inside it                                                                                    |
 | Server memory          | The container's `memory.current`, not the process's RSS                                               | No second process; stream exports; nothing kept per request                                                                                                |
-| Tests or CI            | `bun test <file>`; the slowest in `test/timings.json`                                                 | Wait for a condition, not a time; share the server and browser. Never fewer checks                                                                         |
+| Tests or CI            | `bun test <file>`; the slowest in the times each run saves (`TIMINGS`, `scripts/run-tests.ts`)        | Wait for a condition, not a time; share the server. Never fewer checks                                                                                     |
 
 ```sh
 # The plan, on an empty database with the real schema (start the server once with PAD_DB=<file> to make it).

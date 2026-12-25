@@ -4,9 +4,9 @@ import { join, relative } from "node:path";
 
 import { ownerSessionCookies, ROOT, spawnEnv, type TestServer } from "@test/support";
 
-/** Builds one of scripts/build.ts's targets as it ships. */
-export const buildTarget = async (target: string, outfile: string) => {
-  const proc = Bun.spawn(["bun", "scripts/build.ts", target, `--outfile=${outfile}`], {
+/** Builds one of scripts/build.ts's targets, as it ships unless `flags` say otherwise. */
+export const buildTarget = async (target: string, outfile: string, ...flags: string[]) => {
+  const proc = Bun.spawn(["bun", "scripts/build.ts", target, `--outfile=${outfile}`, ...flags], {
     cwd: ROOT,
     env: spawnEnv(),
     stdout: "ignore",
