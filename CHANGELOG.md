@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.14.0](https://github.com/Levieber/my-scratchpad/compare/v0.13.0...v0.14.0) (2026-12-25)
+
+
+### After updating
+
+* to use files, run `pad login` once, `pad agent add` again for each agent, and connect remote apps again; everything else keeps working without it ([2248aaa](https://github.com/Levieber/my-scratchpad/commit/2248aaa35a580a682a813625d6d39425a8c80128))
+
+
+### Features
+
+* **files:** delete the files nothing uses ([#538](https://github.com/Levieber/my-scratchpad/issues/538)) ([9889512](https://github.com/Levieber/my-scratchpad/commit/9889512787b832b37d28c0baf69ea97252816562))
+* **files:** export and import notes with their files ([#537](https://github.com/Levieber/my-scratchpad/issues/537)) ([2248aaa](https://github.com/Levieber/my-scratchpad/commit/2248aaa35a580a682a813625d6d39425a8c80128))
+* **files:** keep files in a bucket of their own when one is set ([#539](https://github.com/Levieber/my-scratchpad/issues/539)) ([c29330b](https://github.com/Levieber/my-scratchpad/commit/c29330bcd8cfe07b4db2c88c669150e0c068f3d5))
+* **files:** list files in exports and backups, and restore them ([#536](https://github.com/Levieber/my-scratchpad/issues/536)) ([fcd6b9b](https://github.com/Levieber/my-scratchpad/commit/fcd6b9b4748fee147a44738611f0e36b8fbf1a5b))
+* **files:** send a file in parts and go on after a cut ([#540](https://github.com/Levieber/my-scratchpad/issues/540)) ([0ce0aa6](https://github.com/Levieber/my-scratchpad/commit/0ce0aa6352f734657d58aa79c28ef39ed4d6b798))
+* **files:** store files for notes through the api ([#533](https://github.com/Levieber/my-scratchpad/issues/533)) ([aecb985](https://github.com/Levieber/my-scratchpad/commit/aecb985e1de46a684d30757aeccf55a037266b25))
+* **files:** store images as webp, animations included ([#534](https://github.com/Levieber/my-scratchpad/issues/534)) ([c3576d8](https://github.com/Levieber/my-scratchpad/commit/c3576d817bc2d80ab9fc2b90b3638a1231c1bd99))
+* **files:** try again after a cut and say how far it got ([#541](https://github.com/Levieber/my-scratchpad/issues/541)) ([a7f7326](https://github.com/Levieber/my-scratchpad/commit/a7f732627c904dc5d904eabbde615d79b619ad74))
+* list and revoke password reset links ([#532](https://github.com/Levieber/my-scratchpad/issues/532)) ([86de74f](https://github.com/Levieber/my-scratchpad/commit/86de74fcdcedaab8e8f85c723ddf469f0aecf009))
+* **pad,mcp:** attach files to notes and list them ([#542](https://github.com/Levieber/my-scratchpad/issues/542)) ([808b1b0](https://github.com/Levieber/my-scratchpad/commit/808b1b08e9c48987fa3f04fbe2c092a47bd7ce73))
+* **pwa:** add images and files by paste, drop or pick ([#544](https://github.com/Levieber/my-scratchpad/issues/544)) ([1e6b0d8](https://github.com/Levieber/my-scratchpad/commit/1e6b0d8de4afa1903accadbb30250083d36e470a))
+* **pwa:** make a note of photos and files shared from another app ([#547](https://github.com/Levieber/my-scratchpad/issues/547)) ([26485f7](https://github.com/Levieber/my-scratchpad/commit/26485f74e741a9da113888939e921dc4fa0340ae))
+* **pwa:** show a note's images and files in the Read view ([#543](https://github.com/Levieber/my-scratchpad/issues/543)) ([8c887ed](https://github.com/Levieber/my-scratchpad/commit/8c887edc25dddd05fd0ef72313c34039620b80d8))
+* **pwa:** show images already seen when offline ([#545](https://github.com/Levieber/my-scratchpad/issues/545)) ([6fcd490](https://github.com/Levieber/my-scratchpad/commit/6fcd490d44fc163f7d3fa06c258d310813dd634a))
+* reset a forgotten password with a single-use link ([#528](https://github.com/Levieber/my-scratchpad/issues/528)) ([922470a](https://github.com/Levieber/my-scratchpad/commit/922470a122c95476b36c3fb4d10586508dc5cd88))
+* restore a removed account within 30 days ([#527](https://github.com/Levieber/my-scratchpad/issues/527)) ([cfb2819](https://github.com/Levieber/my-scratchpad/commit/cfb28195a5e4ae3e9abde880711d9050baac1fdd))
+* see every file, what uses it, and delete one for good ([#551](https://github.com/Levieber/my-scratchpad/issues/551)) ([4400485](https://github.com/Levieber/my-scratchpad/commit/4400485a6a114d18eefdcd7a715641e873102e09))
+* show a shared note's images and files through its link ([#546](https://github.com/Levieber/my-scratchpad/issues/546)) ([000a28f](https://github.com/Levieber/my-scratchpad/commit/000a28fb7b5fec54e265cf49d51e8d63dd4b103c))
+
+
+### Bug Fixes
+
+* an update of the app reaches a browser whatever its size ([#552](https://github.com/Levieber/my-scratchpad/issues/552)) ([c3aba1c](https://github.com/Levieber/my-scratchpad/commit/c3aba1c7026b166711de7fae6c1053299d8e6ba8))
+* **files:** a photo picked in Safari on a Mac is sent as a JPEG ([#553](https://github.com/Levieber/my-scratchpad/issues/553)) ([71c8b6e](https://github.com/Levieber/my-scratchpad/commit/71c8b6eeb2281f98debe8431176517bb9d40a322))
+* **pwa:** offer an installed app for photos after an update ([#550](https://github.com/Levieber/my-scratchpad/issues/550)) ([e96ac50](https://github.com/Levieber/my-scratchpad/commit/e96ac507c4f36a83b1d7bce27d418b799839e373))
+* **pwa:** offer the installed app for photos and files in the share menu ([#549](https://github.com/Levieber/my-scratchpad/issues/549)) ([ba2e865](https://github.com/Levieber/my-scratchpad/commit/ba2e865124694e7b862a00cef5a4cc9db3d4c5fb))
+
 ## [0.13.0](https://github.com/Levieber/my-scratchpad/compare/v0.12.0...v0.13.0) (2026-12-24)
 
 
