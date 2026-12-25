@@ -7,8 +7,7 @@ import type { FileUse, ListedFile, RemovedFile } from "@/modules/files/domain/sc
 import { NEW_TAB } from "@/modules/files/ui/helpers/note-files";
 import { ago, daysLeft } from "@/modules/notes/ui/helpers/listing";
 import { QuietLink, QuietLinkButton } from "@/shared/ui/components/content/quiet";
-import { Button } from "@/shared/ui/components/controls/button";
-import { IconButton } from "@/shared/ui/components/controls/icon-button";
+import { Button, LinkButton } from "@/shared/ui/components/controls/button";
 import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { locale, t } from "@/shared/ui/helpers/lang";
 
@@ -78,7 +77,7 @@ function Row({
           {fate}
         </span>
       </span>
-      <span className="flex flex-none items-center gap-1.5">
+      <span className="flex max-w-full flex-wrap items-center gap-1.5">
         {download}
         {deletable && (
           <Button
@@ -118,16 +117,16 @@ export function FileRow({ file, ...actions }: RowActions & { file: ListedFile })
       }
       // Deleting can't be undone, and an image or a PDF only opens from its name.
       download={
-        <IconButton
-          label={t.files.download(file.name)}
-          hint={t.files.downloadHint}
-          nativeButton={false}
-          render={
-            <a href={file.url} download={file.name} aria-label={t.files.download(file.name)} />
-          }
+        <LinkButton
+          variant="outline"
+          size="sm"
+          href={file.url}
+          download={file.name}
+          aria-label={t.files.download(file.name)}
         >
           <DownloadIcon />
-        </IconButton>
+          {t.files.downloadHint}
+        </LinkButton>
       }
       fate={
         file.remove_at ? (
