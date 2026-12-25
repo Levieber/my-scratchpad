@@ -1,5 +1,5 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/modules/access/domain/users";
-import { invitePaths, tokenPaths } from "@/modules/access/server/operations";
+import { invitePaths, removedUserPaths, tokenPaths } from "@/modules/access/server/operations";
 import { ACTIVITY_ACTIONS, REVERT_REASONS } from "@/modules/activity/domain/activity";
 import { CHART_KINDS } from "@/modules/blocks/domain/chart";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
@@ -1725,6 +1725,7 @@ export const openapi = {
         },
       },
     },
+    ...removedUserPaths,
     ...invitePaths,
     "/api/sessions": {
       get: {

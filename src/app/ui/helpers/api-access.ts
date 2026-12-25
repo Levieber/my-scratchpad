@@ -11,6 +11,7 @@ import type {
   CreatedToken,
   InvitePreview,
   InviteSummary,
+  RemovedUser,
   TokenSummary,
 } from "@/modules/access/domain/schemas";
 import type { Session } from "@/modules/access/domain/sessions";
@@ -52,6 +53,8 @@ export const accessApi = (req: Send) => ({
   users: () => req<UserSummary[]>("GET", "/api/users"),
   removeUser: (id: string, purge = false) =>
     req<void>("DELETE", `/api/users/${encodeURIComponent(id)}${purge ? "?purge=true" : ""}`),
+  removedUsers: () => req<RemovedUser[]>("GET", "/api/users/removed"),
+  restoreUser: (id: string) => req<void>("POST", `/api/users/${encodeURIComponent(id)}/restore`),
   leaveAccount: (current_password: string, purge = false) =>
     req<void>("DELETE", `/api/account${purge ? "?purge=true" : ""}`, { current_password }),
   changePassword: (current_password: string, new_password: string) =>

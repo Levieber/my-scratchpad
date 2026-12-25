@@ -1,11 +1,13 @@
 // Users and Discord-style roles (named scope bundles with rankable `position`).
 // Identity (`users.id`) is separate from privilege (`users.role_id`).
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import type { RemovedUser } from "@/modules/access/domain/schemas";
 import { SCOPES, type Scope } from "@/modules/access/domain/scopes";
-import type { UserSummary } from "@/modules/access/domain/users";
+import { erasedAt, erasureCutoff, type UserSummary } from "@/modules/access/domain/users";
 import { newId } from "@/shared/domain/ids";
 import { LastAdmin, SetupClosed, UsernameTaken, UserNotFound } from "@/shared/storage/errors";
 import { nowIso, run } from "@/shared/storage/sql";
@@ -245,6 +247,36 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
             ON CONFLICT(user_id) DO NOTHING`;
           if (options.purge) yield* purgeUserRows(targetId);
           else yield* sql`UPDATE users SET deleted_at = ${now} WHERE id = ${targetId}`;
+          return undefined;
+        }).pipe(sql.withTransaction),
+      ),
+
+    /** The removed accounts that can still be restored, the next to be erased first. */
+    removedUsers: run(
+      Effect.gen(function* () {
+        const cutoff = erasureCutoff(yield* Clock.currentTimeMillis);
+        const rows = yield* sql<Omit<RemovedUser, "erased_at">>`
+          SELECT ${sql.literal(SUMMARY_COLUMNS)}, u.deleted_at
+          FROM users u JOIN roles r ON r.id = u.role_id
+          WHERE u.deleted_at > ${cutoff}
+          ORDER BY u.deleted_at, u.id`;
+        return rows.map((row) => ({ ...row, erased_at: erasedAt(row.deleted_at) }));
+      }),
+    ),
+
+    /**
+     * Makes a removed account active again, with the rows and the password it had. The deletion of
+     * its earlier backups, if still queued, is dropped: run later, it would take the new ones too.
+     */
+    restoreUser: (targetId: string) =>
+      run(
+        Effect.gen(function* () {
+          const cutoff = erasureCutoff(yield* Clock.currentTimeMillis);
+          const restored = yield* sql`
+            UPDATE users SET deleted_at = NULL, version = version + 1
+            WHERE id = ${targetId} AND deleted_at > ${cutoff} RETURNING id`;
+          if (restored.length === 0) return yield* new UserNotFound();
+          yield* sql`DELETE FROM backup_deletions WHERE user_id = ${targetId}`;
           return undefined;
         }).pipe(sql.withTransaction),
       ),

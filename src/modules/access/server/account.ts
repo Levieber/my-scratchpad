@@ -1,12 +1,21 @@
 // Account exit (self-removal) and admin removal: immediate revocation of sessions, OAuth grants,
-// and share links, early deletion of per-user backups, and 30-day soft-delete (or immediate purge).
+// and share links, early deletion of per-user backups, and 30-day soft-delete (or immediate purge),
+// during which an admin can restore the account.
 import * as Effect from "effect/Effect";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Option from "effect/Option";
 
-import { noContent, readFlag, readJson, refuse, routeId, searchParams } from "@/app/server/http";
+import {
+  answered,
+  noContent,
+  readFlag,
+  readJson,
+  refuse,
+  routeId,
+  searchParams,
+} from "@/app/server/http";
 import type { resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { outranks } from "@/modules/access/domain/scopes";
@@ -14,6 +23,7 @@ import { type Bucket, deleteUserBackups } from "@/modules/data/server/backups";
 import { isObject } from "@/modules/views/domain/layouts";
 import { ruled } from "@/shared/domain/rules";
 
+import { listRemovedUsers } from "./operations";
 import { withoutSessionCookie } from "./session";
 import { confirmPassword, MAX_AUTH_BODY } from "./sessions";
 
@@ -84,6 +94,25 @@ export const accountRoutes = (
           return yield* refuse("forbidden", 403, ruled("roleOfRemoved"));
         const purge = yield* readFlag(searchParams(req), "purge", false);
         yield* removeWithBackups(store, bucket, targetId, purge);
+        return noContent;
+      }),
+    }),
+
+    resource("/api/users/removed", "users:remove:all", {
+      GET: Effect.map(store.removedUsers, (users) => answered(listRemovedUsers, users)),
+    }),
+
+    resource("/api/users/:id/restore", "users:remove:all", {
+      POST: Effect.gen(function* () {
+        const { userId } = yield* UserStore;
+        const actorRole = yield* store.roleOf(userId);
+        if (Option.isNone(actorRole)) return yield* refuse("unauthorized", 401);
+        const targetId = yield* routeId;
+        const target = (yield* store.removedUsers).find(({ id }) => id === targetId);
+        if (!target) return yield* refuse("userNotFound", 404);
+        if (!outranks(actorRole.value.position, target.role_position))
+          return yield* refuse("forbidden", 403, ruled("roleOfRestored"));
+        yield* store.restoreUser(targetId);
         return noContent;
       }),
     }),

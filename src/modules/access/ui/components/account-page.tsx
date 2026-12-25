@@ -9,6 +9,7 @@ import { InvitesSection } from "@/modules/access/ui/components/invites-section";
 import { MembersSection } from "@/modules/access/ui/components/members-section";
 import { PasswordSection } from "@/modules/access/ui/components/password-section";
 import { RedirectsSection } from "@/modules/access/ui/components/redirects-section";
+import { RemovedSection } from "@/modules/access/ui/components/removed-section";
 import { RolesSection } from "@/modules/access/ui/components/roles-section";
 import { TokensSection } from "@/modules/access/ui/components/tokens-section";
 import { useSessionUser } from "@/modules/access/ui/hooks/session-user.hook";
@@ -102,7 +103,12 @@ export function AccountPageView({ active }: { active: AccountPage }) {
               <BackupsSection />
             </>
           )}
-          {current === "members" && canReadUsers && <MembersSection />}
+          {current === "members" && canReadUsers && (
+            <>
+              <MembersSection />
+              <RemovedSection />
+            </>
+          )}
           {current === "invites" && canManageInvites && <InvitesSection me={me} />}
           {current === "roles" && canManageInvites && (
             <RolesSection roles={rolesQuery.data ?? []} />

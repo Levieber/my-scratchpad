@@ -71,6 +71,20 @@ export const NewToken = Schema.Struct({
 });
 export type CreateTokenInput = typeof NewToken.Encoded;
 
+/** A removed account that can still be restored, as `GET /api/users/removed` lists it. */
+export const RemovedUser = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  username: Text,
+  role_id: Schema.String,
+  role_name: Schema.String,
+  role_position: Schema.Finite,
+  created_at: Schema.String,
+  deleted_at: Schema.String,
+  erased_at: Schema.String,
+});
+export type RemovedUser = typeof RemovedUser.Type;
+
 export const InviteSummary = Schema.Struct({
   id: InviteId,
   role_id: Schema.String,
