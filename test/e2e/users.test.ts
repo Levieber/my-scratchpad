@@ -215,17 +215,31 @@ describeE2E("account and access", () => {
     expect(await violations(adminPage)).toEqual([]);
     // On a phone the actions go under the name instead of squeezing it.
     await adminPage.setViewportSize({ width: 320, height: 640 });
-    const name = adminPage.getByText("dora", { exact: true });
+    const name = adminPage
+      .getByRole("region", { name: "Members", exact: true })
+      .getByText("dora", { exact: true });
     expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const action = adminPage.getByRole("button", { name: "Reset the password of dora" });
     const joined = (await adminPage.getByText("@dora · Joined").boundingBox())!;
     expect((await action.boundingBox())!.y).toBeGreaterThanOrEqual(joined.y + joined.height);
 
+    // One made by mistake is listed and revoked, and its card goes with it.
+    const revoke = adminPage.getByRole("button", {
+      name: "Revoke the password reset link for dora",
+    });
+    await revoke.click();
+    await revoke.waitFor({ state: "detached" });
+    await field.waitFor({ state: "detached" });
+    await page.goto(link);
+    await page.getByText("This password reset link isn't valid any more.").waitFor();
+    await action.click();
+    const sent = await field.inputValue();
+
     const phone = await (await app.context()).newPage();
     await phone.setViewportSize({ width: 320, height: 640 });
     const asked: string[] = [];
     phone.on("request", (r) => asked.push(r.url().split("#")[0]!));
-    await phone.goto(link);
+    await phone.goto(sent);
     await phone.getByText("For @dora.").waitFor();
     expect(await violations(phone)).toEqual([]);
     const next = phone.getByLabel("New password", { exact: true });
@@ -239,12 +253,12 @@ describeE2E("account and access", () => {
     await save.click();
     await phone.waitForURL((u) => u.pathname === "/");
     await openRail(phone);
-    expect(asked.filter((url) => url.includes(new URL(link).hash.slice(1)))).toEqual([]);
+    expect(asked.filter((url) => url.includes(new URL(sent).hash.slice(1)))).toEqual([]);
 
     // Her other browser is out, and the link is spent.
-    await page.reload();
+    await page.goto(new URL("/", page.url()).toString());
     await signInScreen(page).waitFor();
-    await page.goto(link);
+    await page.goto(sent);
     await page.getByText("This password reset link has already been used.").waitFor();
   }, 30_000);
 

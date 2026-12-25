@@ -12,7 +12,7 @@ const PEOPLE = ["ana", "ben"] as const;
 type Person = (typeof PEOPLE)[number];
 
 type Step =
-  | { do: "make" | "remove" | "restore"; who: Person }
+  | { do: "make" | "revoke" | "remove" | "restore"; who: Person }
   /** The link made `back` links ago. */
   | { do: "use"; back: number }
   | { do: "wait"; ms: number };
@@ -22,7 +22,10 @@ const steps: fc.Arbitrary<Step[]> = fc.array(
   fc.oneof(
     { weight: 3, arbitrary: fc.record({ do: fc.constant("make" as const), who }) },
     { weight: 4, arbitrary: fc.record({ do: fc.constant("use" as const), back: fc.nat(3) }) },
-    fc.record({ do: fc.constantFrom("remove" as const, "restore" as const), who }),
+    fc.record({
+      do: fc.constantFrom("revoke" as const, "remove" as const, "restore" as const),
+      who,
+    }),
     fc.record({ do: fc.constant("wait" as const), ms: fc.constantFrom(1, HOUR / 2, HOUR) }),
   ),
   { maxLength: 14 },
@@ -30,12 +33,12 @@ const steps: fc.Arbitrary<Step[]> = fc.array(
 
 law("a reset link works only as its account's newest, once, within its hour", {
   statement:
-    "Whatever was made, used, removed, restored or waited for, a link sets its own account's password exactly when it is the newest of an active account that wasn't removed since, unused and under an hour old; any other use changes no account.",
+    "Whatever was made, used, revoked, removed, restored or waited for, a link sets its own account's password exactly when it is the newest of an active account that wasn't removed since, not revoked, unused and under an hour old; any other use changes no account.",
   authority: "docs/self-hosting.md, A forgotten password",
   limits:
     "Who may make a link, and what their losing the right does, is in password-resets.test.ts.",
   inputs: steps,
-  states: ["used", "spent", "expired", "replaced", "removed"],
+  states: ["used", "spent", "expired", "replaced", "revoked", "removed"],
   constructed: [
     {
       name: "used twice",
@@ -65,6 +68,15 @@ law("a reset link works only as its account's newest, once, within its hour", {
       ],
     },
     {
+      name: "revoked",
+      enters: ["revoked"],
+      input: [
+        { do: "make", who: "ana" },
+        { do: "revoke", who: "ana" },
+        { do: "use", back: 0 },
+      ],
+    },
+    {
       name: "removed and restored",
       enters: ["removed"],
       input: [
@@ -84,11 +96,14 @@ law("a reset link works only as its account's newest, once, within its hour", {
       const ids = {} as Record<Person, string>;
       for (const name of PEOPLE)
         ids[name] = (await withStore((store) => store.createUser(name))).id;
-      const links: { who: Person; at: number; state: "live" | "spent" | "replaced" | "removed" }[] =
-        [];
+      const links: {
+        who: Person;
+        at: number;
+        state: "live" | "spent" | "replaced" | "revoked" | "removed";
+      }[] = [];
       const active = { ana: true, ben: true };
       const passwords: Record<Person, string | null> = { ana: null, ben: null };
-      const end = (person: Person, state: "replaced" | "removed") => {
+      const end = (person: Person, state: "replaced" | "revoked" | "removed") => {
         for (const link of links)
           if (link.who === person && (link.state === "live" || link.state === "spent"))
             link.state = state;
@@ -110,6 +125,15 @@ law("a reset link works only as its account's newest, once, within its hour", {
             }),
           );
           links.push({ who: step.who, at: now, state: "live" });
+        } else if (step.do === "revoke") {
+          const open = links.find((link) => link.who === step.who && link.state === "live");
+          const ended = await withStore((store) =>
+            store
+              .revokeReset(ids[step.who])
+              .pipe(Effect.match({ onFailure: () => false, onSuccess: () => true })),
+          );
+          expect(ended).toBe(open !== undefined);
+          if (open) open.state = "revoked";
         } else if (step.do === "use") {
           const index = links.length - 1 - step.back;
           const link = links[index];
