@@ -18,7 +18,7 @@ Every env var is read in `src/config/` via Effect `Config` (malformed values fai
 | `PAD_TZ`               | `UTC`                                           | Default IANA zone for recurring notes                                                          |
 | `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else req host | Origin for share links and OAuth (no path)                                                     |
 | `PAD_TRUST_CF_PROXY`   | `false`                                         | Set to `1`/`true` only behind Cloudflare so `clientKey` reads `CF-Connecting-IP`               |
-| `PAD_BACKUP_*`         | – (disabled)                                    | The bucket for backups and files ([backups.md](backups.md#configuration)); without it, neither |
+| `PAD_BACKUP_*`         | – (disabled)                                    | The bucket for backups and files ([storage.md](storage.md#configuration)); without it, neither |
 | `PAD_OAUTH_REDIRECTS`  | Claude's callbacks                              | Comma-separated exact URIs; replaces default (loopback `http://` always allowed)               |
 | `PAD_URL`              | from `pad login`, else local                    | Clients only                                                                                   |
 | `PAD_AUTHOR`           | `pad`: `human`; MCP: client name                | Attribution fallback (credential's own author wins)                                            |

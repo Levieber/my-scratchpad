@@ -1,5 +1,5 @@
 // What becomes of the files nothing mentions: listed for a while, then hidden, then deleted
-// (docs/backups.md, "Unused files"). Deleting is in steps, since the bytes are in the bucket: a
+// (docs/storage.md, "Unused files"). Deleting is in steps, since the bytes are in the bucket: a
 // file whose bytes are going has `removed_at` and no `stored_at`, and its row goes after them.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

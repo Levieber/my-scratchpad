@@ -5,7 +5,7 @@ description: Config, env vars, builds, and unified Alchemy IaC (Railway + Cloudf
 
 # Deployment
 
-Deploy, runtime config, and backup changes are risky — load [risky-change](../risky-change/SKILL.md) first. Refs: `docs/deployment.md`, `docs/backups.md`.
+Deploy, runtime config, and backup changes are risky — load [risky-change](../risky-change/SKILL.md) first. Refs: `docs/deployment.md`, `docs/backups.md`, `docs/storage.md`.
 
 - **Config (`src/config/`):** read env vars only there via Effect `Config` (`Config.option`, `Redacted`). Auth is always required; optional `PAD_SETUP_TOKEN` overrides the boot setup token. Changes update `test/config.test.ts`, `.env.example`, and `docs/deployment.md`.
 - **Single process:** `Dockerfile` + `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` (`src/services.ts` serves API + remote MCP on one `PORT`). Never bundle HTML/Tailwind into the server.

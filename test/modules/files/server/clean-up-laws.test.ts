@@ -59,7 +59,7 @@ const at = { who: 0, file: 0 };
 law<Step[], void, State>("files: cleaning up what nothing mentions", {
   statement:
     "A file opens while a note or a saved version mentions it, and for 30 days after the last one that did, and not later. Its bytes stay for as long as it opens or any backup left lists it. One account's notes and backups never keep, hide or delete another's file.",
-  authority: "docs/backups.md, Unused files",
+  authority: "docs/storage.md, Unused files",
   limits:
     "The clean-up runs after every step, as it does hourly; a bucket that never fails, and accounts that stay.",
   inputs: fc.array(step, { minLength: 3, maxLength: 14 }),

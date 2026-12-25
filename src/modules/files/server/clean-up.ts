@@ -1,6 +1,6 @@
 // Deleting files from the bucket: those nothing mentions, once no backup could bring them back, and
 // those of erased accounts. Only what the database says is to go. An object it doesn't know is left
-// alone: after a lost database that is every file, until a backup is imported (docs/backups.md).
+// alone: after a lost database that is every file, until a backup is imported (docs/storage.md).
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
