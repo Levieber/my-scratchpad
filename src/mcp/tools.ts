@@ -207,6 +207,14 @@ const Links = tool(
   .annotate(Tool.Title, "Note links")
   .annotate(Tool.Readonly, true);
 
+const Files = tool(
+  "scratchpad_files",
+  "List the files of the scratchpad, or only those a note shows or links to: each one's id, name, type, size and address (`/api/files/<id>`, as the note's markdown has it), newest first, and the space left. It answers what a file is, not its contents: save one with `pad files get <id>`. To add a file to a note, run `pad files add <path> --note <id>`; for an image, say what it shows with `--alt`.",
+  { note: Schema.optional(described(Schema.String, "A note's id: only its files")) },
+)
+  .annotate(Tool.Title, "Files")
+  .annotate(Tool.Readonly, true);
+
 const Create = change(
   "scratchpad_create",
   `Create a scratchpad note (markdown). Title defaults to the body's first line. A [[Title]] link in the body is stored as [[id|Title]], so it keeps pointing at that note after a rename. With \`template\` (a note tagged kind:template, as scratchpad_templates lists them) the note is made from it: its title, body and tags, with {{date}}, {{time}}, {{datetime}} and {{title}} filled in; a body or title given here replaces the template's, tags join them. ${TELLS}`,
@@ -708,6 +716,7 @@ export const Notes = Toolkit.make(
   Totals,
   Get,
   Links,
+  Files,
   Create,
   Append,
   Update,

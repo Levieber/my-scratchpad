@@ -17,7 +17,8 @@ After `pad update`, running sessions keep the old MCP server until restarted. `p
 
 Browser consent approves one OAuth grant per agent (`~/.config/scratchpad/agents/<name>.json`, mode `0600`), referenced by `<pad> mcp --agent <name>` and `PAD_AGENT=<name>` — never stored in agent configs or argv. Listed and revocable in **Account & access › Connected apps**.
 
-- **Default scopes (`AGENT_SCOPES` in `src/modules/access/domain/oauth.ts`):** narrow read/write/views/shares-read/trash-restore/activity-read only (no delete, public share creation, purge, revert, recurring run, export/import, backups, or session management). Missing scopes return `403 forbidden` naming the scope ([http.md](http.md#scopes)).
+- **Default scopes (`AGENT_SCOPES` in `src/modules/access/domain/oauth.ts`):** narrow read/write/views/shares-read/trash-restore/activity-read, and listing, reading and uploading files, only (no delete, public share creation, purge, revert, recurring run, export/import, backups, or session management). Missing scopes return `403 forbidden` naming the scope ([http.md](http.md#scopes)).
+- **Agents set up before a default scope existed** keep the ones they were approved with, and get `403 forbidden` for the rest: `pad agent add <name>` again asks for the defaults of now.
 - **Widening/narrowing:** `--scope <scope>` (repeatable) replaces the grant with defaults + listed scopes; re-running without `--scope` narrows back. Both revoke the old grant after approval. `pad agent remove` revokes and deletes the file.
 - **Isolation:** `--agent`/`PAD_AGENT` ignores `PAD_TOKEN`, `PAD_URL`, `PAD_TOKEN_FILE`, and `PAD_AUTHOR`; missing agent file fails instead of acting as you. `pad login`/`logout` refuse there. `--token-file <path>` (MCP) or `PAD_TOKEN_FILE` (`pad`/MCP) similarly isolates non-adapter clients (`--agent`/`PAD_AGENT` take precedence). Use bare `pad` for operator tasks (delete, export, backups). Credentials guide: [tokens.md](tokens.md).
 

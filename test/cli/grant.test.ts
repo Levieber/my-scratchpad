@@ -59,6 +59,8 @@ describe("an agent's scopes", () => {
           "trash:read:self",
           "trash:restore:self",
           "activity:read:self",
+          "files:read:self",
+          "files:write:self",
         ] as const
       ).toSorted(),
     );

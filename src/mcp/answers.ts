@@ -4,6 +4,7 @@
 import * as Schema from "effect/Schema";
 
 import { ONBOARDING_STEPS, STARTER_NAMES } from "@/modules/docs/domain/onboarding";
+import { FileList } from "@/modules/files/domain/schemas";
 import {
   FullRevision,
   Note,
@@ -165,6 +166,7 @@ export const ANSWERS = {
     backlinks: listOf(Preview),
     links: listOf(Schema.Struct({ target: Text, text: Text, note: orNull(Named) })),
   }),
+  scratchpad_files: answer(FileList.fields),
   scratchpad_create: note,
   scratchpad_append: note,
   scratchpad_update: answer({ ...Note.fields, updated_links: maybe(listOf(Named)) }),

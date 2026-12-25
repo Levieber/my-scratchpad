@@ -371,6 +371,7 @@ describe("MCP handlers (in-process)", () => {
     await call("scratchpad_update", { id, tags: ["whole:2"], title: "Wh", update_links: true });
     await call("scratchpad_get", { id });
     await call("scratchpad_links", { id });
+    await call("scratchpad_files", { note: id });
     await call("scratchpad_search", { parent: id, formula: ["x = 1", "y = usd 2"] });
     await call("scratchpad_count", { query: "autor:bob" });
     await call("scratchpad_totals", { total: ["N = count()"], group: "whole:" });

@@ -6,6 +6,7 @@ import { backups } from "./backups";
 import { components } from "./components";
 import { login, logout, open, serve, status } from "./connection";
 import { docs } from "./docs";
+import { files } from "./files";
 import { ls, properties, tags, totals, views } from "./find";
 import { form } from "./form";
 import { diff, history, revert } from "./history";
@@ -45,6 +46,7 @@ export const commands = [
   diff,
   revert,
   activity,
+  files,
   exportCmd,
   importCmd,
   backups,

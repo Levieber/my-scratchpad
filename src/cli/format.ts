@@ -1,5 +1,6 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
 import { type Origin, originWords } from "@/modules/access/domain/author";
+import type { StoredFile } from "@/modules/files/domain/schemas";
 import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain/domain";
 
 const ago = (iso: string) => {
@@ -54,3 +55,15 @@ export const spaceLine = (s: Space) => {
   const desc = s.description ? `  — ${s.description}` : "";
   return `${s.id}  ${pin}${s.title}  (${notes}${check}, ${ago(s.last_activity_at)})${desc}`;
 };
+
+/** Bytes as a person reads them. */
+export const size = (bytes: number) => {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  const power = Math.min(Math.floor(Math.log2(bytes) / 10), units.length);
+  return `${(bytes / 1024 ** power).toFixed(1).replace(/\.0$/, "")} ${units[power - 1]}`;
+};
+
+/** One line per file, for `pad files`. */
+export const fileLine = (f: StoredFile) =>
+  `${f.id}  ${f.name}  (${size(f.bytes)}, ${ago(f.created_at)})`;
