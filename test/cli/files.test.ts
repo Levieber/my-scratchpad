@@ -104,7 +104,8 @@ describe("pad files", () => {
     });
     expect((await pad("files", "rm", loose)).out).toContain("for good");
     expect((await pad("files", "--unused")).out).not.toContain("loose.txt");
-  });
+    // Seven commands in turn, each a process of its own: a busy machine needs over 5 s.
+  }, 30_000);
 
   test("what can't be added is said, and nothing of it is left", async () => {
     const kept = async () => {
