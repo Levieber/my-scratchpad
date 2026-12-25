@@ -14,7 +14,8 @@ const pkg = JSON.parse(read("package.json"));
 const workflow = Bun.YAML.parse(read(RELEASE_WORKFLOW)) as {
   jobs: Record<string, { permissions?: Record<string, string>; strategy?: any; steps: any[] }>;
 };
-const config = JSON.parse(read("release-please-config.json")).packages["."];
+const root = JSON.parse(read("release-please-config.json"));
+const config = root.packages["."];
 
 describe("releases", () => {
   test("pad update looks for the repository and the workflow that exist", () => {
@@ -30,6 +31,11 @@ describe("releases", () => {
     const publish = workflow.jobs["publish"]!;
     expect(publish.permissions).toMatchObject({ "id-token": "write", attestations: "write" });
     expect(publish.steps.some((s) => String(s.uses).startsWith("actions/attest@"))).toBe(true);
+  });
+
+  test("every merge refreshes the release pull request, or its checks are of an older `main`", () => {
+    // Read at the root only: under a package, release-please ignores it without a word.
+    expect(root["always-update"]).toBe(true);
   });
 
   test("a binary is run before publishing: the release is published only after every build", () => {
