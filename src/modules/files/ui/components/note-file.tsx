@@ -1,6 +1,7 @@
 // A file in the Read view: an image as itself, anything else as a card with what it is.
 import {
   DownloadIcon,
+  ExternalLinkIcon,
   FileArchiveIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
@@ -44,7 +45,7 @@ function CardFrame({
 }: {
   icon: LucideIcon;
   title: ReactNode;
-  detail: string;
+  detail: ReactNode;
   action?: ReactNode;
 }) {
   return (
@@ -69,7 +70,22 @@ function FileCard({ file }: { file: StoredFile }) {
   return (
     <CardFrame
       icon={ICONS[ending] ?? FileTextIcon}
-      detail={`${ending.toUpperCase()} · ${formatBytes(bytes)}`}
+      detail={
+        <>
+          <span className="whitespace-nowrap">
+            {ending.toUpperCase()} · {formatBytes(bytes)}
+          </span>
+          {opens && (
+            <span aria-hidden>
+              {" · "}
+              <span className="whitespace-nowrap text-primary">
+                {t.files.preview}
+                <ExternalLinkIcon className="ml-0.5 inline size-3 align-[-1px]" />
+              </span>
+            </span>
+          )}
+        </>
+      }
       title={
         <CoverButton
           className="truncate"

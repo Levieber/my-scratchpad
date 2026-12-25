@@ -902,6 +902,7 @@ export const web: typeof en = {
     },
   },
   files: {
+    preview: "Visualizar",
     newTab: "abre em uma nova aba",
     downloads: "baixa o arquivo",
     download: (name) => `Baixar ${name}`,

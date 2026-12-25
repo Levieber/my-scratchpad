@@ -906,6 +906,7 @@ export const web = {
     },
   },
   files: {
+    preview: "Preview",
     newTab: "opens in a new tab",
     downloads: "downloads",
     download: (name: string) => `Download ${name}`,

@@ -34,7 +34,7 @@ test("a file on a line of its own is a card, whatever text is above and below it
     "Before\n[plan](/api/files/pdf00000)\n[p](/api/files/zip00000)\nafter **it**",
   );
   expect(cards(html)).toBe(2);
-  expect(html).toContain("PDF · 2.4 MB");
+  expect(html.replace(/<!-- -->/g, "")).toContain("PDF · 2.4 MB");
   expect(html.indexOf("Before")).toBeLessThan(html.indexOf("plan.pdf"));
   expect(html.indexOf("photos.zip")).toBeLessThan(html.indexOf("after <strong>"));
 });
@@ -45,11 +45,14 @@ test("a file within a sentence stays a link in it", () => {
   expect(html).toMatch(/See <a[^>]*>the plan<\/a> first\./);
 });
 
-test("only a PDF opens in the browser; the rest download", () => {
-  expect(render("[p](/api/files/pdf00000)")).toMatch(/<a [^>]*target="_blank"/);
+test("only a PDF opens in the browser, and its card says so; the rest download", () => {
+  const pdf = render("[p](/api/files/pdf00000)");
+  expect(pdf).toMatch(/<a [^>]*target="_blank"/);
+  expect(pdf).toContain("Preview");
   const zip = render("[p](/api/files/zip00000)");
   expect(zip).toContain('download="photos.zip"');
   expect(zip).not.toContain("_blank");
+  expect(zip).not.toContain("Preview");
 });
 
 test("an image shows with its words, in a list too", () => {
