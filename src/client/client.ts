@@ -27,6 +27,8 @@ import type { BackupList, BackupRunResult } from "@/modules/data/domain/backups"
 import type { DocsEntry, DocsPage } from "@/modules/docs/domain/docs";
 import type { Onboarding, OnboardingPatch, StarterResult } from "@/modules/docs/domain/onboarding";
 import type { PlaygroundInput, PlaygroundResult } from "@/modules/docs/domain/playground";
+import { filePath } from "@/modules/files/domain/files";
+import type { FileList, StoredFile } from "@/modules/files/domain/schemas";
 import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
 import type { Edit } from "@/modules/notes/domain/replace";
 import type { Trash } from "@/modules/notes/domain/trash";
@@ -266,6 +268,8 @@ const make = Effect.fnUntraced(function* ({
     body?: unknown,
     headers: Record<string, string> = {},
     within: Duration.Input = TIMEOUT,
+    /** `bytes` answers the body as it is, where it isn't JSON. */
+    read: "json" | "bytes" = "json",
   ) => {
     const limit = timeout ?? within;
     const seconds = Duration.toMillis(Duration.fromInputUnsafe(limit)) / 1000;
@@ -301,7 +305,8 @@ const make = Effect.fnUntraced(function* ({
         );
         if (Option.isSome(with_))
           request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
-        if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
+        if (body instanceof Uint8Array) request = HttpClientRequest.bodyUint8Array(request, body);
+        else if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
         return Effect.mapError(http.execute(request), () => unreachable);
       };
       let res = yield* send(Option.isSome(caller) ? caller : bearer);
@@ -325,6 +330,8 @@ const make = Effect.fnUntraced(function* ({
         res = yield* send(next);
       }
       if (res.status === 204) return undefined as T;
+      if (read === "bytes" && res.status < 400)
+        return new Uint8Array(yield* Effect.mapError(res.arrayBuffer, () => unreachable)) as T;
       const data: unknown = yield* res.json.pipe(Effect.orElseSucceed(() => ({})));
       if (res.status >= 400) {
         const { code, message, ...details } = readError(data);
@@ -501,6 +508,13 @@ const make = Effect.fnUntraced(function* ({
     /** An archive, or an array of notes (version 1), as parsed JSON; the server reads it. */
     importArchive: (archive: unknown) =>
       req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_TIMEOUT),
+    /** The account's files and the room for more. */
+    files: () => req<FileList>("GET", "/api/files"),
+    readFile: (id: string) =>
+      req<Uint8Array<ArrayBuffer>>("GET", filePath(id), undefined, {}, ARCHIVE_TIMEOUT, "bytes"),
+    /** Under an id of the caller's, so sending it again is no second file. */
+    uploadFile: (id: string, name: string, data: Uint8Array) =>
+      req<StoredFile>("POST", `/api/files${query({ id, name })}`, data, {}, ARCHIVE_TIMEOUT),
     /** Whether it answers, and the commit it was built from (absent from an older server). */
     health: () => req<Health>("GET", "/api/health"),
     /** Who the sign-in in use writes as, as the person approved it. */

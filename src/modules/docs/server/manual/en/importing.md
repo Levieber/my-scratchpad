@@ -3,7 +3,7 @@ title: Bringing in your data
 summary: Turn data from any app, file or service into notes, and bring in more later without repeating any.
 ---
 
-To move notes between two servers of this app, use <<ui:settings.exportAll>> on one and <<ui:settings.import>> on the other, in <<ui:accountNav.backups>>.
+To move notes between two servers of this app, use <<ui:settings.exportAll>> on one and <<ui:settings.import>> on the other, in <<ui:accountNav.backups>>. When your notes have files, the export is a `.tar` that holds them too.
 
 Data from anywhere else, such as a spreadsheet or your bank, first becomes a file of notes. The advanced part says how to write one, and an agent can do it for you. Then choose <<ui:settings.import>> and pick the file.
 

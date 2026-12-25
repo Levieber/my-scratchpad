@@ -1,7 +1,9 @@
 import { timeZone } from "@/app/ui/helpers/time-zone";
 // What the app does around export and import that isn't drawing: what to ask for, what to check
 // before sending a file, and how to word the server's answer.
-import type { ImportResult, ImportTally } from "@/modules/data/domain/archive";
+import type { ExportArchive, ImportResult, ImportTally } from "@/modules/data/domain/archive";
+import { type Unpacked, unpackArchive } from "@/modules/data/domain/archive-files";
+import { DamagedTar } from "@/modules/data/domain/tar";
 import { timeZoneFor } from "@/modules/search/domain/query";
 import { t } from "@/shared/ui/helpers/lang";
 
@@ -22,8 +24,9 @@ export function exportPath(q: string, history: boolean, deleted = false) {
   return query ? `/api/export?${query}` : "/api/export";
 }
 
-/** Named for the day it was made, so a folder of backups sorts. */
-export const exportFilename = (exportedAt: string) => `pad-export-${exportedAt.slice(0, 10)}.json`;
+/** Named for the day it was made, so a folder of backups sorts; a tar when it holds files. */
+export const exportFilename = ({ exported_at, files }: ExportArchive) =>
+  `pad-export-${exported_at.slice(0, 10)}.${files.length ? "tar" : "json"}`;
 
 const megabytes = (bytes: number) => (bytes / MIB).toFixed(1).replace(/\.0$/, "");
 
@@ -33,12 +36,22 @@ export function tooLarge(size: number, max: number | undefined) {
   return t.transfer.tooLarge(megabytes(size), megabytes(max));
 }
 
-/** The file's JSON, or what to tell the person. The server judges the rest: it knows its versions. */
-export function readImportFile(text: string): { data: unknown } | { error: string } {
+/**
+ * What a chosen file holds, or what to tell the person. The server judges the rest: it knows its
+ * versions. Its limit is for the notes: files are sent one by one.
+ */
+export async function readImportFile(
+  file: Blob,
+  max: number | undefined,
+): Promise<{ archive: unknown; files: Unpacked["files"] } | { error: string }> {
   try {
-    return { data: JSON.parse(text) };
-  } catch {
-    return { error: t.transfer.notJson };
+    const unpacked = await unpackArchive(file);
+    if (!unpacked) return { error: t.transfer.notExport };
+    const error = tooLarge(unpacked.json.size, max);
+    if (error) return { error };
+    return { archive: JSON.parse(await unpacked.json.text()), files: unpacked.files };
+  } catch (e) {
+    return { error: e instanceof DamagedTar ? t.transfer.damaged : t.transfer.notJson };
   }
 }
 

@@ -28,6 +28,7 @@ import {
 } from "playwright-core";
 
 import type { NewView, Note, NoteInput, ShareResult, View } from "@/shared/domain/domain";
+import type { Bucket } from "@/shared/server/bucket";
 
 const chrome = findChrome();
 
@@ -140,7 +141,8 @@ const openWhole = () => {
 export function useApp({
   prebuilt,
   token,
-}: { prebuilt?: () => Promise<string>; token?: string } = {}): App {
+  bucket,
+}: { prebuilt?: () => Promise<string>; token?: string; bucket?: Bucket } = {}): App {
   const app = {} as App;
   const contexts: BrowserContext[] = [];
   // Every browser test outlives a step's timeout (context.setDefaultTimeout below): under bun's
@@ -149,7 +151,11 @@ export function useApp({
   setDefaultTimeout(20_000);
 
   beforeAll(async () => {
-    app.server = await testServer({ token, prebuilt: await (prebuilt ?? defaultPrebuilt)() });
+    app.server = await testServer({
+      token,
+      prebuilt: await (prebuilt ?? defaultPrebuilt)(),
+      ...(bucket && { bucket }),
+    });
     if (token) await ensureTestOwner(app.server);
     // Reuse the shared Chromium server under `scripts/run-tests.ts`, else launch on demand for
     // standalone `bun test <file>` runs. Scrollbars drawn as a person sees them (`scroll.test.ts`).

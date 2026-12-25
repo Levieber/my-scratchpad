@@ -20,6 +20,7 @@ import type { NamedPages } from "@/modules/blocks/domain/forms";
 import type { ExportArchive, ImportLimits, ImportResult } from "@/modules/data/domain/archive";
 import { exportPath } from "@/modules/data/ui/helpers/transfer";
 import { docsApi } from "@/modules/docs/ui/helpers/api-docs";
+import { filesApi } from "@/modules/files/ui/helpers/api-files";
 import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
 import type { Trash } from "@/modules/notes/domain/trash";
 import { ifMatchHeader } from "@/modules/notes/domain/versions";
@@ -95,9 +96,12 @@ async function req<T>(
   body?: unknown,
   extra: Record<string, string> = {},
   timeoutMs = ANSWER_MS,
+  /** `blob` answers the body as it is, where it isn't JSON. */
+  read: "json" | "blob" = "json",
 ): Promise<T> {
   const headers: Record<string, string> = { ...AS_PERSON, ...extra };
-  if (body !== undefined) headers["content-type"] = "application/json";
+  const raw = body instanceof Blob;
+  if (body !== undefined && !raw) headers["content-type"] = "application/json";
   const send = async () => {
     // Not AbortSignal.timeout: a timer the tests' clock can move.
     const controller = new AbortController();
@@ -107,7 +111,7 @@ async function req<T>(
         method,
         headers,
         signal: controller.signal,
-        ...(body !== undefined && { body: JSON.stringify(body) }),
+        ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
       });
     } catch {
       // The server answers slowly, or not at all: not a lost connection, which fails at once.
@@ -125,6 +129,7 @@ async function req<T>(
   if (cached && !res.ok) throw new Offline();
   if (res.status === 401) throw new Unauthorized();
   if (res.status === 204) return undefined as T;
+  if (read === "blob" && res.ok) return (await res.blob()) as T;
   return (await answerOf(res)) as T;
 }
 
@@ -137,6 +142,7 @@ export const api = {
   },
   ...accessApi(req),
   ...docsApi(req),
+  ...filesApi(req),
   // Author and tags travel inside `q` as operators (search/domain/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
   pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named?${params({ name })}`),

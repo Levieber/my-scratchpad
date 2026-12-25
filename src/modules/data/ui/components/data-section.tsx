@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
 import { refusal } from "@/app/ui/helpers/failures";
 import type { ImportResult } from "@/modules/data/domain/archive";
-import { importSummary, readImportFile, tooLarge } from "@/modules/data/ui/helpers/transfer";
+import { importSummary, readImportFile } from "@/modules/data/ui/helpers/transfer";
 import { useExport, useImport, useImportLimits } from "@/modules/data/ui/hooks/transfer.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { wordImportFailure } from "@/shared/i18n";
@@ -32,18 +32,13 @@ export function DataSection() {
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
-    const large = tooLarge(file.size, limits.max_bytes);
-    if (large) {
-      setOutcome({ error: large });
-      return;
-    }
-    const read = readImportFile(await file.text());
+    const read = await readImportFile(file, limits.max_bytes);
     if ("error" in read) {
       setOutcome({ error: read.error });
       return;
     }
     try {
-      setOutcome({ result: await importArchive(read.data) });
+      setOutcome({ result: await importArchive(read) });
     } catch (e) {
       setOutcome({ error: refusal(e) });
     }
@@ -91,7 +86,7 @@ export function DataSection() {
           <input
             ref={fileInput}
             type="file"
-            accept=".json,application/json"
+            accept=".json,.tar,application/json,application/x-tar"
             aria-label={t.settings.importFile}
             className="hidden"
             onChange={(e) => {

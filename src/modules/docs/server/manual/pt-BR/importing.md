@@ -1,10 +1,10 @@
 ---
 title: Trazendo seus dados
 summary: Transforme dados de qualquer aplicativo, arquivo ou serviço em notas, e traga mais depois sem repetir nenhum.
-english: 8a67679eee82
+english: 910e6637ff95
 ---
 
-Para levar notas de um servidor deste aplicativo a outro, use <<ui:settings.exportAll>> em um e <<ui:settings.import>> no outro, em <<ui:accountNav.backups>>.
+Para levar notas de um servidor deste aplicativo a outro, use <<ui:settings.exportAll>> em um e <<ui:settings.import>> no outro, em <<ui:accountNav.backups>>. Quando suas notas têm arquivos, a exportação é um `.tar` que também os contém.
 
 Dados de qualquer outro lugar, como uma planilha ou seu banco, primeiro viram um arquivo de notas. A parte avançada diz como escrever um, e um agente pode fazer isso por você. Depois escolha <<ui:settings.import>> e o arquivo.
 

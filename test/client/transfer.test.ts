@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { type TestServer, testServer } from "@test/support";
+import { memoryBucket, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Client } from "@/client/client";
-import { importFile } from "@/client/transfer";
+import { exportWithFiles, importFile } from "@/client/transfer";
 import { ARCHIVE_VERSION } from "@/modules/data/domain/archive";
 import type { Revision } from "@/shared/domain/domain";
 
@@ -108,5 +108,79 @@ describe("export and import through the archive", () => {
     );
     expect(result.created).toBe(2);
     expect(result.failed).toMatchObject([{ item: "note 2" }]);
+  });
+});
+
+describe("an archive with its files", () => {
+  const bucketed = async (options: Parameters<typeof testServer>[0] = {}) => {
+    const memory = memoryBucket();
+    const server = await testServer({ bucket: memory.bucket, ...options });
+    servers.push(server);
+    return { run: runner(server.url.origin), ...memory };
+  };
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const upload = (id: string, name: string, text: string) =>
+    Effect.flatMap(client, (c) => c.uploadFile(id, name, bytes(text)));
+  /** The tar of everything, and the names it leaves out. */
+  const packed = Effect.gen(function* () {
+    const parts: Blob[] = [];
+    const archive = yield* (yield* Client).exportArchive();
+    const leftOut = yield* exportWithFiles(archive, async (piece) => void parts.push(piece));
+    return { tar: new Blob(parts), leftOut };
+  });
+  const seeded = async () => {
+    const from = await bucketed();
+    await from.run(upload("file-0001", "Relatório.txt", "one"));
+    await from.run(upload("file-0002", "b.csv", "two"));
+    await from.run(create({ id: "note-0001", body: "[R](/api/files/file-0001)" }));
+    return from;
+  };
+
+  test("moves to a server that has none of it, and again changes nothing", async () => {
+    const { tar, leftOut } = await (await seeded()).run(packed);
+    expect(leftOut).toEqual([]);
+    const into = await bucketed();
+    const first = await into.run(importFile(tar));
+    expect(first).toMatchObject({ created: 1, files: { created: 2, skipped: 0 }, failed: [] });
+    const { files } = await into.run(Effect.flatMap(client, (c) => c.files()));
+    expect(files.map((f) => f.name).toSorted()).toEqual(["Relatório.txt", "b.csv"]);
+    const read = await into.run(Effect.flatMap(client, (c) => c.readFile("file-0001")));
+    expect(new TextDecoder().decode(read)).toBe("one");
+    const again = await into.run(importFile(tar));
+    expect(again).toMatchObject({ created: 0, files: { created: 0, skipped: 2 }, failed: [] });
+  });
+
+  test("a file the server lost is left out of the export, which goes on, and named by the import", async () => {
+    const from = await seeded();
+    for (const key of from.objects.keys()) if (key.endsWith("0002")) from.objects.delete(key);
+    const { tar, leftOut } = await from.run(packed);
+    expect(leftOut).toEqual(["b.csv"]);
+    const result = await (await bucketed()).run(importFile(tar));
+    expect(result).toMatchObject({ created: 1, files: { created: 1 } });
+    expect(result.failed).toMatchObject([{ part: "file", id: "file-0002", error: "fileNotFound" }]);
+  });
+
+  test("a file the server refuses is told once, with its reason, and the notes import", async () => {
+    const { tar } = await (await seeded()).run(packed);
+    const small = await bucketed({ fileLimits: { maxBytes: 10, quotaBytes: 4 } });
+    const result = await small.run(importFile(tar));
+    expect(result).toMatchObject({ created: 1, files: { created: 1 } });
+    expect(result.failed).toMatchObject([{ part: "file", error: "fileQuotaReached" }]);
+    const none = await boot();
+    const off = await none(importFile(tar));
+    expect(off.created).toBe(1);
+    expect(off.failed.map((f) => f.error)).toEqual(["filesDisabled", "filesDisabled"]);
+  });
+
+  test("a damaged tar, or another program's, is refused before anything is sent", async () => {
+    const { tar } = await (await seeded()).run(packed);
+    const into = await bucketed();
+    const said = (file: Blob) =>
+      into.run(Effect.map(Effect.flip(importFile(file)), (e) => e.message));
+    expect(await said(tar.slice(0, tar.size - 1500))).toContain("damaged or incomplete");
+    const other = new Uint8Array(await tar.slice(tar.size - 1024).arrayBuffer());
+    other.set(bytes("ustar"), 257);
+    expect(await said(new Blob([other]))).toContain("damaged");
+    expect(into.objects.size).toBe(0);
   });
 });

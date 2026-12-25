@@ -35,6 +35,8 @@ const wordStatus = (status: number) => {
 
 export class ApiError extends Error {
   readonly rule: RuleName | undefined;
+  /** What the rule's sentence names. */
+  readonly params: readonly string[];
 
   constructor(
     public status: number,
@@ -49,6 +51,7 @@ export class ApiError extends Error {
       code === undefined ? wordStatus(status) : wordError(dictionary, { code, message, ...said }),
     );
     this.rule = said.rule;
+    this.params = said.params ?? [];
   }
 }
 

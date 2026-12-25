@@ -6,12 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describeE2E, eventually, rail, row, settled, test, useApp } from "@test/e2e/support";
+import { memoryBucket } from "@test/support";
 import type { Download, Page } from "playwright-core";
 
 import type { ExportArchive } from "@/modules/data/domain/archive";
+import { packArchive } from "@/modules/data/domain/archive-files";
 
 describeE2E("export and import", () => {
-  const app = useApp();
+  const memory = memoryBucket();
+  const app = useApp({ bucket: memory.bucket });
   const dir = mkdtempSync(join(tmpdir(), "pad-e2e-transfer-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -85,6 +88,45 @@ describeE2E("export and import", () => {
     // The list behind Settings is asked again after an import.
     await page.goto("/notes");
     await row(page, "Come back").waitFor();
+  });
+
+  test("notes with files are saved as a .tar, and one from another server brings its files", async () => {
+    const upload = await fetch(new URL("/api/files?name=Plan.txt&id=file-plan", app.server.url), {
+      method: "POST",
+      body: "the plan",
+    });
+    expect(upload.status).toBe(201);
+    const note = await app.api.create({ title: "Filed", body: "[Plan](/api/files/file-plan)" });
+    const page = await settings();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("main").getByRole("button", { name: "Export all" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^pad-export-\d{4}-\d{2}-\d{2}\.tar$/);
+    const file = join(dir, "backup.tar");
+    await download.saveAs(file);
+    const listed = Bun.spawnSync(["tar", "-tf", file]).stdout.toString().trim().split("\n");
+    expect(listed).toEqual(["pad-export.json", "files/file-plan.txt"]);
+
+    // As from another server, whose note and file aren't here.
+    const archive = (await (
+      await fetch(new URL("/api/export", app.server.url))
+    ).json()) as ExportArchive;
+    const moved = {
+      ...archive,
+      notes: [{ ...archive.notes.find((n) => n.id === note.id)!, id: "note-moved" }],
+      files: [{ ...archive.files[0]!, id: "file-moved" }],
+    };
+    const parts = packArchive(
+      moved,
+      async () => new Blob(["moved here"]),
+      () => {},
+    );
+    const buffer = Buffer.from(await new Blob(await Array.fromAsync(parts)).arrayBuffer());
+    await importFile(page, { name: "moved.tar", mimeType: "application/x-tar", buffer });
+    await page.getByRole("status").filter({ hasText: "1 file imported" }).waitFor();
+    const read = await fetch(new URL("/api/files/file-moved", app.server.url));
+    expect(await read.text()).toBe("moved here");
   });
 
   test("a file that is not JSON is refused with a sentence, and nothing is sent", async () => {
