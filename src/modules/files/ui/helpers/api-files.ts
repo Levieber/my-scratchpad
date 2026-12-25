@@ -38,5 +38,6 @@ export const filesApi = (req: Send) => ({
       req<Blob>("GET", filePath(id), undefined, {}, within, "blob"),
     ),
   /** Under an id of the caller's, so sending it again is no second file. */
-  uploadFile: (id: string, name: string, data: Blob) => sendFile({ id, name, data }, wire(req)),
+  uploadFile: (id: string, name: string, data: Blob, onShare?: (share: number) => void) =>
+    sendFile({ id, name, data }, wire(req), undefined, onShare),
 });

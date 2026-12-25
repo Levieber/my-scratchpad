@@ -1,4 +1,4 @@
-import { ClipboardListIcon, FileSymlinkIcon, TypeIcon } from "lucide-react";
+import { ClipboardListIcon, FileSymlinkIcon, PaperclipIcon, TypeIcon } from "lucide-react";
 import { type KeyboardEvent, useRef } from "react";
 import { flushSync } from "react-dom";
 
@@ -6,6 +6,7 @@ import { bodyRef } from "@/app/ui/hooks/focus";
 import type { NoteEditorProps } from "@/modules/editor/ui/components/note-editor";
 import { WriteComponentErrors } from "@/modules/editor/ui/components/write-component-errors";
 import { WriteConflicts } from "@/modules/editor/ui/components/write-conflicts";
+import { useWriteFiles } from "@/modules/editor/ui/components/write-files";
 import { useFormPicker } from "@/modules/editor/ui/components/write-form-picker";
 import { type PendingInsert, useWriteLinks } from "@/modules/editor/ui/components/write-links";
 import {
@@ -25,6 +26,8 @@ import { t } from "@/shared/ui/helpers/lang";
 import { typeInto } from "@/shared/ui/helpers/type-into";
 import { cn } from "@/shared/ui/helpers/utils";
 import { useStore } from "@/shared/ui/hooks/store.hook";
+
+const ROOM_AFTER = "pb-[max(1rem,calc(40dvh-7rem))] max-wide:pb-[max(0.75rem,calc(40dvh-7rem))]";
 
 /** The markdown itself, in a textarea, with helpers for those who don't know it. */
 export function WriteView({
@@ -70,6 +73,7 @@ export function WriteView({
   const links = useWriteLinks({ value, readOnly, noteId, apply });
 
   const forms = useFormPicker({ value, readOnly, apply });
+  const files = useWriteFiles({ value, onChange, disabled: toolsDisabled ?? false, apply });
 
   /** Indents or outdents; a `[[` dismissed with Escape stays dismissed where that moves it. */
   const move = (edit: TextEdit) => {
@@ -109,9 +113,10 @@ export function WriteView({
   };
 
   return (
-    <>
+    <div className="relative flex min-h-0 flex-1 flex-col" {...files.dropArea}>
       <div
-        className="flex flex-wrap items-center gap-0.5 px-4 pt-2 max-wide:px-2"
+        // On a small phone the buttons narrow a little to stay on one line.
+        className="flex items-center gap-0.5 px-4 pt-2 max-wide:px-2 max-wide:*:min-w-6 max-wide:*:shrink"
         role="toolbar"
         aria-label={t.write.formatting}
       >
@@ -144,6 +149,15 @@ export function WriteView({
         >
           <ClipboardListIcon />
         </IconButton>
+        <IconButton
+          label={t.files.add}
+          hint={files.off ? t.files.off : undefined}
+          size="icon-sm"
+          disabled={toolsDisabled || files.off}
+          onClick={files.pick}
+        >
+          <PaperclipIcon />
+        </IconButton>
         <Hint label={t.write.proportionalFont}>
           <Toggle
             size="sm"
@@ -173,8 +187,11 @@ export function WriteView({
           ref={bodyRef}
           className={cn(
             // On the note's sheet, which is its frame: no box of its own but the focus ring.
-            "min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
+            // Above what is under it, which would cover its focus ring.
+            "relative min-h-0 flex-1 resize-none border-transparent bg-transparent px-6 py-4 text-base/[1.6] tab-4 shadow-none field-sizing-fixed max-wide:px-3.5 max-wide:py-3 dark:bg-transparent",
             font === "mono" ? "font-mono" : "font-sans",
+            // As much as the strip may take, and never more than the text is tall.
+            files.roomAfter && ROOM_AFTER,
           )}
           aria-label={t.write.body}
           aria-description={readOnly ? undefined : t.write.tabHelp}
@@ -183,6 +200,8 @@ export function WriteView({
           readOnly={readOnly}
           onValueChange={onChange}
           onKeyDown={onKeyDown}
+          onPaste={files.onPaste}
+          onFocus={files.onFocus}
           onInput={(e) => {
             if (!applying.current) links.track(e.currentTarget);
           }}
@@ -200,6 +219,8 @@ export function WriteView({
       {!readOnly && <WriteComponentErrors value={value} />}
       {links.overlays}
       {forms.dialog}
-    </>
+      {files.strip}
+      {files.overlay}
+    </div>
   );
 }

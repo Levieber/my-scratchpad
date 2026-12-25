@@ -19,7 +19,12 @@ const FILES = [
   file("zip00000", "photos.zip", "application/zip"),
   file("img00000", "tram.webp", "image/webp"),
 ];
-const KNOWN: NoteFiles = { known: true, find: (id) => FILES.find((f) => f.id === id) };
+const KNOWN: NoteFiles = {
+  known: true,
+  find: (id) => FILES.find((f) => f.id === id),
+  upload: () => undefined,
+  tryAgain: () => {},
+};
 
 const render = (body: string, files: NoteFiles | null = KNOWN) =>
   renderToStaticMarkup(
@@ -81,7 +86,9 @@ test("an image from elsewhere, or an address that only looks like a file's, is n
 test("a file the server doesn't have says so, once the server has answered", () => {
   const body = "[gone.pdf](/api/files/gone0000)";
   expect(render(body)).toContain("This file isn&#x27;t here");
-  expect(render(body, { known: false, find: () => undefined })).toMatch(/<a [^>]*>gone\.pdf<\/a>/);
+  expect(render(body, { ...KNOWN, known: false, find: () => undefined })).toMatch(
+    /<a [^>]*>gone\.pdf<\/a>/,
+  );
 });
 
 test("where files aren't shown, each is only a link", () => {

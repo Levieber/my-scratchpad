@@ -7,6 +7,7 @@ summary: Write, format and link notes, tick off tasks, and go back to an earlier
 
 - **Format** with the buttons above the text, such as <<ui:write.bold>>, <<ui:write.heading>> and <<ui:write.bulletedList>>.
 - **Link** to another note with <<ui:write.linkToNote>>. The other note shows it under <<ui:editor.linkedFrom>>.
+- **Add an image or a file** with <<ui:files.add>>, by pasting it or by dropping it on the text. Images show in <<ui:editor.read>>, a PDF opens in the browser with <<ui:files.preview>>, and other files download. Added offline, it waits on this device and is sent later.
 - **Tick off tasks** in <<ui:editor.read>>: click a task's checkbox.
 - **Go back** with <<ui:editor.history>>: pick a version and choose <<ui:history.restoreThis>>.
 - **Delete** with <<ui:common.delete>>. The note stays in the <<ui:shell.trash>> for <<trash-days>> days, where you can restore it.
@@ -17,6 +18,7 @@ A note is markdown, kept exactly as written:
 
 - `- [ ] item` is a task to do and `- [x] item` one that is done.
 - `[[Note title]]` links to a note by its title or id, and `[[id|text]]` shows other words. Typing `[[` suggests notes.
+- `![what it shows](/api/files/<id>)` is an image and `[name](/api/files/<id>)` any other file. What stands in the brackets shows under the image, and is all an agent reads of it, so say what it shows.
 - Tables, strikethrough and web addresses work as on GitHub. HTML shows as text.
 - A fenced block named after a component, such as `pad-view`, shows live.
 
