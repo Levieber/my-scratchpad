@@ -85,6 +85,10 @@ export class FileNotFound extends Schema.TaggedError<FileNotFound>()("FileNotFou
 export class FileExists extends Schema.TaggedError<FileExists>()("FileExists", {
   id: Schema.String,
 }) {}
+/** The bytes under this id are being deleted: it is free again in a moment. */
+export class FileLeaving extends Schema.TaggedError<FileLeaving>()("FileLeaving", {
+  id: Schema.String,
+}) {}
 /** The file would take the account past `quota` bytes. */
 export class FileQuotaReached extends Schema.TaggedError<FileQuotaReached>()("FileQuotaReached", {
   quota: Schema.Number,

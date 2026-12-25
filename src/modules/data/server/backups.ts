@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
 import type { Store } from "@/app/storage/store";
+import type { ExportArchive } from "@/modules/data/domain/archive";
 import type { Backup, BackupRunResult } from "@/modules/data/domain/backups";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 import { job } from "@/shared/server/jobs";
@@ -24,6 +25,9 @@ export const BACKUP_EVERY = 6 * HOUR;
 export const BACKUP_COOLDOWN_MS = 60 * 1000;
 /** After a failed backup, the next try: soon, but not in a loop against a bucket that is down. */
 const RETRY_AFTER = 15 * 60 * 1000;
+
+/** No backup is kept longer, but for the newest of each account. */
+export const BACKUPS_KEPT = 396 * DAY;
 
 /** The rule `prunable` applies, in words, for `GET /api/backups` and the docs. */
 export const KEEP_RULE =
@@ -56,6 +60,9 @@ const parseBackupKey = (name: string) => {
     taken_at: `${m[2]}T${m[3]}:${m[4]}:${m[5]}.${m[6]}Z`,
   };
 };
+
+/** Whose backup it is. */
+export const ownerOfBackup = ({ name }: Backup) => parseBackupKey(name)?.group;
 
 /** Every per-user backup in the bucket, newest first. */
 export const listBackups = (bucket: Bucket) =>
@@ -93,6 +100,28 @@ export const readUserBackup = (bucket: Bucket, userId: string, name: string) => 
     : Effect.succeed(undefined);
 };
 
+/** Which of `ids` a backup of the account lists as its files, reading as few as it can. */
+export const filesInBackups = (
+  bucket: Bucket,
+  backups: readonly Backup[],
+  userId: string,
+  ids: readonly string[],
+) =>
+  Effect.gen(function* () {
+    const found = new Set<string>();
+    for (const { name } of backups.filter((b) => ownerOfBackup(b) === userId)) {
+      if (ids.every((id) => found.has(id))) break;
+      const data = yield* callBucket(() => bucket.read(PREFIX + name));
+      if (!data) continue;
+      // One that can't be read throws: what it lists is unknown, which isn't nothing.
+      const archive = JSON.parse(
+        new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(data))),
+      ) as Partial<ExportArchive>;
+      for (const { id } of archive.files ?? []) found.add(id);
+    }
+    return found;
+  });
+
 /**
  * The backups to delete at `now` (newest first, as listed): all but every backup of the last 7
  * days, the newest of each day for 60 days and of each month for 13 months, and always the newest
@@ -110,7 +139,7 @@ export const prunable = (backups: readonly Backup[], now: number) => {
   };
   for (const b of backups) if (now - Date.parse(b.taken_at) <= 7 * DAY) keep.add(b.name);
   newestOfEach((iso) => iso.slice(0, 10), 60 * DAY);
-  newestOfEach((iso) => iso.slice(0, 7), 396 * DAY);
+  newestOfEach((iso) => iso.slice(0, 7), BACKUPS_KEPT);
   return backups.filter((b) => !keep.has(b.name));
 };
 

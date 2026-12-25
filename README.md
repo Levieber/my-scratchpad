@@ -105,6 +105,7 @@ API summary for agents: `GET /llms.txt`; full contract: `GET /openapi.json`.
 - [docs/deployment.md](docs/deployment.md) — configuration, running, Railway + Cloudflare (Alchemy IaC + the Dockerfile).
 - [docs/export-format.md](docs/export-format.md) — the export archive: its format, versions and what an import does with it.
 - [docs/backups.md](docs/backups.md) — the scheduled per-account backups to a bucket, how long they are kept, and how to restore one or all accounts.
+- [docs/storage.md](docs/storage.md) — the bucket that holds backups and the files of notes: its settings, and when a file nothing uses is deleted.
 - [docs/effect.md](docs/effect.md) — why everything but the PWA is written with Effect, and the decisions behind it.
 - [docs/clients.md](docs/clients.md) — what each client (the PWA, `pad`, MCP, connected apps like Raycast, and `pad-view` blocks) can do, connecting an app, and why where one can't.
 - [docs/agents.md](docs/agents.md) — `pad agent add <name>` for Claude Code, Codex, OpenCode or Antigravity, what it writes, the narrow sign-in each agent gets (and how to widen it for tidying up or sharing), what any agent needs, and testing the CLI locally.

@@ -1,6 +1,6 @@
 # Backups
 
-The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.infra/alchemy.run.ts`), under `backups/`. The rest of that bucket is not the backups' (`files/` holds the files of notes, `src/modules/files/`).
+The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to its bucket ([storage.md](storage.md)), under `backups/`. Without a bucket there are no backups (`enabled: false`).
 
 Code: `src/modules/data/server/backups.ts`. Tests: `test/modules/data/server/backups.test.ts`.
 
@@ -10,7 +10,7 @@ The export archive, the same file `GET /api/export?deleted=true` and `pad export
 
 Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-2026-12-01T03-00-00-000Z.json.gz`. The user id isolates each person's archive and enables early erasure when an account leaves; the time in the name orders and prunes them per user on any S3 server.
 
-**Files are listed, not copied.** A backup holds each file's name and id ([export-format.md](export-format.md)); its bytes stay once in the same bucket, at `files/<user_id>/<id>`. So a lost volume or database costs no file, and a lost bucket costs the files along with the backups.
+**Files are listed, not copied.** A backup holds each file's name and id ([export-format.md](export-format.md)); its bytes stay once in the same bucket ([storage.md](storage.md#files)). So a lost volume or database costs no file, and a lost bucket costs the files along with the backups. Every backup there is can bring back every file it lists, since a file's bytes stay for as long as one that lists it.
 
 ## When, and for how long
 
@@ -22,21 +22,6 @@ Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-202
 - `GET /api/backups` (`backups:read:self`) lists only the signed-in user's own backups, newest first, with the rule (`{ enabled, every_hours, keep, backups: [{ name, taken_at, bytes }] }`). `GET /api/backups/<name>` (`backups:read:self`) downloads one of your own backups; another user's backup or an unrecognized key answers `404 backupNotFound`.
 - `POST /api/backups` (`backups:write:all`, admin-only) triggers an immediate snapshot of every account and prunes expired files, returning only aggregate totals (`{ taken_at, count, bytes, pruned }`) — never other users' filenames, ids, or archives. A single-flight lock and 60-second cooldown guard against repeated triggers (`429 tooManyRequests`).
 - `pad backups` lists your backups; `pad backups run` triggers a server backup. In the PWA, **Account & access › Data & backups** (`/account/backups`) combines **Export & import** with your backup list, downloads, and (for admins) **Back up now**. No API endpoint deletes backups; only the retention rule and account removal do.
-
-## Configuration
-
-Without `PAD_BACKUP_BUCKET` there are no backups (`enabled: false`), and no files can be uploaded. With it, the rest is required, so a half-set bucket stops startup instead of failing every 6 hours.
-
-| Var                            | Default   |                                                                         |
-| ------------------------------ | --------- | ----------------------------------------------------------------------- |
-| `PAD_BACKUP_BUCKET`            | –         | the bucket's S3 name (Railway's `BUCKET`, not its display name)         |
-| `PAD_BACKUP_ENDPOINT`          | –         | the S3 endpoint, e.g. `https://t3.storageapi.dev`                       |
-| `PAD_BACKUP_ACCESS_KEY_ID`     | –         |                                                                         |
-| `PAD_BACKUP_SECRET_ACCESS_KEY` | –         | redacted in logs                                                        |
-| `PAD_BACKUP_REGION`            | `auto`    |                                                                         |
-| `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (MinIO, older) |
-
-On Railway each variable is wired directly from the `storage` bucket's Alchemy resource outputs in `.infra/alchemy.run.ts`, so no key is ever copied by hand. Self-hosted, any S3 server works.
 
 ## Restore
 

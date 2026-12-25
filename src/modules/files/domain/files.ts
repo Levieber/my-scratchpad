@@ -62,9 +62,27 @@ export const isFileName = (name: string) =>
 /** Where a file is read: what a note's markdown holds. */
 export const filePath = (id: string) => `/api/files/${id}`;
 
+/** How long a file nothing mentions is still listed and opened. */
+export const UNUSED_DAYS = 30;
+
+/** How long a file the database doesn't know waits for an import to bring it back. */
+export const STRAY_DAYS = 30;
+
 /** The ids of the files a note's text mentions, as a link, an image or an address on its own. */
 export const filesIn = (text: string) =>
   Array.from(text.matchAll(/\/api\/files\/([A-Za-z0-9_-]{8,64})(?![A-Za-z0-9_-])/g), (m) => m[1]!);
+
+/**
+ * Whether any of `texts` mentions a file. An address is read as long as it can be, so an id that
+ * markdown runs on from (`_/api/files/<id>_`) still counts: a wrong yes only keeps a file longer.
+ */
+export const mentionedIn = (texts: Iterable<string>) => {
+  const found = new Set<string>();
+  for (const text of texts)
+    for (const [, run] of text.matchAll(/\/api\/files\/([A-Za-z0-9_-]+)/g)) found.add(run!);
+  const runs = [...found];
+  return (id: string) => found.has(id) || runs.some((run) => run.startsWith(id));
+};
 
 /**
  * The header that says what a browser does with a file (RFC 6266): shows an image, which can run

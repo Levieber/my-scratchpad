@@ -70,7 +70,9 @@ export const restoreFiles = (
             void failed.push(
               e._tag === "FileQuotaReached"
                 ? failure(file, "fileQuotaReached", ruled("fileQuota", `${e.quota}`))
-                : failure(file, "fileExists"),
+                : e._tag === "FileLeaving"
+                  ? failure(file, "filesUnavailable", ruled("filesDown", file.name))
+                  : failure(file, "fileExists"),
             ),
         }),
       );

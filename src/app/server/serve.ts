@@ -16,6 +16,7 @@ import { erasureCutoff } from "@/modules/access/domain/users";
 import { mintOpaqueToken } from "@/modules/access/server/auth";
 import { backupLoop } from "@/modules/data/server/backups";
 import type { FileLimits } from "@/modules/files/domain/files";
+import { cleanUpFiles } from "@/modules/files/server/clean-up";
 import { linkPreview } from "@/modules/sharing/server/shares";
 import { COMPILED } from "@/shared/domain/build";
 import { type Bucket, s3Bucket } from "@/shared/server/bucket";
@@ -235,7 +236,15 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           (sweeping) => job("trash", sweeping, { failed }),
           Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
         );
-        yield* Effect.forkScoped(Effect.repeat(sweep, Schedule.spaced("1 hour")));
+        // After the trash, whose notes may have been the last to mention a file.
+        const files = bucket
+          ? job("files", cleanUpFiles(store, bucket), { failed }).pipe(
+              Effect.catchCause((cause) => Effect.logError("cleaning up files failed", cause)),
+            )
+          : Effect.void;
+        yield* Effect.forkScoped(
+          Effect.repeat(Effect.andThen(sweep, files), Schedule.spaced("1 hour")),
+        );
       }),
     );
     // Makes the recurring notes that have come due, per user: at start, then every hour.

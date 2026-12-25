@@ -8,7 +8,7 @@ import * as Exit from "effect/Exit";
  * each account answers with how many of them it failed for: a count, since the line names no account.
  */
 export const job = <A, E, R>(
-  name: "migrations" | "backup" | "recurring" | "trash",
+  name: "migrations" | "backup" | "files" | "recurring" | "trash",
   work: Effect.Effect<A, E, R>,
   { failed = () => 0, quiet = false }: { failed?: (result: A) => number; quiet?: boolean } = {},
 ) =>

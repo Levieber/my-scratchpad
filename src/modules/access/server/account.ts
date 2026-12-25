@@ -20,6 +20,7 @@ import type { resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { outranks } from "@/modules/access/domain/scopes";
 import { deleteUserBackups } from "@/modules/data/server/backups";
+import { deleteErasedFiles } from "@/modules/files/server/clean-up";
 import { isObject } from "@/modules/views/domain/layouts";
 import { ruled } from "@/shared/domain/rules";
 import type { Bucket } from "@/shared/server/bucket";
@@ -36,6 +37,12 @@ const removeWithBackups = (
 ) =>
   Effect.gen(function* () {
     yield* store.removeUser(targetId, { purge });
+    if (bucket && purge)
+      yield* Effect.catchTag(deleteErasedFiles(store, bucket), "BucketError", (e) =>
+        Effect.logWarning("erased user file deletion deferred to the hourly job", e.cause).pipe(
+          Effect.annotateLogs({ user: targetId }),
+        ),
+      );
     if (!bucket) {
       yield* store.clearBackupDeletion(targetId);
       return;

@@ -19,7 +19,9 @@ import { makeTransfer } from "@/modules/data/storage/transfer";
 import type { StarterText } from "@/modules/docs/domain/onboarding";
 import { makeOnboarding } from "@/modules/docs/storage/onboarding";
 import { makeSteps } from "@/modules/docs/storage/steps";
+import { makeFileCleanUp, makeFileDeletions } from "@/modules/files/storage/clean-up";
 import { makeFiles } from "@/modules/files/storage/files";
+import { makeStrayFiles } from "@/modules/files/storage/strays";
 import { makeNotes } from "@/modules/notes/storage/notes";
 import { makePins } from "@/modules/notes/storage/pins";
 import { makeRecurring } from "@/modules/notes/storage/recurring";
@@ -67,6 +69,7 @@ const makeForUser = (
     ...makeTransfer(sql, userId, { ...notes, ...views, ...pins, ...files, activity }),
     ...makeTrash(sql, userId, activity),
     ...files,
+    ...makeFileCleanUp(sql, userId),
     ...activity.reads,
     ...makeRevert(sql, userId, { activity, notes, history, views, pins, shares }),
     sessions: sessions.sessionsFor(userId),
@@ -119,6 +122,8 @@ const make = Effect.gen(function* () {
     ...users,
     ...invites,
     ...makePasswordResets(sql),
+    ...makeFileDeletions(sql),
+    ...makeStrayFiles(sql),
     acceptInvite: (
       tokenHash: string,
       input: Parameters<typeof invites.acceptInvite>[1],

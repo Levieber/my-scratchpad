@@ -45,6 +45,7 @@ import type {
   DatabaseUnavailable,
   EditRefused,
   FileExists,
+  FileLeaving,
   FileNotFound,
   FileQuotaReached,
   InvalidParent,
@@ -120,6 +121,7 @@ export type Failure =
   | ShareNotFound
   | FileNotFound
   | FileExists
+  | FileLeaving
   | FileQuotaReached
   | SessionNotFound
   | GrantNotFound
