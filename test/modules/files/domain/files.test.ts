@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { disposition, fileTypeOf, isFileName, namedAs } from "@/modules/files/domain/files";
+import {
+  disposition,
+  FILE_ENDINGS,
+  fileTypeOf,
+  isFileName,
+  namedAs,
+} from "@/modules/files/domain/files";
 
 describe("what can be attached", () => {
   test("a name's ending decides its type, in any case", () => {
@@ -11,6 +17,10 @@ describe("what can be attached", () => {
   test("a type that can run code, and a name that says no type, can't be", () => {
     for (const name of ["a.html", "a.svg", "a.js", "pdf", "a.", "a.constructor", "a.pdf.exe"])
       expect([name, fileTypeOf(name)]).toEqual([name, undefined]);
+  });
+
+  test("JPEG is asked for first: Safari on a Mac makes a HEIC photo the first image type it reads", () => {
+    expect(FILE_ENDINGS[0]).toBe("jpg");
   });
 
   test("a name holds no path, line break or change of writing direction", () => {
