@@ -12,6 +12,19 @@ A release is a version number, a changelog entry and `pad` for four systems, pub
 
 A run that fails after step 3 leaves the draft: fix the cause and run the workflow again from the Actions tab (_Run workflow_, with the tag).
 
+## Which type a documentation change takes
+
+The type follows who notices the change, not the kind of file. What the app serves or `pad` prints reaches people, and whoever runs `pad serve` has it only from a release:
+
+| What changed                                                                       | Title                           | In the changelog |
+| ---------------------------------------------------------------------------------- | ------------------------------- | ---------------- |
+| A new guide or page in the app's documentation (`src/modules/docs/server/manual/`) | `feat(docs): …`                 | yes              |
+| A wrong or missing explanation there, in `/openapi.json` or in `/llms.txt`         | `fix(docs): …`                  | yes              |
+| The help of a `pad` command                                                        | `fix(cli): …` or `feat(cli): …` | yes              |
+| `docs/`, `AGENTS.md`, skills, comments, the README                                 | `docs: …`                       | no               |
+
+A page that explains a feature goes in the feature's pull request, under its title.
+
 ## Release notes beyond the title
 
 The changelog line is the pull request's title. When that isn't enough, because someone upgrading has to do something, the description has a `## Release note` section holding a block that release-please reads **instead of** the title and description:
