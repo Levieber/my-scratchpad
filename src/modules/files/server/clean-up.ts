@@ -1,14 +1,20 @@
-// Deleting files from the bucket: those nothing mentions, once no backup could bring them back, and
-// those of erased accounts. Only what the database says is to go. An object it doesn't know is left
-// alone: after a lost database that is every file, until a backup is imported (docs/storage.md).
+// Deleting files from the bucket (docs/storage.md): those nothing mentions, once no backup could
+// bring them back, those of erased accounts, and strays, which the database doesn't know. After a
+// lost database every file is a stray until a backup is imported, so they are given time for it.
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import type { Store } from "@/app/storage/store";
-import { BACKUPS_KEPT, listBackups, ownerOfBackup } from "@/modules/data/server/backups";
+import type { Backup } from "@/modules/data/domain/backups";
+import {
+  BACKUPS_KEPT,
+  filesInBackups,
+  listBackups,
+  ownerOfBackup,
+} from "@/modules/data/server/backups";
 import { type Bucket, callBucket } from "@/shared/server/bucket";
 
-import { fileKey, filesPrefix } from "./file-key";
+import { fileKey, FILES, filesPrefix, readFileKey } from "./file-key";
 
 /** Longer than any upload lasts: one under way when its account is erased may still arrive. */
 const LAST_UPLOAD = 60 * 60 * 1000;
@@ -40,7 +46,37 @@ const settled = <E>(work: Effect.Effect<void, E>, whose: Record<string, string>)
     ),
   );
 
-/** Answers whether it went well, for each account and for the erased ones together. */
+/** Deletes the strays no backup lists once they have waited long enough; whether it went well. */
+const deleteStrays = (store: Store["Service"], bucket: Bucket, backups: readonly Backup[]) =>
+  Effect.gen(function* () {
+    const kept = yield* callBucket(() => bucket.list(FILES));
+    const due = yield* store.sweepStrays(kept.flatMap(({ key }) => readFileKey(key) ?? []));
+    return yield* Effect.forEach(
+      Map.groupBy(due, (stray) => stray.user_id),
+      ([userId, strays]) =>
+        settled(
+          Effect.gen(function* () {
+            const ids = strays.map(({ id }) => id);
+            const listed = yield* filesInBackups(bucket, backups, userId, ids);
+            let deleted = 0;
+            for (const id of ids) {
+              // Imported or sent again meanwhile, it is a file like any other.
+              if (listed.has(id) || !(yield* store.claimStray(userId, id))) continue;
+              yield* callBucket(() => bucket.remove(fileKey(userId, id)));
+              yield* store.forgetStray(userId, id);
+              deleted++;
+            }
+            if (deleted)
+              yield* Effect.log("stray files deleted").pipe(
+                Effect.annotateLogs({ user: userId, deleted }),
+              );
+          }),
+          { user: userId },
+        ),
+    );
+  });
+
+/** Answers whether each part went well: every account, the erased ones, and accounts with strays. */
 export const cleanUpFiles = (store: Store["Service"], bucket: Bucket) =>
   Effect.gen(function* () {
     const backups = yield* listBackups(bucket);
@@ -67,5 +103,6 @@ export const cleanUpFiles = (store: Store["Service"], bucket: Bucket) =>
     const went = yield* Effect.forEach(yield* store.users, ({ id }) =>
       settled(cleanUp(id), { user: id }),
     );
-    return [...went, yield* settled(deleteErasedFiles(store, bucket), {})];
+    const erased = yield* settled(deleteErasedFiles(store, bucket), {});
+    return [...went, erased, ...(yield* deleteStrays(store, bucket, backups))];
   });

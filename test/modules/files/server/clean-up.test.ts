@@ -109,11 +109,105 @@ describe("deleting the bytes", () => {
     expect(await rows()).toEqual([{ id: "file-0001" }]);
     expect(keys()).toEqual(["files/owner/file-0001"]);
   });
+});
 
-  test("an object no row knows stays: after a lost database that is every file", async () => {
-    memory.objects.set("files/owner/file-lost", new Uint8Array(1));
-    expect(await clean()).toEqual([true, true]);
-    expect(keys()).toEqual(["files/owner/file-lost"]);
+describe("a stray, which the database doesn't know", () => {
+  const KEY = "files/owner/file-lost";
+  const backupKey = (user: string) => `backups/pad-${user}-2026-01-15T00-00-00-000Z.json.gz`;
+  const backup = (user: string, files: { id: string }[]) =>
+    memory.objects.set(
+      backupKey(user),
+      new Uint8Array(Bun.gzipSync(JSON.stringify({ files, notes: [] }))),
+    );
+  const seen = (days: number) =>
+    sql(
+      (q) =>
+        q`UPDATE stray_files SET seen_at = ${new Date(Date.now() - days * 86_400_000).toISOString()}`,
+    );
+  const strays = () => sql((q) => q`SELECT user_id, id FROM stray_files`);
+  beforeEach(async () => {
+    memory.objects.set(KEY, new Uint8Array(1));
+    await clean();
+  });
+
+  test("goes after 30 days from when it was first seen, whoever's it was", async () => {
+    memory.objects.set("files/nobody/file-lost", new Uint8Array(1));
+    await clean();
+    await seen(29);
+    await clean();
+    expect(keys()).toEqual(["files/nobody/file-lost", KEY]);
+    await seen(30);
+    expect(await clean()).toEqual([true, true, true, true]);
+    expect([keys(), await strays()]).toEqual([[], []]);
+  });
+
+  test("stays while a backup of its own account lists it, and when one can't be read", async () => {
+    await seen(400);
+    backup("owner", [{ id: "file-lost" }]);
+    await clean();
+    expect(keys()).toContain(KEY);
+    memory.objects.set(backupKey("owner"), new Uint8Array(3));
+    expect(await clean()).toContain(false);
+    expect(keys()).toContain(KEY);
+    backup("owner", [{ id: "file-other" }]);
+    backup("other", [{ id: "file-lost" }]);
+    await clean();
+    expect(keys()).not.toContain(KEY);
+  });
+
+  test("is a file again once it is sent or imported, and its wait starts over if it is lost again", async () => {
+    await seen(29);
+    expect(await upload("file-lost")).toEqual([201, undefined]);
+    await clean();
+    expect(await strays()).toEqual([]);
+    await sql((q) => q`DELETE FROM files`);
+    await clean();
+    await clean();
+    expect(keys()).toEqual([KEY]);
+  });
+
+  test("being deleted, refuses its id until its bytes are gone", async () => {
+    await seen(30);
+    const { remove } = memory.bucket;
+    memory.bucket.remove = () => Promise.reject(new Error("bucket down"));
+    expect(await clean()).toEqual([true, true, false]);
+    expect(await upload("file-lost")).toEqual([502, "filesUnavailable"]);
+    memory.bucket.remove = remove;
+    await clean();
+    expect(await upload("file-lost")).toEqual([201, undefined]);
+  });
+
+  test("a file sent while the strays are being looked through is not one", async () => {
+    await seen(30);
+    const { list } = memory.bucket;
+    memory.bucket.list = async (prefix) => {
+      const found = await list(prefix);
+      if (prefix === "files/") await upload("file-lost");
+      return found;
+    };
+    await clean();
+    expect(await opens("file-lost")).toBe(200);
+  });
+
+  test("sent again while the backups are read, is kept", async () => {
+    await seen(30);
+    backup("owner", []);
+    const { read } = memory.bucket;
+    memory.bucket.read = async (key) => {
+      if (key.startsWith("backups/")) await upload("file-lost");
+      return read(key);
+    };
+    await clean();
+    expect(await opens("file-lost")).toBe(200);
+  });
+
+  test("anything else in the bucket is left alone", async () => {
+    const other = ["files/notes.txt", "files/owner/a/b", "images/a.png"];
+    for (const key of other) memory.objects.set(key, new Uint8Array(1));
+    await clean();
+    await seen(400);
+    await clean();
+    expect(keys()).toEqual(other);
   });
 });
 

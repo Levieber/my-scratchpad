@@ -483,7 +483,9 @@ export const MIGRATIONS: Migration[] = [
   {
     // `unused_at` is when a file was first seen with nothing mentioning it, `removed_at` when it
     // had been so for long enough to be hidden (files/storage/clean-up.ts). An erased account's
-    // rows are gone at once, so what is left of it in the bucket is queued by its id.
+    // rows are gone at once, so what is left of it in the bucket is queued by its id. A stray is a
+    // file in the bucket that `files` doesn't have; its account may not exist, so nothing is
+    // referenced. `leaving` is 1 while its bytes are being deleted.
     id: "0030.file_clean_up",
     statements: [
       "ALTER TABLE files ADD COLUMN unused_at TEXT",
@@ -491,6 +493,13 @@ export const MIGRATIONS: Migration[] = [
       `CREATE TABLE file_deletions (
          user_id TEXT PRIMARY KEY,
          requested_at TEXT NOT NULL
+       )`,
+      `CREATE TABLE stray_files (
+         user_id TEXT NOT NULL,
+         id TEXT NOT NULL,
+         seen_at TEXT NOT NULL,
+         leaving INTEGER NOT NULL DEFAULT 0,
+         PRIMARY KEY (user_id, id)
        )`,
     ],
   },

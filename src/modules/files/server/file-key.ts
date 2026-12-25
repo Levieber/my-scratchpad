@@ -1,5 +1,14 @@
+/** Where files are in the bucket; `backups/` is the backups' (data/server/backups.ts). */
+export const FILES = "files/";
+
 /** What an account's files are kept under in the bucket. */
-export const filesPrefix = (userId: string) => `files/${userId}/`;
+export const filesPrefix = (userId: string) => `${FILES}${userId}/`;
 
 /** Under the account's own id, so nothing names another's file by the file's id alone. */
 export const fileKey = (userId: string, id: string) => filesPrefix(userId) + id;
+
+/** Whose file a key is; undefined for one no file is ever kept under. */
+export const readFileKey = (key: string) => {
+  const [, user_id, id] = /^files\/([^/]+)\/([^/]+)$/.exec(key) ?? [];
+  return user_id && id ? { user_id, id } : undefined;
+};

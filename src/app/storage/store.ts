@@ -21,6 +21,7 @@ import { makeOnboarding } from "@/modules/docs/storage/onboarding";
 import { makeSteps } from "@/modules/docs/storage/steps";
 import { makeFileCleanUp, makeFileDeletions } from "@/modules/files/storage/clean-up";
 import { makeFiles } from "@/modules/files/storage/files";
+import { makeStrayFiles } from "@/modules/files/storage/strays";
 import { makeNotes } from "@/modules/notes/storage/notes";
 import { makePins } from "@/modules/notes/storage/pins";
 import { makeRecurring } from "@/modules/notes/storage/recurring";
@@ -122,6 +123,7 @@ const make = Effect.gen(function* () {
     ...invites,
     ...makePasswordResets(sql),
     ...makeFileDeletions(sql),
+    ...makeStrayFiles(sql),
     acceptInvite: (
       tokenHash: string,
       input: Parameters<typeof invites.acceptInvite>[1],

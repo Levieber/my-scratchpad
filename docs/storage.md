@@ -9,6 +9,8 @@ SQLite holds everything but bytes: the notes, and what each file is. Bytes are i
 
 Neither ever lists or deletes outside its own prefix. The bucket has no expiry rule of its own: one knows only an object's age, and would delete old files still in use.
 
+**One server to a bucket.** Another one, a rehearsal or a copy for testing included, would take this one's files for strays and delete them, and prune its backups.
+
 ## Configuration
 
 Without `PAD_BACKUP_BUCKET` there are no backups, and no files can be uploaded. With it, the rest is required, so a half-set bucket stops startup instead of failing at the first backup.
@@ -43,6 +45,8 @@ An upload that never ended gives its room back after a day.
 
 An account erased for good loses its files at once, and a removed one that can still be restored keeps them.
 
-### Files the database doesn't know
+### Strays: files the database doesn't know
 
-Only files the database marked are ever deleted. An object it doesn't know stays, because after a lost database that is every file until its backup is imported. Now and then an upload cut off half way leaves one too.
+An upload cut off half way can leave one, and after a lost database every file is one until its backup is imported. A stray is deleted **30 days** after the server first sees it, unless a backup of its account lists it; an import or an upload that gives it its row back ends the wait. So a restore can come late and still find its files.
+
+After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([backups.md](backups.md#restore-all-accounts)). With the backups gone, the files go too.

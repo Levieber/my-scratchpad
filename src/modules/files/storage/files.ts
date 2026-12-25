@@ -73,6 +73,9 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
               WHERE id = ${file.id} AND owner_id = ${userId}`;
             return { file: row satisfies FileRow, stored: stored_at !== null };
           }
+          const [stray] = yield* sql`SELECT 1 FROM stray_files
+            WHERE id = ${file.id} AND user_id = ${userId} AND leaving = 1`;
+          if (stray) return yield* new FileLeaving({ id: file.id });
           if ((yield* used) + file.bytes > quotaBytes)
             return yield* new FileQuotaReached({ quota: quotaBytes });
           const created_at = file.created_at ?? (yield* nowIso);

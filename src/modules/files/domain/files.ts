@@ -65,6 +65,9 @@ export const filePath = (id: string) => `/api/files/${id}`;
 /** How long a file nothing mentions is still listed and opened. */
 export const UNUSED_DAYS = 30;
 
+/** How long a file the database doesn't know waits for an import to bring it back. */
+export const STRAY_DAYS = 30;
+
 /** The ids of the files a note's text mentions, as a link, an image or an address on its own. */
 export const filesIn = (text: string) =>
   Array.from(text.matchAll(/\/api\/files\/([A-Za-z0-9_-]{8,64})(?![A-Za-z0-9_-])/g), (m) => m[1]!);

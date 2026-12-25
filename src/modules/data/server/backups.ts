@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
 import type { Store } from "@/app/storage/store";
+import type { ExportArchive } from "@/modules/data/domain/archive";
 import type { Backup, BackupRunResult } from "@/modules/data/domain/backups";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 import { job } from "@/shared/server/jobs";
@@ -98,6 +99,28 @@ export const readUserBackup = (bucket: Bucket, userId: string, name: string) => 
     ? callBucket(() => bucket.read(PREFIX + name))
     : Effect.succeed(undefined);
 };
+
+/** Which of `ids` a backup of the account lists as its files, reading as few as it can. */
+export const filesInBackups = (
+  bucket: Bucket,
+  backups: readonly Backup[],
+  userId: string,
+  ids: readonly string[],
+) =>
+  Effect.gen(function* () {
+    const found = new Set<string>();
+    for (const { name } of backups.filter((b) => ownerOfBackup(b) === userId)) {
+      if (ids.every((id) => found.has(id))) break;
+      const data = yield* callBucket(() => bucket.read(PREFIX + name));
+      if (!data) continue;
+      // One that can't be read throws: what it lists is unknown, which isn't nothing.
+      const archive = JSON.parse(
+        new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(data))),
+      ) as Partial<ExportArchive>;
+      for (const { id } of archive.files ?? []) found.add(id);
+    }
+    return found;
+  });
 
 /**
  * The backups to delete at `now` (newest first, as listed): all but every backup of the last 7
