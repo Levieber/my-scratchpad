@@ -73,7 +73,7 @@ jobs:
   browsers:
     name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-latest
-    # Over twice what it takes: a download of the browser can hang, for hours without a limit.
+    # Over twice what it takes: a download of the image can hang, for hours without a limit.
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -87,9 +87,8 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
-      - run: bunx playwright-core install --with-deps "$E2E_BROWSER"
       # The log's name is how the report knows the browser (scripts/report-flakes.ts).
-      - run: set -o pipefail && bun run test:e2e --rerun-each="$RERUN_EACH" 2>&1 | tee "e2e-$E2E_BROWSER.log"
+      - run: set -o pipefail && scripts/in-playwright-image.sh bun run test:e2e --rerun-each="$RERUN_EACH" 2>&1 | tee "e2e-$E2E_BROWSER.log"
         env:
           E2E_ARTIFACTS_DIR: dist/e2e-failures
           E2E_TRACE: "1"

@@ -81,3 +81,8 @@ test("CI and the image run the same Bun", () => {
   expect(pinned).toBeDefined();
   expect(built).toBe(pinned);
 });
+
+test("CI's Firefox and WebKit are those of the playwright-core in use", () => {
+  const image = read("scripts/in-playwright-image.sh").match(/^image=\S+\/playwright:v([\d.]+)-/m);
+  expect(image?.[1]).toBe(declared(manifest("."))["playwright-core"]);
+});
