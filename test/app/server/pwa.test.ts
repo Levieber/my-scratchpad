@@ -65,6 +65,11 @@ describe("sharing to the app from another", () => {
     );
   });
 
+  test("no browser keeps what the app takes, or an installed one would never learn of a change", async () => {
+    const res = await get("/manifest.webmanifest");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+  });
+
   test("without a service worker to take it, the app opens and says it didn't arrive", async () => {
     const res = await fetch(new URL("/share-target", server.url), {
       method: "POST",

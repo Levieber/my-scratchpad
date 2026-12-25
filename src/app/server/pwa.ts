@@ -28,7 +28,9 @@ export const pwaRoutes = [
   HttpRouter.route(
     "GET",
     "/manifest.webmanifest",
-    staticFile(manifest, "application/manifest+json"),
+    // Never stored: without a rule, a browser guesses how long to keep it by its date, which is 1970
+    // in an executable, so for years. Its ETag there is only its size, which a change may not alter.
+    staticFile(manifest, "application/manifest+json", { "cache-control": "no-store" }),
   ),
   // The service worker takes what another app shares (public/sw.js). Without one, the app opens and
   // says it didn't arrive.
