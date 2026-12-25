@@ -10,76 +10,82 @@ const POLLED = ["/api/notes", "/api/tags", "/api/views", "/api/pins"];
 describeE2E("polling an idle tab", () => {
   const app = useApp();
 
-  /** How the server answered each polled path, from `since` (a count of log lines) on. */
-  const answers = (since: number) => {
-    const out: Record<string, number[]> = {};
-    for (const { annotations } of app.server.logs.slice(since)) {
-      const { route, status } = annotations as { route?: string; status?: number };
-      if (route && POLLED.includes(route) && status) (out[route] ??= []).push(status);
-    }
-    return out;
-  };
-
-  /** Polls once and waits until the server has answered all four collections. */
-  const pollOnce = async (page: Parameters<typeof poll>[0], since: number) => {
-    await poll(page);
-    await eventually(() =>
-      expect(Object.keys(answers(since)).toSorted()).toEqual([...POLLED].toSorted()),
-    );
-  };
+  /** The different statuses the server gave the polled collections, from `since` (a count of log lines) on. */
+  const statuses = (since: number) => [
+    ...new Set(
+      app.server.logs.slice(since).flatMap(({ annotations }) => {
+        const { route, status } = annotations as { route?: string; status?: number };
+        return route && POLLED.includes(route) && status ? [status] : [];
+      }),
+    ),
+  ];
 
   /**
-   * The app open on its list, and `settled(since)`: waits until all four collections have been
-   * answered from `since` on and no request is still on its way. A write makes each of them answer
-   * 200 once, in any order, so the list showing it says nothing about the other three.
+   * The app open on its list, and `pollAll`: polls until every address of the collections (the
+   * notes have more than one) is answered once more, and nothing is still on its way. It polls
+   * again for one that is missing: the app skips a poll of what it is still reading, which it can
+   * be for a moment after the network is done.
    */
   const open = async () => {
     const context = await app.context();
+    const asked = new Set<string>();
+    const answered = new Set<string>();
     const inFlight = new Set<unknown>();
     context.on("request", (request) => {
-      if (POLLED.includes(new URL(request.url()).pathname)) inFlight.add(request);
+      if (!POLLED.includes(new URL(request.url()).pathname)) return;
+      asked.add(request.url());
+      inFlight.add(request);
     });
-    context.on("requestfinished", (request) => inFlight.delete(request));
+    context.on("requestfinished", (request) => {
+      if (inFlight.delete(request)) answered.add(request.url());
+    });
     context.on("requestfailed", (request) => inFlight.delete(request));
     const page = await context.newPage();
     await page.goto("/notes");
-    const settled = (since: number) =>
+    const quiet = () =>
       eventually(() => {
-        expect(Object.keys(answers(since)).toSorted()).toEqual([...POLLED].toSorted());
+        expect([...new Set([...asked].map((url) => new URL(url).pathname))].toSorted()).toEqual(
+          POLLED.toSorted(),
+        );
         expect(inFlight.size).toBe(0);
       });
-    return { page, settled };
+    const pollAll = async () => {
+      await quiet();
+      answered.clear();
+      await eventually(async () => {
+        await poll(page);
+        await quiet();
+        expect([...answered].toSorted()).toEqual([...asked].toSorted());
+      });
+    };
+    return { page, pollAll };
   };
 
   test("after the first answer, every poll of the collections is a 304", async () => {
     await app.api.create({ body: "alpha", tags: ["one"] });
-    const loaded = app.server.logs.length;
-    const { page, settled } = await open();
+    const { page, pollAll } = await open();
     await row(page, "alpha").waitFor();
-    await settled(loaded);
+    await pollAll();
 
     const since = app.server.logs.length;
-    for (let i = 0; i < 3; i++) await pollOnce(page, since);
+    for (let i = 0; i < 3; i++) await pollAll();
 
-    const statuses = Object.values(answers(since)).flat();
-    expect(new Set(statuses)).toEqual(new Set([304]));
+    expect(statuses(since)).toEqual([304]);
     // The 304 hands the page its cached body: the list is still on screen.
     expect(await row(page, "alpha").count()).toBe(1);
   });
 
   test("a note an agent writes shows up on the next poll, and the polls after it are 304 again", async () => {
-    const loaded = app.server.logs.length;
-    const { page, settled } = await open();
-    await settled(loaded);
+    const { page, pollAll } = await open();
+    await pollAll();
 
-    const written = app.server.logs.length;
     await app.api.create({ body: "from an agent" });
-    await poll(page);
+    // A write makes each address answer 200 once.
+    await pollAll();
     await row(page, "from an agent").waitFor();
-    await settled(written);
 
     const since = app.server.logs.length;
-    await pollOnce(page, since);
-    expect(new Set(Object.values(answers(since)).flat())).toEqual(new Set([304]));
+    await pollAll();
+    expect(statuses(since)).toEqual([304]);
   });
 });
