@@ -5,12 +5,12 @@ import type { PendingInsert } from "@/modules/editor/ui/components/write-links";
 import type { TextEdit } from "@/modules/editor/ui/components/write-tools";
 import { insertBlock } from "@/modules/editor/ui/helpers/block-edit";
 import { holdsFiles, withoutFile } from "@/modules/editor/ui/helpers/file-edit";
-import { FILE_ENDINGS, fileMarkdown, filesIn, fileTypeOf } from "@/modules/files/domain/files";
+import { FILE_ENDINGS, filesIn } from "@/modules/files/domain/files";
 import { UploadStrip } from "@/modules/files/ui/components/upload-strip";
 import { sendFiles, uploads } from "@/modules/files/ui/helpers/browser-uploads";
+import { chooseFiles } from "@/modules/files/ui/helpers/choose-files";
 import type { Upload } from "@/modules/files/ui/helpers/uploads";
 import { useFileLimits } from "@/modules/files/ui/hooks/file-limits.hook";
-import { newId } from "@/shared/domain/ids";
 import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
@@ -48,25 +48,17 @@ export function useWriteFiles({
   const placed = useRef(false);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const { off, maxBytes: limit } = useFileLimits();
-
-  const refusal = (file: File) => {
-    if (!fileTypeOf(file.name)) return t.files.wrongType(file.name);
-    if (!file.size) return t.files.empty(file.name);
-    return file.size > limit ? t.files.tooLarge(file.name, formatBytes(limit)) : null;
-  };
+  const limits = useFileLimits();
+  const { off, maxBytes: limit } = limits;
 
   const add = (files: readonly File[]) => {
     if (disabled || !files.length) return;
-    if (off) return setRefused(t.files.off);
-    const fit = files.filter((file) => !refusal(file)).map((file) => ({ id: newId(), file }));
-    setRefused(files.map(refusal).find((why) => why !== null) ?? null);
-    if (!fit.length) return;
-    const text = fit
-      .map(({ id, file }) => fileMarkdown({ id, name: file.name, type: fileTypeOf(file.name)! }))
-      .join("\n\n");
+    const chosen = chooseFiles(files, limits);
+    setRefused(chosen.refused);
+    if (!chosen.fit.length) return;
     const end = { start: value.length, end: value.length, openFrom: null };
-    if (apply((s) => insertBlock(s, text), placed.current ? null : end)) void sendFiles(fit);
+    if (apply((s) => insertBlock(s, chosen.markdown), placed.current ? null : end))
+      void sendFiles(chosen.fit);
     placed.current = true;
   };
 

@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 
+import { receiveShared } from "@/app/ui/helpers/receive-shared";
 import { replaceToNotes } from "@/app/ui/hooks/route.hook";
 import { keepTyped, session } from "@/modules/editor/ui/helpers/session";
 import { openSearch, startNote } from "@/modules/notes/ui/hooks/show-notes.hook";
 
-/** Keyboard shortcuts, the share target (/?text=...), and keeping an edit when the tab closes. */
+/** Keyboard shortcuts, what other apps share, and keeping an edit when the tab closes. */
 export function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -30,6 +31,8 @@ export function useShortcuts() {
     window.addEventListener("beforeunload", onUnload);
     window.addEventListener("pagehide", onUnload);
 
+    void receiveShared();
+    // An app installed before it took files still shares its text here.
     const p = new URLSearchParams(location.search);
     const shared = [p.get("title"), p.get("text"), p.get("url")].filter(Boolean).join("\n");
     if (shared) {

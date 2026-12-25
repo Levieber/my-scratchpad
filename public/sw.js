@@ -2,21 +2,23 @@
 // - pages & API GETs: network-first, cached fallback -> notes stay readable offline
 // - other assets: cache-first (hashed names never change)
 // - images shown in notes: cache-first too, as a file's id never names other bytes
-// Writes are never intercepted: offline, they fail, and the PWA's outbox keeps them (src/modules/offline/ui/helpers/outbox.ts).
+// - what another app shares (POST /share-target): kept for the page, which makes a note of it
+// Other writes are never intercepted: offline, they fail, and the PWA's outbox keeps them (src/modules/offline/ui/helpers/outbox.ts).
 const CACHE = "scratchpad-v4";
 const IMAGES = "scratchpad-images";
 // The oldest go past this many: a browser out of room for a site drops all it keeps, and with it
 // the edits and files not sent yet.
 const MOST_IMAGES = 100;
+// Read and emptied by the page (src/modules/files/ui/helpers/received.ts).
+const RECEIVED = "scratchpad-received";
+const KEPT = new Set([CACHE, IMAGES, RECEIVED]);
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE && k !== IMAGES).map((k) => caches.delete(k))),
-      )
+      .then((keys) => Promise.all(keys.filter((k) => !KEPT.has(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -46,6 +48,17 @@ const image = async (req, event) => {
   return res;
 };
 
+// Kept whole before the page opens, so it is still there after signing in, or with no connection.
+const receive = async (req) => {
+  try {
+    const received = await caches.open(RECEIVED);
+    await received.put(`/received/${crypto.randomUUID()}`, new Response(await req.formData()));
+    return Response.redirect("/", 303);
+  } catch {
+    return Response.redirect("/?shared=lost", 303);
+  }
+};
+
 // Answers from the cache carry this header, so the page knows it is offline even though the
 // request succeeded (src/app/ui/helpers/api.ts).
 const fromCache = (res) => {
@@ -57,6 +70,10 @@ const fromCache = (res) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  if (req.method === "POST" && url.origin === location.origin && url.pathname === "/share-target") {
+    e.respondWith(receive(req));
+    return;
+  }
   if (req.method !== "GET" || url.origin !== location.origin) return;
   // An export is every note, made to be saved, never to be read back from here: a copy kept in the
   // cache would sit there as a second dump of the notes, and offline it would pass for a fresh one.
