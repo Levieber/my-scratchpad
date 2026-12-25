@@ -53,6 +53,7 @@ export function importSummary(result: ImportResult) {
     ...line("note", result),
     ...line("view", result.views),
     ...line("pin", result.pins),
+    ...(result.files ? line("file", result.files) : []),
     ...(result.activity ? line("activity", result.activity) : []),
   ];
   return lines.length ? lines : [t.transfer.nothing];

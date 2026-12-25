@@ -266,6 +266,7 @@ describe("reverting", () => {
           views: [],
           pins: [],
           activity: [],
+          files: [],
           hasActivity: false,
           rejected: [],
         },

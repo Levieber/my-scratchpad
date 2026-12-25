@@ -51,6 +51,7 @@ const makeForUser = (
   const templates = makeTemplates(sql, userId);
   const pins = makePins(sql, userId, activity);
   const shares = makeShares(sql, userId, activity);
+  const files = makeFiles(sql, userId);
 
   return {
     userId,
@@ -63,9 +64,9 @@ const makeForUser = (
     ...templates,
     ...makeRecurring(sql, notes, templates),
     ...shares,
-    ...makeTransfer(sql, userId, { ...notes, ...views, ...pins, activity }),
+    ...makeTransfer(sql, userId, { ...notes, ...views, ...pins, ...files, activity }),
     ...makeTrash(sql, userId, activity),
-    ...makeFiles(sql, userId),
+    ...files,
     ...activity.reads,
     ...makeRevert(sql, userId, { activity, notes, history, views, pins, shares }),
     sessions: sessions.sessionsFor(userId),

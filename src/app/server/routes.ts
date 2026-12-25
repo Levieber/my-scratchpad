@@ -90,7 +90,7 @@ export const routes = (
         ...viewRoutes(resource),
         ...trashRoutes(resource),
         ...recurringRoutes(resource, timeZone),
-        ...dataRoutes(resource, globalStore, maxImportBytes, bucket),
+        ...dataRoutes(resource, globalStore, maxImportBytes, fileLimits.quotaBytes, bucket),
         ...fileRoutes(resource, fileLimits, bucket),
       ];
       // After the routes, which declare their scopes as they are made.

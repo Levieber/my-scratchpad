@@ -50,6 +50,16 @@ One JSON object:
     { "id": "…", "name": "…", "query": "…", "layout": "table", "options": {}, "created_at": "…" }
   ],
   "pins": [{ "note_id": "…", "pinned_at": "…" }],
+  "files": [
+    {
+      "id": "…",
+      "name": "Plan.pdf",
+      "type": "application/pdf",
+      "bytes": 48213,
+      "sha256": "…",
+      "created_at": "…"
+    }
+  ],
   "activity": [
     {
       "created_at": "…",
@@ -74,6 +84,7 @@ One JSON object:
 - **Pages**: a note's `parent_id` is the note it is under, by its id in the same archive (null or left out: at the top). Added to version 2 without a new version: an older reader leaves it out and imports every note at the top. A reader that knows it sets parents once every note is in, so a page may come after what is under it; a parent that isn't in the database, or would make a loop, fails alone (`parent of <id>`) and the note stays at the top. An export narrowed to some notes writes `parent_id: null` for a page it leaves out, so it imports clean. `subpages` is counted on each read, so it is never written.
 - **Views** carry how they are shown: `layout` (null or left out: each device's own choice) and its `options` (see `src/modules/views/domain/layouts.ts`), added to version 2 without a new version, since an older reader just leaves them out. A layout the importing server doesn't know is kept, as clients show it as the list; an option it can't read is left out alone.
 - **Pins** are in the order they were pinned, and only on notes the archive has.
+- **Files** say what each file of the notes is, oldest first, never what is in it: its bytes are at `GET /api/files/{id}`, and a note names it by that address. Added to version 2 without a new version: an older reader leaves them out. An export narrowed to some notes lists the files those mention, in their text or in the history it holds. `sha256` is of the bytes as they were uploaded, before an image is converted. An importer needs only `id`, `name` and `sha256`: it takes the type from the name and the size from what it finds. It brings back a file whose bytes the server still has **for the importing account** (`src/modules/files/server/restore.ts`) and lists every other in `failed`; the notes import either way, and importing again brings what has arrived since.
 - **Activity** is an optional list in version 2 (older readers skip it), **oldest first**, written on whole exports with history and left out on filtered subsets or `history=false`. Like revisions, entries omit database ids: `detail.revision_index` names the target note's revision by 0-based position in its `revisions` list, and an unshare's `detail.via` is the id of the note whose link had brought it in, and share entries never carry tokens. Importing an archive that carries `activity` puts those entries back (skipping entries already present); importing an archive without `activity` records `note.import` (and view/pin writes) for what it creates. An entry dated in the future keeps that date, as it is part of what tells an entry already present: it lists above newer writes until the date comes, and those are logged at the time they are made.
 - **The trash** is left out unless asked for: `GET /api/export?deleted=true`, `pad export --deleted`, or "Include the trash" in **Account & access › Data & backups**; backups always include it ([backups.md](backups.md)). Each trashed note and view carries `deleted_at`, and every note carries its stored `parent_id` so items under a trashed page stay grouped. Importers restore trashed items into the trash with their 30-day window counted from `deleted_at` (readers ignoring `deleted_at` import them as live notes). Without `deleted_at` (or null) an item is live and the field is omitted.
 - **Share links** are never in an archive: a link is a secret, and an archive is a backup that may be restored on another server, so a restored scratchpad starts with no note shared. Share again after an import to make new links.
@@ -100,7 +111,7 @@ These are what keep old files working, so they are tested against committed fixt
 
 The most bytes one import may send is the operator's choice: `PAD_MAX_IMPORT_BYTES` (64 MiB by default). Over it the answer is `413 payloadTooLarge`. `GET /api/import` returns `{ formats, max_bytes }`, so a client can check before it uploads, and tell a server that imports at all from one that doesn't (an older one answers 404).
 
-Import is synchronous and answers `{ created, skipped, failed, views, pins }`. If importing ever has to run in the background, that is a new resource beside this one, not a change to it.
+Import is synchronous and answers `{ created, skipped, failed, views, pins, activity, files }` (`files` only when the archive lists some). If importing ever has to run in the background, that is a new resource beside this one, not a change to it.
 
 Export is always offered: leaving a deployment must stay possible.
 

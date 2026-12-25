@@ -23,6 +23,13 @@ export const rules: typeof USER_RULES = {
   fileTooLarge: (bytes) => `Um arquivo pode ter no máximo ${bytes} bytes`,
   imagePixels: (millions) => `Uma imagem pode ter no máximo ${millions} milhões de pixels`,
   fileQuota: (bytes) => `Seus arquivos passariam dos ${bytes} bytes que você tem`,
+  fileBytesMissing: (name) =>
+    `O arquivo de exportação cita “${name}” sem o conteúdo, que não está neste servidor`,
+  filesOff: (name) => `Este servidor não guarda arquivos, então “${name}” ficou de fora`,
+  filesDown: (name) =>
+    `O servidor não conseguiu acessar “${name}” agora: importe o mesmo arquivo de novo mais tarde`,
+  notAFile: () => "Não é um arquivo que este servidor possa guardar: faltam id, nome ou sha256",
+  fileList: () => "files precisa ser uma lista",
   fileType: (...endings) =>
     `Este tipo de arquivo não pode ser anexado; use ${oneOf(endings, "ou")}`,
   credentialsRequired: () => "Informe usuário e senha",

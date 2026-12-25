@@ -7,7 +7,8 @@ import { FileExists, FileNotFound, FileQuotaReached } from "@/shared/storage/err
 import { nowIso, run } from "@/shared/storage/sql";
 
 type FileRow = { id: string; name: string; type: string; bytes: number; created_at: string };
-export type NewFile = Omit<FileRow, "created_at"> & { sha256: string };
+/** Without `created_at` it is a new file; a restored one keeps when it was added. */
+export type NewFile = Omit<FileRow, "created_at"> & { sha256: string; created_at?: string };
 
 const COLUMNS = "id, name, type, bytes, created_at";
 
@@ -27,6 +28,13 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
           WHERE owner_id = ${userId} AND stored_at IS NOT NULL ORDER BY created_at DESC, id`,
         (rows) => [...rows],
       ),
+    ),
+
+    /** What an archive says of each file, oldest first. */
+    archivedFiles: Effect.map(
+      sql<FileRow & { sha256: string }>`SELECT ${columns}, sha256 FROM files
+        WHERE owner_id = ${userId} AND stored_at IS NOT NULL ORDER BY created_at, id`,
+      (rows) => [...rows],
     ),
 
     fileBytesUsed: run(used),
@@ -58,7 +66,7 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
           }
           if ((yield* used) + file.bytes > quotaBytes)
             return yield* new FileQuotaReached({ quota: quotaBytes });
-          const created_at = yield* nowIso;
+          const created_at = file.created_at ?? (yield* nowIso);
           yield* sql`INSERT INTO files ${sql.insert({ ...file, owner_id: userId, created_at })}`;
           const { sha256: _, ...row } = file;
           return { file: { ...row, created_at } satisfies FileRow, stored: false };

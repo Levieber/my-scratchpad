@@ -62,6 +62,10 @@ export const isFileName = (name: string) =>
 /** Where a file is read: what a note's markdown holds. */
 export const filePath = (id: string) => `/api/files/${id}`;
 
+/** The ids of the files a note's text mentions, as a link, an image or an address on its own. */
+export const filesIn = (text: string) =>
+  Array.from(text.matchAll(/\/api\/files\/([A-Za-z0-9_-]{8,64})(?![A-Za-z0-9_-])/g), (m) => m[1]!);
+
 /**
  * The header that says what a browser does with a file (RFC 6266): shows an image, which can run
  * nothing, and saves anything else. `filename*` is its name as it is, `filename` for a program that

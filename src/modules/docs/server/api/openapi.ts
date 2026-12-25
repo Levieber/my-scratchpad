@@ -732,6 +732,23 @@ const ExportArchive = {
         },
       },
     },
+    files: {
+      type: "array",
+      description:
+        "What each file of the notes is, oldest first, without its bytes (GET /api/files/{id}); narrowed by a filter, those the notes mention. An import brings back the ones whose bytes the server still has for this account, and lists the others in `failed`",
+      items: {
+        type: "object",
+        required: ["id", "name", "type", "bytes", "sha256", "created_at"],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          type: { type: "string" },
+          bytes: { type: "integer" },
+          sha256: { type: "string", description: "Of the bytes as they were uploaded" },
+          created_at: { type: "string", format: "date-time" },
+        },
+      },
+    },
     activity: {
       type: "array",
       description:
@@ -775,6 +792,7 @@ const ImportResult = {
     },
     views: tally("Views; one whose name exists is skipped"),
     pins: tally("Pins, only for notes this import created; others are skipped"),
+    files: tally("Files, when the archive lists any; one that is here is skipped"),
     activity: tally("Activity log entries restored from the archive; duplicates are skipped"),
     failed: {
       type: "array",
@@ -796,7 +814,10 @@ const ImportResult = {
             type: "integer",
             description: "The item's place in the file's list of that part, counted from 1",
           },
-          id: { type: "string", description: "The note's id, when the item is named by it" },
+          id: {
+            type: "string",
+            description: "The note's or the file's id, when the item is named by it",
+          },
         },
       },
     },

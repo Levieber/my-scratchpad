@@ -16,6 +16,7 @@ const nouns = {
   view: { one: "visualização", many: "visualizações", fem: true },
   pin: { one: "fixação", many: "fixações", fem: true },
   activity: { one: "registro de atividade", many: "registros de atividade", fem: false },
+  file: { one: "arquivo", many: "arquivos", fem: false },
 };
 
 const layouts: Record<Layout, string> = {
