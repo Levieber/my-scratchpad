@@ -73,6 +73,18 @@ export const partSize = (bytes: number, partBytes: number, part: number) =>
 /** Where a file is read: what a note's markdown holds. */
 export const filePath = (id: string) => `/api/files/${id}`;
 
+/**
+ * What shows a file in a note: an image, with what it shows in words, or a link to anything else.
+ * Agents read only this text, so an image without any is named by its file.
+ */
+export const fileMarkdown = (
+  { id, name, type }: { id: string; name: string; type: string },
+  alt = isImageType(type) ? name.slice(0, name.lastIndexOf(".")) : name,
+) => {
+  const words = alt.replace(/\s+/g, " ").replace(/[\\[\]]/g, "\\$&");
+  return `${isImageType(type) ? "!" : ""}[${words}](${filePath(id)})`;
+};
+
 /** How long a file nothing mentions is still listed and opened. */
 export const UNUSED_DAYS = 30;
 

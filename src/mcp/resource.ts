@@ -15,7 +15,7 @@ import { REQUEST_ID_HEADER } from "@/shared/domain/operations";
 
 /**
  * What the tools need between them, asked for by the challenge so a client requests no more:
- * notes, their trash, views, share links and the activity feed. Not import, export,
+ * notes, their trash, views, what files there are, share links and the activity feed. Not import, export,
  * backups or reverting.
  */
 export const MCP_SCOPES: readonly Scope[] = [
@@ -29,6 +29,7 @@ export const MCP_SCOPES: readonly Scope[] = [
   "shares:read:self",
   "shares:write:self",
   "activity:read:self",
+  "files:read:self",
 ];
 
 /** The token a request carries, as `Authorization: Bearer` gives it. */

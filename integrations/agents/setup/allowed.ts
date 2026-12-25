@@ -39,4 +39,5 @@ export const LISTS = [
   "shares",
   "trash",
   "status",
+  "files",
 ];

@@ -15,7 +15,16 @@ export const listFiles = operation({
   id: "listFiles",
   summary: "Your files, newest first, how much space they use and what may be uploaded",
   description: `A file no note, saved version or trashed note has mentioned for ${UNUSED_DAYS} days is removed.`,
+  parameters: [
+    {
+      name: "note",
+      in: "query",
+      schema: { type: "string" },
+      description: "The id of a note: only the files its text shows or links to now",
+    },
+  ],
   gives: { status: 200, what: "The files and the limits", as: FileList },
+  refuses: { 404: "No note has this id (noteNotFound)" },
 });
 
 export const uploadFile = operation({

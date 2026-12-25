@@ -124,6 +124,7 @@ export const Handlers = Notes.toLayer(
           },
           { concurrency: 2 },
         ),
+      scratchpad_files: ({ note }) => client.files({ note }),
       scratchpad_create: (input) => client.create(input, byId),
       scratchpad_append: ({ id, text, if_match }) =>
         client.append(id, text, { ifMatch: if_match, ...byId }),

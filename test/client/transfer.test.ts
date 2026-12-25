@@ -5,7 +5,8 @@ import { memoryBucket, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Client } from "@/client/client";
-import { exportWithFiles, importFile, TransferWaits } from "@/client/transfer";
+import { TransferWaits } from "@/client/files";
+import { exportWithFiles, importFile } from "@/client/transfer";
 import { ARCHIVE_VERSION } from "@/modules/data/domain/archive";
 import type { Revision } from "@/shared/domain/domain";
 

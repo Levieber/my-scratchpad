@@ -72,7 +72,7 @@ export const GRANTABLE_SCOPES: readonly Scope[] = SCOPES.filter(
 
 /**
  * What a local coding agent is signed in with: reading, and writing that the trash and history can
- * undo. Deleting, sharing publicly, purging, reverting, exporting, importing and backups are left
+ * undo, or that adds a file, which goes by itself once no note has it. Deleting, sharing publicly, purging, reverting, exporting, importing and backups are left
  * out, so an agent that goes wrong (or is talked into it) can't do what can't be taken back.
  */
 export const AGENT_SCOPES: readonly Scope[] = [
@@ -84,6 +84,8 @@ export const AGENT_SCOPES: readonly Scope[] = [
   "trash:read:self",
   "trash:restore:self",
   "activity:read:self",
+  "files:read:self",
+  "files:write:self",
 ];
 
 const isGrantable = (scope: string): scope is Scope =>

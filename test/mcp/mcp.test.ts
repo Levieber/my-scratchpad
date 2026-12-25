@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
+import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 
@@ -31,7 +31,7 @@ const connect = async (name: string, env: Record<string, string> = {}) => {
 };
 
 beforeAll(async () => {
-  server = await testServer();
+  server = await testServer({ bucket: memoryBucket().bucket });
   mcp = await connect("claude-code");
 });
 
@@ -87,6 +87,7 @@ describe("MCP server", () => {
         "scratchpad_delete",
         "scratchpad_delete_view",
         "scratchpad_diff",
+        "scratchpad_files",
         "scratchpad_get",
         "scratchpad_history",
         "scratchpad_links",
@@ -633,6 +634,27 @@ describe("MCP server", () => {
       true,
       expect.stringMatching(/^Note not found \(request [\w-]+\)$/),
     ]);
+  });
+
+  test("scratchpad_files tells what a note's files are (read-only)", async () => {
+    const id = "mcp-file-1";
+    const sent = await fetch(new URL(`/api/files?name=Plan.txt&id=${id}`, server.url), {
+      method: "POST",
+      body: "the plan",
+    });
+    expect(sent.status).toBe(201);
+    const note = await call("scratchpad_create", { body: `See [Plan](/api/files/${id})` });
+    const bare = await call("scratchpad_create", { body: "No files" });
+    const listed = await call("scratchpad_files", { note: note.data.id });
+    expect(listed.isError).toBe(false);
+    expect(listed.data.files).toMatchObject([
+      { id, name: "Plan.txt", type: "text/plain", bytes: 8 },
+    ]);
+    expect((await call("scratchpad_files", { note: bare.data.id })).data.files).toEqual([]);
+    expect((await call("scratchpad_files", {})).data.files).toHaveLength(1);
+    expect((await call("scratchpad_files", { note: "no-such-note" })).text).toContain(
+      "Note not found",
+    );
   });
 
   test("scratchpad_update with update_links rewrites links after a title change", async () => {

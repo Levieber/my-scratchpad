@@ -87,6 +87,7 @@ pad views · pad views add <name> <query> [--layout board] [--sort -due] [--opti
 pad activity [--author agent] [--client mcp] [--unreviewed] · pad activity show <id> · pad activity review <id>... · pad activity revert <id>...   # what agents changed, in sessions, to review or undo
 pad trash · pad trash restore <id|view> · pad trash purge <id|view>   # Trash: pad rm and pad views rm keep things there 30 days
 pad share <id> [--preview | --renew | --embeds --links] · pad unshare <id> · pad shares   # a read-only link anyone can open without signing in
+pad files [--note <id>] · pad files add <path>... [--note <id>] [--alt "what it shows"] · pad files get <id> [path|-]   # images and files in notes
 pad export [file] [--query q] [--tag x] [--parent id] [--no-history] [--deleted] · pad import [file]   # an archive as JSON: notes with their history, views, pins; import skips ids that already exist
 pad backups [run]   # your scheduled backups, newest first; `run` snapshots all accounts (admin only)
 pad status · pad login <url> [--token-stdin] · pad logout

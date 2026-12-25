@@ -235,6 +235,31 @@ describe("another account's file", () => {
   });
 });
 
+describe("the files of a note", () => {
+  test("are those its text mentions now, and another account's note is one that never was", async () => {
+    const { upload, call, tokenOf } = await boot();
+    for (const id of ["file-0001", "file-0002"]) await upload({ name: `${id}.txt`, id });
+    const send = (method: string, path: string, body: object) =>
+      call(path, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const text = "[a](/api/files/file-0001) and [gone](/api/files/file-0009)";
+    await send("POST", "/api/notes", { id: "note-0001", body: text });
+    const ids = async () =>
+      (await (await call("/api/files?note=note-0001")).json()).files.map(
+        (f: { id: string }) => f.id,
+      );
+    expect(await ids()).toEqual(["file-0001"]);
+    await send("PATCH", "/api/notes/note-0001", { body: "![b](/api/files/file-0002)" });
+    expect(await ids()).toEqual(["file-0002"]);
+    const other = await tokenOf("other");
+    const asked = await call("/api/files?note=note-0001", {}, other);
+    expect(await codeOf(asked)).toEqual([404, "noteNotFound"]);
+  });
+});
+
 describe("when the bucket fails", () => {
   test("a failed upload leaves no file and no room taken, and can be sent again", async () => {
     const { upload, list, state, server } = await boot();

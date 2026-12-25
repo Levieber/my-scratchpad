@@ -528,8 +528,8 @@ const make = Effect.fnUntraced(function* ({
     /** An archive, or an array of notes (version 1), as parsed JSON; the server reads it. */
     importArchive: (archive: unknown) =>
       req<ImportResult>("POST", "/api/import", archive, {}, IMPORT_TIMEOUT),
-    /** The account's files and the room for more. */
-    files: () => req<FileList>("GET", "/api/files"),
+    /** The account's files, or those a note mentions, and the room for more. */
+    files: (q: { note?: string | undefined } = {}) => req<FileList>("GET", `/api/files${query(q)}`),
     readFile: (id: string, within?: Duration.Input) =>
       req<Uint8Array<ArrayBuffer>>("GET", filePath(id), undefined, {}, within, "bytes"),
     /** Under an id of the caller's, so sending it again is no second file. */

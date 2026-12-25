@@ -11,7 +11,13 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { answered, json, readBytes, refuse, routeId, searchParams } from "@/app/server/http";
 import type { Resource } from "@/app/server/resource";
 import { UserStore } from "@/app/storage/store";
-import { disposition, FILE_ENDINGS, type FileLimits, filePath } from "@/modules/files/domain/files";
+import {
+  disposition,
+  FILE_ENDINGS,
+  type FileLimits,
+  filePath,
+  filesIn,
+} from "@/modules/files/domain/files";
 import { NOTE_ID, newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
@@ -41,13 +47,18 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
       {
         GET: Effect.gen(function* () {
           const store = yield* UserStore;
+          const note = searchParams(yield* request).get("note");
+          const mentioned = note === null ? undefined : filesIn((yield* store.get(note)).body);
+          const files = yield* store.files;
           return answered(listFiles, {
             enabled: bucket !== undefined,
             max_bytes: limits.maxBytes,
             quota_bytes: limits.quotaBytes,
             used_bytes: yield* store.fileBytesUsed,
             endings: FILE_ENDINGS,
-            files: (yield* store.files).map(answerOf),
+            files: (mentioned ? files.filter(({ id }) => mentioned.includes(id)) : files).map(
+              answerOf,
+            ),
           });
         }),
         POST: Effect.gen(function* () {

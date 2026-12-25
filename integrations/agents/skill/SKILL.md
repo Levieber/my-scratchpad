@@ -30,6 +30,7 @@ The app documents itself. Read the page you need, not all of them:
 - **Title** short and specific. **Tags** in lower case with hyphens: the project's name, and a kind such as `todo`, `idea`, `decision`, `plan` or `log`.
 - **File it** under the project's page when there is one (`parent_id`, `pad add --parent <id>`).
 - **Link** related notes with `[[Title]]`.
+- **Attach a file** with `pad files add <path> --note <id>`, and for an image say what it shows with `--alt "<words>"`: whoever reads only the text needs it. `scratchpad_files` (`pad files`) lists what a note has, and `pad files get <id>` saves one to read it.
 - **Say the note's title** when you save something, so the user can find it.
 - **Name your model** when you know its id: `model` on the tools that change something, `pad --model <id>`. Leave it out rather than guess.
 
