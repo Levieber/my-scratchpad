@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 
 import { contentSecurityPolicy, pageRoutes } from "@/app/server/pages";
 import { buildPwaTo, PREBUILT } from "@/app/server/pwa-build";
-import { FILE_ENDINGS, FILE_TYPES } from "@/modules/files/domain/files";
+import { FILE_ENDINGS, FILE_TYPES, isImageType } from "@/modules/files/domain/files";
 import { LINK_PAGES, notePath, PAGES } from "@/shared/domain/pages";
 
 let server: TestServer;
@@ -56,9 +56,12 @@ describe("sharing to the app from another", () => {
     const { share_target } = (await (await get("/manifest.webmanifest")).json()) as {
       share_target: { params: { files: { accept: string[] }[] } };
     };
-    // Android reads the types, and a computer the endings too.
+    // Android reads the types, and a computer the endings too. Any image, since Android leaves the
+    // app out of the menu for a type it doesn't name: a phone's HEIC photo is better refused with
+    // the reason.
+    const types = Object.values(FILE_TYPES).map((type) => (isImageType(type) ? "image/*" : type));
     expect(share_target.params.files[0]!.accept.toSorted()).toEqual(
-      [...new Set(Object.values(FILE_TYPES)), ...FILE_ENDINGS.map((e) => `.${e}`)].toSorted(),
+      [...new Set(types), ...FILE_ENDINGS.map((e) => `.${e}`)].toSorted(),
     );
   });
 
