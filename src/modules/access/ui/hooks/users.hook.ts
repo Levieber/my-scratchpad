@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
 import { keys } from "@/app/ui/helpers/queries";
-import type { CreatedInvite, InviteSummary } from "@/modules/access/domain/schemas";
+import type { CreatedInvite, CreatedReset, InviteSummary } from "@/modules/access/domain/schemas";
 import { t } from "@/shared/ui/helpers/lang";
 
 const USERS_KEY = ["users"] as const;
@@ -46,6 +46,28 @@ export function useRestoreUser() {
   };
 
   return { restore, busy, error };
+}
+
+/** Makes a reset link for someone who can't sign in; kept only while the page is open. */
+export function useCreateReset() {
+  const [created, setCreated] = useState<{ name: string; reset: CreatedReset } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const create = async (id: string, name: string) => {
+    setBusy(true);
+    setError(null);
+    setCreated(null);
+    try {
+      setCreated({ name, reset: await api.createReset(id) });
+    } catch (e) {
+      setError(refusal(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return { create, created, busy, error };
 }
 
 export function useRoles(enabled: boolean) {
@@ -125,7 +147,6 @@ export function useLeaveAccount() {
 export function useInvites() {
   const queryClient = useQueryClient();
   const [created, setCreated] = useState<CreatedInvite | null>(null);
-  const [copied, setCopied] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revokedNotice, setRevokedNotice] = useState(false);
@@ -137,7 +158,6 @@ export function useInvites() {
     if (!roleId) return;
     setCreating(true);
     setError(null);
-    setCopied(false);
     setRevokedNotice(false);
     try {
       const invite = await api.createInvite(roleId);
@@ -163,26 +183,15 @@ export function useInvites() {
     }
   };
 
-  const copyLink = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   return {
     roles: rolesQuery.data ?? [],
     invites: invitesQuery.data ?? [],
     loading: invitesQuery.isLoading,
     created,
-    copied,
     creating,
     error,
     revokedNotice,
     createInvite,
     revokeInvite,
-    copyLink,
   };
 }

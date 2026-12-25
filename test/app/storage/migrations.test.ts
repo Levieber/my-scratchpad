@@ -361,6 +361,37 @@ describe("migrations", () => {
     ]);
   });
 
+  test("0028 lets admins alone make reset links, and erasing either account takes its links", async () => {
+    const [scopes, left] = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* sql`PRAGMA foreign_keys = ON`;
+        yield* before("0028");
+        for (const id of ["a", "b", "c"])
+          yield* sql`INSERT INTO users (id, username, name, password_hash, role_id, created_at)
+                     VALUES (${id}, ${id}, ${id}, 'x', 'member', '2026-01-01')`;
+        yield* migrate;
+        for (const [user, by] of [
+          ["a", "b"],
+          ["b", "c"],
+          ["owner", null],
+        ])
+          yield* sql`INSERT INTO password_resets (user_id, token_hash, created_by, created_at, expires_at)
+                     VALUES (${user}, ${user}, ${by}, '2026-01-01', '2026-01-01')`;
+        // As code from before this table erases an account, knowing nothing of it.
+        yield* sql`DELETE FROM users WHERE id = 'b'`;
+        return [
+          yield* sql`SELECT id, instr(scopes, 'users:reset:all') > 0 AS holds FROM roles ORDER BY id`,
+          yield* sql`SELECT user_id FROM password_resets`,
+        ] as const;
+      }),
+    );
+    expect(scopes).toEqual([
+      { id: "admin", holds: 1 },
+      { id: "member", holds: 0 },
+    ]);
+    expect(left).toEqual([{ user_id: "owner" }]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

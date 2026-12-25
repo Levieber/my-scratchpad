@@ -1,9 +1,9 @@
-import { CopyIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { InviteSummary } from "@/modules/access/domain/schemas";
 import { outranks } from "@/modules/access/domain/scopes";
 import type { SessionUser } from "@/modules/access/domain/users";
+import { CreatedLink } from "@/modules/access/ui/components/created-link";
 import { useInvites } from "@/modules/access/ui/hooks/users.hook";
 import { dateTime } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
@@ -11,7 +11,6 @@ import { Badge } from "@/shared/ui/components/content/badge";
 import { SectionLabel } from "@/shared/ui/components/content/section-label";
 import { Button } from "@/shared/ui/components/controls/button";
 import { Select } from "@/shared/ui/components/controls/select";
-import { Input } from "@/shared/ui/components/controls/text-input";
 import { ListMessage } from "@/shared/ui/components/messages/list-message";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { Notice } from "@/shared/ui/components/messages/notice";
@@ -33,13 +32,11 @@ export function InvitesSection({ me }: { me: SessionUser | null }) {
     invites,
     loading,
     created,
-    copied,
     creating,
     error,
     revokedNotice,
     createInvite,
     revokeInvite,
-    copyLink,
   } = useInvites();
   const [selectedRole, setSelectedRole] = useState("");
   const [revoking, setRevoking] = useState<InviteSummary | null>(null);
@@ -85,25 +82,13 @@ export function InvitesSection({ me }: { me: SessionUser | null }) {
       {revokedNotice && <Notice tone="success">{t.users.revoked}</Notice>}
 
       {created && (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5 max-wide:p-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">{t.users.inviteCreatedTitle}</span>
-            <span className="text-caption text-muted-foreground">{t.users.inviteCreatedHint}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              readOnly
-              value={created.url}
-              aria-label={t.users.inviteCreatedTitle}
-              className="min-w-0 flex-1 font-mono"
-            />
-            <Button variant="outline" onClick={() => void copyLink(created.url)}>
-              <CopyIcon aria-hidden />
-              {t.users.copyLink}
-            </Button>
-          </div>
-          {copied && <Notice tone="success">{t.users.copied}</Notice>}
-        </div>
+        <CreatedLink
+          key={created.id}
+          title={t.users.inviteCreatedTitle}
+          hint={t.users.inviteCreatedHint}
+          url={created.url}
+          copiedNotice={t.users.copied}
+        />
       )}
 
       {loading ? (

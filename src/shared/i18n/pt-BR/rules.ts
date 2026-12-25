@@ -32,6 +32,7 @@ export const rules: typeof USER_RULES = {
     `into: "${into}" não nomeia nenhuma página ativa: corrija ou remova, e tente de novo`,
   roleOfRemoved: () => "Não é possível remover alguém com função igual ou acima da sua",
   roleOfRestored: () => "Não é possível restaurar alguém com função igual ou acima da sua",
+  roleOfReset: () => "Não é possível redefinir a senha de alguém com função igual ou acima da sua",
   roleOfInvited: () => "Não é possível convidar alguém para uma função igual ou acima da sua",
   roleOfInvite: () => "Não é possível revogar um convite para uma função igual ou acima da sua",
   appUnknown: () => "O app que pede acesso não está registrado neste servidor: conecte-o de novo",

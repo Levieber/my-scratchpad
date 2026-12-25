@@ -192,6 +192,62 @@ describeE2E("account and access", () => {
     await signInScreen(page).waitFor();
   }, 30_000);
 
+  test("a reset link lets someone who forgot their password back in, once", async () => {
+    const adminPage = await app.open(1280, "/account/invites");
+    await signIn(adminPage, TEST_OWNER.password);
+    await signInScreen(adminPage).waitFor({ state: "detached" });
+    await adminPage.getByRole("button", { name: "Create invite" }).click();
+    const invite = await adminPage
+      .getByRole("textbox", { name: "Invite link created" })
+      .inputValue();
+    const page = await (await app.context()).newPage();
+    await page.goto(invite);
+    await page.getByLabel("Username").fill("dora");
+    await page.getByLabel("Password").fill("dora-forgets-this");
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.waitForURL((u) => u.pathname === "/");
+
+    await adminPage.goto(new URL("/account/members", adminPage.url()).toString());
+    await adminPage.getByRole("button", { name: "Reset the password of dora" }).click();
+    const field = adminPage.getByRole("textbox", { name: "Password reset link for dora" });
+    const link = await field.inputValue();
+    expect(link).toContain("/reset#");
+    expect(await violations(adminPage)).toEqual([]);
+    // On a phone the actions go under the name instead of squeezing it.
+    await adminPage.setViewportSize({ width: 320, height: 640 });
+    const name = adminPage.getByText("dora", { exact: true });
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const action = adminPage.getByRole("button", { name: "Reset the password of dora" });
+    const joined = (await adminPage.getByText("@dora · Joined").boundingBox())!;
+    expect((await action.boundingBox())!.y).toBeGreaterThanOrEqual(joined.y + joined.height);
+
+    const phone = await (await app.context()).newPage();
+    await phone.setViewportSize({ width: 320, height: 640 });
+    const asked: string[] = [];
+    phone.on("request", (r) => asked.push(r.url().split("#")[0]!));
+    await phone.goto(link);
+    await phone.getByText("For @dora.").waitFor();
+    expect(await violations(phone)).toEqual([]);
+    const next = phone.getByLabel("New password", { exact: true });
+    const again = phone.getByLabel("New password again");
+    const save = phone.getByRole("button", { name: "Save and sign in" });
+    await next.fill("dora-remembers-this");
+    await again.fill("dora-remembers-that");
+    await save.click();
+    await phone.getByText("The two new passwords are different.").waitFor();
+    await again.fill("dora-remembers-this");
+    await save.click();
+    await phone.waitForURL((u) => u.pathname === "/");
+    await openRail(phone);
+    expect(asked.filter((url) => url.includes(new URL(link).hash.slice(1)))).toEqual([]);
+
+    // Her other browser is out, and the link is spent.
+    await page.reload();
+    await signInScreen(page).waitFor();
+    await page.goto(link);
+    await page.getByText("This password reset link has already been used.").waitFor();
+  }, 30_000);
+
   test("account hub stays usable on a 320px phone", async () => {
     const page = await app.open(320, "/account/tokens");
     await signIn(page, TEST_OWNER.password);

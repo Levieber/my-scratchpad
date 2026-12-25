@@ -8,7 +8,8 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { runServer, serve } from "@/app/server/serve";
+import { runServerOr } from "@/app/server/reset-password";
+import { serve } from "@/app/server/serve";
 import { port, publicOrigin } from "@/config/env";
 import { oauthRedirects } from "@/config/oauth";
 import { mcpRoutes } from "@/mcp/http";
@@ -32,4 +33,4 @@ const both = Effect.gen(function* () {
   return yield* serve(extraRoutes);
 });
 
-runServer(both);
+runServerOr(both);

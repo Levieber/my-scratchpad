@@ -42,8 +42,9 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.startsWith("/api/shared/")) return;
   // Nor is its page the app's: it may name the note, and is no page to open the app with offline.
   if (url.pathname === "/s" || url.pathname.startsWith("/s/")) return;
-  // Every invite is previewed at one address, so a copy would answer for another.
+  // Every invite or password reset is previewed at one address, so a copy would answer for another.
   if (url.pathname === "/api/invites/preview") return;
+  if (url.pathname === "/api/password-resets/preview") return;
   // Which build the server is says nothing offline: a cached answer would name a server that may
   // since have been redeployed, and Settings would offer a reload into it (src/app/ui/hooks/version.hook.ts).
   if (url.pathname === "/api/health") return;

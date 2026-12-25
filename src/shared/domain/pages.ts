@@ -98,10 +98,11 @@ export const isAppAddress = (pathname: string) =>
   noteIdOf(pathname) !== null ||
   docsNameOf(pathname) !== null ||
   shareTokenOf({ pathname, hash: "" }) !== null ||
-  inviteTokenOf({ pathname, hash: "" }) !== null;
+  inviteTokenOf({ pathname, hash: "" }) !== null ||
+  resetTokenOf({ pathname, hash: "" }) !== null;
 
 /**
- * The header a share or invite link's secret reaches the API in. Not the address, which a host's
+ * The header a share, invite or password reset link's secret reaches the API in. Not the address, which a host's
  * request log keeps.
  */
 export const LINK_HEADER = "x-pad-link";
@@ -128,6 +129,14 @@ export const invitePath = (token: string) => `${INVITE_PAGE}#${token}`;
 export const inviteTokenOf = ({ pathname, hash }: Address) =>
   pathname.replace(/\/+$/, "") === INVITE_PAGE ? hash.slice(1) : null;
 
+/** A password reset link's page, opened by someone who can't sign in: an invite's in all else. */
+export const RESET_PAGE = "/reset";
+
+export const resetPath = (token: string) => `${RESET_PAGE}#${token}`;
+
+export const resetTokenOf = ({ pathname, hash }: Address) =>
+  pathname.replace(/\/+$/, "") === RESET_PAGE ? hash.slice(1) : null;
+
 /**
  * A shared note's page, for anyone holding the link: not one of the app's pages, since it shows
  * no app (app/ui/main.tsx). The link's secret follows `#`, which a browser sends to no server.
@@ -137,7 +146,7 @@ export const SHARE_PAGE = "/s";
 /** The same page at a link's standard address, with the secret in the path. */
 export const STANDARD_SHARE_PAGE = `${SHARE_PAGE}/:token`;
 
-export const LINK_PAGES = [SHARE_PAGE, STANDARD_SHARE_PAGE, INVITE_PAGE];
+export const LINK_PAGES = [SHARE_PAGE, STANDARD_SHARE_PAGE, INVITE_PAGE, RESET_PAGE];
 
 /** `inPath`: as a standard address has it. */
 export const sharePath = (token: string, { inPath = false } = {}) =>

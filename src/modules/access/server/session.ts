@@ -31,7 +31,11 @@ export const ownOrigin = (req: Request, publicUrl: string | undefined) => {
 };
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const PUBLIC_AUTH_WRITES = new Set(["/api/session", "/api/auth/setup"]);
+const PUBLIC_AUTH_WRITES = new Set([
+  "/api/session",
+  "/api/auth/setup",
+  "/api/password-resets/accept",
+]);
 const OAUTH_CLIENT_PATHS = new Set(["/oauth/register", "/oauth/token", "/oauth/revoke"]);
 
 const pathOf = (url: string) => {

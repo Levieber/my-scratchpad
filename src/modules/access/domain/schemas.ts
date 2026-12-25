@@ -112,6 +112,21 @@ const { role_name, expires_at, status } = InviteSummary.fields;
 export const InvitePreview = Schema.Struct({ role_name, expires_at, status });
 export type InvitePreview = typeof InvitePreview.Type;
 
+/** Returned once by `POST /api/users/{id}/password-reset`. */
+export const CreatedReset = Schema.Struct({
+  token: Schema.String,
+  url: Schema.String,
+  expires_at,
+});
+export type CreatedReset = typeof CreatedReset.Type;
+
+/** What someone who has the link sees of a password reset. */
+export const ResetPreview = Schema.Struct({ username: Schema.String, expires_at, status });
+export type ResetPreview = typeof ResetPreview.Type;
+
+/** What `POST /api/password-resets/accept` takes, before what a password may be is checked. */
+export const NewPassword = Schema.Struct({ password: Schema.String });
+
 /** What `POST /api/invites` takes. */
 export const NewInvite = Schema.Struct({ role_id: Schema.NonEmptyString });
 

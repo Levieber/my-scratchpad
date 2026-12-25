@@ -120,6 +120,9 @@ describe("request logs", () => {
     expect((await get("/api/invites/preview", headers)).status).toBe(404);
     const accept = new URL("/api/invites/accept", server.url);
     expect((await fetch(accept, { method: "POST", headers })).status).toBeGreaterThanOrEqual(400);
+    expect((await get("/api/password-resets/preview", headers)).status).toBe(404);
+    const reset = new URL("/api/password-resets/accept", server.url);
+    expect((await fetch(reset, { method: "POST", headers })).status).toBeGreaterThanOrEqual(400);
     expect(JSON.stringify(server.logs)).not.toContain(secret);
   });
 

@@ -111,6 +111,7 @@ export const web: typeof en = {
       "backups:write:all": "Executar um backup de todos os usuários",
       "users:read:all": "Ver usuários e seus papéis",
       "users:remove:all": "Remover usuários de nível inferior",
+      "users:reset:all": "Criar links de redefinição de senha para usuários de nível inferior",
       "invites:manage:all": "Criar e revogar links de convite",
       "sessions:manage:self": "Ver e revogar dispositivos conectados",
       "grants:manage:self": "Ver e revogar apps conectados",
@@ -1181,6 +1182,19 @@ export const web: typeof en = {
     inviteNotFound: "Este link de convite não é válido ou foi revogado.",
     inviteUsed: "Este link de convite já foi usado.",
     inviteExpired: "Este link de convite expirou.",
+    resetPassword: "Redefinir senha",
+    resetPasswordNamed: (name) => `Redefinir a senha de ${name}`,
+    resetCreatedTitle: (name) => `Link de redefinição de senha de ${name}`,
+    resetCreatedHint: (when) =>
+      `Envie só para essa pessoa: quem abrir pode entrar na conta dela. Funciona uma vez, até ${when}, e só é exibido agora.`,
+    resetCopied: "Link de redefinição de senha copiado.",
+    resetTitle: "Defina uma nova senha",
+    resetSubtitle: (username) =>
+      `Para @${username}. Ao salvar, seus outros navegadores são desconectados.`,
+    resetSubmit: "Salvar e entrar",
+    resetNotFound: "Este link de redefinição de senha não é mais válido. Peça um novo.",
+    resetUsed: "Este link de redefinição de senha já foi usado.",
+    resetExpired: "Este link de redefinição de senha expirou. Peça um novo.",
     backToApp: "Ir para o Scratchpad",
   },
   backups: {

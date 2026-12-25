@@ -8,10 +8,12 @@ import type {
 import type {
   CreateTokenInput,
   CreatedInvite,
+  CreatedReset,
   CreatedToken,
   InvitePreview,
   InviteSummary,
   RemovedUser,
+  ResetPreview,
   TokenSummary,
 } from "@/modules/access/domain/schemas";
 import type { Session } from "@/modules/access/domain/sessions";
@@ -69,6 +71,12 @@ export const accessApi = (req: Send) => ({
     req<SessionUser>("POST", `/api/invites/accept?${params({ lang })}`, body, {
       [LINK_HEADER]: token,
     }),
+  createReset: (id: string) =>
+    req<CreatedReset>("POST", `/api/users/${encodeURIComponent(id)}/password-reset`),
+  previewReset: (token: string) =>
+    req<ResetPreview>("GET", "/api/password-resets/preview", undefined, { [LINK_HEADER]: token }),
+  acceptReset: (token: string, password: string) =>
+    req<void>("POST", "/api/password-resets/accept", { password }, { [LINK_HEADER]: token }),
   onboarding: () => req<Onboarding>("GET", "/api/onboarding"),
   updateOnboarding: (patch: OnboardingPatch) => req<Onboarding>("PATCH", "/api/onboarding", patch),
   addStarterNotes: () => req<StarterResult>("POST", `/api/onboarding/starter?${params({ lang })}`),

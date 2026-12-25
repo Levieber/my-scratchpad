@@ -63,8 +63,9 @@ describe("service worker", () => {
     expect(takes("/shared")).toBe(true);
   });
 
-  test("leaves an invite's preview to the network: its address is the same for every invite", () => {
+  test("leaves a link's preview to the network: its address is the same for every invite or reset", () => {
     expect(takes("/api/invites/preview")).toBe(false);
+    expect(takes("/api/password-resets/preview")).toBe(false);
   });
 
   test("leaves the health check to the network: a cached build would pass for the server's", () => {

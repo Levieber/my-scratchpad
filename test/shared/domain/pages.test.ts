@@ -5,6 +5,8 @@ import {
   devRouteOf,
   invitePath,
   inviteTokenOf,
+  resetPath,
+  resetTokenOf,
   isAppAddress,
   LINK_PAGES,
   noteIdOf,
@@ -47,7 +49,7 @@ describe("the addresses of share and invite links", () => {
   const shared = (inPath: boolean) => sharePath(token, { inPath });
 
   test("a new link keeps its secret after #, out of what a browser sends", () => {
-    for (const path of [shared(false), invitePath(token)]) {
+    for (const path of [shared(false), invitePath(token), resetPath(token)]) {
       expect(at(path).hash).toBe(`#${token}`);
       expect(at(path).pathname).not.toContain(token);
     }
@@ -65,6 +67,17 @@ describe("the addresses of share and invite links", () => {
       expect([path, inviteTokenOf(at(path)), shareTokenOf(at(path))]).toEqual([path, null, null]);
     for (const path of ["/", "/notes", "/shared", "/settings", `/s/${token}/more`, `/x#${token}`])
       expect([path, shareTokenOf(at(path))]).toEqual([path, null]);
+  });
+
+  test("a reset link is read from its fragment alone, and by no other page", () => {
+    const reset = at(resetPath(token));
+    expect([resetTokenOf(reset), inviteTokenOf(reset), shareTokenOf(reset)]).toEqual([
+      token,
+      null,
+      null,
+    ]);
+    expect(resetTokenOf(at(`/reset/${token}`))).toBeNull();
+    expect(resetTokenOf(at(invitePath(token)))).toBeNull();
   });
 
   test("a heading rides along with either form, and leaves the secret as it was", () => {

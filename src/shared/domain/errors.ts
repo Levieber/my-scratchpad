@@ -24,6 +24,8 @@ export const ERROR_MESSAGES = {
   tokenNotFound: "No personal access token has this id",
   inviteNotFound: "Invite link not found or revoked",
   inviteExpired: "This invite link has expired or has already been used",
+  resetNotFound: "Password reset link not found or no longer valid",
+  resetExpired: "This password reset link has expired or has already been used",
   usernameTaken: "That username is already taken",
   setupClosed: "Initial setup has already been completed",
   userNotFound: "User not found",

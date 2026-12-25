@@ -43,6 +43,7 @@ export const USER_RULES = {
     `into: "${into}" names no live page: fix or remove it, then try again`,
   roleOfRemoved: () => "Cannot remove a user with a role equal to or above your own",
   roleOfRestored: () => "Cannot restore a user with a role equal to or above your own",
+  roleOfReset: () => "Cannot reset the password of a user with a role equal to or above your own",
   roleOfInvited: () => "Cannot invite a user to a role equal to or above your own",
   roleOfInvite: () => "Cannot revoke an invite for a role equal to or above your own",
   appUnknown: () => "The app asking isn't registered with this server: connect it again",
