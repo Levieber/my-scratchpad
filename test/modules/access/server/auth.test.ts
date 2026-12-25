@@ -1,8 +1,9 @@
 // First-run owner setup, username/password sign-in, rate limiting, single-use invites, rank
 // checks, and role-scoped session enforcement.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 
-import { testServer, testStore, type TestServer } from "@test/support";
+import { ROOT, spawnEnv, testServer, testStore, type TestServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Store } from "@/app/storage/store";
@@ -23,6 +24,19 @@ beforeAll(async () => {
   server = await testServer({ token: TOKEN, setupToken: SETUP_TOKEN });
 });
 afterAll(() => server.stop());
+
+test("a password's hash costs what protects people, whatever the tests ask for", () => {
+  // Out of this process, where test/preload.ts makes it cheap. OWASP asks for 19 MiB and 2 passes.
+  const { stdout } = spawnSync(
+    "bun",
+    ["-e", 'console.log(await require("@/modules/access/server/auth").hashPassword("x"))'],
+    { cwd: ROOT, env: spawnEnv() },
+  );
+  const [, memory, passes] =
+    /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=1\$/.exec(stdout.toString()) ?? [];
+  expect(Number(memory)).toBeGreaterThanOrEqual(64 * 1024);
+  expect(Number(passes)).toBeGreaterThanOrEqual(2);
+});
 
 const call = (
   path: string,

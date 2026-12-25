@@ -51,6 +51,13 @@ jobs:
           E2E_ARTIFACTS_DIR: dist/e2e-failures
           E2E_TRACE: "1"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-timings-e2e-${{ matrix.shard }}
+          path: node_modules/.cache/test-timings.json
+          if-no-files-found: ignore
+          include-hidden-files: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: flake-log-e2e-${{ matrix.shard }}
@@ -61,6 +68,23 @@ jobs:
           name: flake-artifacts-${{ matrix.shard }}
           path: dist/e2e-failures
           if-no-files-found: ignore
+
+  # What the next pull requests split their browser tests by (ci.yml). A pull request reads only
+  # what main saved.
+  timings:
+    needs: e2e
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-timings-*
+          path: timings
+      - run: jq -s '{version:1, files:(map(.files)|add)}' timings/*/test-timings.json > test-timings.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test-timings.json
+          key: test-timings-${{ github.run_id }}
 
   report:
     needs: [unit, e2e]

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildInfo, web } from "@scripts/builds";
-import { e2eBrowser } from "@scripts/e2e-browser";
+import { chosen, openBrowser } from "@test/e2e/browser";
 import { failureContext } from "@test/e2e/failure-context";
 import { rail } from "@test/e2e/steps";
 import { type Api, apiOn, ensureTestOwner, type TestServer, testServer } from "@test/support";
@@ -24,8 +24,6 @@ import type { Browser, BrowserContext, Page, Route } from "playwright-core";
 import type { NewView, Note, NoteInput, ShareResult, View } from "@/shared/domain/domain";
 import type { Bucket } from "@/shared/server/bucket";
 
-const chosen = e2eBrowser();
-
 if (!chosen)
   console.warn(
     "test/e2e: no Chrome found (set CHROME to its path); the browser tests are skipped.",
@@ -33,12 +31,6 @@ if (!chosen)
 
 /** `describe`, or `describe.skip` when there is no Chrome to run it in. */
 export const describeE2E = chosen ? describe : describe.skip;
-
-/** The browser of `scripts/run-tests.ts`, or one of this file's own for a plain `bun test <file>`. */
-export function openBrowser(): Promise<Browser> {
-  const shared = process.env["E2E_BROWSER_WS"];
-  return shared ? chosen!.type.connect(shared) : chosen!.type.launch(chosen!.options);
-}
 
 // What a failing test is described from: each file runs in a worker of its own, so these are its.
 const watched: { browser: Browser; logs: TestServer["logs"] }[] = [];

@@ -80,14 +80,20 @@ export const web = (outdir: string, build = buildInfo()) =>
 export const executable = (
   entry: string,
   outfile: string,
-  { split = false, dotenv = false, build = buildInfo() } = {},
+  { split = false, dotenv = false, aot = true, build = buildInfo() } = {},
 ) =>
   ({
     entrypoints: [entry],
     // The folder it is started in is somebody's project: a bunfig.toml there would have its
     // `preload` run inside this program, and print on the stdout `pad mcp` speaks the protocol on.
     // `trim` + `aot` require bytecode: false; keep `aot` off when `split` is enabled (see above).
-    compile: { outfile, autoloadBunfig: false, autoloadDotenv: dotenv, trim: true, aot: !split },
+    compile: {
+      outfile,
+      autoloadBunfig: false,
+      autoloadDotenv: dotenv,
+      trim: true,
+      aot: aot && !split,
+    },
     // Optional peer deps inside sigstore's transitive tree (debug, proxy-agent-negotiate); left
     // external so AOT emits no unresolved-module warnings for packages that are never installed.
     external: ["supports-color", "kerberos"],

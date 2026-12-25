@@ -3,7 +3,8 @@
 // bunfig's [serve.static] plugins, and without the Tailwind plugin (tailwind.ts) the PWA's CSS doesn't compile.
 // What each one bundles is in builds.ts.
 //
-//   bun scripts/build.ts pad [--outfile=path]      `pad`, one trimmed AOT executable (dist/pad)
+//   bun scripts/build.ts pad [--outfile=path]      `pad`, one trimmed AOT executable (dist/pad); --no-aot is ten times
+//                                                  faster to build, for a test that needs only a program without Bun
 //   bun scripts/build.ts server [--outfile=path]   the server alone, the same way (dist/pad-server)
 //   bun scripts/build.ts services [--outfile=path] the API with the remote MCP server on its origin, one process (dist/pad-services)
 //   bun scripts/build.ts web                       the PWA alone (dist/web), which the server serves in production
@@ -13,11 +14,11 @@ import { executable, web } from "./builds";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { outfile: { type: "string" } },
+  options: { outfile: { type: "string" }, "no-aot": { type: "boolean" } },
 });
 
 const BUILDS = {
-  pad: (out = "dist/pad") => executable("src/cli.ts", out),
+  pad: (out = "dist/pad") => executable("src/cli.ts", out, values["no-aot"] ? { aot: false } : {}),
   server: (out = "dist/pad-server") =>
     executable("src/server.ts", out, { split: true, dotenv: true }),
   services: (out = "dist/pad-services") =>
