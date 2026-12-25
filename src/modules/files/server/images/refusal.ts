@@ -1,5 +1,8 @@
-/** The most pixels an image, or an animation's canvas, may have: each takes four bytes to decode. */
-export const MAX_PIXELS = 50_000_000;
+/**
+ * The most pixels an image, or an animation's canvas, may have: each takes four bytes to decode. Room
+ * for a phone's "50 MP" photo, which can have a little over 50 million.
+ */
+export const MAX_PIXELS = 64_000_000;
 
 /** An image that can't be kept: not one of the kinds read, damaged, or past `MAX_PIXELS`. */
 export class ImageRefused extends Error {

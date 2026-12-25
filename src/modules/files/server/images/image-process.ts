@@ -18,14 +18,23 @@ const TIMEOUT_MS = 60_000;
 /** The process ended without an answer; `cause` is what it said, for the log. */
 export class ConversionFailed extends Data.TaggedError("ConversionFailed")<{ cause: string }> {}
 
-const command = COMPILED
-  ? [process.execPath, convertImageCommand.name]
-  : [process.execPath, join(import.meta.dir, "image-program.ts")];
+type Converter = { program: string[]; timeout: number };
+
+const CONVERTER: Converter = {
+  program: COMPILED
+    ? [process.execPath, convertImageCommand.name]
+    : [process.execPath, join(import.meta.dir, "image-program.ts")],
+  timeout: TIMEOUT_MS,
+};
 
 const { SystemRoot } = process.env;
 
-async function convert(bytes: Uint8Array, signal: AbortSignal): Promise<StoredImage> {
-  const child = Bun.spawn(command, {
+async function convert(
+  bytes: Uint8Array,
+  signal: AbortSignal,
+  { program, timeout }: Converter,
+): Promise<StoredImage> {
+  const child = Bun.spawn(program, {
     // It needs none of the server's secrets, nor a `.env` in the folder the server runs in; on
     // Windows no program starts without SystemRoot.
     env: SystemRoot ? { SystemRoot } : {},
@@ -33,7 +42,7 @@ async function convert(bytes: Uint8Array, signal: AbortSignal): Promise<StoredIm
     stdin: bytes,
     stdout: "pipe",
     stderr: "pipe",
-    timeout: TIMEOUT_MS,
+    timeout,
     // Whoever sent it left: the next image starts now, and two at once would take twice the memory.
     signal,
     killSignal: "SIGKILL",
@@ -55,10 +64,10 @@ async function convert(bytes: Uint8Array, signal: AbortSignal): Promise<StoredIm
 /** One at a time: the largest image takes hundreds of megabytes while it is decoded. */
 const alone = Semaphore.makeUnsafe(1).withPermits(1);
 
-export const convertImage = (bytes: Uint8Array) =>
+export const convertImage = (bytes: Uint8Array, converter = CONVERTER) =>
   alone(
     Effect.tryPromise({
-      try: (signal) => convert(bytes, signal),
+      try: (signal) => convert(bytes, signal, converter),
       catch: (error) =>
         error instanceof ImageRefused || error instanceof ConversionFailed
           ? error
