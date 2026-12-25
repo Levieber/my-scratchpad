@@ -137,7 +137,7 @@ export function NoteFile({
   if (kind === "image" && (!file || isImageType(file.type)))
     return (
       <figure className="my-3">
-        <NoteImage id={id} alt={label} />
+        <NoteImage id={id} alt={label} captioned={label !== ""} />
         {label && (
           <figcaption aria-hidden className="mt-1.5 text-sm text-muted-foreground">
             {label}

@@ -343,6 +343,27 @@ describeE2E("a note's files", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    // Trying again would never work once the link is revoked, so it isn't offered.
+    await fetch(new URL(`/api/notes/${note.id}/share`, app.server.url), { method: "DELETE" });
+    await page.getByRole("button", { name: "the photos" }).click();
+    await page.getByText("photos.zip isn't shared any more").waitFor();
+  });
+
+  test("an image the server can't hand over says so, its description written once", async () => {
+    const picture = await send("tram.png", new Uint8Array(PNG));
+    const note = await app.api.create({ title: "Lisbon", body: `![Tram 28](${picture.url})` });
+    const { share } = await app.api.share(note.id);
+    const page = await (await app.context(320)).newPage();
+    await page.route("**/api/shared/files/*", (route) =>
+      route.fulfill({ status: 502, json: { error: "filesUnavailable", message: "Down" } }),
+    );
+    await page.goto(share.path);
+    await page.getByText("the image can't be shown now").waitFor();
+    const written = page.getByText(/^Tram 28/).filter({ visible: true });
+    const wide = await written.evaluateAll(
+      (all) => all.filter((el) => el.getBoundingClientRect().width > 1).length,
+    );
+    expect(wide).toBe(1);
   });
 });
 

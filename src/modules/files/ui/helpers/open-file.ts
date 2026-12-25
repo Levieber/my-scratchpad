@@ -2,6 +2,7 @@ import { toast } from "sonner";
 
 import { opensInBrowser } from "@/modules/files/domain/files";
 import type { ReadFile, ShownFile } from "@/modules/files/ui/helpers/note-files";
+import { isRefusal } from "@/shared/ui/helpers/api-error";
 import { t } from "@/shared/ui/helpers/lang";
 
 /** Shows (or, with `save`, saves) a file read with a link's secret, as its address does in the app. */
@@ -17,8 +18,8 @@ export async function openFile({ id, name, type }: ShownFile, read: ReadFile, sa
     link.click();
     // The browser has it by then.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  } catch {
+  } catch (e) {
     tab?.close();
-    toast.error(t.files.notOpened(name));
+    toast.error(isRefusal(e) ? t.files.notShared(name) : t.files.notOpened(name));
   }
 }

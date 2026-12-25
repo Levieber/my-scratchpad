@@ -18,8 +18,16 @@ const roomFor = ({ width, height }: Size) => ({
   aspectRatio: `auto ${width} / ${height}`,
 });
 
+type Said = {
+  /** What the image shows, in words. */
+  alt: string;
+  /** Whether those words are written under it too. */
+  captioned?: boolean;
+};
+
 /** An image of the note's own; opened alone, it shows at its full size. */
-export function NoteImage({ id, alt }: { id: string; alt: string }) {
+export function NoteImage({ id, ...said }: { id: string } & Said) {
+  const { alt } = said;
   const files = useContext(NoteFilesContext);
   const upload = files?.upload(id);
   // Of the device's image, kept for the server's: the text under it stays where it is meanwhile.
@@ -42,30 +50,33 @@ export function NoteImage({ id, alt }: { id: string; alt: string }) {
         </span>
       </span>
     );
-  if (files?.read) return <LinkedImage id={id} alt={alt} read={files.read} />;
+  if (files?.read) return <LinkedImage id={id} {...said} read={files.read} />;
   // Drawn anew once the server has it: a browser asks for a missing image only once.
-  return <SentImage key={String(files?.find(id) !== undefined)} id={id} alt={alt} size={size} />;
+  return <SentImage key={String(files?.find(id) !== undefined)} id={id} {...said} size={size} />;
 }
 
-const MissingImage = ({ alt }: { alt: string }) => (
+const MissingImage = ({ alt, captioned }: Said) => (
   <span className="my-2 flex items-center gap-2 rounded-lg border border-border p-3 text-sm text-muted-foreground">
     <ImageOffIcon className="size-4 flex-none" aria-hidden />
     <span className="min-w-0">
-      {alt && <b className="wrap-anywhere text-foreground">{alt}: </b>}
-      {t.files.imageMissing}
+      {alt && <b className={captioned ? "sr-only" : "wrap-anywhere text-foreground"}>{alt}: </b>}
+      <span className={captioned ? "inline-block first-letter:uppercase" : undefined}>
+        {t.files.imageMissing}
+      </span>
     </span>
   </span>
 );
 
 /** A visitor's: its room is held while it is read. */
-function LinkedImage({ id, alt, read }: { id: string; alt: string; read: ReadFile }) {
+function LinkedImage({ id, read, ...said }: { id: string; read: ReadFile } & Said) {
   const src = useLinkedImage(id, read);
-  if (src === null) return <MissingImage alt={alt} />;
+  if (src === null) return <MissingImage {...said} />;
   if (!src) return <span className="block h-40 rounded-lg bg-muted" />;
-  return <img src={src} alt={alt} className={PICTURE} />;
+  return <img src={src} alt={said.alt} className={PICTURE} />;
 }
 
-function SentImage({ id, alt, size }: { id: string; alt: string; size: Size | undefined }) {
+function SentImage({ id, size, ...said }: { id: string; size: Size | undefined } & Said) {
+  const { alt } = said;
   const online = useOnline();
   const [failed, setFailed] = useState(false);
   // One never seen here fails offline: worth asking for again once there is a connection.
@@ -74,7 +85,7 @@ function SentImage({ id, alt, size }: { id: string; alt: string; size: Size | un
     setWasOnline(online);
     if (online) setFailed(false);
   }
-  if (failed) return <MissingImage alt={alt} />;
+  if (failed) return <MissingImage {...said} />;
   return (
     <a
       href={filePath(id)}
