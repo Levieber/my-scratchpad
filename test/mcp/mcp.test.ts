@@ -296,6 +296,30 @@ describe("MCP server", () => {
     expect(found.data.notes.map((n: { id: string }) => n.id)).toEqual([said.data.id]);
   });
 
+  test("a tool told its model has nothing to say of it", async () => {
+    const model = "claude-opus-5-5";
+    const { id } = (await call("scratchpad_create", { body: "# Told", model })).data;
+    const [first] = (await call("scratchpad_history", { id })).data.revisions;
+    const calls: [name: string, args: Record<string, unknown>][] = [
+      ["scratchpad_create", { body: "# Told too" }],
+      ["scratchpad_update", { id, tags: ["told"] }],
+      ["scratchpad_append", { id, text: "more" }],
+      ["scratchpad_replace", { id, edits: [{ old: "more", new: "less" }] }],
+      ["scratchpad_restore_revision", { id, rev: first.id }],
+      ["scratchpad_save_view", { name: "Told", query: "#told" }],
+      ["scratchpad_update_view", { name: "Told", query: "#told -#log" }],
+      ["scratchpad_duplicate_view", { name: "Told", new_name: "Told again" }],
+      ["scratchpad_share", { id }],
+      ["scratchpad_renew_share", { id }],
+    ];
+    const told = [];
+    for (const [name, args] of calls) {
+      const { isError, text, data } = await call(name, { ...args, model });
+      if (isError || data.problems?.length) told.push([name, isError ? text : data.problems]);
+    }
+    expect(told).toEqual([]);
+  });
+
   test("every tool that changes something takes a model, and none that reads writes one", async () => {
     const { tools } = await mcp.listTools();
     const takes = (t: (typeof tools)[number]) => "model" in (t.inputSchema.properties ?? {});

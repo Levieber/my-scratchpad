@@ -60,6 +60,21 @@ export const reporting = <H extends object>(handlers: H): H =>
     ]),
   ) as H;
 
+/**
+ * `handlers`, without the `model` of a tool that changes something: it goes in a header (author.ts),
+ * and the API says of one in a body that it is ignored. A tool that reads has it as a filter.
+ */
+export const modelApart = <H extends object>(handlers: H): H =>
+  Object.fromEntries(
+    Object.entries(handlers).map(([name, handle]) => [
+      name,
+      Context.get(Notes.tools[name as keyof typeof Notes.tools].annotations, Tool.Readonly)
+        ? handle
+        : ({ model: _model, ...args }: Record<string, unknown>, ...rest: unknown[]) =>
+            handle(args, ...rest),
+    ]),
+  ) as H;
+
 const INVALID = "invalidArguments";
 
 const wordIssues = SchemaIssue.makeFormatterStandardSchemaV1();
