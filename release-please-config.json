@@ -13,6 +13,7 @@
       "draft": true,
       "force-tag-creation": true,
       "changelog-sections": [
+        { "type": "upgrade", "section": "After updating" },
         { "type": "feat", "section": "Features" },
         { "type": "fix", "section": "Bug Fixes" },
         { "type": "perf", "section": "Performance" },
