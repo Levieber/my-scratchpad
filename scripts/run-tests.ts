@@ -8,6 +8,7 @@ import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
 import { ACROSS_BROWSERS, e2eBrowser } from "./e2e-browser";
+import { hearCancelledLoads } from "./playwright-engine";
 
 const MODES = ["all", "unit", "e2e", "changed"] as const;
 export type TestMode = (typeof MODES)[number];
@@ -32,6 +33,9 @@ const hasFlag = (args: string[], ...flags: string[]) =>
 const workersFor = (cpus: number, withBrowser: boolean) =>
   cpus <= 4 ? cpus : Math.ceil(cpus * (withBrowser ? 1 / 2 : 2 / 3));
 
+/** How many files share one browser at once: with more, each page opens slower for all of them. */
+const SHARING = 2;
+
 /** Plans the `bun test` invocation and what the browser tests share for `mode`. */
 export function planTestRun({
   mode,
@@ -47,19 +51,22 @@ export function planTestRun({
 }): TestPlan {
   const other = browser !== null && browser !== "chrome";
   const withBrowser = mode !== "unit" && browser !== null;
+  // WebKit, opened for each file, now and then never finishes closing on CI's machines.
+  const sharesBrowser = withBrowser && browser === "webkit";
+  const workers = workersFor(cpus, withBrowser);
   const args = ["test"];
   if (mode === "e2e") args.push(...(other ? ACROSS_BROWSERS : ["test/e2e"]));
   if (mode === "unit") args.push("--path-ignore-patterns=test/e2e/**");
   if (mode === "changed" && !hasFlag(extraArgs, "--changed")) args.push("--changed");
-  if (!hasFlag(extraArgs, "--parallel")) args.push(`--parallel=${workersFor(cpus, withBrowser)}`);
+  if (!hasFlag(extraArgs, "--parallel"))
+    args.push(`--parallel=${sharesBrowser ? Math.min(workers, SHARING) : workers}`);
   if (!hasFlag(extraArgs, "--timings")) {
     args.push(`--timings=${TIMINGS}`);
     // Not what says little of a whole file in Chrome: some of its tests, or another browser.
     if (!other && !hasFlag(extraArgs, "-t", "--test-name-pattern")) args.push("--update-timings");
   }
   args.push(...extraArgs);
-  // WebKit, opened for each file, now and then never finishes closing on CI's machines.
-  return { sharesBrowser: withBrowser && browser === "webkit", needsPrebuilt: withBrowser, args };
+  return { sharesBrowser, needsPrebuilt: withBrowser, args };
 }
 
 /** A file Bun can read, as it refuses to run with one cut short, or with none it isn't to write. */
@@ -98,6 +105,10 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
     }
 
     if (plan.sharesBrowser && browser) {
+      // The shared one is out of reach once started; what one opened here changes holds for it too.
+      const first = await browser.type.launch(browser.options);
+      await hearCancelledLoads(first);
+      await first.close();
       browserServer = await browser.type.launchServer(browser.options);
       env["E2E_BROWSER_WS"] = browserServer.wsEndpoint();
     }
