@@ -6,23 +6,25 @@ Environment variables, production runtime choices, security headers, and unified
 
 Every env var is read in `src/config/` via Effect `Config` (malformed values fail startup; empty counts as unset; tokens are `Redacted`).
 
-| Var                    | Default                                         | Notes                                                                             |
-| ---------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `PAD_PORT` / `PORT`    | 7777                                            | `PORT` (Railway) also binds `0.0.0.0`                                             |
-| `PAD_HOST`             | `127.0.0.1`                                     |                                                                                   |
-| `PAD_DB`               | `~/.local/share/scratchpad/pad.db`              | `/data/pad.db` on Railway                                                         |
-| `PAD_SETUP_TOKEN`      | generated on boot                               | Optional override for first-run owner setup; generated and logged once when unset |
-| `PAD_MAX_IMPORT_BYTES` | `67108864` (64 MiB)                             | `POST /api/import` cap (`413` above)                                              |
-| `PAD_TZ`               | `UTC`                                           | Default IANA zone for recurring notes                                             |
-| `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else req host | Origin for share links and OAuth (no path)                                        |
-| `PAD_TRUST_CF_PROXY`   | `false`                                         | Set to `1`/`true` only behind Cloudflare so `clientKey` reads `CF-Connecting-IP`  |
-| `PAD_BACKUP_*`         | – (disabled)                                    | Bucket backup settings ([backups.md](backups.md))                                 |
-| `PAD_OAUTH_REDIRECTS`  | Claude's callbacks                              | Comma-separated exact URIs; replaces default (loopback `http://` always allowed)  |
-| `PAD_URL`              | from `pad login`, else local                    | Clients only                                                                      |
-| `PAD_AUTHOR`           | `pad`: `human`; MCP: client name                | Attribution fallback (credential's own author wins)                               |
-| `PAD_AGENT`            | –                                               | Clients: use `pad agent add <name>` sign-in only (ignores `PAD_URL`/`PAD_TOKEN*`) |
-| `PAD_MODEL`            | –                                               | `pad` only: AI model id recorded on writes (`--model` wins)                       |
-| `NODE_ENV`             | –                                               | `production` disables HMR and uses prebuilt bundles                               |
+| Var                    | Default                                         | Notes                                                                                          |
+| ---------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `PAD_PORT` / `PORT`    | 7777                                            | `PORT` (Railway) also binds `0.0.0.0`                                                          |
+| `PAD_HOST`             | `127.0.0.1`                                     |                                                                                                |
+| `PAD_DB`               | `~/.local/share/scratchpad/pad.db`              | `/data/pad.db` on Railway                                                                      |
+| `PAD_SETUP_TOKEN`      | generated on boot                               | Optional override for first-run owner setup; generated and logged once when unset              |
+| `PAD_MAX_IMPORT_BYTES` | `67108864` (64 MiB)                             | `POST /api/import` cap (`413` above)                                                           |
+| `PAD_MAX_FILE_BYTES`   | `10485760` (10 MiB)                             | The most one uploaded file may hold (`413` above)                                              |
+| `PAD_FILE_QUOTA_BYTES` | `1073741824` (1 GiB)                            | The most each account's files may hold together                                                |
+| `PAD_TZ`               | `UTC`                                           | Default IANA zone for recurring notes                                                          |
+| `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else req host | Origin for share links and OAuth (no path)                                                     |
+| `PAD_TRUST_CF_PROXY`   | `false`                                         | Set to `1`/`true` only behind Cloudflare so `clientKey` reads `CF-Connecting-IP`               |
+| `PAD_BACKUP_*`         | – (disabled)                                    | The bucket for backups and files ([backups.md](backups.md#configuration)); without it, neither |
+| `PAD_OAUTH_REDIRECTS`  | Claude's callbacks                              | Comma-separated exact URIs; replaces default (loopback `http://` always allowed)               |
+| `PAD_URL`              | from `pad login`, else local                    | Clients only                                                                                   |
+| `PAD_AUTHOR`           | `pad`: `human`; MCP: client name                | Attribution fallback (credential's own author wins)                                            |
+| `PAD_AGENT`            | –                                               | Clients: use `pad agent add <name>` sign-in only (ignores `PAD_URL`/`PAD_TOKEN*`)              |
+| `PAD_MODEL`            | –                                               | `pad` only: AI model id recorded on writes (`--model` wins)                                    |
+| `NODE_ENV`             | –                                               | `production` disables HMR and uses prebuilt bundles                                            |
 
 Clients use `pad login <url>` (OAuth + PKCE, stored `0600` in `~/.config/scratchpad/config.json`) or scoped personal access tokens (`pad token create`, passed via `PAD_TOKEN` / `--token-stdin`, never a CLI arg). `pad` never reads a `.env` file in cwd.
 

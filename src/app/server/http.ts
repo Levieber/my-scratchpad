@@ -44,6 +44,9 @@ import type {
   ActivityNotFound,
   DatabaseUnavailable,
   EditRefused,
+  FileExists,
+  FileNotFound,
+  FileQuotaReached,
   InvalidParent,
   InvalidViewOptions,
   NoteChanged,
@@ -115,6 +118,9 @@ export type Failure =
   | PinLimit
   | ShareExposed
   | ShareNotFound
+  | FileNotFound
+  | FileExists
+  | FileQuotaReached
   | SessionNotFound
   | GrantNotFound
   | RedirectNotFound
@@ -320,6 +326,12 @@ export const readText = (req: Request) =>
   Effect.catch(req.text, (error) =>
     isBodyTooLarge(error) ? Effect.fail(refuse("payloadTooLarge", 413)) : Effect.die(error),
   );
+
+/** The body as it was sent; `tooLarge` is what a longer one than `MaxBodySize` is refused with. */
+export const readBytes = (req: Request, tooLarge: () => HttpError) =>
+  Effect.catch(req.arrayBuffer, (error) =>
+    isBodyTooLarge(error) ? Effect.fail(tooLarge()) : Effect.die(error),
+  ).pipe(Effect.map((buffer) => new Uint8Array(buffer)));
 
 const parseJson = (req: Request) =>
   Effect.mapError(req.json, (error) =>

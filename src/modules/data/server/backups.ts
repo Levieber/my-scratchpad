@@ -7,10 +7,10 @@ import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Redacted from "effect/Redacted";
 
 import type { Store } from "@/app/storage/store";
 import type { Backup, BackupRunResult } from "@/modules/data/domain/backups";
+import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 import { job } from "@/shared/server/jobs";
 
 import { buildArchive } from "./transfer";
@@ -29,29 +29,13 @@ const RETRY_AFTER = 15 * 60 * 1000;
 export const KEEP_RULE =
   "every backup for 7 days, the newest of each day for 60 days, and the newest of each month for 13 months";
 
-/** Where backups go in the bucket; the rest of it (`images/`) is someone else's. */
+/** Where backups go in the bucket; `files/` is the notes' files (files/server/file-routes.ts). */
 export const PREFIX = "backups/";
-
-/** The few things a backup needs of a bucket, so tests can give it one in memory. */
-export interface Bucket {
-  /** Every object under `prefix`, however many pages the listing takes. */
-  list: (prefix: string) => Promise<{ key: string; size: number }[]>;
-  write: (key: string, data: Uint8Array) => Promise<void>;
-  /** The object's bytes, or undefined when there is none. */
-  read: (key: string) => Promise<Uint8Array | undefined>;
-  remove: (key: string) => Promise<void>;
-}
-
-/** The bucket didn't answer, or answered with an error. */
-export class BucketError extends Data.TaggedError("BucketError")<{ cause: unknown }> {}
 
 /** A manual backup is already running or was run inside the cooldown window. */
 export class BackupCooldown extends Data.TaggedError("BackupCooldown")<{
   retryAfterSeconds: number;
 }> {}
-
-const call = <A>(f: () => Promise<A>) =>
-  Effect.tryPromise({ try: f, catch: (cause) => new BucketError({ cause }) });
 
 export type { Backup };
 
@@ -76,7 +60,7 @@ const parseBackupKey = (name: string) => {
 /** Every per-user backup in the bucket, newest first. */
 export const listBackups = (bucket: Bucket) =>
   Effect.map(
-    call(() => bucket.list(PREFIX)),
+    callBucket(() => bucket.list(PREFIX)),
     (objects) =>
       objects
         .flatMap(({ key, size }): Backup[] => {
@@ -89,7 +73,7 @@ export const listBackups = (bucket: Bucket) =>
 /** The backups in the bucket for one user, newest first. */
 export const listUserBackups = (bucket: Bucket, userId: string) =>
   Effect.map(
-    call(() => bucket.list(PREFIX)),
+    callBucket(() => bucket.list(PREFIX)),
     (objects) =>
       objects
         .flatMap(({ key, size }): Backup[] => {
@@ -105,7 +89,7 @@ export const listUserBackups = (bucket: Bucket, userId: string) =>
 export const readUserBackup = (bucket: Bucket, userId: string, name: string) => {
   const parsed = parseBackupKey(name);
   return parsed && parsed.group === userId
-    ? call(() => bucket.read(PREFIX + name))
+    ? callBucket(() => bucket.read(PREFIX + name))
     : Effect.succeed(undefined);
 };
 
@@ -139,7 +123,7 @@ const backupUser = (store: Store["Service"], bucket: Bucket, userId: string) =>
     );
     const data = Bun.gzipSync(JSON.stringify(archive));
     const name = backupName(archive.exported_at, userId);
-    yield* call(() => bucket.write(PREFIX + name, data));
+    yield* callBucket(() => bucket.write(PREFIX + name, data, "application/gzip"));
     return { name, taken_at: archive.exported_at, bytes: data.byteLength } satisfies Backup;
   });
 
@@ -224,7 +208,7 @@ export const prune = (bucket: Bucket) =>
     }
     const gone: Backup[] = [];
     for (const groupBackups of byGroup.values()) gone.push(...prunable(groupBackups, now));
-    for (const b of gone) yield* call(() => bucket.remove(PREFIX + b.name));
+    for (const b of gone) yield* callBucket(() => bucket.remove(PREFIX + b.name));
     return gone.map((b) => b.name);
   });
 
@@ -234,11 +218,11 @@ export const prune = (bucket: Bucket) =>
  */
 export const deleteUserBackups = (bucket: Bucket, userId: string) =>
   Effect.gen(function* () {
-    const objects = yield* call(() => bucket.list(PREFIX));
+    const objects = yield* callBucket(() => bucket.list(PREFIX));
     const mine = objects.filter(
       ({ key }) => parseBackupKey(key.slice(PREFIX.length))?.group === userId,
     );
-    for (const obj of mine) yield* call(() => bucket.remove(obj.key));
+    for (const obj of mine) yield* callBucket(() => bucket.remove(obj.key));
     return mine.length;
   });
 
@@ -302,49 +286,3 @@ export const backupLoop = (store: Store["Service"], bucket: Bucket) =>
     }),
     Effect.forever,
   );
-
-/** The settings of an S3 bucket (Railway's, or any other S3 server's). */
-export type BucketConfig = {
-  bucket: string;
-  endpoint: string;
-  accessKeyId: string;
-  secretAccessKey: Redacted.Redacted;
-  region: string;
-  /** `virtual` puts the bucket in the host name (Railway's buckets), `path` in the path (MinIO). */
-  urlStyle: "virtual" | "path";
-};
-
-/** A bucket on an S3 server, through Bun's own client. */
-export const s3Bucket = (config: BucketConfig): Bucket => {
-  const virtual = config.urlStyle === "virtual";
-  const endpoint = new URL(config.endpoint);
-  // Bun's client wants the bucket's own host when it is in the host name.
-  if (virtual) endpoint.hostname = `${config.bucket}.${endpoint.hostname}`;
-  const client = new Bun.S3Client({
-    bucket: config.bucket,
-    endpoint: endpoint.origin,
-    accessKeyId: config.accessKeyId,
-    secretAccessKey: Redacted.value(config.secretAccessKey),
-    region: config.region,
-    virtualHostedStyle: virtual,
-  });
-  return {
-    list: async (prefix) => {
-      const objects: { key: string; size: number }[] = [];
-      for (let startAfter: string | undefined; ;) {
-        const page = await client.list({ prefix, ...(startAfter && { startAfter }) });
-        for (const o of page.contents ?? []) objects.push({ key: o.key, size: o.size ?? 0 });
-        if (!page.isTruncated || !page.contents?.length) return objects;
-        startAfter = page.contents.at(-1)?.key;
-      }
-    },
-    write: async (key, data) => {
-      await client.write(key, data, { type: "application/gzip" });
-    },
-    read: async (key) => {
-      const file = client.file(key);
-      return (await file.exists()) ? new Uint8Array(await file.arrayBuffer()) : undefined;
-    },
-    remove: (key) => client.delete(key),
-  };
-};

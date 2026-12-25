@@ -1,6 +1,6 @@
 # Backups
 
-The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.infra/alchemy.run.ts`), under `backups/`. The rest of that bucket is not the backups' (`images/` is kept for the notes' images).
+The data has to survive a bad deploy, a wrong delete and a lost volume. On Railway the volume is the whole database and its own backups need the Pro plan, so the server backs itself up to a bucket: Railway's storage bucket `storage` (`.infra/alchemy.run.ts`), under `backups/`. The rest of that bucket is not the backups' (`files/` holds the files of notes, `src/modules/files/`).
 
 Code: `src/modules/data/server/backups.ts`. Tests: `test/modules/data/server/backups.test.ts`.
 
@@ -23,7 +23,7 @@ Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-202
 
 ## Configuration
 
-Without `PAD_BACKUP_BUCKET` there are no backups (`enabled: false`). With it, the rest is required, so a half-set bucket stops startup instead of failing every 6 hours.
+Without `PAD_BACKUP_BUCKET` there are no backups (`enabled: false`), and no files can be uploaded. With it, the rest is required, so a half-set bucket stops startup instead of failing every 6 hours.
 
 | Var                            | Default   |                                                                         |
 | ------------------------------ | --------- | ----------------------------------------------------------------------- |

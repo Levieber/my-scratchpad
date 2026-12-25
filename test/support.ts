@@ -21,7 +21,8 @@ import type { Origin } from "@/modules/access/domain/author";
 import { ADMIN_SCOPES } from "@/modules/access/domain/scopes";
 import { hashOpaqueToken, hashPassword } from "@/modules/access/server/auth";
 import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
-import type { Bucket } from "@/modules/data/server/backups";
+import type { FileLimits } from "@/modules/files/domain/files";
+import type { Bucket } from "@/shared/server/bucket";
 
 export const TEST_OWNER = { username: "owner", password: "correct-horse-battery" } as const;
 
@@ -186,6 +187,7 @@ export async function testServer({
   maxImportBytes,
   publicUrl,
   bucket,
+  fileLimits,
   oauthRedirects,
   mcp,
   db = ":memory:",
@@ -198,6 +200,7 @@ export async function testServer({
   maxImportBytes?: number | undefined;
   publicUrl?: string | undefined;
   bucket?: Bucket | undefined;
+  fileLimits?: FileLimits | undefined;
   oauthRedirects?: readonly string[] | undefined;
   /** Mount the remote MCP server on it (as src/services.ts does); `apiUrl` is where its tools call. */
   mcp?: { apiUrl?: string; oauthRedirects?: readonly string[] } | undefined;
@@ -219,6 +222,7 @@ export async function testServer({
       maxImportBytes,
       publicUrl,
       bucket,
+      fileLimits,
       oauthRedirects,
       extraRoutes: mcp
         ? Layer.merge(
@@ -343,7 +347,7 @@ export const apiOn =
     return res.status === 204 ? undefined : res.json();
   };
 
-/** A bucket in memory, for backups: `objects` is what it holds, `down` makes every call fail. */
+/** A bucket in memory: `objects` is what it holds, `down` makes every call fail. */
 export function memoryBucket() {
   const objects = new Map<string, Uint8Array>();
   const state = { down: false };

@@ -19,9 +19,10 @@ import {
 import type { resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { outranks } from "@/modules/access/domain/scopes";
-import { type Bucket, deleteUserBackups } from "@/modules/data/server/backups";
+import { deleteUserBackups } from "@/modules/data/server/backups";
 import { isObject } from "@/modules/views/domain/layouts";
 import { ruled } from "@/shared/domain/rules";
+import type { Bucket } from "@/shared/server/bucket";
 
 import { listRemovedUsers } from "./operations";
 import { withoutSessionCookie } from "./session";

@@ -6,6 +6,8 @@ export const SCOPES = [
   "notes:read:self",
   "notes:write:self",
   "notes:delete:self",
+  "files:read:self",
+  "files:write:self",
   "trash:read:self",
   "trash:restore:self",
   "trash:purge:self",
@@ -82,7 +84,14 @@ export type ScopeGroupId =
 export const SCOPE_GROUPS: readonly { id: ScopeGroupId; scopes: readonly Scope[] }[] = [
   {
     id: "notes",
-    scopes: ["notes:read:self", "notes:write:self", "notes:delete:self", "recurring:run:self"],
+    scopes: [
+      "notes:read:self",
+      "notes:write:self",
+      "notes:delete:self",
+      "recurring:run:self",
+      "files:read:self",
+      "files:write:self",
+    ],
   },
   { id: "trash", scopes: ["trash:read:self", "trash:restore:self", "trash:purge:self"] },
   { id: "views", scopes: ["views:read:self", "views:write:self"] },

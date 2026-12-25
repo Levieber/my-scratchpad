@@ -94,6 +94,8 @@ export const web: typeof en = {
       "notes:read:self": "Ler suas notas, etiquetas, fixações e buscas",
       "notes:write:self": "Criar e editar notas",
       "notes:delete:self": "Mover notas para a lixeira",
+      "files:read:self": "Ler e baixar seus arquivos",
+      "files:write:self": "Enviar arquivos",
       "trash:read:self": "Ver o que está na lixeira",
       "trash:restore:self": "Restaurar notas e visualizações excluídas",
       "trash:purge:self": "Excluir notas para sempre",

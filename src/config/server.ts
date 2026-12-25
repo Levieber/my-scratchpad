@@ -8,13 +8,14 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
-import type { BucketConfig } from "@/modules/data/server/backups";
+import { DEFAULT_FILE_LIMITS } from "@/modules/files/domain/files";
 import { isTimeZone } from "@/modules/properties/domain/properties";
+import type { BucketConfig } from "@/shared/server/bucket";
 
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
 import { oauthRedirects } from "./oauth";
 
-// The bucket backups go to (data/server/backups.ts): none without PAD_BACKUP_BUCKET, and with it the
+// The bucket backups and files go to (shared/server/bucket.ts): none without PAD_BACKUP_BUCKET, and with it the
 // rest is required, so a half-set one stops startup instead of failing every six hours.
 const backupBucket = Config.flatMap(optional("PAD_BACKUP_BUCKET"), (bucket) =>
   Option.isNone(bucket)
@@ -57,6 +58,15 @@ export const ServerConfig = Config.all({
   maxImportBytes: Config.Int("PAD_MAX_IMPORT_BYTES").pipe(
     Config.withDefault(DEFAULT_MAX_IMPORT_BYTES),
   ),
+  // The most one uploaded file, and an account's files together, may hold; GET /api/files says both.
+  fileLimits: Config.all({
+    maxBytes: Config.Int("PAD_MAX_FILE_BYTES").pipe(
+      Config.withDefault(DEFAULT_FILE_LIMITS.maxBytes),
+    ),
+    quotaBytes: Config.Int("PAD_FILE_QUOTA_BYTES").pipe(
+      Config.withDefault(DEFAULT_FILE_LIMITS.quotaBytes),
+    ),
+  }),
   // Where people reach this server, for the share links it hands out; unset, a link is on the
   // address its request came to, which behind a proxy may not be one anyone else can open.
   publicUrl: publicOrigin("PAD_PUBLIC_URL"),

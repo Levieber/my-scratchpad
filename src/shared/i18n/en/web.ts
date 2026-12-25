@@ -96,6 +96,8 @@ export const web = {
       "notes:read:self": "Read your notes, tags, pins and searches",
       "notes:write:self": "Create and edit notes",
       "notes:delete:self": "Move notes to the trash",
+      "files:read:self": "Read and download your files",
+      "files:write:self": "Upload files",
       "trash:read:self": "See what is in the trash",
       "trash:restore:self": "Restore deleted notes and views",
       "trash:purge:self": "Delete notes for good",

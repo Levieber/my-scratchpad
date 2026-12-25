@@ -458,6 +458,28 @@ export const MIGRATIONS: Migration[] = [
        WHERE id = 'admin'`,
     ],
   },
+  {
+    // What a file is; its bytes are in the bucket. An id is unique to its account, so a client can
+    // choose one without learning whether anyone else has it. `stored_at` is null until the bytes
+    // have arrived, and no read shows the file before.
+    id: "0029.files",
+    statements: [
+      `CREATE TABLE files (
+         owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         id TEXT NOT NULL,
+         name TEXT NOT NULL,
+         type TEXT NOT NULL,
+         bytes INTEGER NOT NULL,
+         sha256 TEXT NOT NULL,
+         created_at TEXT NOT NULL,
+         stored_at TEXT,
+         PRIMARY KEY (owner_id, id)
+       )`,
+      `UPDATE roles
+       SET scopes = json_insert(scopes, '$[#]', 'files:read:self', '$[#]', 'files:write:self')
+       WHERE id IN ('admin', 'member')`,
+    ],
+  },
 ];
 
 /**

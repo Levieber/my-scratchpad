@@ -14,6 +14,7 @@ import { IMPORT_PARTS } from "@/modules/data/domain/import-parts";
 import { DOCS_GROUPS, DOCS_LANGS } from "@/modules/docs/domain/docs";
 import { ONBOARDING_STEPS, REPORTED_STEPS, STARTER_NAMES } from "@/modules/docs/domain/onboarding";
 import { PLAYGROUND_LIMITS } from "@/modules/docs/domain/playground";
+import { filePaths } from "@/modules/files/server/operations";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
 import { LEGACY_KINDS, REFERENCE_TAG } from "@/modules/notes/domain/reference";
 import { SPACE_TAG } from "@/modules/notes/domain/spaces";
@@ -3530,6 +3531,7 @@ export const openapi = {
         },
       },
     },
+    ...filePaths,
     "/api/health": {
       get: {
         operationId: "health",
