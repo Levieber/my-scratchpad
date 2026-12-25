@@ -14,7 +14,7 @@ const binary = { schema: { type: "string", format: "binary" } };
 export const listFiles = operation({
   id: "listFiles",
   summary: "Your files, newest first, how much space they use and what may be uploaded",
-  description: `A file no note, saved version or trashed note has mentioned for ${UNUSED_DAYS} days is removed.`,
+  description: `Each says which notes use it. One no note, saved version or trashed note has mentioned for ${UNUSED_DAYS} days is removed: it is then in \`removed\`, opens no more, and its bytes stay until no backup can list it.`,
   parameters: [
     {
       name: "note",
@@ -142,6 +142,20 @@ const readFile = operation({
   refuses: { 404: "No file of yours has this id (fileNotFound)", 502: UNREACHABLE },
 });
 
+const deleteFile = operation({
+  id: "deleteFile",
+  summary: "Delete a file for good, without waiting for it to go by itself",
+  description:
+    "Its bytes leave the bucket, so no backup brings it back. An older version or a trashed note that mentions it is left without it.",
+  parameters: [idParam],
+  gives: { status: 204, what: "Deleted" },
+  refuses: {
+    404: "No file of yours has this id (fileNotFound)",
+    409: "A note outside the trash mentions it (fileInUse)",
+    503: NO_BUCKET,
+  },
+});
+
 const readSharedFile = operation({
   id: "readSharedFile",
   summary: "A file a shared note shows, for anyone holding its link: no token needed",
@@ -209,6 +223,6 @@ export const filePaths = {
       },
     },
   },
-  "/api/files/{id}": answeringBytes(readFile),
+  "/api/files/{id}": { ...answeringBytes(readFile), ...described({ delete: deleteFile }) },
   "/api/shared/files/{id}": answeringBytes(readSharedFile),
 };

@@ -1,6 +1,6 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
 import { type Origin, originWords } from "@/modules/access/domain/author";
-import type { StoredFile } from "@/modules/files/domain/schemas";
+import type { ListedFile, RemovedFile } from "@/modules/files/domain/schemas";
 import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain/domain";
 
 const ago = (iso: string) => {
@@ -10,6 +10,8 @@ const ago = (iso: string) => {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
 };
+
+export const day = (iso: string) => iso.slice(0, 10);
 
 /** Who wrote something and, when it is known, through what: `claude (mcp · claude-code)`. */
 export const writer = ({ author, ...from }: Partial<Origin> & { author: string }) => {
@@ -64,6 +66,14 @@ export const size = (bytes: number) => {
   return `${(bytes / 1024 ** power).toFixed(1).replace(/\.0$/, "")} ${units[power - 1]}`;
 };
 
-/** One line per file, for `pad files`. */
-export const fileLine = (f: StoredFile) =>
-  `${f.id}  ${f.name}  (${size(f.bytes)}, ${ago(f.created_at)})`;
+const WHERE = { note: "", trash: " (in the trash)", history: " (an older version)" };
+
+/** One line per file, for `pad files`: what it is, then what uses it or when it goes. */
+export const fileLine = (f: ListedFile) => {
+  const uses = f.used_in.map((use) => `${use.title ?? use.id}${WHERE[use.where]}`);
+  const fate = f.remove_at ? `unused, removed ${day(f.remove_at)}` : `in ${uses.join(", ")}`;
+  return `${f.id}  ${f.name}  (${size(f.bytes)}, ${ago(f.created_at)})  ${fate}`;
+};
+
+export const removedFileLine = (f: RemovedFile) =>
+  `${f.id}  ${f.name}  (${size(f.bytes)}, removed ${day(f.removed_at)}, erased from ${day(f.erase_at)})`;

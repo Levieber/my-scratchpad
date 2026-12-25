@@ -26,9 +26,11 @@ export const uploads = new Uploads({
       ? { later: true }
       : { later: false, reason: explain(e) },
   onSent: (file) => {
+    // What uses it is for the answer that follows to say.
+    const added = { ...file, used_in: [], remove_at: null };
     queryClient.setQueryData<FileList>(
       keys.files,
-      (was) => was && { ...was, files: [...was.files.filter((f) => f.id !== file.id), file] },
+      (was) => was && { ...was, files: [...was.files.filter((f) => f.id !== file.id), added] },
     );
     void queryClient.invalidateQueries({ queryKey: keys.files });
   },

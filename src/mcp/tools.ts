@@ -209,7 +209,7 @@ const Links = tool(
 
 const Files = tool(
   "scratchpad_files",
-  "List the files of the scratchpad, or only those a note shows or links to: each one's id, name, type, size and address (`/api/files/<id>`, as the note's markdown has it), newest first, and the space left. It answers what a file is, not its contents: save one with `pad files get <id>`. To add a file to a note, run `pad files add <path> --note <id>`; for an image, say what it shows with `--alt`.",
+  "List the files of the scratchpad, or only those a note shows or links to: each one's id, name, type, size and address (`/api/files/<id>`, as the note's markdown has it), newest first, with the notes that use it (`used_in`) or when it is removed for being unused (`remove_at`), and the space left. It answers what a file is, not its contents: save one with `pad files get <id>`. To add a file to a note, run `pad files add <path> --note <id>`; for an image, say what it shows with `--alt`.",
   { note: Schema.optional(described(Schema.String, "A note's id: only its files")) },
 )
   .annotate(Tool.Title, "Files")

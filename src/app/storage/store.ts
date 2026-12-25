@@ -20,6 +20,7 @@ import type { StarterText } from "@/modules/docs/domain/onboarding";
 import { makeOnboarding } from "@/modules/docs/storage/onboarding";
 import { makeSteps } from "@/modules/docs/storage/steps";
 import { makeFileCleanUp, makeFileDeletions } from "@/modules/files/storage/clean-up";
+import { makeFileUse } from "@/modules/files/storage/file-use";
 import { makeFiles } from "@/modules/files/storage/files";
 import { makeStrayFiles } from "@/modules/files/storage/strays";
 import { makeUploads, makeUploadsUnderWay } from "@/modules/files/storage/uploads";
@@ -70,6 +71,7 @@ const makeForUser = (
     ...makeTransfer(sql, userId, { ...notes, ...views, ...pins, ...files, activity }),
     ...makeTrash(sql, userId, activity),
     ...files,
+    ...makeFileUse(sql, userId),
     ...makeUploads(sql, userId),
     ...makeFileCleanUp(sql, userId),
     ...activity.reads,

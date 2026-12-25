@@ -3,11 +3,10 @@ import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
+import { day } from "@/cli/format";
 import { out, outSaved, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { type Trash, TRASH_DAYS } from "@/modules/notes/domain/trash";
-
-const day = (iso: string) => iso.slice(0, 10);
 
 const trashLines = (t: Trash) =>
   [

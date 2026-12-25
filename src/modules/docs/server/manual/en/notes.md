@@ -9,6 +9,7 @@ summary: Write, format and link notes, tick off tasks, and go back to an earlier
 - **Link** to another note with <<ui:write.linkToNote>>. The other note shows it under <<ui:editor.linkedFrom>>.
 - **Add an image or a file** with <<ui:files.add>>, by pasting it or by dropping it on the text. Images show in <<ui:editor.read>>, a PDF opens in the browser with <<ui:files.preview>>, and other files download. Added offline, it waits on this device and is sent later.
 - **Add from another app:** with Scratchpad installed on Android, or from Chrome or Edge on a computer, choose it in the other app's share menu. What you share, photos and files included, becomes a new note.
+- **See every file** in <<ui:accountNav.files>>, under <<ui:accountNav.title>>: which notes use it, and when one that no note uses is removed. To delete a file at once, take it out of its notes and choose <<ui:trash.forever>> there. No backup can bring it back.
 - **Tick off tasks** in <<ui:editor.read>>: click a task's checkbox.
 - **Go back** with <<ui:editor.history>>: pick a version and choose <<ui:history.restoreThis>>.
 - **Delete** with <<ui:common.delete>>. The note stays in the <<ui:shell.trash>> for <<trash-days>> days, where you can restore it.

@@ -6,7 +6,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import { FileExists, FileLeaving, FileNotFound, FileQuotaReached } from "@/shared/storage/errors";
 import { nowIso, run } from "@/shared/storage/sql";
 
-type FileRow = { id: string; name: string; type: string; bytes: number; created_at: string };
+export type FileRow = { id: string; name: string; type: string; bytes: number; created_at: string };
 /**
  * Without `created_at` it is a new file; a restored one keeps when it was added. With `part_bytes`
  * it is sent in parts of that size (uploads.ts).
@@ -34,14 +34,6 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
     sql`DELETE FROM file_parts WHERE owner_id = ${userId} AND file_id = ${id}`;
 
   return {
-    files: run(
-      Effect.map(
-        sql<FileRow>`SELECT ${columns} FROM files
-          WHERE owner_id = ${userId} AND ${here} ORDER BY created_at DESC, id`,
-        (rows) => [...rows],
-      ),
-    ),
-
     /** What an archive says of each file, oldest first. */
     archivedFiles: Effect.map(
       sql<FileRow & { sha256: string }>`SELECT ${columns}, sha256 FROM files

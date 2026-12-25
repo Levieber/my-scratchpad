@@ -4,6 +4,7 @@ import { expect } from "bun:test";
 import { law } from "@test/laws";
 import { memoryBucket, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as fc from "fast-check";
 
 import { Store } from "@/app/storage/store";
@@ -19,7 +20,7 @@ const FILES = ["file-0001", "file-0002"] as const;
 
 /** `who` is one of two accounts; both keep files under the same ids. */
 type Step =
-  | { do: "mention" | "unmention" | "purge" | "upload"; who: number; file: number }
+  | { do: "mention" | "unmention" | "purge" | "upload" | "erase"; who: number; file: number }
   | { do: "restore"; who: number }
   | { do: "backup" }
   | { do: "wait"; days: number };
@@ -30,14 +31,15 @@ type State =
   | "deleted"
   | "held-by-backup"
   | "back-by-note"
-  | "back-by-backup";
+  | "back-by-backup"
+  | "erased";
 
 const who = fc.nat({ max: 1 });
 const step: fc.Arbitrary<Step> = fc.oneof(
   {
     weight: 4,
     arbitrary: fc.record({
-      do: fc.constantFrom("mention", "unmention", "purge", "upload"),
+      do: fc.constantFrom("mention", "unmention", "purge", "upload", "erase"),
       who,
       file: fc.nat({ max: 1 }),
     }),
@@ -58,7 +60,7 @@ const at = { who: 0, file: 0 };
 
 law<Step[], void, State>("files: cleaning up what nothing mentions", {
   statement:
-    "A file opens while a note or a saved version mentions it, and for 30 days after the last one that did, and not later. Its bytes stay for as long as it opens or any backup left lists it. One account's notes and backups never keep, hide or delete another's file.",
+    "A file opens while a note or a saved version mentions it, and for 30 days after the last one that did, and not later. Its bytes stay for as long as it opens or any backup left lists it, unless its owner deletes it, which only a note's own text prevents. One account's notes and backups never keep, hide or delete another's file.",
   authority: "docs/storage.md, Unused files",
   limits:
     "The clean-up runs after every step, as it does hourly; a bucket that never fails, and accounts that stay.",
@@ -70,6 +72,7 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
     "held-by-backup",
     "back-by-note",
     "back-by-backup",
+    "erased",
   ],
   constructed: [
     {
@@ -100,6 +103,19 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
       ),
     },
     {
+      name: "one deleted by its owner is gone though a version mentions it and a backup lists it",
+      enters: ["erased"],
+      input: each(
+        { do: "mention", ...at },
+        { do: "backup" },
+        { do: "erase", ...at },
+        { do: "unmention", ...at },
+        { do: "erase", ...at },
+        { do: "wait", days: 1 },
+        { do: "upload", ...at },
+      ),
+    },
+    {
       name: "a hidden file a note mentions again is back",
       enters: ["hidden", "back-by-note"],
       input: each({ do: "wait", days: 30 }, { do: "mention", ...at }),
@@ -127,6 +143,7 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
     const seen = new Map<string, number>();
     const mentioned = new Set<string>();
     const unmentioned = new Set<string>();
+    const erased = new Set<string>();
     const hidden = (k: string) => !mentioned.has(k) && day - seen.get(k)! >= 30;
     const noteId = (user: number, file: number) => `note-of-${user}-${file}`;
 
@@ -160,7 +177,11 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
           if (!parsed.ok) throw new Error("unreadable backup");
           await run(mine.importArchive(parsed.archive, "human"));
           const { failed } = await run(restoreFiles(mine, parsed.archive.files, QUOTA, bucket));
-          expect(failed).toEqual([]);
+          expect(failed.map((f) => f.id)).toEqual(
+            parsed.archive.files
+              .map((f) => f.id)
+              .filter((id) => erased.has(`${s.who}/${FILES.findIndex((f) => f === id)}`)),
+          );
           for (const file of [0, 1]) {
             const k = key(s.who, file);
             // Every note written here mentions its file, in its history if no longer in its text.
@@ -192,6 +213,16 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
           } else if (s.do === "upload") {
             await run(upload(users[s.who]!, FILES[s.file]!));
             seen.set(k, day);
+            erased.delete(k);
+          } else if (s.do === "erase") {
+            const where = fileKey(users[s.who]!, FILES[s.file]!);
+            const done = await run(Effect.exit(mine.deleteFile(FILES[s.file]!)));
+            const shown = there && !unmentioned.has(k);
+            expect(Exit.isSuccess(done)).toBe(objects.has(where) && !shown);
+            if (Exit.isFailure(done)) continue;
+            // The bucket is left to the clean-up, as when it fails while the file is deleted.
+            erased.add(k);
+            reach("erased");
           }
         }
         for (const k of mentioned) {
@@ -203,7 +234,9 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
         const backups = await run(listBackups(bucket));
         for (const [u, user] of users.entries()) {
           const open = (await run(store.forUser(user).files)).map(({ id }) => id).toSorted();
-          expect(open).toEqual(FILES.filter((_, f) => !hidden(key(u, f))));
+          expect(open).toEqual(
+            FILES.filter((_, f) => !hidden(key(u, f)) && !erased.has(key(u, f))),
+          );
           const listed = new Set(
             backups
               .filter((b) => ownerOfBackup(b) === user)
@@ -215,6 +248,10 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
           );
           for (const [f, id] of FILES.entries()) {
             const there = objects.has(fileKey(user, id));
+            if (erased.has(key(u, f))) {
+              expect(there).toBe(false);
+              continue;
+            }
             if (open.includes(id) || listed.has(id)) expect(there).toBe(true);
             if (!hidden(key(u, f))) continue;
             reach("hidden");

@@ -89,6 +89,10 @@ export class UploadNotFound extends Schema.TaggedError<UploadNotFound>()("Upload
 export class FileExists extends Schema.TaggedError<FileExists>()("FileExists", {
   id: Schema.String,
 }) {}
+/** A note shows it, so deleting it would leave a hole there. */
+export class FileInUse extends Schema.TaggedError<FileInUse>()("FileInUse", {
+  id: Schema.String,
+}) {}
 /** The bytes under this id are being deleted: it is free again in a moment. */
 export class FileLeaving extends Schema.TaggedError<FileLeaving>()("FileLeaving", {
   id: Schema.String,

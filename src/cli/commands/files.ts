@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, words } from "@/cli/flags";
-import { fileLine, size } from "@/cli/format";
+import { fileLine, removedFileLine, size } from "@/cli/format";
 import { out, outSaved, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { connectionLost, download, upload } from "@/client/files";
@@ -108,6 +108,20 @@ const get = Command.make(
   }, reported),
 ).pipe(Command.withDescription("Save a file here, by its id or its /api/files/ address"));
 
+const rm = Command.make(
+  "rm",
+  { id },
+  Effect.fn(function* (a) {
+    const fileId = filesIn(a.id)[0] ?? a.id;
+    yield* (yield* Client).deleteFile(fileId);
+    yield* out({ deleted: fileId }, () => `deleted ${fileId} for good: no backup brings it back`);
+  }, reported),
+).pipe(
+  Command.withDescription(
+    "Delete a file no note uses for good, without waiting; no backup brings it back",
+  ),
+);
+
 export const files = Command.make(
   "files",
   {
@@ -115,13 +129,22 @@ export const files = Command.make(
       Flag.withDescription("Only the files this note shows or links to (its id)"),
       Flag.optional,
     ),
+    unused: Flag.Boolean("unused").pipe(
+      Flag.withDescription("Only what nothing uses, and what was removed for it"),
+      Flag.withDefault(false),
+    ),
   },
   Effect.fn(function* (a) {
     const note = Option.getOrUndefined(a.note);
-    const list = yield* (yield* Client).files({ note });
+    const all = yield* (yield* Client).files({ note });
+    const list = a.unused ? { ...all, files: all.files.filter((f) => f.remove_at) } : all;
+    const { removed } = list;
     yield* out(list, () =>
       [
         ...(list.files.length ? list.files.map(fileLine) : ["(no files)"]),
+        ...(a.unused && removed.length
+          ? ["Removed, and kept for the backups:", ...removed.map(removedFileLine)]
+          : []),
         list.enabled
           ? `${size(list.used_bytes)} used of ${size(list.quota_bytes)}`
           : "(uploading is off: the server has no bucket for files)",
@@ -130,5 +153,5 @@ export const files = Command.make(
   }, reported),
 ).pipe(
   Command.withDescription("List your files, newest first, or a note's with --note"),
-  Command.withSubcommands([add, get]),
+  Command.withSubcommands([add, get, rm]),
 );
