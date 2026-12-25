@@ -196,6 +196,16 @@ export function NoteFile({
   const files = useContext(NoteFilesContext);
   if (!files) return <p className="my-2">{named}</p>;
   const file = files.find(id);
+  const upload = files.upload(id);
+  if (upload && !upload.preview)
+    return (
+      <CardFrame
+        icon={FileTextIcon}
+        title={<span className="truncate font-semibold">{upload.name}</span>}
+        detail={<UploadStatus upload={upload} />}
+        action={<TryAgain upload={upload} onRetry={files.tryAgain} />}
+      />
+    );
   if (kind === "image" && (!file || isImageType(file.type)))
     return (
       <figure className="my-3">
@@ -206,16 +216,6 @@ export function NoteFile({
           </figcaption>
         )}
       </figure>
-    );
-  const upload = files.upload(id);
-  if (upload)
-    return (
-      <CardFrame
-        icon={FileTextIcon}
-        title={<span className="truncate font-semibold">{upload.name}</span>}
-        detail={<UploadStatus upload={upload} />}
-        action={<TryAgain upload={upload} onRetry={files.tryAgain} />}
-      />
     );
   if (file) return <FileCard file={file} />;
   if (!files.known) return <p className="my-2">{named}</p>;

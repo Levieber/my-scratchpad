@@ -249,6 +249,18 @@ describeE2E("a note's files", () => {
     await again.click();
     await list.waitFor({ state: "detached" });
   });
+
+  test("a damaged image shows as a file that was refused, not as a broken picture", async () => {
+    const { page } = await write("note");
+    await give(page, "paste", [{ name: "photo.png", bytes: [1, 2, 3] }]);
+    const why = "The image can't be read as PNG, JPEG, WebP or GIF";
+    await page.getByRole("list", { name: "Files being sent" }).getByText(why).waitFor();
+    expect(await page.locator("img[src^='blob:']").count()).toBe(0);
+    await page.getByRole("tab", { name: "Read" }).click();
+    await page.getByText(why).waitFor();
+    await page.getByRole("button", { name: "Try again" }).waitFor();
+    expect(await page.locator("img[src^='blob:']").count()).toBe(0);
+  });
 });
 
 describeE2E("a server that keeps no files", () => {

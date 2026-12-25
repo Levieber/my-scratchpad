@@ -32,6 +32,13 @@ export const uploads = new Uploads({
     );
     void queryClient.invalidateQueries({ queryKey: keys.files });
   },
+  shows: (url) =>
+    new Promise((resolve) => {
+      const image = new Image();
+      image.addEventListener("load", () => resolve(true));
+      image.addEventListener("error", () => resolve(false));
+      image.src = url;
+    }),
   alone: async (work) => (locks ? locks.request("pad-files", work) : work()),
 });
 

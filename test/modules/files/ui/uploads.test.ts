@@ -37,6 +37,7 @@ function device() {
         server.push(id);
         return { id, name, type, url: "", bytes: 1, created_at: "" };
       },
+      shows: async () => true,
       failure: (e) => (e === "offline" ? { later: true } : { later: false, reason: "No room" }),
       onSent: () => {},
       alone: (work) => {

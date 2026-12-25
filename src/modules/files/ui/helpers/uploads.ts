@@ -29,6 +29,8 @@ export type UploadsNeed = {
   failure: (error: unknown) => SendFailure;
   /** The server has it: what reads files learns of it before its upload goes. */
   onSent: (file: StoredFile) => void;
+  /** Whether the browser can show the image at `url`: a damaged one is shown as any other file. */
+  shows: (url: string) => Promise<boolean>;
   /** Runs one at a time among every tab of this browser. */
   alone: <T>(work: () => Promise<T>) => Promise<T>;
 };
@@ -113,6 +115,16 @@ export class Uploads {
     this.data.set(id, file);
     const preview = isImageType(type) ? URL.createObjectURL(data) : undefined;
     this.list.set([...this.list.get(), { id, name, type, preview, state: "waiting" }]);
+    if (!preview) return;
+    void this.need.shows(preview).then((shown) => {
+      if (shown) return;
+      this.list.set(
+        this.list
+          .get()
+          .map((upload) => (upload.id === id ? { ...upload, preview: undefined } : upload)),
+      );
+      URL.revokeObjectURL(preview);
+    });
   }
 
   private change(
