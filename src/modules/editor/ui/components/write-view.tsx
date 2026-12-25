@@ -73,7 +73,7 @@ export function WriteView({
   const links = useWriteLinks({ value, readOnly, noteId, apply });
 
   const forms = useFormPicker({ value, readOnly, apply });
-  const files = useWriteFiles({ value, onChange, disabled: toolsDisabled ?? false, apply });
+  const files = useWriteFiles({ value, onChange, noteId, disabled: toolsDisabled ?? false, apply });
 
   /** Indents or outdents; a `[[` dismissed with Escape stays dismissed where that moves it. */
   const move = (edit: TextEdit) => {

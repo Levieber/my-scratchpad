@@ -4,6 +4,7 @@ import { replaceToNotes } from "@/app/ui/hooks/route.hook";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { sendFiles } from "@/modules/files/ui/helpers/browser-uploads";
 import { chooseFiles } from "@/modules/files/ui/helpers/choose-files";
+import { heicAsJpeg } from "@/modules/files/ui/helpers/heic";
 import { takeReceived } from "@/modules/files/ui/helpers/received";
 import { readFileLimits } from "@/modules/files/ui/hooks/file-limits.hook";
 import { t } from "@/shared/ui/helpers/lang";
@@ -16,7 +17,7 @@ export async function receiveShared() {
     toast.error(t.files.shareLost);
   }
   for (const { text, files } of await takeReceived()) {
-    const { fit, refused, markdown } = chooseFiles(files, await readFileLimits());
+    const { fit, refused, markdown } = chooseFiles(await heicAsJpeg(files), await readFileLimits());
     if (refused) toast.warning(refused);
     const body = [text, markdown].filter(Boolean).join("\n\n");
     if (!body) continue;

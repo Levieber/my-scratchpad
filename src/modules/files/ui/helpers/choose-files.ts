@@ -1,5 +1,6 @@
 // Which of the files a person gives go in a note, and what the note says of them.
 import { fileMarkdown, fileTypeOf } from "@/modules/files/domain/files";
+import { isHeic } from "@/modules/files/ui/helpers/heic";
 import { formatBytes } from "@/shared/domain/format-bytes";
 import { newId } from "@/shared/domain/ids";
 import { t } from "@/shared/ui/helpers/lang";
@@ -8,6 +9,7 @@ export type Limits = { off: boolean; maxBytes: number };
 
 const refusal = ({ name, size }: File, { off, maxBytes }: Limits) => {
   if (off) return t.files.off;
+  if (isHeic(name)) return t.files.heic(name);
   if (!fileTypeOf(name)) return t.files.wrongType(name);
   if (!size) return t.files.empty(name);
   return size > maxBytes ? t.files.tooLarge(name, formatBytes(maxBytes)) : null;

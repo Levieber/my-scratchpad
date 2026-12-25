@@ -1,5 +1,5 @@
 import { UploadIcon } from "lucide-react";
-import { type ClipboardEvent, type DragEvent, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react";
 
 import type { PendingInsert } from "@/modules/editor/ui/components/write-links";
 import type { TextEdit } from "@/modules/editor/ui/components/write-tools";
@@ -9,13 +9,14 @@ import { FILE_ENDINGS, filesIn } from "@/modules/files/domain/files";
 import { UploadStrip } from "@/modules/files/ui/components/upload-strip";
 import { sendFiles, uploads } from "@/modules/files/ui/helpers/browser-uploads";
 import { chooseFiles } from "@/modules/files/ui/helpers/choose-files";
+import { heicAsJpeg, isHeic, pickedAsHeic } from "@/modules/files/ui/helpers/heic";
 import type { Upload } from "@/modules/files/ui/helpers/uploads";
 import { useFileLimits } from "@/modules/files/ui/hooks/file-limits.hook";
 import { formatBytes } from "@/shared/domain/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
-const ACCEPT = FILE_ENDINGS.map((ending) => `.${ending}`).join(",");
+const accepted = () => [...FILE_ENDINGS, ...pickedAsHeic()].map((ending) => `.${ending}`).join(",");
 
 /** Over the whole editor, and the focus ring around its text. */
 const DropHere = ({ limit }: { limit: number }) => (
@@ -33,11 +34,13 @@ const DropHere = ({ limit }: { limit: number }) => (
 export function useWriteFiles({
   value,
   onChange,
+  noteId,
   disabled,
   apply,
 }: {
   value: string;
   onChange: (body: string) => void;
+  noteId: string | undefined;
   /** The body can't take an edit now. */
   disabled: boolean;
   apply: (edit: TextEdit, saved?: PendingInsert | null) => boolean;
@@ -51,7 +54,7 @@ export function useWriteFiles({
   const limits = useFileLimits();
   const { off, maxBytes: limit } = limits;
 
-  const add = (files: readonly File[]) => {
+  const insert = (files: readonly File[]) => {
     if (disabled || !files.length) return;
     const chosen = chooseFiles(files, limits);
     setRefused(chosen.refused);
@@ -60,6 +63,20 @@ export function useWriteFiles({
     if (apply((s) => insertBlock(s, chosen.markdown), placed.current ? null : end))
       void sendFiles(chosen.fit);
     placed.current = true;
+  };
+  // While a photo is made a JPEG, the text may be written on, or give way to another note's.
+  const latest = useRef({ insert, noteId });
+  useEffect(() => {
+    latest.current = { insert, noteId };
+  });
+  const add = (files: readonly File[]) => {
+    if (files.some(({ name }) => isHeic(name)))
+      void heicAsJpeg(files).then((ready) => {
+        const now = latest.current;
+        // A new note has no id until it is saved.
+        if (!noteId || now.noteId === noteId) now.insert(ready);
+      });
+    else insert(files);
   };
 
   // Kept once the strip goes: without room after the last line, the text there would slide down.
@@ -111,8 +128,7 @@ export function useWriteFiles({
           type="file"
           multiple
           hidden
-          // Without HEIC among them, an iPhone, and Safari on a Mac, hand its photos over as JPEG.
-          accept={ACCEPT}
+          accept={accepted()}
           aria-label={t.files.add}
           onChange={(e) => {
             add([...(e.currentTarget.files ?? [])]);

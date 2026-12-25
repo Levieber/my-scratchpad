@@ -913,6 +913,8 @@ export const web: typeof en = {
     drop: "Solte para adicionar no cursor",
     dropHint: (limit) => `Imagens, PDF, documentos, zip · até ${limit} cada`,
     off: "Este servidor não guarda arquivos, então nada foi adicionado",
+    heic: (name) =>
+      `${name} não foi adicionado: este navegador não abre fotos HEIC. Salve como JPEG antes ou, em um Mac, adicione pelo Safari`,
     wrongType: (name) => `${name} não foi adicionado: este tipo de arquivo não pode ser guardado`,
     empty: (name) => `${name} não foi adicionado: está vazio`,
     tooLarge: (name, limit) => `${name} não foi adicionado: passa de ${limit}`,

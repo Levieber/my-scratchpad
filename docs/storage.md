@@ -37,6 +37,8 @@ A file belongs to one account, and is read only through the API, which asks who 
 
 **Images are converted in a process of their own.** What an upload holds is anyone's, so `src/modules/files/server/images/` decodes it outside the server, one at a time, with none of its environment: a crash or a stall ends that process alone. A compiled server runs itself again for it (`convert-image`). `Bun.Image` does the pixels, since a native module such as `sharp` doesn't load in an executable; it reads only a GIF's first frame, so animations are taken apart and put together by our own code, and one WebP can't show exactly stays a GIF.
 
+**HEIC is left to the browser.** Its compression, HEVC, is patented, and the patents' licences count online services, so neither the server nor the PWA has a decoder. Where the browser opens one, as Safari does with the system's, the PWA sends it as JPEG (`src/modules/files/ui/helpers/heic.ts`); elsewhere it says what to do instead.
+
 ### Sending in parts
 
 A file can be sent whole (`POST /api/files`) or in parts of `PART_BYTES` (`src/modules/files/domain/files.ts`), which a cut connection costs only one of (`src/modules/files/server/upload-routes.ts`):

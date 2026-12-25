@@ -8,6 +8,7 @@ summary: Write, format and link notes, tick off tasks, and go back to an earlier
 - **Format** with the buttons above the text, such as <<ui:write.bold>>, <<ui:write.heading>> and <<ui:write.bulletedList>>.
 - **Link** to another note with <<ui:write.linkToNote>>. The other note shows it under <<ui:editor.linkedFrom>>.
 - **Add an image or a file** with <<ui:files.add>>, by pasting it or by dropping it on the text. Images show in <<ui:editor.read>>, a PDF opens in the browser with <<ui:files.preview>>, and other files download. Added offline, it waits on this device and is sent later.
+- **HEIC photos**, the kind Apple devices take, are added as JPEG from an iPhone or from Safari. Other browsers can't open them: on a Mac, first right-click the photo in Finder and choose **Quick Actions**, then **Convert Image**.
 - **How large:** a file can have up to <<setting:file-limit>> as you send it, and all your files together up to <<setting:file-space>>. Images are converted when they arrive and are usually smaller after it: that size is what counts towards your space.
 - **Add from another app:** with Scratchpad installed on Android, or from Chrome or Edge on a computer, choose it in the other app's share menu. What you share, photos and files included, becomes a new note.
 - **See every file** in <<ui:accountNav.files>>, under <<ui:accountNav.title>>: which notes use it, and when one that no note uses is removed. To delete a file at once, take it out of its notes and choose <<ui:trash.forever>> there. No backup can bring it back.
