@@ -1,15 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
+import { ACROSS_BROWSERS, e2eBrowser } from "@scripts/e2e-browser";
 import { planTestRun } from "@scripts/run-tests";
-import { spawnEnv } from "@test/support";
+import { ROOT, spawnEnv } from "@test/support";
 
 describe("planTestRun", () => {
-  test("e2e runs test/e2e in parallel with timings and shared browser fixtures when Chrome exists", () => {
+  test("e2e runs test/e2e in parallel with timings and shared browser fixtures when there is a browser", () => {
     const plan = planTestRun({
       mode: "e2e",
       extraArgs: [],
       cpus: 12,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: "test/timings.json",
     });
     expect(plan).toEqual({
@@ -19,12 +22,12 @@ describe("planTestRun", () => {
     });
   });
 
-  test("all runs the full suite in parallel with timings and shared browser fixtures when Chrome exists", () => {
+  test("all runs the full suite in parallel with timings and shared browser fixtures when there is a browser", () => {
     const plan = planTestRun({
       mode: "all",
       extraArgs: [],
       cpus: 12,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: "test/timings.json",
     });
     expect(plan).toEqual({
@@ -34,12 +37,26 @@ describe("planTestRun", () => {
     });
   });
 
-  test("skips shared browser fixtures when Chrome is unavailable", () => {
+  test("another browser runs the files where browsers differ, each of which exists", async () => {
+    const { args } = planTestRun({
+      mode: "e2e",
+      extraArgs: [],
+      cpus: 4,
+      browser: "webkit",
+      timingsPath: null,
+    });
+    expect(args).toEqual(["test", ...ACROSS_BROWSERS, "--parallel=4"]);
+    // `bun test` runs the others without a word when one is gone.
+    for (const file of ACROSS_BROWSERS)
+      expect([file, await Bun.file(join(ROOT, file)).exists()]).toEqual([file, true]);
+  });
+
+  test("skips shared browser fixtures when there is no browser", () => {
     const plan = planTestRun({
       mode: "all",
       extraArgs: [],
       cpus: 8,
-      chrome: null,
+      browser: null,
       timingsPath: "test/timings.json",
     });
     expect(plan).toEqual({
@@ -54,7 +71,7 @@ describe("planTestRun", () => {
       mode: "e2e",
       extraArgs: ["--shard=2/4", "-t", "contrast"],
       cpus: 2,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: "test/timings.json",
     });
     expect(sharded.args).toEqual([
@@ -71,7 +88,7 @@ describe("planTestRun", () => {
       mode: "e2e",
       extraArgs: ["--parallel=3", "--timings=/tmp/custom.json"],
       cpus: 12,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: "test/timings.json",
     });
     expect(custom.args).toEqual(["test", "test/e2e", "--parallel=3", "--timings=/tmp/custom.json"]);
@@ -82,7 +99,7 @@ describe("planTestRun", () => {
       mode: "e2e",
       extraArgs: [],
       cpus: 4,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: null,
     });
     expect(plan.args).toEqual(["test", "test/e2e", "--parallel=4"]);
@@ -93,7 +110,7 @@ describe("planTestRun", () => {
       mode: "changed",
       extraArgs: [],
       cpus: 8,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: "test/timings.json",
     });
     expect(plain).toEqual({
@@ -106,7 +123,7 @@ describe("planTestRun", () => {
       mode: "changed",
       extraArgs: ["--changed=origin/main"],
       cpus: 8,
-      chrome: "/usr/bin/google-chrome",
+      browser: "chrome",
       timingsPath: "test/timings.json",
     });
     expect(withRef.args).toEqual([
@@ -136,4 +153,14 @@ describe("spawnEnv", () => {
       else process.env["CLICOLOR_FORCE"] = prevCli;
     }
   });
+});
+
+test("a browser asked for and missing is an error, as skipping every test would look like a pass", () => {
+  expect(() => e2eBrowser({ E2E_BROWSER: "safari" })).toThrow("chrome, firefox or webkit");
+  const missing = spawnSync("bun", ["-e", 'require("@scripts/e2e-browser").e2eBrowser()'], {
+    cwd: ROOT,
+    env: { ...process.env, E2E_BROWSER: "webkit", PLAYWRIGHT_BROWSERS_PATH: "/nonexistent" },
+  });
+  expect(missing.stderr.toString()).toContain("bunx playwright-core install webkit");
+  expect(missing.status).toBe(1);
 });

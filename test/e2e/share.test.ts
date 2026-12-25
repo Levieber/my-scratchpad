@@ -8,6 +8,7 @@ import {
   openNote,
   scrollers,
   test,
+  testIn,
   useApp,
   violations,
 } from "@test/e2e/support";
@@ -147,31 +148,36 @@ describeE2E("share links", () => {
     await meta.getByText("1 / 2 tasks").waitFor();
   });
 
-  test("a visitor copies the link and picks a theme: from the bar, and from its menu on a phone", async () => {
-    const { share: s } = await share((await app.api.create({ title: "Bar", body: "# Bar" })).id);
-    for (const width of [1280, 320]) {
-      const context = await app.context(width);
-      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-      const visitor = await context.newPage();
-      await visitor.goto(s.path);
-      await visitor.getByRole("heading", { name: "Bar" }).waitFor();
-      const more = visitor.getByRole("button", { name: "More actions" });
-      const dark = () => visitor.evaluate(() => document.documentElement.dataset["theme"]);
-      if (width === 1280) {
-        expect(await more.isVisible()).toBe(false);
-        await visitor.getByRole("button", { name: "Copy link" }).click();
-        await visitor.getByRole("radio", { name: "Dark" }).click();
-      } else {
-        await more.click();
-        await visitor.getByRole("menuitem", { name: "Copy link" }).click();
-        await more.click();
-        await visitor.getByRole("menuitemradio", { name: "Dark" }).click();
+  // Only Chrome lets a test read the clipboard.
+  testIn("chrome")(
+    "a visitor copies the link and picks a theme: from the bar, and from its menu on a phone",
+    async () => {
+      const { share: s } = await share((await app.api.create({ title: "Bar", body: "# Bar" })).id);
+      for (const width of [1280, 320]) {
+        const context = await app.context(width);
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+        const visitor = await context.newPage();
+        await visitor.goto(s.path);
+        await visitor.getByRole("heading", { name: "Bar" }).waitFor();
+        const more = visitor.getByRole("button", { name: "More actions" });
+        const dark = () => visitor.evaluate(() => document.documentElement.dataset["theme"]);
+        if (width === 1280) {
+          expect(await more.isVisible()).toBe(false);
+          await visitor.getByRole("button", { name: "Copy link" }).click();
+          await visitor.getByRole("radio", { name: "Dark" }).click();
+        } else {
+          await more.click();
+          await visitor.getByRole("menuitem", { name: "Copy link" }).click();
+          await more.click();
+          await visitor.getByRole("menuitemradio", { name: "Dark" }).click();
+        }
+        await visitor.getByText("Link copied").first().waitFor();
+        expect(await visitor.evaluate(() => navigator.clipboard.readText())).toBe(visitor.url());
+        expect(await dark()).toBe("dark");
       }
-      await visitor.getByText("Link copied").first().waitFor();
-      expect(await visitor.evaluate(() => navigator.clipboard.readText())).toBe(visitor.url());
-      expect(await dark()).toBe("dark");
-    }
-  }, 25_000);
+    },
+    25_000,
+  );
 
   test("printing starts once a phone's menu has let go of the page", async () => {
     const { share: s } = await share(
@@ -183,7 +189,7 @@ describeE2E("share links", () => {
         const held = [document.documentElement, document.body].some(
           (el) => getComputedStyle(el).overflowY === "hidden",
         );
-        document.title = `printed ${held ? "held" : "whole"} ${document.querySelectorAll("[role=menu]").length}`;
+        document.title = `printed ${held ? "held" : "whole"} ${document.querySelectorAll("[role=menu][data-open]").length}`;
       };
     });
     await visitor.goto(s.path);
@@ -193,24 +199,28 @@ describeE2E("share links", () => {
     await eventually(async () => expect(await visitor.title()).toBe("printed whole 0"));
   });
 
-  test("on paper a long note takes every page it needs, in dark ink, without the page's controls", async () => {
-    const { share: s } = await share(
-      (await app.api.create({ title: "Paper", body: `# Paper\n\n${paragraphs}The end.` })).id,
-    );
-    const visitor = await visit(s.path, 1280, 800);
-    await visitor.getByText("The end.").waitFor();
-    await visitor.getByRole("radio", { name: "Dark" }).click();
-    await visitor.emulateMedia({ media: "print" });
-    expect(await visitor.locator("[data-slot=pad-shared-bar]").isVisible()).toBe(false);
-    expect(await visitor.getByRole("button", { name: "Back to top" }).isVisible()).toBe(false);
-    const sheet = await visitor.locator("[data-slot=pad-shared-sheet]").evaluate((el) => {
-      const { borderTopWidth, color } = getComputedStyle(el);
-      return { borderTopWidth, color };
-    });
-    expect(sheet).toEqual({ borderTopWidth: "0px", color: "rgb(28, 25, 23)" });
-    const pdf = (await visitor.pdf({ format: "A4" })).toString("latin1");
-    expect(pdf.match(/\/Type\s*\/Page\b/g)!.length).toBeGreaterThan(1);
-  });
+  // Only Chrome makes a PDF for a test.
+  testIn("chrome")(
+    "on paper a long note takes every page it needs, in dark ink, without the page's controls",
+    async () => {
+      const { share: s } = await share(
+        (await app.api.create({ title: "Paper", body: `# Paper\n\n${paragraphs}The end.` })).id,
+      );
+      const visitor = await visit(s.path, 1280, 800);
+      await visitor.getByText("The end.").waitFor();
+      await visitor.getByRole("radio", { name: "Dark" }).click();
+      await visitor.emulateMedia({ media: "print" });
+      expect(await visitor.locator("[data-slot=pad-shared-bar]").isVisible()).toBe(false);
+      expect(await visitor.getByRole("button", { name: "Back to top" }).isVisible()).toBe(false);
+      const sheet = await visitor.locator("[data-slot=pad-shared-sheet]").evaluate((el) => {
+        const { borderTopWidth, color } = getComputedStyle(el);
+        return { borderTopWidth, color };
+      });
+      expect(sheet).toEqual({ borderTopWidth: "0px", color: "rgb(28, 25, 23)" });
+      const pdf = (await visitor.pdf({ format: "A4" })).toString("latin1");
+      expect(pdf.match(/\/Type\s*\/Page\b/g)!.length).toBeGreaterThan(1);
+    },
+  );
 
   test("a visitor reads the note, with its shared embeds as links, and nothing of the app", async () => {
     const recipe = await app.api.create({
@@ -486,7 +496,8 @@ describeE2E("share links", () => {
     expect(await visitor.getByRole("link", { name: /^Link to/ }).count()).toBe(2);
   });
 
-  test("a visitor copies a code block as it is written", async () => {
+  // Only Chrome lets a test read the clipboard.
+  testIn("chrome")("a visitor copies a code block as it is written", async () => {
     const code = "const a = 1;\n\nif (a) {\n  go();\n}";
     const { share: s } = await share(
       (await app.api.create({ title: "Code", body: `# Code\n\n\`\`\`js\n${code}\n\`\`\`` })).id,

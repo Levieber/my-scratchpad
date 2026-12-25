@@ -1,13 +1,19 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout } from "bun:test";
 
-import { findChrome } from "@scripts/chrome";
 import { contrastProblems } from "@test/e2e/a11y";
-import { describeE2E, headerProblems, test, useApp, violations, watch } from "@test/e2e/support";
+import {
+  describeE2E,
+  headerProblems,
+  openBrowser,
+  test,
+  useApp,
+  violations,
+  watch,
+} from "@test/e2e/support";
 import { type TestServer, testServer } from "@test/support";
-import { type Browser, type BrowserContext, chromium } from "playwright-core";
+import type { Browser, BrowserContext } from "playwright-core";
 
 describeE2E("dev workbench in development", () => {
-  const chrome = findChrome();
   let server: TestServer;
   let browser: Browser;
   const contexts: BrowserContext[] = [];
@@ -16,13 +22,7 @@ describeE2E("dev workbench in development", () => {
   beforeAll(async () => {
     // Development mode: Bun bundles the PWA with NODE_ENV !== "production" and serves `/_dev/*`.
     server = await testServer({ development: true });
-    const ws = process.env["E2E_BROWSER_WS"];
-    browser = ws
-      ? await chromium.connect(ws)
-      : await chromium.launch({
-          executablePath: chrome!,
-          ignoreDefaultArgs: ["--hide-scrollbars"],
-        });
+    browser = await openBrowser();
     watch(browser);
   }, 30_000);
 

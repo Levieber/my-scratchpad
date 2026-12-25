@@ -1,13 +1,13 @@
-// Runs `bun test` in parallel with a single shared PWA production build and shared Chromium
-// server for e2e workers, avoiding per-worker rebuilds and per-file Chrome cold launches.
+// Runs `bun test` in parallel with a single shared PWA production build and shared browser
+// server for e2e workers, avoiding per-worker rebuilds and per-file cold launches.
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { chromium } from "playwright-core";
+import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
-import { findChrome } from "./chrome";
+import { ACROSS_BROWSERS, e2eBrowser } from "./e2e-browser";
 
 export type TestMode = "all" | "e2e" | "changed";
 
@@ -18,7 +18,7 @@ export type TestPlan = {
 };
 
 const DEFAULT_TIMINGS = "test/timings.json";
-// Cap concurrent browser workers so Chromium doesn't thrash CPU/focus on high-core hosts.
+// Cap concurrent browser workers so the browser doesn't thrash CPU/focus on high-core hosts.
 const MAX_BROWSER_WORKERS = 6;
 
 const hasFlag = (args: string[], flag: string) =>
@@ -29,17 +29,19 @@ export function planTestRun({
   mode,
   extraArgs,
   cpus,
-  chrome,
+  browser,
   timingsPath,
 }: {
   mode: TestMode;
   extraArgs: string[];
   cpus: number;
-  chrome: string | null;
+  /** The name of the one the e2e tests run in, null when it isn't installed. */
+  browser: string | null;
   timingsPath: string | null;
 }): TestPlan {
   const args = ["test"];
-  if (mode === "e2e") args.push("test/e2e");
+  if (mode === "e2e")
+    args.push(...(browser === null || browser === "chrome" ? ["test/e2e"] : ACROSS_BROWSERS));
   if (mode === "changed" && !hasFlag(extraArgs, "--changed")) args.push("--changed");
   if (!hasFlag(extraArgs, "--parallel")) {
     const workers = Math.max(1, Math.min(cpus, MAX_BROWSER_WORKERS));
@@ -49,23 +51,22 @@ export function planTestRun({
     args.push(`--timings=${timingsPath}`);
   }
   args.push(...extraArgs);
-  const needsE2E = chrome !== null;
-  return { needsBrowser: needsE2E, needsPrebuilt: needsE2E, args };
+  return { needsBrowser: browser !== null, needsPrebuilt: browser !== null, args };
 }
 
 async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
-  const chrome = findChrome();
+  const browser = e2eBrowser();
   const timingsPath = existsSync(DEFAULT_TIMINGS) ? DEFAULT_TIMINGS : null;
   const plan = planTestRun({
     mode,
     extraArgs,
     cpus: availableParallelism(),
-    chrome,
+    browser: browser?.name ?? null,
     timingsPath,
   });
 
   let createdPrebuilt: string | null = null;
-  let browserServer: Awaited<ReturnType<typeof chromium.launchServer>> | null = null;
+  let browserServer: BrowserServer | null = null;
   const env: Record<string, string | undefined> = { ...process.env };
 
   try {
@@ -78,12 +79,8 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
       env["E2E_PREBUILT_DIR"] = dir;
     }
 
-    if (plan.needsBrowser && !env["E2E_BROWSER_WS"] && chrome) {
-      // Scrollbars drawn, matching `test/e2e/support.ts` (needed by `test/e2e/scroll.test.ts`).
-      browserServer = await chromium.launchServer({
-        executablePath: chrome,
-        ignoreDefaultArgs: ["--hide-scrollbars"],
-      });
+    if (plan.needsBrowser && !env["E2E_BROWSER_WS"] && browser) {
+      browserServer = await browser.type.launchServer(browser.options);
       env["E2E_BROWSER_WS"] = browserServer.wsEndpoint();
     }
 
