@@ -76,7 +76,7 @@ Sign in with your username and password. The server exchanges them for a host-on
 
 ## Restoring a removed account
 
-An account that was removed, or that left, is kept for 30 days unless it was deleted immediately. **Account & access › Members** lists it with the date it is erased, and an admin restores it there: its notes, history, views, pins and password are back. Its sessions, connected apps, access tokens, share links and earlier backups are not; new backups start again. What was in its trash still counts its own 30 days from when it was deleted, so some of it may be emptied soon after.
+An account that was removed, or that left, is kept for 30 days unless it was deleted immediately. **Account & access › Members** lists it with the date it is erased, and an admin restores it there: its notes, history, views, pins and password are back. Its sessions, connected apps, access tokens, share links and earlier backups are not; new backups start again. What was in its trash has the days left that it had when the account was removed.
 
 Restoring takes a role ranked above the account's, as removing does: two accounts of the same rank can't restore each other.
 

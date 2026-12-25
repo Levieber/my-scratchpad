@@ -265,17 +265,24 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
     ),
 
     /**
-     * Makes a removed account active again, with the rows and the password it had. The deletion of
-     * its earlier backups, if still queued, is dropped: run later, it would take the new ones too.
+     * Makes a removed account active again, with the rows and the password it had. Its trash has the
+     * days left that it had then: nobody could rescue anything from it meanwhile. The deletion of its
+     * earlier backups, if still queued, is dropped: run later, it would take the new ones too.
      */
     restoreUser: (targetId: string) =>
       run(
         Effect.gen(function* () {
-          const cutoff = erasureCutoff(yield* Clock.currentTimeMillis);
-          const restored = yield* sql`
-            UPDATE users SET deleted_at = NULL, version = version + 1
-            WHERE id = ${targetId} AND deleted_at > ${cutoff} RETURNING id`;
-          if (restored.length === 0) return yield* new UserNotFound();
+          const now = yield* Clock.currentTimeMillis;
+          const [removed] = yield* sql<{ deleted_at: string }>`SELECT deleted_at FROM users
+            WHERE id = ${targetId} AND deleted_at > ${erasureCutoff(now)}`;
+          if (!removed) return yield* new UserNotFound();
+          yield* sql`UPDATE users SET deleted_at = NULL, version = version + 1 WHERE id = ${targetId}`;
+          const away = `+${(now - Date.parse(removed.deleted_at)) / 1000} seconds`;
+          for (const table of ["notes", "views"])
+            // A date SQLite can't read would become NULL, which is out of the trash.
+            yield* sql`UPDATE ${sql(table)} SET deleted_at =
+                COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', deleted_at, ${away}), deleted_at)
+              WHERE owner_id = ${targetId} AND deleted_at IS NOT NULL`;
           yield* sql`DELETE FROM backup_deletions WHERE user_id = ${targetId}`;
           return undefined;
         }).pipe(sql.withTransaction),

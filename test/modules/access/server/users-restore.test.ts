@@ -77,13 +77,18 @@ const removedAgo = (id: string, ms: number) =>
     ),
   );
 
-/** Everything an account's own export has: notes with history, views, pins, trash and activity. */
+/**
+ * Everything an account's own export has: notes with history, views, pins, trash and activity.
+ * When something was deleted is left out: restoring moves it (its own test).
+ */
 const archive = async (cookie: string) => {
   const { exported_at: _, ...rest } = await read<Record<string, unknown>>(
     cookie,
     "/api/export?deleted=true",
   );
-  return rest;
+  return JSON.parse(JSON.stringify(rest), (key, value) =>
+    key === "deleted_at" ? "deleted" : value,
+  );
 };
 
 /** An account with something of each kind it can lose. */
@@ -152,6 +157,39 @@ describe("restoring a removed account", () => {
     expect((await as(carol.cookie, "/api/notes")).status).toBe(401);
     expect((await call("/api/notes", bearer)).status).toBe(401);
     expect((await call("/api/shared/note", { headers: { [LINK_HEADER]: link } })).status).toBe(404);
+  });
+
+  test("the trash comes back with the days it had left, for this account alone", async () => {
+    const [jill, kate] = [await furnished("jill"), await furnished("kate")];
+    const view = await as(jill.cookie, "/api/views", {
+      method: "POST",
+      body: { name: "gone", query: "x" },
+    });
+    const { id: viewId } = (await view.json()) as { id: string };
+    await as(jill.cookie, `/api/views/${viewId}`, { method: "DELETE" });
+    // Deleted 20 days before the account was removed, which was 25 days ago: past 30 in all.
+    const deleted = new Date(Date.now() - 45 * DAY).toISOString();
+    await server.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        for (const table of ["notes", "views"])
+          yield* sql`UPDATE ${sql(table)} SET deleted_at = ${deleted}
+            WHERE owner_id = ${jill.id} AND deleted_at IS NOT NULL`;
+      }),
+    );
+    type Trash = Record<"notes" | "views", { deleted_at: string }[]>;
+    const others = await read<Trash>(kate.cookie, "/api/trash");
+    await remove(jill.id);
+    await removedAgo(jill.id, 25 * DAY);
+    expect((await restore(owner, jill.id)).status).toBe(204);
+
+    await server.run(Effect.flatMap(Store, (store) => store.forUser(jill.id).purgeExpired));
+    const back = await read<Trash>(cookieOf(await signIn("jill")), "/api/trash");
+    const ages = [...back.notes, ...back.views].map((item) =>
+      Math.round((Date.now() - Date.parse(item.deleted_at)) / DAY),
+    );
+    expect(ages).toEqual([20, 20]);
+    expect(await read<Trash>(kate.cookie, "/api/trash")).toEqual(others);
   });
 
   test("backs the account up again, and a deletion still queued doesn't take the new backups", async () => {
