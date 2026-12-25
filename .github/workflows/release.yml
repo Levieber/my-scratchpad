@@ -99,7 +99,10 @@ jobs:
           subject-path: files/*
           # Needs a permission this workflow has no use for: the attestation is what `pad update` reads.
           create-storage-record: false
+      # release-please links a commit on every line; what to do after updating is no change to look up.
       - name: Publish
         run: |
           gh release upload "$TAG" files/* --clobber
-          gh release edit "$TAG" --draft=false
+          gh release view "$TAG" --json body --jq .body > notes.md
+          sed -i '/^### After updating/,/^### /s/ (\[[0-9a-f]*\]([^)]*))//' notes.md
+          gh release edit "$TAG" --notes-file notes.md --draft=false

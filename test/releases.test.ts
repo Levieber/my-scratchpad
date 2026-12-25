@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ROOT } from "@test/support";
@@ -58,6 +60,34 @@ describe("releases", () => {
       .filter((s: { hidden?: boolean }) => s.hidden)
       .map((s: { type: string }) => s.type);
     expect(hidden.toSorted()).toEqual(["build", "chore", "ci", "docs", "refactor", "test"]);
+  });
+
+  test("published, what to do after updating links no commit, and every other line keeps its own", () => {
+    const link = (sha: string) => ` ([${sha}](https://github.com/o/r/commit/${sha}))`;
+    const notes = (upgrade: string) =>
+      `## 0.2.0\n\n\n### After updating\n\n* run \`pad login\` (once)${upgrade}\n* restart it${upgrade}\n\n\n### Features\n\n* new${link("abc1234")}\n`;
+    const dir = mkdtempSync(join(tmpdir(), "pad-publish-"));
+    try {
+      // Stands in for GitHub: hands out the draft's notes, and keeps what it is told.
+      writeFileSync(join(dir, "body"), notes(link("2248aaa")));
+      writeFileSync(
+        join(dir, "gh"),
+        '#!/bin/sh\necho "$*" >> calls\n[ "$2" != view ] || cat body\n',
+      );
+      chmodSync(join(dir, "gh"), 0o755);
+      const publish = workflow.jobs["publish"]!.steps.find((s) => s.name === "Publish");
+      const { status } = spawnSync("bash", ["-e", "-c", publish.run], {
+        cwd: dir,
+        env: { ...process.env, PATH: `${dir}:${process.env["PATH"]}`, TAG: "v0.2.0" },
+      });
+      expect(status).toBe(0);
+      expect(readFileSync(join(dir, "notes.md"), "utf8")).toBe(notes(""));
+      expect(readFileSync(join(dir, "calls"), "utf8")).toEndWith(
+        "release edit v0.2.0 --notes-file notes.md --draft=false\n",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("release-please starts from the version in package.json", () => {
