@@ -480,6 +480,20 @@ export const MIGRATIONS: Migration[] = [
        WHERE id IN ('admin', 'member')`,
     ],
   },
+  {
+    // `unused_at` is when a file was first seen with nothing mentioning it, `removed_at` when it
+    // had been so for long enough to be hidden (files/storage/clean-up.ts). An erased account's
+    // rows are gone at once, so what is left of it in the bucket is queued by its id.
+    id: "0030.file_clean_up",
+    statements: [
+      "ALTER TABLE files ADD COLUMN unused_at TEXT",
+      "ALTER TABLE files ADD COLUMN removed_at TEXT",
+      `CREATE TABLE file_deletions (
+         user_id TEXT PRIMARY KEY,
+         requested_at TEXT NOT NULL
+       )`,
+    ],
+  },
 ];
 
 /**

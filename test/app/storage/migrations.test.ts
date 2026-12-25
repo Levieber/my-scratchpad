@@ -419,6 +419,26 @@ describe("migrations", () => {
     expect(left).toEqual([{ owner_id: "owner" }]);
   });
 
+  test("0030 leaves every account's files as they are, counted as used until seen otherwise", async () => {
+    const files = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0030");
+        yield* sql`INSERT INTO users (id, username, name, password_hash, role_id, created_at)
+                   VALUES ('a', 'a', 'a', 'x', 'member', '2026-01-01')`;
+        for (const owner of ["a", "owner"])
+          yield* sql`INSERT INTO files (owner_id, id, name, type, bytes, sha256, created_at, stored_at)
+                     VALUES (${owner}, 'same-id', 'n.txt', 'text/plain', 1, 'x', '2026-01-01', '2026-01-01')`;
+        yield* migrate;
+        return yield* sql`SELECT owner_id, stored_at, unused_at, removed_at FROM files ORDER BY owner_id`;
+      }),
+    );
+    const untouched = { stored_at: "2026-01-01", unused_at: null, removed_at: null };
+    expect(files).toEqual([
+      { owner_id: "a", ...untouched },
+      { owner_id: "owner", ...untouched },
+    ]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

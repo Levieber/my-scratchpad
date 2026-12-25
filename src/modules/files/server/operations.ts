@@ -2,7 +2,7 @@
 import { jsonSchema } from "@/modules/docs/server/api/from-domain";
 import { described, operation } from "@/modules/docs/server/api/operation";
 import { idParam, json } from "@/modules/docs/server/api/parts";
-import { FILE_ENDINGS } from "@/modules/files/domain/files";
+import { FILE_ENDINGS, UNUSED_DAYS } from "@/modules/files/domain/files";
 import { FileList, StoredFile } from "@/modules/files/domain/schemas";
 import { NOTE_ID } from "@/shared/domain/ids";
 
@@ -12,6 +12,7 @@ const binary = { schema: { type: "string", format: "binary" } };
 export const listFiles = operation({
   id: "listFiles",
   summary: "Your files, newest first, how much space they use and what may be uploaded",
+  description: `A file no note, saved version or trashed note has mentioned for ${UNUSED_DAYS} days is removed.`,
   gives: { status: 200, what: "The files and the limits", as: FileList },
 });
 

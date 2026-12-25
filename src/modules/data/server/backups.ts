@@ -25,6 +25,9 @@ export const BACKUP_COOLDOWN_MS = 60 * 1000;
 /** After a failed backup, the next try: soon, but not in a loop against a bucket that is down. */
 const RETRY_AFTER = 15 * 60 * 1000;
 
+/** No backup is kept longer, but for the newest of each account. */
+export const BACKUPS_KEPT = 396 * DAY;
+
 /** The rule `prunable` applies, in words, for `GET /api/backups` and the docs. */
 export const KEEP_RULE =
   "every backup for 7 days, the newest of each day for 60 days, and the newest of each month for 13 months";
@@ -56,6 +59,9 @@ const parseBackupKey = (name: string) => {
     taken_at: `${m[2]}T${m[3]}:${m[4]}:${m[5]}.${m[6]}Z`,
   };
 };
+
+/** Whose backup it is. */
+export const ownerOfBackup = ({ name }: Backup) => parseBackupKey(name)?.group;
 
 /** Every per-user backup in the bucket, newest first. */
 export const listBackups = (bucket: Bucket) =>
@@ -110,7 +116,7 @@ export const prunable = (backups: readonly Backup[], now: number) => {
   };
   for (const b of backups) if (now - Date.parse(b.taken_at) <= 7 * DAY) keep.add(b.name);
   newestOfEach((iso) => iso.slice(0, 10), 60 * DAY);
-  newestOfEach((iso) => iso.slice(0, 7), 396 * DAY);
+  newestOfEach((iso) => iso.slice(0, 7), BACKUPS_KEPT);
   return backups.filter((b) => !keep.has(b.name));
 };
 

@@ -83,6 +83,8 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
       yield* sql`DELETE FROM personal_tokens WHERE owner_id = ${userId}`;
       yield* sql`DELETE FROM invites WHERE created_by = ${userId}`;
       yield* sql`UPDATE invites SET used_by = NULL WHERE used_by = ${userId}`;
+      yield* sql`INSERT INTO file_deletions (user_id, requested_at) VALUES (${userId}, ${yield* nowIso})
+        ON CONFLICT(user_id) DO NOTHING`;
       yield* sql`DELETE FROM users WHERE id = ${userId}`;
     });
 
@@ -280,9 +282,10 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
     ),
 
     /**
-     * Makes a removed account active again, with the rows and the password it had. Its trash has the
-     * days left that it had then: nobody could rescue anything from it meanwhile. The deletion of its
-     * earlier backups, if still queued, is dropped: run later, it would take the new ones too.
+     * Makes a removed account active again, with the rows and the password it had. Its trash and its
+     * unused files have the days left that they had then: nobody could rescue anything meanwhile.
+     * The deletion of its earlier backups, if still queued, is dropped: run later, it would take the
+     * new ones too.
      */
     restoreUser: (targetId: string) =>
       run(
@@ -298,6 +301,9 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
             yield* sql`UPDATE ${sql(table)} SET deleted_at =
                 COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', deleted_at, ${away}), deleted_at)
               WHERE owner_id = ${targetId} AND deleted_at IS NOT NULL`;
+          yield* sql`UPDATE files SET unused_at =
+              COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', unused_at, ${away}), unused_at)
+            WHERE owner_id = ${targetId} AND unused_at IS NOT NULL`;
           yield* sql`DELETE FROM backup_deletions WHERE user_id = ${targetId}`;
           return undefined;
         }).pipe(sql.withTransaction),
