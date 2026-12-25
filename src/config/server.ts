@@ -15,21 +15,28 @@ import type { BucketConfig } from "@/shared/server/bucket";
 import { bindHost, optional, port, publicOrigin, xdg } from "./env";
 import { oauthRedirects } from "./oauth";
 
-// The bucket backups and files go to (shared/server/bucket.ts): none without PAD_BACKUP_BUCKET, and with it the
-// rest is required, so a half-set one stops startup instead of failing every six hours.
-const backupBucket = Config.flatMap(optional("PAD_BACKUP_BUCKET"), (bucket) =>
-  Option.isNone(bucket)
-    ? Config.succeed(Option.none<BucketConfig>())
-    : Config.all({
-        bucket: Config.succeed(bucket.value),
-        endpoint: Config.String("PAD_BACKUP_ENDPOINT"),
-        accessKeyId: Config.String("PAD_BACKUP_ACCESS_KEY_ID"),
-        secretAccessKey: Config.Redacted("PAD_BACKUP_SECRET_ACCESS_KEY"),
-        region: Config.String("PAD_BACKUP_REGION").pipe(Config.withDefault("auto")),
-        urlStyle: Config.Literals(["virtual", "path"], "PAD_BACKUP_URL_STYLE").pipe(
-          Config.withDefault("virtual" as const),
-        ),
-      }).pipe(Config.map((config): Option.Option<BucketConfig> => Option.some(config))),
+// An S3 bucket (shared/server/bucket.ts): none without `<prefix>_BUCKET`, and with it the rest is
+// required, so a half-set one stops startup instead of failing at the first use.
+const bucketFrom = (prefix: "PAD_BACKUP" | "PAD_FILE") =>
+  Config.flatMap(optional(`${prefix}_BUCKET`), (bucket) =>
+    Option.isNone(bucket)
+      ? Config.succeed(Option.none<BucketConfig>())
+      : Config.all({
+          bucket: Config.succeed(bucket.value),
+          endpoint: Config.String(`${prefix}_ENDPOINT`),
+          accessKeyId: Config.String(`${prefix}_ACCESS_KEY_ID`),
+          secretAccessKey: Config.Redacted(`${prefix}_SECRET_ACCESS_KEY`),
+          region: Config.String(`${prefix}_REGION`).pipe(Config.withDefault("auto")),
+          urlStyle: Config.Literals(["virtual", "path"], `${prefix}_URL_STYLE`).pipe(
+            Config.withDefault("virtual" as const),
+          ),
+        }).pipe(Config.map((config): Option.Option<BucketConfig> => Option.some(config))),
+  );
+
+// Files go beside the backups unless they have a bucket of their own, which then takes none of the
+// other's settings: a key is never sent to another provider.
+const buckets = Config.all({ backups: bucketFrom("PAD_BACKUP"), own: bucketFrom("PAD_FILE") }).pipe(
+  Config.map(({ backups, own }) => ({ backups, files: Option.orElse(own, () => backups) })),
 );
 
 const TimeZone = Schema.String.pipe(
@@ -83,6 +90,6 @@ export const ServerConfig = Config.all({
     const raw = Option.getOrUndefined(v)?.trim().toLowerCase();
     return raw === "1" || raw === "true";
   }),
-  backupBucket,
+  buckets,
   production,
 });

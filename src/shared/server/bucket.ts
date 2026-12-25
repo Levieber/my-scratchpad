@@ -1,5 +1,5 @@
-// The S3 bucket the server keeps bytes in: backups under `backups/`, the files of notes under
-// `files/`. Each subject owns its prefix and never lists or removes outside it.
+// The S3 buckets the server keeps bytes in, one or two: backups under `backups/`, the files of
+// notes under `files/`. Each subject owns its prefix and never lists or removes outside it.
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -13,6 +13,9 @@ export interface Bucket {
   read: (key: string) => Promise<Uint8Array | undefined>;
   remove: (key: string) => Promise<void>;
 }
+
+/** Where each kind of bytes goes, often the same one; a kind without a bucket is off. */
+export type Buckets = { backups?: Bucket | undefined; files?: Bucket | undefined };
 
 /** The bucket didn't answer, or answered with an error. */
 export class BucketError extends Data.TaggedError("BucketError")<{ cause: unknown }> {}

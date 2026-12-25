@@ -22,7 +22,7 @@ import { ADMIN_SCOPES } from "@/modules/access/domain/scopes";
 import { hashOpaqueToken, hashPassword } from "@/modules/access/server/auth";
 import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
 import type { FileLimits } from "@/modules/files/domain/files";
-import type { Bucket } from "@/shared/server/bucket";
+import type { Bucket, Buckets } from "@/shared/server/bucket";
 
 export const TEST_OWNER = { username: "owner", password: "correct-horse-battery" } as const;
 
@@ -187,6 +187,7 @@ export async function testServer({
   maxImportBytes,
   publicUrl,
   bucket,
+  buckets = { backups: bucket, files: bucket },
   fileLimits,
   oauthRedirects,
   mcp,
@@ -199,7 +200,9 @@ export async function testServer({
   prebuilt?: string | undefined;
   maxImportBytes?: number | undefined;
   publicUrl?: string | undefined;
+  /** For backups and files alike; `buckets` says each on its own. */
   bucket?: Bucket | undefined;
+  buckets?: Buckets | undefined;
   fileLimits?: FileLimits | undefined;
   oauthRedirects?: readonly string[] | undefined;
   /** Mount the remote MCP server on it (as src/services.ts does); `apiUrl` is where its tools call. */
@@ -221,7 +224,7 @@ export async function testServer({
       prebuilt,
       maxImportBytes,
       publicUrl,
-      bucket,
+      buckets,
       fileLimits,
       oauthRedirects,
       extraRoutes: mcp
