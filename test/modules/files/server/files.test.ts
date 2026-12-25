@@ -76,7 +76,6 @@ describe("uploading and reading", () => {
   test("what can't be kept is refused with its reason, and takes no room", async () => {
     const { upload, list, objects } = await boot({ fileLimits: { maxBytes: 8, quotaBytes: 100 } });
     expect(await codeOf(await upload({ name: "a.html" }))).toEqual([415, "fileTypeRefused"]);
-    expect(await codeOf(await upload({ name: "a.png" }))).toEqual([415, "fileTypeRefused"]);
     expect(await codeOf(await upload({ name: "../a.txt" }))).toEqual([400, "invalidParam"]);
     expect(await codeOf(await upload({ name: "a.txt", id: "../../x" }))).toEqual([
       400,
@@ -151,6 +150,49 @@ describe("uploading and reading", () => {
     ]);
     expect(await (await call("/api/files/chosen-id")).text()).toBe("hello");
     expect((await list()).files).toHaveLength(1);
+  });
+});
+
+describe("uploading an image", () => {
+  const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+
+  test("it is kept as WebP under a name that says so, and shown rather than saved", async () => {
+    const { upload, call, list } = await boot();
+    const png = new Uint8Array(await new Bun.Image(PIXEL).png().bytes());
+    const file = await (await upload({ name: "Screenshot 1.png" }, png)).json();
+    expect(file).toMatchObject({ name: "Screenshot 1.webp", type: "image/webp" });
+    const read = await call(file.url);
+    const bytes = await read.bytes();
+    expect((await new Bun.Image(bytes).metadata()).format).toBe("webp");
+    expect(read.headers.get("content-type")).toBe("image/webp");
+    expect(read.headers.get("content-disposition")).toStartWith("inline;");
+    // The space it takes is what is kept, not what was sent.
+    expect(await list()).toMatchObject({
+      used_bytes: bytes.length,
+      files: [{ bytes: bytes.length }],
+    });
+  });
+
+  test("sent again it is the same file, though what is kept isn't what was sent", async () => {
+    const { upload } = await boot();
+    const first = await upload({ name: "a.gif", id: "chosen-id" }, PIXEL);
+    const again = await upload({ name: "a.gif", id: "chosen-id" }, PIXEL);
+    expect([first.status, again.status]).toEqual([201, 200]);
+    expect(await again.json()).toEqual(await first.json());
+  });
+
+  test("one that can't be read, or is too large to decode, is refused and takes no room", async () => {
+    const { upload, list, objects } = await boot();
+    expect(await codeOf(await upload({ name: "a.png" }, "<script>"))).toEqual([
+      400,
+      "imageUnreadable",
+    ]);
+    const huge = Buffer.from(await new Bun.Image(PIXEL).png().bytes());
+    huge.writeUInt32BE(60_000, 16);
+    huge.writeUInt32BE(60_000, 20);
+    expect(await codeOf(await upload({ name: "a.png" }, huge))).toEqual([413, "fileTooLarge"]);
+    expect(await list()).toMatchObject({ used_bytes: 0, files: [] });
+    expect(objects.size).toBe(0);
   });
 });
 

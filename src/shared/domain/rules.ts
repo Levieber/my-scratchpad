@@ -33,6 +33,7 @@ export const USER_RULES = {
     `This archive is version ${version}; this server reads up to version ${newest}. Update the server, or export again from one that writes a version it reads.`,
   tooLarge: (bytes: string) => `The import is larger than this server accepts (${bytes} bytes)`,
   fileTooLarge: (bytes: string) => `A file can have at most ${bytes} bytes`,
+  imagePixels: (millions: string) => `An image can have at most ${millions} million pixels`,
   fileQuota: (bytes: string) => `Your files would take more than the ${bytes} bytes you have`,
   fileType: (...endings: string[]) =>
     `This type of file can't be attached; use ${oneOf(endings, "or")}`,

@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { runServerOr } from "@/app/server/reset-password";
+import { runServerOr } from "@/app/server/commands";
 import { serve } from "@/app/server/serve";
 import { port, publicOrigin } from "@/config/env";
 import { oauthRedirects } from "@/config/oauth";

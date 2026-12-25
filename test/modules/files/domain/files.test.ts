@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { attachment, fileTypeOf, isFileName } from "@/modules/files/domain/files";
+import { disposition, fileTypeOf, isFileName, namedAs } from "@/modules/files/domain/files";
 
 describe("what can be attached", () => {
   test("a name's ending decides its type, in any case", () => {
@@ -22,7 +22,19 @@ describe("what can be attached", () => {
 });
 
 test("the download's header keeps any name whole without letting it end the value", () => {
-  expect(attachment(`a"; x='é*.pdf`)).toBe(
+  expect(disposition(`a"; x='é*.pdf`, "application/pdf")).toBe(
     `attachment; filename="a__ x____.pdf"; filename*=UTF-8''a%22%3B%20x%3D%27%C3%A9%2A.pdf`,
   );
+});
+
+test("an image is shown and anything else saved", () => {
+  expect(disposition("a.webp", "image/webp")).toStartWith("inline;");
+  expect(disposition("a.txt", "text/plain")).toStartWith("attachment;");
+});
+
+test("a converted image's name says what it became, and any other name stays", () => {
+  expect(namedAs("my.photo.JPG", "image/webp")).toBe("my.photo.webp");
+  expect(namedAs("really a gif.png", "image/gif")).toBe("really a gif.gif");
+  expect(namedAs("a.jpeg", "image/jpeg")).toBe("a.jpeg");
+  expect(isFileName(namedAs(`${"a".repeat(251)}.jpg`, "image/webp"))).toBe(true);
 });

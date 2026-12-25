@@ -10,6 +10,11 @@ export type FileLimits = typeof DEFAULT_FILE_LIMITS;
  * wrong one. HTML and SVG are absent because they can run code.
  */
 export const FILE_TYPES = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
   pdf: "application/pdf",
   txt: "text/plain",
   md: "text/markdown",
@@ -31,7 +36,22 @@ export const fileTypeOf = (name: string): string | undefined => {
     : undefined;
 };
 
+/** Images are converted when they arrive (files/server/images/), and shown rather than saved. */
+export const isImageType = (type: string) => type.startsWith("image/");
+
 export const FILE_NAME_MAX = 255;
+
+/** `name` with the ending of `type`, once an image has become another kind than it was sent as. */
+export const namedAs = (name: string, type: string) => {
+  if (fileTypeOf(name) === type) return name;
+  const ending = `.${FILE_ENDINGS.find((e) => fileTypeOf(`.${e}`) === type)}`;
+  return (
+    name
+      .slice(0, name.lastIndexOf("."))
+      .slice(0, FILE_NAME_MAX - ending.length)
+      .toWellFormed() + ending
+  );
+};
 
 // Direction overrides can make `exe.pdf` of a name ending in something else.
 const NOT_IN_A_NAME = /[\p{Cc}/\\\u202a-\u202e\u2066-\u2069]/u;
@@ -43,14 +63,15 @@ export const isFileName = (name: string) =>
 export const filePath = (id: string) => `/api/files/${id}`;
 
 /**
- * The header that has a file saved under its own name (RFC 6266): `filename*` for the name as it
- * is, `filename` for a program that reads only ASCII.
+ * The header that says what a browser does with a file (RFC 6266): shows an image, which can run
+ * nothing, and saves anything else. `filename*` is its name as it is, `filename` for a program that
+ * reads only ASCII.
  */
-export const attachment = (name: string) => {
+export const disposition = (name: string, type: string) => {
   const ascii = name.replace(/[^\w. -]/g, "_");
   const encoded = encodeURIComponent(name).replace(
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  return `${isImageType(type) ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 };

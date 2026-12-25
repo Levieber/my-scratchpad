@@ -91,8 +91,9 @@ const RULES: Rule[] = [
         specifier: kind("server", "storage"),
         because:
           "clients go through the HTTP API: they never import the server, its routes or its database (API-first)",
-        // `pad serve` starts the server process; it never calls it in-process as a client.
-        except: ["src/cli/commands/connection.ts"],
+        // `pad serve` starts the server process, and cli.ts the one it converts an image in;
+        // neither calls the server in-process as a client.
+        except: ["src/cli/commands/connection.ts", "src/cli.ts"],
       },
       { specifier: /^bun:sqlite$/, because: "only the server's storage opens SQLite" },
     ],
