@@ -2,8 +2,9 @@
 // test does by hand, since no test can open that menu.
 import { expect } from "bun:test";
 
-import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
-import { memoryBucket } from "@test/support";
+import { signIn, signInScreen } from "@test/e2e/steps";
+import { type App, describeE2E, eventually, test, useApp } from "@test/e2e/support";
+import { memoryBucket, TEST_OWNER } from "@test/support";
 import type { BrowserContext, Page } from "playwright-core";
 
 const PNG = Buffer.from(
@@ -13,46 +14,46 @@ const PNG = Buffer.from(
 type Shared = { name: string; mimeType: string; buffer: Buffer };
 const PHOTO = { name: "IMG_2041.png", mimeType: "image/png", buffer: PNG };
 
+/** The app as installed: with its service worker, which `app.context()` blocks. */
+const installed = async (app: App, use: (page: Page, context: BrowserContext) => Promise<void>) => {
+  const context = await app.browser.newContext({
+    baseURL: app.server.url.href,
+    locale: "en-US",
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.reload();
+    await use(page, context);
+  } finally {
+    await context.close();
+  }
+};
+
+const share = async (page: Page, fields: Record<string, string>, files: Shared[] = []) => {
+  await page.evaluate((values) => {
+    const form = document.createElement("form");
+    Object.assign(form, { method: "POST", action: "/share-target" });
+    form.enctype = "multipart/form-data";
+    form.id = "shared";
+    for (const [name, value] of Object.entries(values)) {
+      const input = document.createElement("input");
+      Object.assign(input, { name, value });
+      form.append(input);
+    }
+    const input = document.createElement("input");
+    Object.assign(input, { type: "file", name: "files", multiple: true });
+    form.append(input);
+    document.body.append(form);
+  }, fields);
+  await page.locator("#shared input[type=file]").setInputFiles(files);
+  await page.evaluate(() => document.querySelector<HTMLFormElement>("#shared")!.submit());
+};
+
 describeE2E("sharing to the app from another", () => {
   const app = useApp({ bucket: memoryBucket().bucket });
-
-  /** The app as installed: with its service worker, which `app.context()` blocks. */
-  const installed = async (use: (page: Page, context: BrowserContext) => Promise<void>) => {
-    const context = await app.browser.newContext({
-      baseURL: app.server.url.href,
-      locale: "en-US",
-      viewport: { width: 390, height: 844 },
-    });
-    try {
-      const page = await context.newPage();
-      await page.goto("/");
-      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-      await page.reload();
-      await use(page, context);
-    } finally {
-      await context.close();
-    }
-  };
-
-  const share = async (page: Page, fields: Record<string, string>, files: Shared[] = []) => {
-    await page.evaluate((values) => {
-      const form = document.createElement("form");
-      Object.assign(form, { method: "POST", action: "/share-target" });
-      form.enctype = "multipart/form-data";
-      form.id = "shared";
-      for (const [name, value] of Object.entries(values)) {
-        const input = document.createElement("input");
-        Object.assign(input, { name, value });
-        form.append(input);
-      }
-      const input = document.createElement("input");
-      Object.assign(input, { type: "file", name: "files", multiple: true });
-      form.append(input);
-      document.body.append(form);
-    }, fields);
-    await page.locator("#shared input[type=file]").setInputFiles(files);
-    await page.evaluate(() => document.querySelector<HTMLFormElement>("#shared")!.submit());
-  };
 
   const body = (page: Page) => page.getByRole("textbox", { name: "Body" });
   const notes = async () => {
@@ -61,7 +62,7 @@ describeE2E("sharing to the app from another", () => {
   };
 
   test("photos and files become one note, called what the first is, and are sent", async () => {
-    await installed(async (page) => {
+    await installed(app, async (page) => {
       await share(page, {}, [
         PHOTO,
         { name: "Itinerary.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") },
@@ -88,7 +89,7 @@ describeE2E("sharing to the app from another", () => {
   });
 
   test("a page's title and address come before its files, and name the note", async () => {
-    await installed(async (page) => {
+    await installed(app, async (page) => {
       await share(page, { title: "Tram 28", url: "https://example.com/28" }, [PHOTO]);
       await eventually(async () =>
         expect(await body(page).inputValue()).toMatch(
@@ -100,7 +101,7 @@ describeE2E("sharing to the app from another", () => {
   });
 
   test("shared with no connection, it waits here and is sent later", async () => {
-    await installed(async (page, context) => {
+    await installed(app, async (page, context) => {
       await context.setOffline(true);
       await share(page, { text: "From the tram" }, [PHOTO]);
       await page.getByText("Kept on this device, sent when you're back online").waitFor();
@@ -114,7 +115,7 @@ describeE2E("sharing to the app from another", () => {
   });
 
   test("a file that can't be kept says why, and makes no empty note", async () => {
-    await installed(async (page) => {
+    await installed(app, async (page) => {
       const before = await notes();
       await share(page, {}, [
         { name: "page.html", mimeType: "text/html", buffer: Buffer.from("<p>") },
@@ -128,5 +129,22 @@ describeE2E("sharing to the app from another", () => {
     const page = await app.open(390, "/?shared=lost");
     await page.getByText("What you shared didn't arrive: share it again").waitFor();
     expect(new URL(page.url()).search).not.toContain("shared");
+  });
+});
+
+describeE2E("sharing to an app nobody is signed in to", () => {
+  const app = useApp({ token: "s3cret", bucket: memoryBucket().bucket });
+
+  test("what was shared waits for the sign-in, and becomes a note then", async () => {
+    await installed(app, async (page) => {
+      await share(page, { text: "From the tram" }, [PHOTO]);
+      await signInScreen(page).waitFor();
+      await signIn(page, TEST_OWNER.password);
+      await eventually(async () =>
+        expect(await page.getByRole("textbox", { name: "Body" }).inputValue()).toMatch(
+          /^From the tram\n\n!\[IMG_2041\]/,
+        ),
+      );
+    });
   });
 });
