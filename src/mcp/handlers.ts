@@ -12,7 +12,7 @@ import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { queryProblems } from "@/modules/search/domain/query-problems";
 import type { ListedNote } from "@/shared/domain/domain";
 
-import { reporting } from "./calls";
+import { modelApart, reporting } from "./calls";
 import { Notes } from "./tools";
 
 // Links an agent writes name their notes by id, so a rename leaves them pointing at them.
@@ -223,5 +223,5 @@ export const Handlers = Notes.toLayer(
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => Effect.map(client.shares(), (shares) => ({ shares })),
     }),
-  ).pipe(Effect.map(reporting)),
+  ).pipe(Effect.map(modelApart), Effect.map(reporting)),
 );
