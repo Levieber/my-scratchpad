@@ -36,7 +36,7 @@ describe("planTestRun", () => {
     expect(plan("e2e", [], "webkit").args).toEqual([
       "test",
       ...ACROSS_BROWSERS,
-      "--parallel=4",
+      "--parallel=2",
       `--timings=${TIMINGS}`,
     ]);
     // `bun test` runs the others without a word when one is gone.
@@ -60,6 +60,15 @@ describe("planTestRun", () => {
       false,
     ]);
     expect(shared("unit", "webkit")).toBe(false);
+  });
+
+  test("the one WebKit gets two files at once at most, as it opens each page slower with more", () => {
+    const workers = (cpus: number) =>
+      planTestRun({ mode: "e2e", extraArgs: [], cpus, browser: "webkit" }).args;
+    expect(workers(1)).toContain("--parallel=1");
+    for (const cpus of [2, 4, 12]) expect(workers(cpus)).toContain("--parallel=2");
+    expect(plan("e2e", [], "firefox").args).toContain("--parallel=4");
+    expect(plan("unit", [], "webkit").args).toContain("--parallel=4");
   });
 
   test("what the caller asks for is passed on, in the place of the runner's own", () => {
