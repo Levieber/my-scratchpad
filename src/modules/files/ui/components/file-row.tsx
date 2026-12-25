@@ -17,9 +17,12 @@ function Use({ use }: { use: FileUse }) {
   const title = use.title || t.common.untitled;
   if (use.where === "trash") return <span>{t.allFiles.inTrash(title)}</span>;
   return (
-    <QuietLinkButton className="-my-1 max-w-56 text-left" onClick={() => void openNote(use.id)}>
-      {use.where === "history" ? t.allFiles.inVersion(title) : title}
-    </QuietLinkButton>
+    <>
+      <QuietLinkButton className="-my-1 max-w-56 text-left" onClick={() => void openNote(use.id)}>
+        {title}
+      </QuietLinkButton>
+      {use.where === "history" && <span>{t.allFiles.inVersion}</span>}
+    </>
   );
 }
 

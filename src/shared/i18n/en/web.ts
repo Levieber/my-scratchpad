@@ -939,6 +939,7 @@ export const web = {
     show: "Which files to show",
     all: (n: number) => `All · ${n}`,
     unused: (n: number) => `Unused · ${n}`,
+    history: (n: number) => `Only in older versions · ${n}`,
     removed: (n: number) => `Removed · ${n}`,
     used: (used: string, quota: string) => `${used} used of ${quota}`,
     none: "No files yet: add one while you write a note.",
@@ -947,9 +948,11 @@ export const web = {
     added: (ago: string) => `added ${ago}`,
     usedIn: "In",
     inTrash: (title: string) => `${title} (in the trash)`,
-    inVersion: (title: string) => `${title} (an older version)`,
+    inVersion: "(an older version)",
     moreNotes: (n: number) => `and ${count(n, "more note", "more notes")}`,
     unusedUntil: (left: string) => `Not in any note · ${left}`,
+    historyExplained:
+      "You took these out of their notes, but an older version still shows them. They stay, and take up your space, until you delete them or the note.",
     removedExplained:
       "Nothing used these, so they no longer open or take up your space. The server keeps them for your backups: importing one that has the file brings it back.",
     keptUntil: (month: string) => `Kept for your backups until at least ${month}`,

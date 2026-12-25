@@ -935,6 +935,7 @@ export const web: typeof en = {
     show: "Quais arquivos mostrar",
     all: (n) => `Todos · ${n}`,
     unused: (n) => `Sem uso · ${n}`,
+    history: (n) => `Só em versões antigas · ${n}`,
     removed: (n) => `Removidos · ${n}`,
     used: (used, quota) => `${used} usados de ${quota}`,
     none: "Nenhum arquivo ainda: adicione um ao escrever uma nota.",
@@ -943,9 +944,11 @@ export const web: typeof en = {
     added: (ago) => `adicionado ${ago}`,
     usedIn: "Em",
     inTrash: (title) => `${title} (na lixeira)`,
-    inVersion: (title) => `${title} (uma versão antiga)`,
+    inVersion: "(uma versão antiga)",
     moreNotes: (n) => `e mais ${count(n, "nota", "notas")}`,
     unusedUntil: (left) => `Em nenhuma nota · ${left}`,
+    historyExplained:
+      "Você tirou estes arquivos das notas, mas uma versão antiga ainda os mostra. Eles ficam, e ocupam seu espaço, até você excluir o arquivo ou a nota.",
     removedExplained:
       "Nada usava estes arquivos, então eles não abrem mais nem ocupam seu espaço. O servidor os guarda para os seus backups: importar um que tenha o arquivo o traz de volta.",
     keptUntil: (month) => `Guardado para os seus backups até pelo menos ${month}`,

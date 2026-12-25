@@ -26,6 +26,16 @@ describeE2E("the files page", () => {
     return (await res.json()) as { id: string; url: string; name: string };
   };
   const rowOf = (page: Page, name: string) => page.getByRole("listitem").filter({ hasText: name });
+  /** What is wider than its place: the page scrolls inside the window, not with it. */
+  const scrollsSideways = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("*")]
+        .filter(
+          (el) =>
+            el.scrollWidth > el.clientWidth && /auto|scroll/.test(getComputedStyle(el).overflowX),
+        )
+        .map((el) => el.outerHTML.slice(0, 120)),
+    );
   const confirm = (page: Page) =>
     page.getByRole("alertdialog").getByRole("button", { name: "Delete forever" }).click();
 
@@ -53,12 +63,36 @@ describeE2E("the files page", () => {
     expect(await rowOf(page, unused.name).textContent()).toContain("days left");
     await page.getByRole("radio", { name: "Removed · 1" }).click();
     await rowOf(page, "old-photo").getByText("Kept for your backups until at least").waitFor();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-    ).toBe(true);
+    expect(await scrollsSideways(page)).toEqual([]);
     await page.getByRole("radio", { name: /^All/ }).click();
     await rowOf(page, "lease.pdf").getByRole("button", { name: "Flat" }).click();
     await page.waitForURL(`**${notePath(note.id)}*`);
+  });
+
+  test("a file only older versions show can be found and deleted, and the choice goes with the last", async () => {
+    const [old, kept] = await Promise.all([send("draft.pdf"), send("final.pdf")]);
+    const note = await app.api.create({
+      title: "Contract",
+      body: `[a](${old.url}) [b](${kept.url})`,
+    });
+    // By another author: one's own quick edits make one version, and it has no mention.
+    await fetch(new URL(`/api/notes/${note.id}`, app.server.url), {
+      method: "PATCH",
+      headers: { "content-type": "application/json", "x-pad-author": "claude" },
+      body: JSON.stringify({ body: `[b](${kept.url})` }),
+    });
+    const page = await app.open(320, PAGES.files);
+    await page.getByRole("radio", { name: "Only in older versions · 1" }).click();
+    await rowOf(page, "draft.pdf").getByText("(an older version)").waitFor();
+    await eventually(async () => expect(await rowOf(page, "final.pdf").count()).toBe(0));
+    expect(await scrollsSideways(page)).toEqual([]);
+    await rowOf(page, "draft.pdf")
+      .getByRole("button", { name: /^Delete/ })
+      .click();
+    await confirm(page);
+    await page.getByText('Deleted "draft.pdf" forever').waitFor();
+    await rowOf(page, "final.pdf").waitFor();
+    expect(await page.getByRole("radio", { name: /older versions/ }).count()).toBe(0);
   });
 
   test("a file deleted for good leaves the server and this browser's copies", async () => {

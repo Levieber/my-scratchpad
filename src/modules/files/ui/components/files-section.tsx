@@ -19,7 +19,7 @@ import { useShowAll } from "@/shared/ui/hooks/show-all.hook";
 /** Rows drawn before the rest is asked for. */
 const ROWS = 50;
 
-type Shown = "all" | "unused" | "removed";
+type Shown = "all" | "unused" | "history" | "removed";
 type Ending = { id: string; name: string; used_in?: readonly FileUse[] };
 
 /** Every file of the account: what uses it, when an unused one goes, and deleting one before that. */
@@ -54,10 +54,17 @@ function Files({ list, online }: { list: FileList; online: boolean }) {
   const { remove, deleting } = useDeleteFile();
 
   const unused = list.files.filter((file) => file.remove_at);
+  // A note keeps its versions for as long as it is there, so these never go by themselves.
+  const history = list.files.filter(
+    ({ used_in }) =>
+      used_in.some((use) => use.where === "history") &&
+      !used_in.some((use) => use.where === "note"),
+  );
   const { removed } = list;
-  // The last one of a kind was deleted: there is nothing left to choose.
-  const shown = chosen === "removed" && !removed.length ? "all" : chosen;
-  const files: readonly (ListedFile | RemovedFile)[] = { all: list.files, unused, removed }[shown];
+  const lists = { all: list.files, unused, history, removed };
+  // The last one of a kind was deleted: its choice is gone with it.
+  const shown = chosen === "unused" || lists[chosen].length ? chosen : "all";
+  const files: readonly (ListedFile | RemovedFile)[] = lists[shown];
   const rows = useShowAll(files, ROWS);
   const actions = (file: Ending) => ({
     deleting,
@@ -71,12 +78,18 @@ function Files({ list, online }: { list: FileList; online: boolean }) {
         <SingleChoice<Shown>
           variant="outline"
           size="sm"
+          className="flex-wrap"
           aria-label={t.allFiles.show}
           value={shown}
           onValueChange={setShown}
         >
           <SingleChoiceItem value="all">{t.allFiles.all(list.files.length)}</SingleChoiceItem>
           <SingleChoiceItem value="unused">{t.allFiles.unused(unused.length)}</SingleChoiceItem>
+          {history.length > 0 && (
+            <SingleChoiceItem value="history">
+              {t.allFiles.history(history.length)}
+            </SingleChoiceItem>
+          )}
           {removed.length > 0 && (
             <SingleChoiceItem value="removed">
               {t.allFiles.removed(removed.length)}
@@ -87,6 +100,9 @@ function Files({ list, online }: { list: FileList; online: boolean }) {
           {t.allFiles.used(formatBytes(list.used_bytes), formatBytes(list.quota_bytes))}
         </span>
       </div>
+      {shown === "history" && (
+        <p className="text-caption text-muted-foreground">{t.allFiles.historyExplained}</p>
+      )}
       {shown === "removed" && (
         <p className="text-caption text-muted-foreground">{t.allFiles.removedExplained}</p>
       )}
