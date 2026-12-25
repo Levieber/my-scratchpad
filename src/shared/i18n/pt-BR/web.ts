@@ -109,7 +109,7 @@ export const web: typeof en = {
       "import:write:self": "Importar notas",
       "backups:read:self": "Listar e baixar seus próprios backups agendados",
       "backups:write:all": "Executar um backup de todos os usuários",
-      "users:read:all": "Ver usuários e seus papéis",
+      "users:read:all": "Ver usuários e suas funções",
       "users:remove:all": "Remover usuários com função abaixo da sua",
       "users:reset:all":
         "Criar e revogar links de redefinição de senha para usuários com função abaixo da sua",
@@ -174,7 +174,7 @@ export const web: typeof en = {
       "Este servidor está rodando sem autenticação ativada (apenas para desenvolvimento ou testes locais).",
     tokens: "Tokens de acesso",
     tokensDescription:
-      "Tokens pessoais para scripts, webhooks e ferramentas sem suporte a OAuth. Cada segredo aparece uma única vez e respeita o seu papel.",
+      "Tokens pessoais para scripts, webhooks e ferramentas sem suporte a OAuth. Cada segredo aparece uma única vez e respeita a sua função.",
     tokensOffline: "Offline: não dá para listar nem alterar tokens de acesso.",
     tokensNone: "Nenhum token de acesso ainda.",
     tokenName: "Nome do token",
@@ -1125,7 +1125,7 @@ export const web: typeof en = {
     backups: "Dados e backups",
     members: "Membros",
     invites: "Convites",
-    roles: "Papéis",
+    roles: "Funções",
     toggleMenu: (open) =>
       open ? "Recolher menu de Conta e acesso" : "Expandir menu de Conta e acesso",
     showPermissions: (name) => `Mostrar permissões de ${name}`,
@@ -1138,10 +1138,10 @@ export const web: typeof en = {
     you: "Você",
     joined: (when) => `Entrou em ${when}`,
     invites: "Convites",
-    invitesDescription: "Links de uso único para entrar com um papel abaixo do seu.",
-    role: "Papel",
+    invitesDescription: "Links de uso único para entrar com uma função abaixo da sua.",
+    role: "Função",
     createInvite: "Criar convite",
-    noRolesToInvite: "Nenhum papel abaixo do seu está disponível para convite.",
+    noRolesToInvite: "Nenhuma função abaixo da sua está disponível para convite.",
     inviteCreatedTitle: "Link de convite criado",
     inviteCreatedHint: "Copie agora — ele é exibido apenas uma vez.",
     copyLink: "Copiar link",
@@ -1173,9 +1173,9 @@ export const web: typeof en = {
     restoreUserDescription:
       "As notas, o histórico, as visualizações e as notas fixadas voltam, e a pessoa entra com a senha que tinha. As sessões, os apps conectados, os tokens de acesso, os links compartilhados e os backups anteriores não voltam. Novos backups começam de novo.",
     restoredUser: (name) => `Conta de ${name} restaurada.`,
-    roles: "Papéis e permissões",
+    roles: "Funções e permissões",
     rolesDescription:
-      "Permissões concedidas por cada papel nesta instância, do maior ao menor nível.",
+      "Permissões concedidas por cada função nesta instância, do maior ao menor nível.",
     roleRank: (pos) => `Nível ${pos}`,
     inviteTitle: "Aceitar convite",
     inviteSubtitle: (role) => `Crie sua conta para entrar como ${role}`,
