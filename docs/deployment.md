@@ -13,8 +13,8 @@ Every env var is read in `src/config/` via Effect `Config` (malformed values fai
 | `PAD_DB`               | `~/.local/share/scratchpad/pad.db`              | `/data/pad.db` on Railway                                                                         |
 | `PAD_SETUP_TOKEN`      | generated on boot                               | Optional override for first-run owner setup; generated and logged once when unset                 |
 | `PAD_MAX_IMPORT_BYTES` | `67108864` (64 MiB)                             | `POST /api/import` cap (`413` above)                                                              |
-| `PAD_MAX_FILE_BYTES`   | `10485760` (10 MiB)                             | The most one uploaded file may hold (`413` above)                                                 |
-| `PAD_FILE_QUOTA_BYTES` | `1073741824` (1 GiB)                            | The most each account's files may hold together                                                   |
+| `PAD_MAX_FILE_BYTES`   | `10485760` (10 MiB)                             | The most one file may hold as it is sent, an image before it is converted (`413` above)           |
+| `PAD_FILE_QUOTA_BYTES` | `1073741824` (1 GiB)                            | The most each account's files may hold together as they are kept, images converted                |
 | `PAD_TZ`               | `UTC`                                           | Default IANA zone for recurring notes                                                             |
 | `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else req host | Origin for share links and OAuth (no path)                                                        |
 | `PAD_TRUST_CF_PROXY`   | `false`                                         | Set to `1`/`true` only behind Cloudflare so `clientKey` reads `CF-Connecting-IP`                  |

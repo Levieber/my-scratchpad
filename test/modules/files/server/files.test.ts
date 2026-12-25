@@ -52,6 +52,18 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
 
 const codeOf = async (res: Response) => [res.status, (await res.json()).error];
 
+test("the documentation says the limits this server has, in either language", async () => {
+  const notesPage = async (options: Parameters<typeof boot>[0], lang: string) => {
+    const { call } = await boot(options);
+    return (await (await call(`/api/docs/notes?lang=${lang}`)).json()).app;
+  };
+  const small = { fileLimits: { maxBytes: 3 * 1024 ** 2, quotaBytes: 50 * 1024 ** 2 } };
+  for (const lang of ["en", "pt-BR"]) {
+    expect(await notesPage({}, lang)).toMatch(/10 MB.* 1 GB/);
+    expect(await notesPage(small, lang)).toMatch(/3 MB.* 50 MB/);
+  }
+});
+
 describe("uploading and reading", () => {
   test("a file comes back byte for byte, under its name, a PDF for the browser to show", async () => {
     const { upload, call, list } = await boot();

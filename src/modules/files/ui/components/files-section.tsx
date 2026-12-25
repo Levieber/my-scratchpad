@@ -6,13 +6,13 @@ import type { FileList, FileUse, ListedFile, RemovedFile } from "@/modules/files
 import { FileRow, RemovedFileRow } from "@/modules/files/ui/components/file-row";
 import { useDeleteFile, useFiles } from "@/modules/files/ui/hooks/files.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
+import { formatBytes } from "@/shared/domain/format-bytes";
 import { ShowAll } from "@/shared/ui/components/content/show-all";
 import { SingleChoice, SingleChoiceItem } from "@/shared/ui/components/controls/choice";
 import { AlertCard } from "@/shared/ui/components/messages/alert-card";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { Notice } from "@/shared/ui/components/messages/notice";
 import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
-import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 import { useShowAll } from "@/shared/ui/hooks/show-all.hook";
 

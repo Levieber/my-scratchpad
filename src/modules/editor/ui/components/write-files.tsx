@@ -11,7 +11,7 @@ import { sendFiles, uploads } from "@/modules/files/ui/helpers/browser-uploads";
 import { chooseFiles } from "@/modules/files/ui/helpers/choose-files";
 import type { Upload } from "@/modules/files/ui/helpers/uploads";
 import { useFileLimits } from "@/modules/files/ui/hooks/file-limits.hook";
-import { formatBytes } from "@/shared/ui/helpers/format-bytes";
+import { formatBytes } from "@/shared/domain/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 

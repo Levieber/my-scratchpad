@@ -18,6 +18,7 @@ import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
 import { dataRoutes } from "@/modules/data/server/data-routes";
 import { llmsTxt } from "@/modules/docs/server/api/llms";
 import { openapi } from "@/modules/docs/server/api/openapi";
+import { docsSettings } from "@/modules/docs/server/manual/settings";
 import { onboardingRoutes } from "@/modules/docs/server/onboarding-routes";
 import { DEFAULT_FILE_LIMITS } from "@/modules/files/domain/files";
 import { fileRoutes } from "@/modules/files/server/file-routes";
@@ -86,7 +87,7 @@ export const routes = (
         ...shareRoutes(resource, globalStore, publicUrl, buckets.files),
 
         ...activityRoutes(resource),
-        ...catalogRoutes(resource),
+        ...catalogRoutes(resource, docsSettings({ fileLimits })),
         ...onboardingRoutes(resource),
         ...viewRoutes(resource),
         ...trashRoutes(resource),
