@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.2](https://github.com/Levieber/my-scratchpad/compare/v0.14.1...v0.14.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep every note when two get the same id ([#571](https://github.com/Levieber/my-scratchpad/issues/571)) ([ee0e50e](https://github.com/Levieber/my-scratchpad/commit/ee0e50e06deea55122cee05b79e70ed7b29705c1))
+
 ## [0.14.1](https://github.com/Levieber/my-scratchpad/compare/v0.14.0...v0.14.1) (2026-12-25)
 
 
