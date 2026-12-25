@@ -8,6 +8,7 @@ import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
 import { ACROSS_BROWSERS, e2eBrowser } from "./e2e-browser";
+import { hearCancelledLoads } from "./playwright-engine";
 
 const MODES = ["all", "unit", "e2e", "changed"] as const;
 export type TestMode = (typeof MODES)[number];
@@ -104,6 +105,10 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
     }
 
     if (plan.sharesBrowser && browser) {
+      // The shared one is out of reach once started; what one opened here changes holds for it too.
+      const first = await browser.type.launch(browser.options);
+      await hearCancelledLoads(first);
+      await first.close();
       browserServer = await browser.type.launchServer(browser.options);
       env["E2E_BROWSER_WS"] = browserServer.wsEndpoint();
     }

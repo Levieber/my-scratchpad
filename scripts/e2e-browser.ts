@@ -28,6 +28,7 @@ export const ACROSS_BROWSERS = [
   "share",
   "theme",
   "transfer",
+  "webkit-loads",
 ].map((name) => `./test/e2e/${name}.test.ts`);
 
 const DOWNLOADED: Record<string, BrowserType> = { firefox, webkit };

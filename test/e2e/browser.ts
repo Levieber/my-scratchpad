@@ -1,26 +1,21 @@
 // The browser a test file runs in, its own: one shared by files that run at once has them queue for
 // its one main thread. WebKit's is shared all the same (scripts/run-tests.ts).
 import { e2eBrowser } from "@scripts/e2e-browser";
+import { engineOf, hearCancelledLoads, MOVED, reopenCancelled } from "@scripts/playwright-engine";
 import type { Browser } from "playwright-core";
 
 export const chosen = e2eBrowser();
 
-// Playwright's engine runs in this process, and `toImpl` is its way from what a test holds to it.
-type Engine = { toImpl: (held: unknown) => object };
 type Args = (...given: unknown[]) => Promise<string[]>;
 type Frame = {
   retryWithProgressAndTimeouts: (progress: unknown, waits: number[], action: unknown) => unknown;
   retryWithProgressAndBackoff: (progress: unknown, action: unknown) => unknown;
 };
-// oxlint-disable-next-line no-underscore-dangle -- Playwright's own name for it
-const engineOf = (held: unknown) => (held as { _connection: Engine })._connection;
-
-const MOVED = "Playwright's insides changed: see test/e2e/browser.ts";
 const OFF = "--disable-features=";
 
 /** Chrome keeps a process for the address bar's suggestions beside each page; no test has a use for it. */
 function withoutSuggestions(type: object) {
-  const chrome = engineOf(type).toImpl(type) as { defaultArgs: Args };
+  const chrome = engineOf(type) as { defaultArgs: Args };
   const { defaultArgs } = Object.getPrototypeOf(chrome) as { defaultArgs: Args };
   chrome.defaultArgs = async (...given) => {
     const args = await defaultArgs.apply(chrome, given);
@@ -36,7 +31,7 @@ function withoutSuggestions(type: object) {
  */
 async function lookOften(browser: Browser) {
   const page = await browser.newPage();
-  const frame = Object.getPrototypeOf(engineOf(page).toImpl(page.mainFrame())) as Frame;
+  const frame = Object.getPrototypeOf(engineOf(page.mainFrame())) as Frame;
   await page.close();
   if (!frame.retryWithProgressAndBackoff || !frame.retryWithProgressAndTimeouts)
     throw new Error(MOVED);
@@ -48,10 +43,18 @@ async function lookOften(browser: Browser) {
 export async function openBrowser(): Promise<Browser> {
   const { name, type, options } = chosen!;
   const shared = process.env["E2E_BROWSER_WS"];
-  // Its engine runs in the runner's process, out of reach of what is below.
-  if (shared) return type.connect(shared);
+  // Its engine runs in the runner's process, out of reach of the rest of what is below.
+  if (shared) {
+    const webkit = await type.connect(shared);
+    await reopenCancelled(webkit);
+    return webkit;
+  }
   if (name === "chrome") withoutSuggestions(type);
   const browser = await type.launch(options);
   await lookOften(browser);
+  if (name === "webkit") {
+    await hearCancelledLoads(browser);
+    await reopenCancelled(browser);
+  }
   return browser;
 }
