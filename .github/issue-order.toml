@@ -2,8 +2,9 @@
 # (https://github.com/Levieber/dotfiles, bin/issue-order). The rule in words
 # is in .agents/skills/ship-change/SKILL.md (Step 1): change both together.
 
-# Takeable: ready, and nobody on it or waiting on a choice or on something no
-# issue tracks (blocked). Waiting on another issue is the series key below.
+# Takeable: ready (settled and chosen for now), and nobody on it or waiting on a
+# choice or on something no issue tracks (blocked). Waiting on another issue is
+# the series key below.
 [filter]
 labels = ["ready"]
 exclude_labels = ["in progress", "needs-decision", "blocked"]
