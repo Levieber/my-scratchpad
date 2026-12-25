@@ -31,11 +31,14 @@ export function UploadStatus({ upload }: { upload: Upload }) {
   const failed = upload.state === "failed";
   return (
     <span className="flex min-w-0 flex-1 items-start gap-1.5 text-xs text-muted-foreground">
-      {failed ? (
-        <ToneIcon tone="error" compact />
-      ) : (
-        <ClockIcon className="mt-px size-3.5 flex-none" aria-hidden />
-      )}
+      {/* As tall as a line, so the icon is level with the first when the words take two. */}
+      <span className="flex h-lh flex-none items-center">
+        {failed ? (
+          <ToneIcon tone="error" compact />
+        ) : (
+          <ClockIcon className="size-3.5" aria-hidden />
+        )}
+      </span>
       <span className="min-w-0">
         {failed ? upload.reason : online ? t.files.waiting : t.files.whenOnline}
       </span>
