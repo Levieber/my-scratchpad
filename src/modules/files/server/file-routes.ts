@@ -25,12 +25,10 @@ import { NOTE_ID, newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 
+import { fileKey } from "./file-key";
 import { type ConversionFailed, convertImage } from "./images/image-process";
 import { type ImageRefused, MAX_PIXELS } from "./images/refusal";
 import { listFiles, uploadFile } from "./operations";
-
-/** Under the account's own id, so nothing names another's file by the file's id alone. */
-const fileKey = (userId: string, id: string) => `files/${userId}/${id}`;
 
 // The bucket's own error is for the log; a client learns only that files can't be reached now.
 const bucketDown = (e: BucketError) =>

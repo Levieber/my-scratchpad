@@ -35,6 +35,13 @@ export const USER_RULES = {
   fileTooLarge: (bytes: string) => `A file can have at most ${bytes} bytes`,
   imagePixels: (millions: string) => `An image can have at most ${millions} million pixels`,
   fileQuota: (bytes: string) => `Your files would take more than the ${bytes} bytes you have`,
+  fileBytesMissing: (name: string) =>
+    `The archive lists "${name}" without its contents, and they aren't on this server`,
+  filesOff: (name: string) => `This server doesn't keep files, so "${name}" was left out`,
+  filesDown: (name: string) =>
+    `The server couldn't reach "${name}" now: import the same archive again later`,
+  notAFile: () => "Not a file this server can keep: it needs an id, a name and a sha256",
+  fileList: () => "files must be a list",
   fileType: (...endings: string[]) =>
     `This type of file can't be attached; use ${oneOf(endings, "or")}`,
   credentialsRequired: () => "username and password are required",

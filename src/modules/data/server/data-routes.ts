@@ -30,6 +30,7 @@ export const dataRoutes = (
   resource: Resource,
   globalStore: Store["Service"],
   maxImportBytes: number,
+  fileQuotaBytes: number,
   bucket?: Bucket,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
@@ -48,7 +49,7 @@ export const dataRoutes = (
       GET: Effect.succeed(importLimits(maxImportBytes)),
       POST: Effect.flatMap(UserStore, (store) =>
         Effect.flatMap(request, (req) =>
-          importArchive(store, req, maxImportBytes).pipe(
+          importArchive(store, req, maxImportBytes, fileQuotaBytes, bucket).pipe(
             Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxImportBytes)),
           ),
         ),

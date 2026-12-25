@@ -20,6 +20,8 @@ import type {
   ImportResult,
   ImportTally,
 } from "@/modules/data/domain/archive";
+import { filesIn } from "@/modules/files/domain/files";
+import type { makeFiles } from "@/modules/files/storage/files";
 import { inFences } from "@/modules/notes/domain/checklist";
 import { rewriteLinks } from "@/modules/notes/domain/links";
 import { kindOf, withStoredKind } from "@/modules/notes/domain/reference";
@@ -51,6 +53,7 @@ type Parts = {
   importView: ReturnType<typeof makeViews>["importView"];
   importPin: ReturnType<typeof makePins>["importPin"];
   activity: ActivityLog;
+  archivedFiles: ReturnType<typeof makeFiles>["archivedFiles"];
 };
 
 const isFiltered = (q: ExportQuery) =>
@@ -192,8 +195,9 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
   /**
    * The notes `query` matches, all of them, with their history unless `history` is off, in one
    * read so the pages agree. Views are the user's own setup and go only in a whole export; pins go
-   * with the notes they pin. The trash is left out unless `deleted`; with it, each note and view
-   * in it carries `deleted_at`, and every note its page as stored.
+   * with the notes they pin, and files with those that mention them. The trash is left out unless
+   * `deleted`; with it, each note and view in it carries `deleted_at`, and every note its page as
+   * stored.
    */
   const exportData = (
     query: ExportQuery,
@@ -243,6 +247,13 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
                 reviewed_at: entry.reviewed_at,
               }))
             : undefined;
+        const mentioned = new Set(
+          whole
+            ? []
+            : notes
+                .flatMap((n) => [n, ...(n.revisions ?? [])])
+                .flatMap(({ body }) => filesIn(body)),
+        );
         return {
           // A parent is "by its id in the same archive": one this export left out would only
           // fail on import, so the note goes at the top.
@@ -251,6 +262,7 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
           ),
           views: whole ? yield* deleted ? parts.viewsWithTrash : parts.views : [],
           pins: (yield* parts.pinRows).filter((p) => ids.has(p.note_id)),
+          files: (yield* parts.archivedFiles).filter((f) => whole || mentioned.has(f.id)),
           ...(activity !== undefined && { activity }),
         };
       }).pipe(sql.withTransaction),

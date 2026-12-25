@@ -83,6 +83,7 @@ const describe = (result: ImportResult) =>
   `created ${result.created}, skipped ${result.skipped} existing` +
   tally("views", result.views) +
   tally("pins", result.pins) +
+  (result.files ? tally("files", result.files) : "") +
   (result.activity ? tally("activity", result.activity) : "") +
   result.failed.map((f) => `\n${f.item}: ${f.message}`).join("") +
   (result.failed.length ? `\nfailed ${result.failed.length}` : "");

@@ -97,6 +97,17 @@ const activity = fc.record(
   { requiredKeys: ["created_at", "author", "action", "target"] },
 );
 
+const SHA = "0a".repeat(32);
+const file = fc.record(
+  {
+    id: fc.constantFrom("file-0001", "f_abcdefgh"),
+    name: fc.constantFrom("Relatório.pdf", "a.b.WEBP", "notes.txt"),
+    sha256: fc.constant(SHA),
+    created_at: timestamp,
+  },
+  { requiredKeys: ["id", "name", "sha256"] },
+);
+
 // Items each part refuses on its own.
 const BAD = {
   note: [
@@ -128,6 +139,16 @@ const BAD = {
       detail: { revision_index: -1 },
     },
   ],
+  file: [
+    null,
+    "file-0001",
+    { id: "file-0001", name: "a.pdf" },
+    { id: "file-0001", name: "a.pdf", sha256: SHA.toUpperCase() },
+    { id: "../file-0001", name: "a.pdf", sha256: SHA },
+    { id: "file-0001", name: "a.html", sha256: SHA },
+    { id: "file-0001", name: "../a.pdf", sha256: SHA },
+    { id: "file-0001", name: "a.pdf", sha256: SHA, created_at: "soon" },
+  ],
 };
 
 /** A part's items in order, each good or one of the bad ones; good ones may carry a field from a newer version. */
@@ -157,6 +178,7 @@ type Input = {
   views: Item[];
   pins: Item[];
   activity: Item[];
+  files: Item[];
   parts: boolean;
 };
 
@@ -173,7 +195,7 @@ const VERSIONS: Record<(Form & { form: "invalid" })["what"], unknown> = {
   notes: ARCHIVE_VERSION,
 };
 
-function data({ form, notes, views, pins, activity: acts, parts }: Input): unknown {
+function data({ form, notes, views, pins, activity: acts, files, parts }: Input): unknown {
   if (form.form === "array") return notes.map(written);
   const version =
     form.form === "object"
@@ -190,6 +212,7 @@ function data({ form, notes, views, pins, activity: acts, parts }: Input): unkno
       views: views.map(written),
       pins: pins.map(written),
       activity: acts.map(written),
+      files: files.map(written),
     }),
     hook_selections: [],
   };
@@ -197,7 +220,7 @@ function data({ form, notes, views, pins, activity: acts, parts }: Input): unkno
 
 law("parseArchive: a good archive reads back whole, and a bad item costs only itself", {
   statement:
-    "Every archive form this code knows (a version 1 array, a version 1 or 2 object) reads back with each good note, view and pin as written, minus fields it doesn't know, in order; each bad item is rejected alone, named by its part and position; a newer version is refused as unsupported, anything not an archive as invalid.",
+    "Every archive form this code knows (a version 1 array, a version 1 or 2 object) reads back with each good item as written, minus fields it doesn't know, in order; each bad item is rejected alone, named by its part and position; a newer version is refused as unsupported, anything not an archive as invalid.",
   authority: "src/modules/data/domain/archive.ts parseArchive, docs/export-format.md",
   limits:
     "Items from generators of every field's shape, and a fixed set of bad items; messages aren't compared, only which items were rejected.",
@@ -227,6 +250,7 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
     views: items(view, BAD.view),
     pins: items(pin, BAD.pin),
     activity: items(activity, BAD.activity),
+    files: items(file, BAD.file),
     parts: fc.boolean(),
   }),
   runs: 300,
@@ -237,6 +261,7 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
     "unknown-fields",
     "revisions",
     "activity",
+    "files",
     "unsupported",
     "invalid",
   ],
@@ -254,12 +279,13 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         views: [],
         pins: [],
         activity: [],
+        files: [],
         parts: false,
       },
     },
     {
-      name: "a version 2 archive with history, views, pins, activity and a newer field",
-      enters: ["v2", "unknown-fields", "revisions", "activity"],
+      name: "a version 2 archive with history, views, pins, activity, files and a newer field",
+      enters: ["v2", "unknown-fields", "revisions", "activity", "files"],
       input: {
         form: { form: "object", version: 2 },
         notes: [
@@ -296,6 +322,7 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
             extra: true,
           },
         ],
+        files: [{ good: { id: "file-0001", name: "a.pdf", sha256: SHA }, extra: true }],
         parts: true,
       },
     },
@@ -308,6 +335,7 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         views: [],
         pins: [],
         activity: [],
+        files: [],
         parts: false,
       },
     },
@@ -320,11 +348,12 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         views: [],
         pins: [],
         activity: [],
+        files: [],
         parts: false,
       },
     },
   ],
-  model: ({ form, notes, views, pins, activity: acts, parts }) => {
+  model: ({ form, notes, views, pins, activity: acts, files, parts }) => {
     if (form.form === "future") return { ok: false, code: "unsupportedFormat" };
     if (form.form === "invalid") return { ok: false, code: "invalidImport" };
     const read = (list: Item[]) => list.flatMap((i) => ("good" in i ? [i.good] : []));
@@ -339,11 +368,17 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
         views: withParts ? read(views) : [],
         pins: withParts ? read(pins) : [],
         activity: withParts ? read(acts) : [],
+        files: withParts ? read(files) : [],
         hasActivity: withParts,
         rejected: [
           ...rejected("note", notes),
           ...(withParts
-            ? [...rejected("view", views), ...rejected("pin", pins), ...rejected("activity", acts)]
+            ? [
+                ...rejected("view", views),
+                ...rejected("pin", pins),
+                ...rejected("activity", acts),
+                ...rejected("file", files),
+              ]
             : []),
         ],
       },
@@ -354,7 +389,7 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
     const all = [
       ...notes,
       ...(form.form === "object" && input.parts
-        ? [...input.views, ...input.pins, ...input.activity]
+        ? [...input.views, ...input.pins, ...input.activity, ...input.files]
         : []),
     ];
     if (form.form === "array") reach("v1-array");
@@ -371,6 +406,8 @@ law("parseArchive: a good archive reads back whole, and a bad item costs only it
       if (notes.some((i) => history(i) > 0)) reach("revisions");
       if (form.form === "object" && input.parts && input.activity.some((i) => "good" in i))
         reach("activity");
+      if (form.form === "object" && input.parts && input.files.some((i) => "good" in i))
+        reach("files");
     }
     const parsed = parseArchive(data(input));
     if (!parsed.ok) return { ok: false, code: parsed.code };
@@ -393,6 +430,7 @@ law("parseArchive: any JSON is read or refused, never thrown", {
       views: fc.array(fc.jsonValue(), { maxLength: 4 }),
       pins: fc.array(fc.jsonValue(), { maxLength: 4 }),
       activity: fc.oneof(fc.array(fc.jsonValue(), { maxLength: 4 }), fc.jsonValue()),
+      files: fc.oneof(fc.array(fc.jsonValue(), { maxLength: 4 }), fc.jsonValue()),
     }),
   ),
   runs: 500,
@@ -402,17 +440,16 @@ law("parseArchive: any JSON is read or refused, never thrown", {
       expect(["invalidImport", "unsupportedFormat"]).toContain(parsed.code);
       return;
     }
-    const { notes, views, pins, activity: acts, rejected } = parsed.archive;
+    const { notes, views, pins, activity: acts, files, rejected } = parsed.archive;
     const fields: Record<string, unknown> = Array.isArray(value)
       ? { notes: value }
       : Object.fromEntries(Object.entries(value ?? {}));
-    const sizes = ["notes", "views", "pins", "activity"].map((part) => {
+    const sizes = ["notes", "views", "pins", "activity", "files"].map((part) => {
       const list = fields[part];
       return Array.isArray(list) ? list.length : 0;
     });
     const whole = rejected.filter((r) => !/ \d+$/.test(r.item)).length;
-    expect(notes.length + views.length + pins.length + acts.length + rejected.length - whole).toBe(
-      sizes.reduce((a, b) => a + b, 0),
-    );
+    const kept = [notes, views, pins, acts, files].reduce((n, list) => n + list.length, 0);
+    expect(kept + rejected.length - whole).toBe(sizes.reduce((a, b) => a + b, 0));
   },
 });

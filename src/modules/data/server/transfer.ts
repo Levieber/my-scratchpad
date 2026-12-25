@@ -20,11 +20,14 @@ import {
   ARCHIVE_VERSION,
   type ExportArchive,
   type ImportLimits,
+  type ImportResult,
   parseArchive,
 } from "@/modules/data/domain/archive";
 import type { ExportQuery } from "@/modules/data/storage/transfer";
 import { openapi } from "@/modules/docs/server/api/openapi";
+import { restoreFiles } from "@/modules/files/server/restore";
 import { ruled } from "@/shared/domain/rules";
+import type { Bucket } from "@/shared/server/bucket";
 
 /** The archive of what `query` matches, as of now: what the export downloads and a backup keeps. */
 export const buildArchive = (
@@ -76,7 +79,13 @@ const tooLarge = (maxBytes: number) =>
  * from the declared length before the body is read, and again on what was read, since the
  * declared one can be missing (chunked) or wrong.
  */
-export const importArchive = (store: UserStoreShape, req: Request, maxBytes: number) =>
+export const importArchive = (
+  store: UserStoreShape,
+  req: Request,
+  maxBytes: number,
+  quotaBytes: number,
+  bucket?: Bucket,
+) =>
   Effect.gen(function* () {
     yield* requireKnownType(req, ["application/json"]);
     if (Number(req.headers["content-length"]) > maxBytes) return yield* tooLarge(maxBytes);
@@ -89,5 +98,13 @@ export const importArchive = (store: UserStoreShape, req: Request, maxBytes: num
     const parsed = parseArchive(data);
     if (!parsed.ok)
       return yield* refuse(parsed.code, parsed.code === "unsupportedFormat" ? 422 : 400, parsed);
-    return json(yield* store.importArchive(parsed.archive, authorOf(req)));
+    const { archive } = parsed;
+    const result = yield* store.importArchive(archive, authorOf(req));
+    if (!archive.files.length) return json(result);
+    const files = yield* restoreFiles(store, archive.files, quotaBytes, bucket);
+    return json({
+      ...result,
+      files: files.tally,
+      failed: [...result.failed, ...files.failed],
+    } satisfies ImportResult);
   });

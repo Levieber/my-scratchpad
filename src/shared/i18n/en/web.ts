@@ -18,6 +18,7 @@ const nouns = {
   view: ["view", "views"],
   pin: ["pin", "pins"],
   activity: ["activity entry", "activity entries"],
+  file: ["file", "files"],
 } as const;
 
 const layouts: Record<Layout, string> = {
@@ -300,7 +301,11 @@ export const web = {
       return ref === undefined ? many : `${one} ${ref}`;
     },
     /** A part of the server's answer: what was added, and what was here already. */
-    tally: (kind: "note" | "view" | "pin" | "activity", created: number, skipped: number) => {
+    tally: (
+      kind: "note" | "view" | "pin" | "activity" | "file",
+      created: number,
+      skipped: number,
+    ) => {
       const [one, many] = nouns[kind];
       const kept =
         kind === "note" ? (skipped === 1 ? " and left as it is" : " and left as they are") : "";

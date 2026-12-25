@@ -5,6 +5,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
+import { fileTypeOf, isFileName } from "@/modules/files/domain/files";
 import {
   ActivityAction,
   LegacyKind,
@@ -146,6 +147,23 @@ export const ArchiveActivity = Schema.Struct({
 });
 export type ArchiveActivity = typeof ArchiveActivity.Type;
 
+/**
+ * A file of the notes as an importer reads it: never its bytes, which come from the bucket
+ * (files/server/restore.ts). Its type is its name's, and its size what the bucket says.
+ */
+export const ArchiveFile = Schema.Struct({
+  id: NoteId,
+  name: Schema.String.pipe(
+    Schema.check(
+      Schema.makeFilter((s) => (isFileName(s) && fileTypeOf(s) !== undefined) || "not a file name"),
+    ),
+  ),
+  /** Of the bytes as they were uploaded, so the same upload is known again. */
+  sha256: Schema.String.pipe(Schema.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
+  created_at: Schema.optionalKey(Timestamp),
+});
+export type ArchiveFile = typeof ArchiveFile.Type;
+
 /** A note as `GET /api/export` writes it: all of the note but what is derived on each read. */
 export type ExportedNote = Omit<Note, "progress" | "subpages" | "space_id"> & {
   /** Retired: derived from the `reference` tag, for older readers (notes/domain/reference.ts). */
@@ -158,6 +176,9 @@ export type ExportedNote = Omit<Note, "progress" | "subpages" | "space_id"> & {
 /** A view as `GET /api/export` writes it: `deleted_at` as on a note. */
 export type ExportedView = View & { deleted_at?: string };
 
+/** A file as `GET /api/export` writes it. */
+export type ExportedFile = Required<ArchiveFile> & { type: string; bytes: number };
+
 /** `GET /api/export`: what the importers above read back. */
 export type ExportArchive = {
   format: typeof ARCHIVE_FORMAT;
@@ -168,6 +189,8 @@ export type ExportArchive = {
   notes: ExportedNote[];
   views: ExportedView[];
   pins: { note_id: string; pinned_at: string }[];
+  /** Oldest first. An export narrowed to some notes lists the files those mention. */
+  files: ExportedFile[];
   /** Oldest first; present on whole exports, left out on filtered subsets (optional in v2). */
   activity?: ArchiveActivity[];
 };
@@ -184,8 +207,8 @@ export type ImportTally = { created: number; skipped: number };
 
 /**
  * One item that could not be imported. `item` and `message` say it in English; the rest says it
- * for a program or another language. `position` counts from 1 within the file's list, `id` is the
- * note's; a part that couldn't be read at all has neither.
+ * for a program or another language. `position` counts from 1 within the archive's list, `id` is
+ * the note's or the file's; a part that couldn't be read at all has neither.
  */
 export type ImportFailure = {
   item: string;
@@ -204,6 +227,8 @@ export type ImportResult = ImportTally & {
   views: ImportTally;
   pins: ImportTally;
   activity?: ImportTally;
+  /** Left out when the archive lists none. */
+  files?: ImportTally;
   failed: ImportFailure[];
 };
 
@@ -214,6 +239,7 @@ export type Archive = {
   views: ArchiveView[];
   pins: ArchivePin[];
   activity: ArchiveActivity[];
+  files: ArchiveFile[];
   /** True when the archive carried an `activity` list (even if empty); false on v1 or older v2. */
   hasActivity: boolean;
   /** Items that could not be read, each by its position ("note 3"): a bad one costs only itself. */
@@ -281,6 +307,12 @@ const parts = {
     decode: Schema.decodeUnknownResult(ArchiveActivity),
     explain: (item, error) => (isObject(item) ? inputRule(error) : "notAnActivity"),
   } satisfies Part<ArchiveActivity>,
+  file: {
+    label: "file",
+    list: "fileList",
+    decode: Schema.decodeUnknownResult(ArchiveFile),
+    explain: () => "notAFile",
+  } satisfies Part<ArchiveFile>,
 };
 
 /** Reads `list` item by item: the ones that decode, and the rest into `rejected`. */
@@ -334,6 +366,7 @@ export function parseArchive(data: unknown): ParsedArchive {
         views: [],
         pins: [],
         activity: [],
+        files: [],
         hasActivity: false,
         rejected,
       },
@@ -356,6 +389,7 @@ export function parseArchive(data: unknown): ParsedArchive {
       views: readItems(parts.view, data["views"], rejected),
       pins: readItems(parts.pin, data["pins"], rejected),
       activity: readItems(parts.activity, data["activity"], rejected),
+      files: readItems(parts.file, data["files"], rejected),
       hasActivity: Array.isArray(data["activity"]),
       rejected,
     },
