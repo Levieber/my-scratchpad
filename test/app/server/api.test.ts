@@ -1178,7 +1178,7 @@ describe("notes API", () => {
     expect(llms.data.length).toBeLessThan(16_000);
     for (const page of docsPages("en")) expect(llms.data).toContain(`- ${page.name}: `);
     const sw = await call("GET", "/sw.js");
-    expect([sw.status, sw.headers.get("cache-control")]).toEqual([200, "no-cache"]);
+    expect([sw.status, sw.headers.get("cache-control")]).toEqual([200, "no-store"]);
     expect((await call("GET", "/manifest.webmanifest")).headers.get("content-type")).toBe(
       "application/manifest+json",
     );
