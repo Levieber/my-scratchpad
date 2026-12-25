@@ -53,7 +53,7 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
 const codeOf = async (res: Response) => [res.status, (await res.json()).error];
 
 describe("uploading and reading", () => {
-  test("a file comes back byte for byte, saved under its name and never opened as a page", async () => {
+  test("a file comes back byte for byte, under its name, a PDF for the browser to show", async () => {
     const { upload, call, list } = await boot();
     const bytes = new Uint8Array([0, 255, 10, 13, 60, 115]);
     const res = await upload({ name: "Relatório.pdf" }, bytes);
@@ -66,7 +66,7 @@ describe("uploading and reading", () => {
     const read = await call(file.url);
     expect(await read.bytes()).toEqual(bytes);
     expect(read.headers.get("content-type")).toBe("application/pdf");
-    expect(read.headers.get("content-disposition")).toStartWith("attachment;");
+    expect(read.headers.get("content-disposition")).toStartWith("inline;");
     expect(read.headers.get("x-content-type-options")).toBe("nosniff");
     expect(read.headers.get("content-security-policy")).toContain("default-src 'none'");
     expect(read.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");

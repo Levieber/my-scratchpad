@@ -14,6 +14,7 @@ import {
   SHARED_FENCE,
   type SharedPlaceholder,
 } from "@/modules/blocks/domain/shared-placeholders";
+import { splitFiles } from "@/modules/files/ui/helpers/file-blocks";
 import { inFences, tasks } from "@/modules/notes/domain/checklist";
 import { noteLinks } from "@/modules/notes/ui/helpers/note-links";
 
@@ -114,6 +115,17 @@ function numberTasks(blocks: BlockNode[], found: boolean[]) {
   }
 }
 
+/** Gives each file on a line of its own a block of its own (files/ui/helpers/file-blocks.ts). */
+const placeFiles = (blocks: BlockNode[]): BlockNode[] =>
+  blocks.flatMap((block): BlockNode[] => {
+    if (block.type === "paragraph") return splitFiles(block, plain) ?? [block];
+    if (block.type === "list")
+      for (const item of block.items) item.children = placeFiles(item.children);
+    else if (block.type === "blockquote" || block.type === "callout" || block.type === "component")
+      block.children = placeFiles(block.children);
+    return [block];
+  });
+
 const autolinks = autolinksExtension();
 
 const TASK_LINE = /^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+)(.*)$/;
@@ -145,6 +157,7 @@ export function readNote(body: string): ReadNote {
   const rendered: boolean[] = [];
   numberTasks(document.children, rendered);
   embedComponents(document.children);
+  document.children = placeFiles(document.children);
   const source = tasks(body);
   const editable =
     rendered.length === source.length && rendered.every((done, i) => done === source[i]!.done);

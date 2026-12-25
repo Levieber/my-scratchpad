@@ -137,7 +137,7 @@ const readFile = operation({
   parameters: [idParam],
   gives: {
     status: 200,
-    what: "Its bytes, which never change: an image to show, anything else as an attachment",
+    what: "Its bytes, which never change: an image or a PDF to show, anything else as an attachment",
   },
   refuses: { 404: "No file of yours has this id (fileNotFound)", 502: UNREACHABLE },
 });

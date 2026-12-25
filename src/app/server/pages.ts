@@ -36,8 +36,8 @@ const POLICY = {
   "script-src": ["'self'"],
   // Base UI and Sonner position and inject their styles at run time.
   "style-src": ["'self'", "'unsafe-inline'"],
-  // An image in a note is shown as a link to it (markdown-elements.tsx): nothing loads from an
-  // address a note names.
+  // A note shows only the images kept on this site; one from elsewhere is a link to it
+  // (markdown-elements.tsx), so nothing loads from an address a note names.
   "img-src": ["'self'", "data:", "blob:"],
   "font-src": ["'self'", "data:"],
   "connect-src": ["'self'"],

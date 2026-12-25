@@ -9,6 +9,7 @@ import { type NoteInputs, NoteInputsContext } from "@/modules/blocks/ui/componen
 import { WriteView } from "@/modules/editor/ui/components/write-view";
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import type { EditorMode } from "@/modules/editor/ui/helpers/editor-session";
+import { WithNoteFiles } from "@/modules/files/ui/components/with-note-files";
 import { openLink, useNoteLinks } from "@/modules/notes/ui/hooks/pages.hook";
 import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { Loading } from "@/shared/ui/components/messages/loading";
@@ -88,17 +89,19 @@ function ReadView({
         {value.trim() ? (
           <Suspense fallback={<Loading shape="lines" code />}>
             <NoteInputsContext.Provider value={noteInputs}>
-              <NoteMarkdown
-                body={value}
-                onToggle={readOnly ? undefined : toggle}
-                onOpenLink={links?.follow ?? followLink}
-                isMissing={links?.isMissing}
-                renderComponent={renderComponent}
-                activeConflict={activeConflict}
-                rawConflicts={rawConflicts}
-                onToggleRawConflict={readOnly ? undefined : onToggleRawConflict}
-                onResolveConflict={readOnly ? undefined : onResolveConflict}
-              />
+              <WithNoteFiles body={value}>
+                <NoteMarkdown
+                  body={value}
+                  onToggle={readOnly ? undefined : toggle}
+                  onOpenLink={links?.follow ?? followLink}
+                  isMissing={links?.isMissing}
+                  renderComponent={renderComponent}
+                  activeConflict={activeConflict}
+                  rawConflicts={rawConflicts}
+                  onToggleRawConflict={readOnly ? undefined : onToggleRawConflict}
+                  onResolveConflict={readOnly ? undefined : onResolveConflict}
+                />
+              </WithNoteFiles>
             </NoteInputsContext.Provider>
           </Suspense>
         ) : (

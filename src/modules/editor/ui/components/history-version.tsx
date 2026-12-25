@@ -2,6 +2,7 @@ import { lazy, type ReactElement, type ReactNode, Suspense } from "react";
 
 import type { FullRevision, NoteDiff } from "@/app/ui/helpers/api";
 import type { Mark } from "@/modules/editor/ui/helpers/changes";
+import { WithNoteFiles } from "@/modules/files/ui/components/with-note-files";
 import { Badge } from "@/shared/ui/components/content/badge";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { t } from "@/shared/ui/helpers/lang";
@@ -10,10 +11,14 @@ import { cn } from "@/shared/ui/helpers/utils";
 // The renderer is the Read view's own chunk: loaded with the first revision read, if ever. Given
 // only a body: a revision is a snapshot, so nothing in it acts. No ticking, no following a link out
 // of History, and an embedded view shown as written rather than run, which would put today's notes
-// in the past.
+// in the past. Its files are today's, since a file never changes.
 export const SnapshotMarkdown = lazy(() =>
   import("@/modules/editor/ui/components/note-markdown").then((m) => ({
-    default: ({ body }: { body: string }) => <m.NoteMarkdown body={body} />,
+    default: ({ body }: { body: string }) => (
+      <WithNoteFiles body={body}>
+        <m.NoteMarkdown body={body} />
+      </WithNoteFiles>
+    ),
   })),
 );
 

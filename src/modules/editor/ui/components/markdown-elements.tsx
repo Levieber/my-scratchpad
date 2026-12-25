@@ -15,6 +15,9 @@ import {
   TASK_TAG,
 } from "@/modules/blocks/ui/helpers/note-markdown";
 import { codeBlock, sectionHeading } from "@/modules/editor/ui/components/reading-tools";
+import { fileIdIn, filePath } from "@/modules/files/domain/files";
+import { NoteFile, NoteFilesContext, NoteImage } from "@/modules/files/ui/components/note-file";
+import { FILE_TAG, type FileProps } from "@/modules/files/ui/helpers/file-blocks";
 import { NOTE_LINK_TAG } from "@/modules/notes/ui/helpers/note-links";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { Hint } from "@/shared/ui/components/overlays/hint";
@@ -163,10 +166,18 @@ function NoteLink({
   return absent ? <Hint label={MISSING_HINT}>{button}</Hint> : button;
 }
 
-// An image would load from wherever the body points (the CSP allows only this site): a link to it
-// says what it is without fetching it.
+// An image from elsewhere would load from wherever the body points (the CSP allows only this site):
+// a link to it says what it is without fetching it.
 function Image({ src, alt }: ComponentProps<"img">) {
+  const files = useContext(NoteFilesContext);
+  const id = fileIdIn(src);
+  if (files && id) return <NoteImage id={id} alt={alt ?? ""} />;
   return <Link href={typeof src === "string" ? src : undefined}>{alt || t.editor.image}</Link>;
+}
+
+function FileElement(props: FileProps) {
+  const { "data-id": id, "data-label": label } = props;
+  return <NoteFile {...props} named={<Link href={filePath(id)}>{label || t.editor.image}</Link>} />;
 }
 
 /** The element the renderer asked for, with the app's styling in place of none. */
@@ -214,5 +225,6 @@ export const elements: MarkdownComponents = {
   img: Image,
   [TASK_TAG]: TaskBox,
   [NOTE_LINK_TAG]: NoteLink,
+  [FILE_TAG]: FileElement,
   [COMPONENT_TAG]: ComponentBlockElement,
 };
