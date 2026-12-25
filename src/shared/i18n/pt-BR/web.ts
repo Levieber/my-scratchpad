@@ -922,7 +922,7 @@ export const web: typeof en = {
     downloadHint: "Baixar",
     missing: "Este arquivo não está aqui: ainda está sendo enviado ou foi removido",
     notShared: (name) => `${name} não está mais compartilhado`,
-    notOpened: (name) => `Não foi possível abrir ${name}: tente de novo`,
+    notOpened: (name) => `Não foi possível abrir ${name}`,
     imageMissing: "a imagem não pode ser exibida agora",
   },
   write: {

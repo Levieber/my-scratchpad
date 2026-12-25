@@ -349,13 +349,20 @@ describeE2E("a note's files", () => {
     await page.getByText("photos.zip isn't shared any more").waitFor();
   });
 
-  test("an image the server can't hand over says so, its description written once", async () => {
+  test("what the server can't hand over says so once, with a button to try again", async () => {
     const picture = await send("tram.png", new Uint8Array(PNG));
-    const note = await app.api.create({ title: "Lisbon", body: `![Tram 28](${picture.url})` });
+    const zip = await send("photos.zip", new Uint8Array([80, 75, 3, 4]));
+    const note = await app.api.create({
+      title: "Lisbon",
+      body: `![Tram 28](${picture.url})\n\nAnd [the photos](${zip.url}).`,
+    });
     const { share } = await app.api.share(note.id);
     const page = await (await app.context(320)).newPage();
+    let down = true;
     await page.route("**/api/shared/files/*", (route) =>
-      route.fulfill({ status: 502, json: { error: "filesUnavailable", message: "Down" } }),
+      down
+        ? route.fulfill({ status: 502, json: { error: "filesUnavailable", message: "Down" } })
+        : route.continue(),
     );
     await page.goto(share.path);
     await page.getByText("the image can't be shown now").waitFor();
@@ -364,6 +371,18 @@ describeE2E("a note's files", () => {
       (all) => all.filter((el) => el.getBoundingClientRect().width > 1).length,
     );
     expect(wide).toBe(1);
+
+    // Both the file and the image can be asked for again, right where they failed.
+    await page.getByRole("button", { name: "the photos" }).click();
+    await page.getByText("photos.zip couldn't be opened").waitFor();
+    down = false;
+    const saved = page.waitForEvent("download");
+    await page.locator("[data-sonner-toast]").getByRole("button", { name: "Try again" }).click();
+    expect((await saved).suggestedFilename()).toBe("photos.zip");
+    await page.locator("figure").getByRole("button", { name: "Try again" }).click();
+    await page.waitForFunction(
+      () => document.querySelector<HTMLImageElement>("img[alt='Tram 28']")?.naturalWidth === 1,
+    );
   });
 });
 

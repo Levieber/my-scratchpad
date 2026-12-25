@@ -1,4 +1,4 @@
-import { ImageOffIcon } from "lucide-react";
+import { ImageOffIcon, RotateCwIcon } from "lucide-react";
 import { useContext, useState } from "react";
 
 import { filePath } from "@/modules/files/domain/files";
@@ -6,6 +6,7 @@ import { TryAgain, UploadStatus } from "@/modules/files/ui/components/upload-sta
 import { NEW_TAB, NoteFilesContext, type ReadFile } from "@/modules/files/ui/helpers/note-files";
 import { useLinkedImage } from "@/modules/files/ui/hooks/linked-image.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
+import { Button } from "@/shared/ui/components/controls/button";
 import { t } from "@/shared/ui/helpers/lang";
 
 const PICTURE = "max-h-[80dvh] max-w-full rounded-lg border border-border";
@@ -55,24 +56,43 @@ export function NoteImage({ id, ...said }: { id: string } & Said) {
   return <SentImage key={String(files?.find(id) !== undefined)} id={id} {...said} size={size} />;
 }
 
-const MissingImage = ({ alt, captioned }: Said) => (
+const MissingImage = ({
+  alt,
+  captioned,
+  onRetry,
+}: Said & { onRetry?: (() => void) | undefined }) => (
   <span className="my-2 flex items-center gap-2 rounded-lg border border-border p-3 text-sm text-muted-foreground">
     <ImageOffIcon className="size-4 flex-none" aria-hidden />
-    <span className="min-w-0">
+    <span className="min-w-0 flex-1">
       {alt && <b className={captioned ? "sr-only" : "wrap-anywhere text-foreground"}>{alt}: </b>}
       <span className={captioned ? "inline-block first-letter:uppercase" : undefined}>
         {t.files.imageMissing}
       </span>
     </span>
+    {onRetry && (
+      <Button variant="outline" size="sm" className="flex-none text-foreground" onClick={onRetry}>
+        <RotateCwIcon /> {t.files.tryAgain}
+      </Button>
+    )}
   </span>
 );
 
-/** A visitor's: its room is held while it is read. */
-function LinkedImage({ id, read, ...said }: { id: string; read: ReadFile } & Said) {
-  const src = useLinkedImage(id, read);
-  if (src === null) return <MissingImage {...said} />;
-  if (!src) return <span className="block h-40 rounded-lg bg-muted" />;
-  return <img src={src} alt={said.alt} className={PICTURE} />;
+type Linked = { id: string; read: ReadFile } & Said;
+
+/** A visitor's; each try is an image of its own. */
+function LinkedImage(image: Linked) {
+  const [tries, setTries] = useState(0);
+  return <ReadImage key={tries} {...image} onRetry={() => setTries(tries + 1)} />;
+}
+
+/** Its room is held while it is read. */
+function ReadImage({ id, read, onRetry, ...said }: Linked & { onRetry: () => void }) {
+  const found = useLinkedImage(id, read);
+  if (!found) return <span className="block h-40 rounded-lg bg-muted" />;
+  // Refused, its link or the image is gone: asking again changes nothing.
+  if ("refused" in found)
+    return <MissingImage {...said} onRetry={found.refused ? undefined : onRetry} />;
+  return <img src={found.src} alt={said.alt} className={PICTURE} />;
 }
 
 function SentImage({ id, size, ...said }: { id: string; size: Size | undefined } & Said) {
