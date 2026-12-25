@@ -19,11 +19,19 @@ const NO_WAIT = [0, 0, 0, 0];
 type Fault = "ok" | "unsent" | "unanswered" | "gateway";
 const failureOf = (e: unknown) => e as Failure;
 
-/** Each request meets the next fault; after the last, all go well. */
-async function boot(faults: Fault[] = []) {
+/** A server that lasts for many files: starting one for each would take most of the test's time. */
+async function start() {
   const { bucket, objects } = memoryBucket();
   const server = await testServer({ bucket });
   servers.push(server);
+  return { objects, server };
+}
+let sentBefore = 0;
+
+/** Sends one file, each request meeting the next fault; after the last, all go well. */
+async function boot(faults: Fault[] = [], on = start()) {
+  const { objects, server } = await on;
+  const file = `file-${String(++sentBefore).padStart(4, "0")}`;
   let sent = 0;
   const ask = async (method: string, path: string, body?: BodyInit, type?: string) => {
     const fault = faults.shift() ?? "ok";
@@ -48,15 +56,17 @@ async function boot(faults: Fault[] = []) {
     failureOf,
   };
   const send = (bytes: Uint8Array<ArrayBuffer> = FILE) =>
-    sendFile({ id: "file-0001", name: "a.txt", data: new Blob([bytes]) }, wire, NO_WAIT);
+    sendFile({ id: file, name: "a.txt", data: new Blob([bytes]) }, wire, NO_WAIT);
   const kept = async () => {
-    const res = await fetch(new URL("/api/files/file-0001", server.url));
+    const res = await fetch(new URL(`/api/files/${file}`, server.url));
     return res.ok ? new Uint8Array(await res.arrayBuffer()) : undefined;
   };
-  return { send, kept, wire, objects, server, sent: () => sent };
+  return { file, send, kept, wire, objects, server, sent: () => sent };
 }
 
 const fault = fc.constantFrom<Fault>("ok", "ok", "unsent", "unanswered", "gateway");
+
+let shared: ReturnType<typeof start> | undefined;
 
 law<Fault[], void, "clean" | "retried" | "gave-up">("files: sending one while requests fail", {
   statement:
@@ -82,22 +92,18 @@ law<Fault[], void, "clean" | "retried" | "gave-up">("files: sending one while re
   runs: 15,
   check: async (faults, reach) => {
     const failed = faults.some((f) => f !== "ok");
-    const { send, kept, server } = await boot([...faults]);
-    try {
-      const first = await send().catch((e: Failure) => e);
-      if ("url" in first) reach(failed ? "retried" : "clean");
-      else {
-        reach("gave-up");
-        expect(isPassing(first)).toBe(true);
-        for (let again = 0; again < 4 && !(await kept()); again++) await send().catch(() => {});
-      }
-      expect(Buffer.compare((await kept())!, FILE)).toBe(0);
-      const { files } = await (await fetch(new URL("/api/files", server.url))).json();
-      expect(files).toHaveLength(1);
-    } finally {
-      servers.splice(servers.indexOf(server), 1);
-      await server.stop();
+    if (!servers.length) shared = start();
+    const { file, send, kept, server } = await boot([...faults], shared);
+    const first = await send().catch((e: Failure) => e);
+    if ("url" in first) reach(failed ? "retried" : "clean");
+    else {
+      reach("gave-up");
+      expect(isPassing(first)).toBe(true);
+      for (let again = 0; again < 4 && !(await kept()); again++) await send().catch(() => {});
     }
+    expect(Buffer.compare((await kept())!, FILE)).toBe(0);
+    const { files } = await (await fetch(new URL("/api/files", server.url))).json();
+    expect(files.filter((f: { id: string }) => f.id === file)).toHaveLength(1);
   },
 });
 
@@ -124,11 +130,11 @@ describe("sending a file", () => {
   });
 
   test("a part the server lost is sent again, rather than failing the file", async () => {
-    const { send, kept, wire, objects } = await boot();
+    const { file, send, kept, wire, objects } = await boot();
     const { complete } = wire;
     let lost = false;
     wire.complete = (id, within) => {
-      if (!lost) objects.delete("uploads/owner/file-0001/1");
+      if (!lost) objects.delete(`uploads/owner/${file}/1`);
       lost = true;
       return complete(id, within);
     };
