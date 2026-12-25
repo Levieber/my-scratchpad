@@ -26,9 +26,13 @@ type WebKitPage = {
 const changed = new WeakSet<object>();
 
 /**
- * WebKit now and then cancels a load as it starts, before it asks the server for anything. Playwright
- * has noted that load without its id, takes the news for another's and waits on a page that never
- * comes. This gives the load its id first, so opening the page fails at once and says why.
+ * WebKit now and then cancels a load as it starts: the app's `cross-origin-opener-policy`
+ * (src/app/server/security-headers.ts) has it change process then. Playwright has noted that load
+ * without its id, takes the news for another's and waits on a page that never comes. This gives the
+ * load its id first, so opening the page fails at once and says why.
+ *
+ * Not needed, nor is `reopenCancelled`, once Playwright's WebKit has the fix for
+ * https://bugs.webkit.org/show_bug.cgi?id=325840. Until then the header stays: it protects the app.
  */
 export async function hearCancelledLoads(webkit: Browser) {
   const page = await webkit.newPage();
