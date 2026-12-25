@@ -85,7 +85,7 @@ function FileCard({ file }: { file: StoredFile }) {
               {" · "}
               <span className="whitespace-nowrap text-primary">
                 {t.files.preview}
-                <ExternalLinkIcon className="ml-0.5 inline size-3 align-[-1px]" />
+                <ExternalLinkIcon className="ml-0.5 inline size-3 align-[-2px]" />
               </span>
             </span>
           )}
