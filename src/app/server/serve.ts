@@ -13,6 +13,7 @@ import * as Schedule from "effect/Schedule";
 
 import { Store } from "@/app/storage/store";
 import { production, ServerConfig } from "@/config/server";
+import { erasureCutoff } from "@/modules/access/domain/users";
 import { mintOpaqueToken } from "@/modules/access/server/auth";
 import { backupLoop, type Bucket, s3Bucket } from "@/modules/data/server/backups";
 import { linkPreview } from "@/modules/sharing/server/shares";
@@ -216,7 +217,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
         ).pipe(
           Effect.tap(
             Effect.flatMap(
-              Effect.sync(() => new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
+              Effect.sync(() => erasureCutoff(Date.now())),
               (cutoff) =>
                 store
                   .purgeExpiredUsers(cutoff)

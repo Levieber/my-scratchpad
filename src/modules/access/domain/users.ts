@@ -10,6 +10,17 @@ export const PASSWORD_MAX = 128;
 
 export const INVITE_DAYS = 7;
 
+/** How long a removed account's data is kept, and so how long it can be restored. */
+export const REMOVED_DAYS = 30;
+const REMOVED_MS = REMOVED_DAYS * 24 * 60 * 60 * 1000;
+
+/** When an account removed at `deletedAt` is erased. */
+export const erasedAt = (deletedAt: string) =>
+  new Date(Date.parse(deletedAt) + REMOVED_MS).toISOString();
+
+/** Accounts removed at or before this are due to be erased at `now`, and past restoring. */
+export const erasureCutoff = (now: number) => new Date(now - REMOVED_MS).toISOString();
+
 /** Trim and lowercase so usernames behave consistently across storage and lookups. */
 export const normalizeUsername = (value: string) => value.trim().toLowerCase();
 

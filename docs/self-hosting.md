@@ -74,6 +74,12 @@ Hosted MCP clients (Claude on the web, desktop and phone, ChatGPT…) connect to
 
 Sign in with your username and password. The server exchanges them for a host-only `HttpOnly` session cookie (`SameSite=Strict`, `Secure` off loopback) that no script on the page can read. A browser stays signed in until it goes 30 days without use; **Account & access › Devices** lists active sessions and signs any out. **Account & access › Account** changes your password, which signs out your other browsers and leaves connected apps and access tokens working.
 
+## Restoring a removed account
+
+An account that was removed, or that left, is kept for 30 days unless it was deleted immediately. **Account & access › Members** lists it with the date it is erased, and an admin restores it there: its notes, history, views, pins and password are back. Its sessions, connected apps, access tokens, share links and earlier backups are not; new backups start again. What was in its trash has the days left that it had when the account was removed.
+
+Restoring takes a role ranked above the account's, as removing does: two accounts of the same rank can't restore each other.
+
 ## Back up, or move to another server
 
 ```sh

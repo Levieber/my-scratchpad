@@ -223,7 +223,7 @@ export const web = {
     leaveInstance: "Leave instance",
     leaveTitle: "Leave this instance?",
     leaveDescription:
-      "Your sessions, connected apps, shared links, and backups will be deleted immediately. Your account data stays recoverable in the database for 30 days unless you choose immediate deletion.",
+      "Your sessions, connected apps, shared links, and backups will be deleted immediately. An admin can restore your account with its notes for 30 days unless you choose immediate deletion.",
     leaveExportHint: "Download a copy of your notes (including history and trash) first.",
     leavePurgeLabel: "Delete all data immediately (skip 30-day recovery window)",
     leaveConfirm: "Delete my account",
@@ -1149,9 +1149,18 @@ export const web = {
     removeUserNamed: (name: string) => `Remove ${name}`,
     removeUserTitle: (name: string) => `Remove ${name}?`,
     removeUserDescription:
-      "Their sessions, connected apps, shared links, and backups will be deleted immediately. Only the user can export their own notes. Their database rows stay recoverable for 30 days unless you delete them immediately.",
+      "Their sessions, connected apps, shared links, and backups will be deleted immediately. Only the user can export their own notes. You can restore the account with its notes for 30 days unless you delete them immediately.",
     removePurgeLabel: "Delete all data immediately (skip 30-day recovery window)",
     removedUser: (name: string) => `Removed ${name}.`,
+    removedAccounts: "Removed accounts",
+    removedDescription: "An account can be restored for 30 days after it is removed.",
+    erased: (when: string) => `Will be erased ${when}`,
+    restoreUser: "Restore",
+    restoreUserNamed: (name: string) => `Restore ${name}`,
+    restoreUserTitle: (name: string) => `Restore ${name}?`,
+    restoreUserDescription:
+      "Their notes, history, views and pins come back, and they sign in with the password they had. Their sessions, connected apps, access tokens, shared links and earlier backups don't come back. New backups start again.",
+    restoredUser: (name: string) => `Restored ${name}.`,
     roles: "Roles & permissions",
     rolesDescription: "Permissions granted by each role on this instance, highest rank first.",
     roleRank: (pos: number) => `Rank ${pos}`,

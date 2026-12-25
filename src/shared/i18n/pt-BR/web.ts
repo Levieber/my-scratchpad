@@ -222,7 +222,7 @@ export const web: typeof en = {
     leaveInstance: "Sair da instância",
     leaveTitle: "Sair desta instância?",
     leaveDescription:
-      "Suas sessões, apps conectados, links compartilhados e backups serão excluídos imediatamente. Os dados da conta ficam recuperáveis no banco por 30 dias, salvo se você escolher exclusão imediata.",
+      "Suas sessões, apps conectados, links compartilhados e backups serão excluídos imediatamente. Um administrador pode restaurar sua conta com as notas por 30 dias, salvo se você escolher exclusão imediata.",
     leaveExportHint: "Baixe uma cópia das suas notas (com histórico e lixeira) antes.",
     leavePurgeLabel: "Excluir todos os dados imediatamente (pular janela de 30 dias)",
     leaveConfirm: "Excluir minha conta",
@@ -1159,9 +1159,18 @@ export const web: typeof en = {
     removeUserNamed: (name) => `Remover ${name}`,
     removeUserTitle: (name) => `Remover ${name}?`,
     removeUserDescription:
-      "As sessões, apps conectados, links compartilhados e backups dessa pessoa serão excluídos imediatamente. Somente a própria pessoa pode exportar suas notas. Os dados no banco ficam recuperáveis por 30 dias, salvo se você excluir imediatamente.",
+      "As sessões, apps conectados, links compartilhados e backups dessa pessoa serão excluídos imediatamente. Somente a própria pessoa pode exportar suas notas. Você pode restaurar a conta com as notas por 30 dias, salvo se excluir imediatamente.",
     removePurgeLabel: "Excluir todos os dados imediatamente (pular janela de 30 dias)",
     removedUser: (name) => `${name} removido.`,
+    removedAccounts: "Contas removidas",
+    removedDescription: "Uma conta pode ser restaurada por 30 dias depois de removida.",
+    erased: (when) => `Será apagada em ${when}`,
+    restoreUser: "Restaurar",
+    restoreUserNamed: (name) => `Restaurar ${name}`,
+    restoreUserTitle: (name) => `Restaurar ${name}?`,
+    restoreUserDescription:
+      "As notas, o histórico, as visualizações e as notas fixadas voltam, e a pessoa entra com a senha que tinha. As sessões, os apps conectados, os tokens de acesso, os links compartilhados e os backups anteriores não voltam. Novos backups começam de novo.",
+    restoredUser: (name) => `Conta de ${name} restaurada.`,
     roles: "Papéis e permissões",
     rolesDescription:
       "Permissões concedidas por cada papel nesta instância, do maior ao menor nível.",

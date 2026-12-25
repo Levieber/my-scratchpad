@@ -75,6 +75,21 @@ describeE2E("account and access", () => {
     expect(await violations(adminPage)).toEqual([]);
     await adminPage.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
     await adminPage.getByText("Removed Alice.").waitFor();
+
+    // Removed by mistake: she is listed until she is erased, and restoring says what is lost.
+    const gone = adminPage.getByRole("region", { name: "Removed accounts" });
+    await gone.getByText("@alice").waitFor();
+    await gone.getByRole("button", { name: "Restore Alice" }).click();
+    const asking = adminPage.getByRole("alertdialog");
+    await asking.getByText("earlier backups don't come back").waitFor();
+    expect(await violations(adminPage)).toEqual([]);
+    await asking.getByRole("button", { name: "Restore" }).click();
+    await adminPage.getByText("Restored Alice.").waitFor();
+    await gone.waitFor({ state: "detached" });
+    await adminPage.getByRole("button", { name: "Remove Alice" }).waitFor();
+    await memberPage.goto(new URL("/", memberPage.url()).toString());
+    await signIn(memberPage, "alice-long-password", "alice");
+    await signInScreen(memberPage).waitFor({ state: "detached" });
     await memberContext.close();
   });
 

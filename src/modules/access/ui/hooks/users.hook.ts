@@ -16,6 +16,38 @@ export function useUsersDirectory(enabled: boolean) {
   return useQuery({ queryKey: USERS_KEY, queryFn: () => api.users(), enabled });
 }
 
+/** Under the directory's key, so what changes who is a member refreshes both lists. */
+export function useRemovedUsers(enabled: boolean) {
+  return useQuery({
+    queryKey: [...USERS_KEY, "removed"],
+    queryFn: () => api.removedUsers(),
+    enabled,
+  });
+}
+
+export function useRestoreUser() {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const restore = async (id: string, name: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.restoreUser(id);
+      toast.success(t.users.restoredUser(name));
+    } catch (e) {
+      setError(refusal(e));
+    } finally {
+      // A refusal may mean the account was erased or restored meanwhile.
+      await queryClient.invalidateQueries({ queryKey: USERS_KEY });
+      setBusy(false);
+    }
+  };
+
+  return { restore, busy, error };
+}
+
 export function useRoles(enabled: boolean) {
   return useQuery({ queryKey: ROLES_KEY, queryFn: () => api.roles(), enabled });
 }
@@ -24,15 +56,13 @@ export function useRemoveUser() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [removedName, setRemovedName] = useState<string | null>(null);
 
   const remove = async (id: string, name: string, purge: boolean) => {
     setBusy(true);
     setError(null);
-    setRemovedName(null);
     try {
       await api.removeUser(id, purge);
-      setRemovedName(name);
+      toast.success(t.users.removedUser(name));
       await queryClient.invalidateQueries({ queryKey: USERS_KEY });
     } catch (e) {
       setError(refusal(e));
@@ -41,7 +71,7 @@ export function useRemoveUser() {
     }
   };
 
-  return { remove, busy, error, removedName };
+  return { remove, busy, error };
 }
 
 /** Changes the signed-in person's password, which signs their other browsers out. */

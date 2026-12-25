@@ -9,6 +9,7 @@ import {
   NewAccount,
   NewInvite,
   NewToken,
+  RemovedUser,
   TokenSummary,
 } from "@/modules/access/domain/schemas";
 import { described, operation } from "@/modules/docs/server/api/operation";
@@ -121,6 +122,36 @@ export const acceptInvite = operation({
     429: "Too many accept attempts (tooManyRequests)",
   },
 });
+
+export const listRemovedUsers = operation({
+  id: "listRemovedUsers",
+  summary: "List removed accounts that can still be restored, with when each is erased",
+  gives: {
+    status: 200,
+    what: "Removed accounts, the next to be erased first",
+    as: Schema.Array(RemovedUser),
+  },
+  refuses: { 401: NOT_SIGNED_IN, 403: "Credential lacks users:remove:all (forbidden)" },
+});
+
+const restoreUser = operation({
+  id: "restoreUser",
+  summary: "Restore a removed lower-ranked account within 30 days",
+  description:
+    "Its notes, history, views, pins and password are back. Its sessions, connected apps, access tokens, share links and earlier backups are not; new backups start again.",
+  parameters: [idParam],
+  gives: { status: 204, what: "Account restored" },
+  refuses: {
+    401: NOT_SIGNED_IN,
+    403: "Credential lacks users:remove:all or target role is equal/higher (forbidden)",
+    404: "No removed account that can still be restored has this id (userNotFound)",
+  },
+});
+
+export const removedUserPaths = {
+  "/api/users/removed": described({ get: listRemovedUsers }),
+  "/api/users/{id}/restore": described({ post: restoreUser }),
+};
 
 export const tokenPaths = {
   "/api/tokens": described({ get: listTokens, post: createToken }),

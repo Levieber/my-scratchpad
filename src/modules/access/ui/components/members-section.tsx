@@ -24,7 +24,7 @@ export function MembersSection() {
   const usersQuery = useUsersDirectory(canReadUsers);
   const rolesQuery = useRoles(canManageInvites);
   const rolesById = new Map((rolesQuery.data ?? []).map((r) => [r.id, r]));
-  const { remove, busy: removing, error: removeError, removedName } = useRemoveUser();
+  const { remove, busy: removing, error: removeError } = useRemoveUser();
   const [target, setTarget] = useState<UserSummary | null>(null);
   const [purge, setPurge] = useState(false);
 
@@ -35,7 +35,6 @@ export function MembersSection() {
         <p className="text-caption text-muted-foreground">{t.users.directoryDescription}</p>
       </div>
       {removeError && <Notice tone="error">{removeError}</Notice>}
-      {removedName && <Notice tone="success">{t.users.removedUser(removedName)}</Notice>}
       {usersQuery.isLoading ? (
         <Loading shape="rows" />
       ) : (usersQuery.data?.length ?? 0) === 0 ? (
