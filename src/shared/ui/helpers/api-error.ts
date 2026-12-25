@@ -17,6 +17,9 @@ export class Offline extends Error {}
  */
 export class TimedOut extends Error {}
 
+/** Work of many requests that was cut on the way; its message is the person's words for how far it got. */
+export class Interrupted extends Error {}
+
 /** What a proxy in front of the server refuses by itself, as the code the API has for it. */
 const PROXY_CODES: Readonly<Record<number, ErrorCode>> = {
   413: "payloadTooLarge",
@@ -86,7 +89,7 @@ export const withReportableId = (words: string, e: unknown) => {
  * shown.
  */
 export const wording = (e: unknown) => {
-  if (e instanceof ApiError) return e.message;
+  if (e instanceof ApiError || e instanceof Interrupted) return e.message;
   if (e instanceof TimedOut) return t.shell.timedOut;
   return e instanceof Offline ? t.shell.signInOffline : t.shell.notDone;
 };

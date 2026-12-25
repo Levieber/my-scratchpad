@@ -6,15 +6,18 @@ import { done, handle } from "@/app/ui/helpers/failures";
 import { keys, refetchNotes } from "@/app/ui/helpers/queries";
 import {
   archiveText,
+  Cut,
   type FileApi,
   importWithFiles,
   packArchive,
   type Unpacked,
 } from "@/modules/data/domain/archive-files";
 import { exportFilename } from "@/modules/data/ui/helpers/transfer";
+import { isPassing } from "@/modules/files/domain/send";
+import { failureOf } from "@/modules/files/ui/helpers/api-files";
 import { ERROR_MESSAGES, isErrorCode } from "@/shared/domain/errors";
 import { ruled } from "@/shared/domain/rules";
-import { ApiError } from "@/shared/ui/helpers/api-error";
+import { ApiError, Interrupted } from "@/shared/ui/helpers/api-error";
 import { saveFile } from "@/shared/ui/helpers/download";
 import { t } from "@/shared/ui/helpers/lang";
 
@@ -56,6 +59,13 @@ const fileApi: FileApi = {
     }),
 };
 
+/** What cut an export or import, in words that say how far it got when that was the connection. */
+const cutAs = (words: (done: number, total: number) => string) => (e: unknown) => {
+  if (!(e instanceof Cut)) throw e;
+  if (!isPassing(failureOf(e.cause))) throw e.cause;
+  throw new Interrupted(words(e.done, e.total), { cause: e.cause });
+};
+
 /** Saves the notes a search lists (all of them for none), as a file. Failures are worded by `handle`. */
 export function useExport() {
   const { mutate, isPending } = useMutation({
@@ -73,7 +83,7 @@ export function useExport() {
       const parts = archive.files.length
         ? await Array.fromAsync(
             packArchive(archive, readFile, (file) => void leftOut.push(file.name)),
-          )
+          ).catch(cutAs(t.settings.exportCut))
         : [archiveText(archive)];
       saveFile(exportFilename(archive), new Blob(parts));
       return leftOut;
@@ -99,7 +109,9 @@ export function useExport() {
 export function useImport() {
   const { mutateAsync, isPending } = useMutation({
     mutationFn: ({ archive, files }: { archive: unknown; files: Unpacked["files"] }) =>
-      importWithFiles(archive, files, fileApi, api.importArchive),
+      importWithFiles(archive, files, fileApi, api.importArchive).catch(
+        cutAs(t.settings.importCut),
+      ),
     onSuccess: () => refetchNotes(),
   });
   return { importing: isPending, importArchive: mutateAsync };

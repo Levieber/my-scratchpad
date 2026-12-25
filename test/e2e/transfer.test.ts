@@ -129,6 +129,43 @@ describeE2E("export and import", () => {
     expect(await read.text()).toBe("moved here");
   });
 
+  test("a large file goes on by itself after a cut, and says how far it got when that doesn't help", async () => {
+    const page = await settings();
+    const archiveOf = async (id: string) => {
+      const archive = (await (
+        await fetch(new URL("/api/export", app.server.url))
+      ).json()) as ExportArchive;
+      const file = { id, name: "Large.txt", type: "text/plain", bytes: 0, sha256: "0".repeat(64) };
+      const parts = packArchive(
+        { ...archive, notes: [], files: [{ ...file, created_at: archive.exported_at }] },
+        async () => new Blob(["large ".repeat(400_000)]),
+        () => {},
+      );
+      const buffer = Buffer.from(await new Blob(await Array.fromAsync(parts)).arrayBuffer());
+      return { name: "large.tar", mimeType: "application/x-tar", buffer };
+    };
+    let cuts = 1;
+    const sent: string[] = [];
+    await page.route("**/parts/*", (route) => {
+      sent.push(route.request().url().split("/").at(-1)!);
+      return sent.length > 1 && cuts-- > 0 ? route.abort("connectionreset") : route.fallback();
+    });
+    await importFile(page, await archiveOf("file-large"));
+    await page.getByRole("status").filter({ hasText: "1 file imported" }).waitFor();
+    expect(sent).toEqual(["0", "1", "1", "2"]);
+    const read = await fetch(new URL("/api/files/file-large", app.server.url));
+    expect((await read.text()).length).toBe(2_400_000);
+
+    cuts = Infinity;
+    await page.clock.install();
+    await importFile(page, await archiveOf("file-later"));
+    const told = page.getByRole("alert").filter({ hasText: "with 0 of 1 file sent" });
+    await eventually(async () => {
+      await page.clock.fastForward(8_000);
+      expect(await told.isVisible()).toBe(true);
+    });
+  });
+
   test("a file that is not JSON is refused with a sentence, and nothing is sent", async () => {
     const page = await settings();
     let sent = 0;

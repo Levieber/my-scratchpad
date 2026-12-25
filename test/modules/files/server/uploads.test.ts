@@ -25,10 +25,22 @@ afterEach(async () => {
 const FILE = new Uint8Array(PART_BYTES * 2 + 100).map((_, i) => (i * 7 + (i >> 12)) % 251);
 const partOf = (file: Uint8Array, n: number) => file.slice(n * PART_BYTES, (n + 1) * PART_BYTES);
 
-async function boot(options: Parameters<typeof testServer>[0] = {}) {
+async function serve(options: Parameters<typeof testServer>[0] = {}) {
   const memory = memoryBucket();
   const server = await testServer({ token: ADMIN, bucket: memory.bucket, ...options });
   servers.push(server);
+  return { memory, server };
+}
+
+/** What sends the file `id`; `on` a server that is there already, as starting one takes longest. */
+async function boot(
+  options: Parameters<typeof testServer>[0] = {},
+  {
+    id: fileId = "file-0001",
+    on = serve(options),
+  }: { id?: string; on?: ReturnType<typeof serve> } = {},
+) {
+  const { memory, server } = await on;
   const call = async (method: string, path: string, body?: BodyInit | object, token = ADMIN) => {
     const raw = body === undefined || typeof body === "string" || body instanceof Uint8Array;
     const res = await fetch(new URL(`/api/files${path}`, server.url), {
@@ -47,7 +59,7 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
       "POST",
       "/uploads",
       {
-        id: "file-0001",
+        id: fileId,
         name: "a.txt",
         bytes: file.byteLength,
         sha256: createHash("sha256").update(file).digest("hex"),
@@ -56,9 +68,9 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
       token,
     );
   const part = (n: number, body = partOf(FILE, n), token = ADMIN) =>
-    call("PUT", `/uploads/file-0001/parts/${n}`, body, token);
-  const complete = (token = ADMIN) => call("POST", "/uploads/file-0001/complete", undefined, token);
-  const kept = async (id = "file-0001") => {
+    call("PUT", `/uploads/${fileId}/parts/${n}`, body, token);
+  const complete = (token = ADMIN) => call("POST", `/uploads/${fileId}/complete`, undefined, token);
+  const kept = async (id = fileId) => {
     const res = await fetch(new URL(`/api/files/${id}`, server.url), {
       headers: { authorization: `Bearer ${ADMIN}` },
     });
@@ -78,6 +90,9 @@ const codeOf = ({ status, data }: { status: number; data: { error?: string } }) 
 ];
 
 type Step = "start" | "0" | "1" | "2" | "complete" | "lose" | "clean";
+let shared: ReturnType<typeof serve> | undefined;
+let runs = 0;
+
 type State = "whole" | "refused-early" | "resumed" | "part-lost";
 
 law<Step[], void, State>("files: sending one in parts", {
@@ -105,51 +120,53 @@ law<Step[], void, State>("files: sending one in parts", {
   ],
   runs: 12,
   check: async (steps, reach) => {
-    const { start, part, complete, kept, call, objects, clean, server } = await boot();
-    try {
-      const recorded = new Set<number>();
-      let done = false;
-      for (const step of steps) {
-        const missing = [0, 1, 2].filter((n) => !recorded.has(n));
-        if (step === "start") {
-          if (!done && recorded.size) reach("resumed");
-          expect((await start()).data.missing).toEqual(done ? [] : missing);
-        } else if (step === "lose") objects.delete("uploads/owner/file-0001/0");
-        else if (step === "clean") await clean();
-        else if (step === "complete") {
-          const lost = !objects.has("uploads/owner/file-0001/0");
-          const { status, data } = await complete();
-          if (done) expect(status).toBe(200);
-          else if (missing.length || lost) {
-            expect([status, data.error]).toEqual([409, "uploadIncomplete"]);
-            reach("refused-early");
-            if (!missing.length) {
-              reach("part-lost");
-              recorded.delete(0);
-            }
-          } else {
-            expect(status).toBe(201);
-            done = true;
-            reach("whole");
+    if (!servers.length) shared = serve();
+    const id = `file-${String(++runs).padStart(4, "0")}`;
+    const first = `uploads/owner/${id}/0`;
+    const { start, part, complete, kept, call, objects, clean } = await boot(
+      {},
+      { id, on: shared! },
+    );
+    const recorded = new Set<number>();
+    let done = false;
+    for (const step of steps) {
+      const missing = [0, 1, 2].filter((n) => !recorded.has(n));
+      if (step === "start") {
+        if (!done && recorded.size) reach("resumed");
+        expect((await start()).data.missing).toEqual(done ? [] : missing);
+      } else if (step === "lose") objects.delete(first);
+      else if (step === "clean") await clean();
+      else if (step === "complete") {
+        const lost = !objects.has(first);
+        const { status, data } = await complete();
+        if (done) expect(status).toBe(200);
+        else if (missing.length || lost) {
+          expect([status, data.error]).toEqual([409, "uploadIncomplete"]);
+          reach("refused-early");
+          if (!missing.length) {
+            reach("part-lost");
+            recorded.delete(0);
           }
         } else {
-          const { status, data } = await part(Number(step));
-          if (done) expect(data.error).toBe("uploadNotFound");
-          else {
-            recorded.add(Number(step));
-            expect([status, data.missing]).toEqual([200, missing.filter((n) => n !== +step)]);
-          }
+          expect(status).toBe(201);
+          done = true;
+          reach("whole");
         }
-        const now = await kept();
-        if (done) expect(Buffer.compare(now as Uint8Array, FILE)).toBe(0);
+      } else {
+        const { status, data } = await part(Number(step));
+        if (done) expect(data.error).toBe("uploadNotFound");
         else {
-          expect(now).toBe(404);
-          expect((await call("GET", "")).data.files).toEqual([]);
+          recorded.add(Number(step));
+          expect([status, data.missing]).toEqual([200, missing.filter((n) => n !== +step)]);
         }
       }
-    } finally {
-      servers.splice(servers.indexOf(server), 1);
-      await server.stop();
+      const now = await kept();
+      if (done) expect(Buffer.compare(now as Uint8Array, FILE)).toBe(0);
+      else {
+        expect(now).toBe(404);
+        const { files } = (await call("GET", "")).data;
+        expect(files.filter((f: { id: string }) => f.id === id)).toEqual([]);
+      }
     }
   },
 });

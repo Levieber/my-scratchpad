@@ -96,7 +96,8 @@ One JSON object:
 `pad export <name>.tar`, and **Export** in the PWA when the notes have files, save a tar: `pad-export.json`, the archive above, and `files/<id>.<ending>`, the bytes of each file it lists. Any system's `tar` opens it, and one packed again by hand still imports. The client puts it together from `GET /api/export` and `GET /api/files/{id}`, and takes it apart (`src/modules/data/domain/archive-files.ts`, `tar.ts`): the API itself speaks only JSON, so the server never holds a whole scratchpad's files at once.
 
 - **Exporting**, a file the server can't read is left out and named; the rest is saved.
-- **Importing** sends each file the account doesn't have to `POST /api/files` under its own id, then the archive to `POST /api/import`. A file sent this way is dated when it was sent. One the server refuses (too large, no room, a type it doesn't take) is in `failed` with that reason, and the notes import. A tar cut short is refused before anything is sent.
+- **Importing** sends each file the account doesn't have under its own id, a large one in parts ([storage.md](storage.md#sending-in-parts)), then the archive to `POST /api/import`. A file sent this way is dated when it was sent. One the server refuses (too large, no room, a type it doesn't take) is in `failed` with that reason, and the notes import. A tar cut short is refused before anything is sent.
+- **A connection that fails** is tried again a few times, over about 15 seconds. When it doesn't come back the client says how many files were moved: an import run again goes on from there, and an export saves nothing until it is whole.
 - `pad` needs a sign-in that may read and write files (`files:read:self`, `files:write:self`); one approved without them is refused naming the scope, and `pad login` again gives them.
 - The import's limit is for the JSON alone; each file has the server's limit for one file.
 

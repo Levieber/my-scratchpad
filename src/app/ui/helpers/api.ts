@@ -8,6 +8,7 @@ import {
   params,
   totalsPath,
 } from "@/app/ui/helpers/api-query";
+import { readBody } from "@/app/ui/helpers/read-body";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import type { Session } from "@/modules/access/domain/sessions";
 import { gate, throughGate } from "@/modules/access/ui/helpers/session-gate";
@@ -17,8 +18,7 @@ import type {
   RevertResult,
 } from "@/modules/activity/domain/activity";
 import type { NamedPages } from "@/modules/blocks/domain/forms";
-import type { ExportArchive, ImportLimits, ImportResult } from "@/modules/data/domain/archive";
-import { exportPath } from "@/modules/data/ui/helpers/transfer";
+import { dataApi } from "@/modules/data/ui/helpers/api-data";
 import { docsApi } from "@/modules/docs/ui/helpers/api-docs";
 import { filesApi } from "@/modules/files/ui/helpers/api-files";
 import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
@@ -87,8 +87,6 @@ const report = (online: boolean) => listeners.forEach((fn) => fn(online));
 
 /** How long the server has to answer before the person is told it didn't. */
 const ANSWER_MS = 15_000;
-/** An archive is as large as the notes: its export and import are given longer. */
-const ARCHIVE_MS = 120_000;
 
 async function req<T>(
   method: string,
@@ -129,8 +127,12 @@ async function req<T>(
   if (cached && !res.ok) throw new Offline();
   if (res.status === 401) throw new Unauthorized();
   if (res.status === 204) return undefined as T;
-  if (read === "blob" && res.ok) return (await res.blob()) as T;
-  return (await answerOf(res)) as T;
+  const said = await readBody(res).catch((e: unknown) => {
+    if (e instanceof Offline) report(false);
+    throw e;
+  });
+  if (read === "blob" && res.ok) return said as T;
+  return (await answerOf(new Response(said, res))) as T;
 }
 
 export { params };
@@ -142,6 +144,7 @@ export const api = {
   },
   ...accessApi(req),
   ...docsApi(req),
+  ...dataApi(req),
   ...filesApi(req),
   // Author and tags travel inside `q` as operators (search/domain/query.ts). `parent`: only the notes
   // under that page, `space` in that Space; `none`: at the top, in no Space. Empty is left out.
@@ -235,10 +238,4 @@ export const api = {
     req<{ reviewed: ActivityEntry[] }>("POST", "/api/activity/reviewed", { ids }),
   revertActivity: (ids: readonly number[]) =>
     req<RevertResult>("POST", "/api/activity/revert", { ids }),
-  /** Every note a search lists (all, for none), with their history unless off, the trash if asked. */
-  exportArchive: (q: string, history: boolean, deleted = false) =>
-    req<ExportArchive>("GET", exportPath(q, history, deleted), undefined, {}, ARCHIVE_MS),
-  importLimits: () => req<ImportLimits>("GET", "/api/import"),
-  importArchive: (archive: unknown) =>
-    req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_MS),
 };

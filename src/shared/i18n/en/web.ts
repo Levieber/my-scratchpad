@@ -262,6 +262,10 @@ export const web = {
     exported: "Export saved",
     exportedWithout: (n: number, names: string) =>
       `Export saved without ${count(n, "file", "files")} the server couldn’t read: ${names}`,
+    exportCut: (done: number, total: number) =>
+      `The connection was lost with ${done} of ${count(total, "file", "files")} read, so nothing was saved. Export again when it's back.`,
+    importCut: (done: number, total: number) =>
+      `The connection was lost with ${done} of ${count(total, "file", "files")} sent. Import the same file again to go on from there.`,
     signedOut: (device: string) => `Signed out ${device}`,
     signingOut: (device: string) => `Signing out ${device}…`,
     exportThese: "Export these",

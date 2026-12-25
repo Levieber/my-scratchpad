@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { connect, createServer, type Socket } from "node:net";
 
 import { memoryBucket, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 
 import { Client } from "@/client/client";
-import { exportWithFiles, importFile } from "@/client/transfer";
+import { exportWithFiles, importFile, TransferWaits } from "@/client/transfer";
 import { ARCHIVE_VERSION } from "@/modules/data/domain/archive";
 import type { Revision } from "@/shared/domain/domain";
 
@@ -182,5 +183,95 @@ describe("an archive with its files", () => {
     other.set(bytes("ustar"), 257);
     expect(await said(new Blob([other]))).toContain("damaged");
     expect(into.objects.size).toBe(0);
+  });
+
+  /** A way to the server that `cut` breaks after so many bytes sent, `times` times, or stays silent. */
+  const through = async (url: URL) => {
+    const line = { left: Infinity, times: 0, silent: false };
+    const open = new Set<Socket>();
+    const proxy = createServer((from) => {
+      const to = connect(Number(url.port), url.hostname);
+      const end = () => {
+        from.destroy();
+        to.destroy();
+      };
+      open.add(from);
+      for (const side of [from, to]) side.on("error", end).on("close", end);
+      let passed = 0;
+      from.on("data", (data: Buffer) => {
+        passed += data.length;
+        if (line.times > 0 && passed > line.left) {
+          line.times--;
+          end();
+        } else to.write(data);
+      });
+      to.on("data", (data: Buffer) => {
+        if (!line.silent) from.write(data);
+        else if (data.length > 200) from.write(data.subarray(0, data.length - 100));
+      });
+    });
+    await new Promise<void>((ready) => {
+      proxy.listen(0, "127.0.0.1", ready);
+    });
+    servers.push({
+      stop: async () => {
+        for (const socket of open) socket.destroy();
+        proxy.close();
+      },
+    } as TestServer);
+    const { port } = proxy.address() as { port: number };
+    return { line, origin: `http://127.0.0.1:${port}` };
+  };
+  const LARGE = new Uint8Array(2.5 * 1024 ** 2).map((_, i) => (i * 7 + (i >> 11)) % 251);
+  const large = async () => {
+    const from = await bucketed();
+    await from.run(Effect.flatMap(client, (c) => c.uploadFile("file-0001", "a.txt", LARGE)));
+    const { tar } = await from.run(packed);
+    return { tar, url: servers.at(-1)!.url };
+  };
+  const waiting = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.provideService(effect, TransferWaits, [1, 1]);
+
+  test("an import whose connection is cut in the middle goes on by itself", async () => {
+    const { tar } = await large();
+    const into = await bucketed();
+    const { line, origin } = await through(servers.at(-1)!.url);
+    Object.assign(line, { left: 500_000, times: 2 });
+    const result = await runner(origin)(waiting(importFile(tar)));
+    expect([line.times, result.files]).toEqual([0, { created: 1, skipped: 0 }]);
+    const read = await into.run(Effect.flatMap(client, (c) => c.readFile("file-0001")));
+    expect(Buffer.compare(read, LARGE)).toBe(0);
+  });
+
+  test("a connection that doesn't come back says how far it got, not to start the server", async () => {
+    const { tar } = await large();
+    const into = await bucketed();
+    const { line, origin } = await through(servers.at(-1)!.url);
+    Object.assign(line, { left: 500_000, times: 99 });
+    const error = await runner(origin)(waiting(Effect.flip(importFile(tar))));
+    expect(error).toMatchObject({
+      status: 0,
+      message: "Connection lost: 0 of 1 file sent. Run it again to go on from there.",
+    });
+    expect(await into.run(importFile(tar))).toMatchObject({ files: { created: 1 }, failed: [] });
+  });
+
+  test("a download that stops half way is given up and asked for again", async () => {
+    const { url } = await large();
+    const { line, origin } = await through(url);
+    const layer = Client.layerWith({ url: origin, author: "tester", timeout: "300 millis" });
+    const archive = await runner(origin)(exportNotes());
+    line.silent = true;
+    let kept = 0;
+    const exporting = exportWithFiles(archive, async (piece) => void (kept += piece.size));
+    const error = await Effect.runPromise(Effect.provide(waiting(Effect.flip(exporting)), layer));
+    expect(error.message).toBe(
+      "Connection lost: 0 of 1 file read, and nothing saved. Run it again.",
+    );
+    line.silent = false;
+    await Effect.runPromise(
+      Effect.provide(waiting(exportWithFiles(archive, async (p) => void (kept += p.size))), layer),
+    );
+    expect(kept).toBeGreaterThan(LARGE.length);
   });
 });
