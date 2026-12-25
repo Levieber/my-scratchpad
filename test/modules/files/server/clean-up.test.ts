@@ -36,7 +36,8 @@ const upload = async (id: string, body = `bytes of ${id}`, token = ADMIN) => {
 const used = async () => (await (await call("GET", "/api/files")).json()).used_bytes;
 const opens = async (id: string, token = ADMIN) =>
   (await call("GET", `/api/files/${id}`, undefined, token)).status;
-const clean = () => server.run(Effect.flatMap(Store, (s) => cleanUpFiles(s, memory.bucket)));
+const clean = () =>
+  server.run(Effect.flatMap(Store, (s) => cleanUpFiles(s, memory.bucket, memory.bucket)));
 const sql = <A>(f: (sql: SqlClient.SqlClient) => Effect.Effect<A, unknown>) =>
   server.run(Effect.flatMap(SqlClient.SqlClient, f) as Effect.Effect<A, unknown>);
 const rows = () => sql((q) => q<{ id: string }>`SELECT id FROM files ORDER BY id`);

@@ -23,7 +23,7 @@ import { deleteUserBackups } from "@/modules/data/server/backups";
 import { deleteErasedFiles } from "@/modules/files/server/clean-up";
 import { isObject } from "@/modules/views/domain/layouts";
 import { ruled } from "@/shared/domain/rules";
-import type { Bucket } from "@/shared/server/bucket";
+import type { Buckets } from "@/shared/server/bucket";
 
 import { listRemovedUsers } from "./operations";
 import { withoutSessionCookie } from "./session";
@@ -31,14 +31,14 @@ import { confirmPassword, MAX_AUTH_BODY } from "./sessions";
 
 const removeWithBackups = (
   store: Store["Service"],
-  bucket: Bucket | undefined,
+  { backups: bucket, files }: Buckets,
   targetId: string,
   purge: boolean,
 ) =>
   Effect.gen(function* () {
     yield* store.removeUser(targetId, { purge });
-    if (bucket && purge)
-      yield* Effect.catchTag(deleteErasedFiles(store, bucket), "BucketError", (e) =>
+    if (files && purge)
+      yield* Effect.catchTag(deleteErasedFiles(store, files), "BucketError", (e) =>
         Effect.logWarning("erased user file deletion deferred to the hourly job", e.cause).pipe(
           Effect.annotateLogs({ user: targetId }),
         ),
@@ -61,7 +61,7 @@ export const accountRoutes = (
   resource: ReturnType<typeof resourceWith>,
   store: Store["Service"],
   publicUrl: string | undefined,
-  bucket: Bucket | undefined,
+  buckets: Buckets,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
 
@@ -79,7 +79,7 @@ export const accountRoutes = (
         if (typeof given !== "string")
           return yield* refuse("invalidBody", 400, ruled("notText", "current_password"));
         yield* confirmPassword(store, userStore.userId, given);
-        yield* removeWithBackups(store, bucket, userStore.userId, purge);
+        yield* removeWithBackups(store, buckets, userStore.userId, purge);
         return withoutSessionCookie(noContent, req, publicUrl);
       }),
     }),
@@ -101,7 +101,7 @@ export const accountRoutes = (
         )
           return yield* refuse("forbidden", 403, ruled("roleOfRemoved"));
         const purge = yield* readFlag(searchParams(req), "purge", false);
-        yield* removeWithBackups(store, bucket, targetId, purge);
+        yield* removeWithBackups(store, buckets, targetId, purge);
         return noContent;
       }),
     }),

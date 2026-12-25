@@ -136,7 +136,7 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
           await run(upload(users[user]!, FILES[file]!));
           seen.set(key(user, file), 0);
         }
-      await run(cleanUpFiles(store, bucket));
+      await run(cleanUpFiles(store, bucket, bucket));
 
       for (const s of steps) {
         const wasHidden = new Set([...seen.keys()].filter(hidden));
@@ -198,7 +198,7 @@ law<Step[], void, State>("files: cleaning up what nothing mentions", {
           if (unmentioned.has(k) && day - seen.get(k)! >= 30) reach("kept-by-version");
           seen.set(k, day);
         }
-        expect(await run(cleanUpFiles(store, bucket))).toEqual([true, true, true]);
+        expect(await run(cleanUpFiles(store, bucket, bucket))).toEqual([true, true, true]);
 
         const backups = await run(listBackups(bucket));
         for (const [u, user] of users.entries()) {

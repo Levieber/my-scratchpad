@@ -28,7 +28,7 @@ import { trashRoutes } from "@/modules/notes/server/trash-routes";
 import { shareRoutes } from "@/modules/sharing/server/share-routes";
 import { viewRoutes } from "@/modules/views/server/view-routes";
 import { BUILD, shortCommit } from "@/shared/domain/build";
-import type { Bucket } from "@/shared/server/bucket";
+import type { Buckets } from "@/shared/server/bucket";
 
 import { errorJson, json } from "./http";
 import { pwaRoutes } from "./pwa";
@@ -43,14 +43,14 @@ const asksForPage = (req: HttpServerRequest.HttpServerRequest) =>
 /**
  * The API's routes, on the Store. With `token`, every route but the health check and a shared
  * note's needs it; `maxImportBytes` is the most one import may send; share links are on
- * `publicUrl`, else on the address each request came to; backups and files are in `bucket`, if any; a
- * recurring note's day is read in its own `tz:`, else in `timeZone`.
+ * `publicUrl`, else on the address each request came to; `buckets` hold backups and files, if any;
+ * a recurring note's day is read in its own `tz:`, else in `timeZone`.
  */
 export const routes = (
   auth: boolean,
   maxImportBytes = DEFAULT_MAX_IMPORT_BYTES,
   publicUrl?: string,
-  bucket?: Bucket,
+  buckets: Buckets = {},
   timeZone = "UTC",
   missingPage?: (origin: string) => Promise<Response>,
   oauthRedirects: readonly string[] = [],
@@ -77,7 +77,7 @@ export const routes = (
         ...sessionRoutes(resource, globalStore, auth, publicUrl, setupToken, trustCfProxy),
         ...userRoutes(resource, globalStore, auth, publicUrl, trustCfProxy),
         ...resetRoutes(resource, globalStore, auth, publicUrl, trustCfProxy),
-        ...accountRoutes(resource, globalStore, publicUrl, bucket),
+        ...accountRoutes(resource, globalStore, publicUrl, buckets),
         ...tokenRoutes(resource, globalStore),
         ...oauthRoutes(resource, globalStore, auth, publicUrl, oauthRedirects),
 
@@ -90,8 +90,8 @@ export const routes = (
         ...viewRoutes(resource),
         ...trashRoutes(resource),
         ...recurringRoutes(resource, timeZone),
-        ...dataRoutes(resource, globalStore, maxImportBytes, fileLimits.quotaBytes, bucket),
-        ...fileRoutes(resource, fileLimits, bucket),
+        ...dataRoutes(resource, globalStore, maxImportBytes, fileLimits.quotaBytes, buckets),
+        ...fileRoutes(resource, fileLimits, buckets.files),
       ];
       // After the routes, which declare their scopes as they are made.
       const spec = withScopes(openapi, declared);

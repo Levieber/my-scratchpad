@@ -1,6 +1,6 @@
 # Storage
 
-SQLite holds everything but bytes: the notes, and what each file is. Bytes are in one S3 bucket, so the database stays small enough to back up whole every few hours. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works.
+SQLite holds everything but bytes: the notes, and what each file is. Bytes are in an S3 bucket, so the database stays small enough to back up whole every few hours. Backups and files share one unless files are given their own. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works.
 
 | Under                                  | What                                              | Who deletes there                      |
 | -------------------------------------- | ------------------------------------------------- | -------------------------------------- |
@@ -13,7 +13,7 @@ Neither ever lists or deletes outside its own prefix. The bucket has no expiry r
 
 ## Configuration
 
-Without `PAD_BACKUP_BUCKET` there are no backups, and no files can be uploaded. With it, the rest is required, so a half-set bucket stops startup instead of failing at the first backup.
+Without `PAD_BACKUP_BUCKET` there are no backups. With it, the rest is required, so a half-set bucket stops startup instead of failing at the first backup.
 
 | Var                            | Default   |                                                                         |
 | ------------------------------ | --------- | ----------------------------------------------------------------------- |
@@ -23,6 +23,10 @@ Without `PAD_BACKUP_BUCKET` there are no backups, and no files can be uploaded. 
 | `PAD_BACKUP_SECRET_ACCESS_KEY` | –         | redacted in logs                                                        |
 | `PAD_BACKUP_REGION`            | `auto`    |                                                                         |
 | `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (MinIO, older) |
+
+**A bucket for files alone** (another provider, or keys that can't reach the backups): set `PAD_FILE_BUCKET` and the same settings under `PAD_FILE_`. It borrows none of the backups' settings, so a key is never sent to the wrong provider. Unset, files go in the backups' bucket; with neither, none can be uploaded. With files but no backups, no backup holds back a file whose time is up.
+
+On a server that already has files, copy everything under `files/` to the new bucket before changing the setting, or they don't open. The old copies stay until you remove them.
 
 On Railway each variable is wired directly from the `storage` bucket's Alchemy resource outputs in `.infra/alchemy.run.ts`, so no key is ever copied by hand. The limits on files are in [deployment.md](deployment.md).
 

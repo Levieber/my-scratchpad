@@ -95,19 +95,41 @@ describe("server config", () => {
   });
 
   test("backups need a bucket, and with one its endpoint and keys; the secret is redacted", async () => {
-    expect(Option.isNone((await server()).backupBucket)).toBe(true);
+    expect(Option.isNone((await server()).buckets.backups)).toBe(true);
     const bucket = {
       PAD_BACKUP_BUCKET: "pad-backups-x1",
       PAD_BACKUP_ENDPOINT: "https://t3.storageapi.dev",
       PAD_BACKUP_ACCESS_KEY_ID: "key",
       PAD_BACKUP_SECRET_ACCESS_KEY: "s3cret",
     };
-    const config = Option.getOrThrow((await server(bucket)).backupBucket);
+    const config = Option.getOrThrow((await server(bucket)).buckets.backups);
     expect(config).toMatchObject({ bucket: "pad-backups-x1", region: "auto", urlStyle: "virtual" });
     expect(Redacted.value(config.secretAccessKey)).toBe("s3cret");
     expect(Bun.inspect(config)).not.toContain("s3cret");
     const half = await Effect.runPromiseExit(
       ServerConfig.parse(env({ PAD_BACKUP_BUCKET: "pad-backups-x1" })),
+    );
+    expect(Exit.isFailure(half)).toBe(true);
+  });
+
+  test("files share the backups' bucket unless they have their own, which borrows none of its settings", async () => {
+    const bucket = (prefix: string) => ({
+      [`${prefix}_BUCKET`]: `${prefix}-x1`,
+      [`${prefix}_ENDPOINT`]: "https://t3.storageapi.dev",
+      [`${prefix}_ACCESS_KEY_ID`]: "key",
+      [`${prefix}_SECRET_ACCESS_KEY`]: "s3cret",
+    });
+    const names = async (vars: Record<string, string>) => {
+      const { backups, files } = (await server(vars)).buckets;
+      return [backups, files].map((b) => Option.getOrUndefined(b)?.bucket);
+    };
+    const [backup, file] = [bucket("PAD_BACKUP"), bucket("PAD_FILE")];
+    expect(await names({})).toEqual([undefined, undefined]);
+    expect(await names(backup)).toEqual(["PAD_BACKUP-x1", "PAD_BACKUP-x1"]);
+    expect(await names({ ...backup, ...file })).toEqual(["PAD_BACKUP-x1", "PAD_FILE-x1"]);
+    expect(await names(file)).toEqual([undefined, "PAD_FILE-x1"]);
+    const half = await Effect.runPromiseExit(
+      ServerConfig.parse(env({ ...backup, PAD_FILE_BUCKET: "x" })),
     );
     expect(Exit.isFailure(half)).toBe(true);
   });

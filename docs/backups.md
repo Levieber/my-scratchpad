@@ -10,7 +10,7 @@ The export archive, the same file `GET /api/export?deleted=true` and `pad export
 
 Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-2026-12-01T03-00-00-000Z.json.gz`. The user id isolates each person's archive and enables early erasure when an account leaves; the time in the name orders and prunes them per user on any S3 server.
 
-**Files are listed, not copied.** A backup holds each file's name and id ([export-format.md](export-format.md)); its bytes stay once in the same bucket ([storage.md](storage.md#files)). So a lost volume or database costs no file, and a lost bucket costs the files along with the backups. Every backup there is can bring back every file it lists, since a file's bytes stay for as long as one that lists it.
+**Files are listed, not copied.** A backup holds each file's name and id ([export-format.md](export-format.md)); its bytes stay once in their bucket, by default the same one ([storage.md](storage.md#files)). So a lost volume or database costs no file, and a lost bucket costs what is in it. Every backup there is can bring back every file it lists, since a file's bytes stay for as long as one that lists it.
 
 ## When, and for how long
 

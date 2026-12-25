@@ -9,7 +9,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { json, refuse } from "@/app/server/http";
 import type { Resource } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
-import type { Bucket, BucketError } from "@/shared/server/bucket";
+import type { BucketError, Buckets } from "@/shared/server/bucket";
 
 import {
   BACKUP_EVERY,
@@ -31,7 +31,7 @@ export const dataRoutes = (
   globalStore: Store["Service"],
   maxImportBytes: number,
   fileQuotaBytes: number,
-  bucket?: Bucket,
+  { backups: bucket, files }: Buckets,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
   const triggerBackup = bucket ? createBackupTrigger(globalStore, bucket) : undefined;
@@ -49,7 +49,7 @@ export const dataRoutes = (
       GET: Effect.succeed(importLimits(maxImportBytes)),
       POST: Effect.flatMap(UserStore, (store) =>
         Effect.flatMap(request, (req) =>
-          importArchive(store, req, maxImportBytes, fileQuotaBytes, bucket).pipe(
+          importArchive(store, req, maxImportBytes, fileQuotaBytes, files).pipe(
             Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxImportBytes)),
           ),
         ),

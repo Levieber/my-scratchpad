@@ -19,7 +19,7 @@ import type { FileLimits } from "@/modules/files/domain/files";
 import { cleanUpFiles } from "@/modules/files/server/clean-up";
 import { linkPreview } from "@/modules/sharing/server/shares";
 import { COMPILED } from "@/shared/domain/build";
-import { type Bucket, s3Bucket } from "@/shared/server/bucket";
+import { type Buckets, s3Bucket } from "@/shared/server/bucket";
 import { job } from "@/shared/server/jobs";
 import { logsLayer, requestLogging } from "@/shared/server/observability";
 
@@ -43,7 +43,7 @@ type ServerOptions = {
   /** The origin share links are on; without it, the one each request came to. */
   publicUrl?: string | undefined;
   /** Where backups and files are; without it there are no backups and nothing can be uploaded. */
-  bucket?: Bucket | undefined;
+  buckets?: Buckets | undefined;
   /** The most one file, and an account's files together, may hold; see DEFAULT_FILE_LIMITS. */
   fileLimits?: FileLimits | undefined;
   /** The zone a recurring note's day is read in when it names none (PAD_TZ); UTC without it. */
@@ -72,7 +72,7 @@ export const serverLayer = ({
   prebuilt,
   maxImportBytes,
   publicUrl,
-  bucket,
+  buckets,
   fileLimits,
   timeZone,
   oauthRedirects,
@@ -99,7 +99,7 @@ export const serverLayer = ({
             auth,
             maxImportBytes,
             publicUrl,
-            bucket,
+            buckets,
             timeZone,
             pages.missing,
             oauthRedirects,
@@ -185,12 +185,15 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
         : prebuilt
           ? Effect.log("PWA built ahead of time")
           : Effect.logWarning("PWA not prebuilt: Bun will bundle it on the first request");
-    const bucket = Option.getOrUndefined(Option.map(config.backupBucket, s3Bucket));
+    const [backupBucket, fileBucket] = [config.buckets.backups, config.buckets.files].map((b) =>
+      Option.getOrUndefined(Option.map(b, s3Bucket)),
+    );
+    const buckets = { backups: backupBucket, files: fileBucket };
     // Beside the server for as long as it runs; it logs its own failures and never ends it.
-    const backups = bucket
+    const backups = backupBucket
       ? Layer.effectDiscard(
           Effect.gen(function* () {
-            yield* Effect.forkScoped(backupLoop(yield* Store, bucket));
+            yield* Effect.forkScoped(backupLoop(yield* Store, backupBucket));
           }),
         )
       : Layer.empty;
@@ -237,8 +240,8 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           Effect.catchCause((cause) => Effect.logError("emptying the trash failed", cause)),
         );
         // After the trash, whose notes may have been the last to mention a file.
-        const files = bucket
-          ? job("files", cleanUpFiles(store, bucket), { failed }).pipe(
+        const files = fileBucket
+          ? job("files", cleanUpFiles(store, fileBucket, backupBucket), { failed }).pipe(
               Effect.catchCause((cause) => Effect.logError("cleaning up files failed", cause)),
             )
           : Effect.void;
@@ -303,7 +306,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
           prebuilt,
           maxImportBytes: config.maxImportBytes,
           publicUrl: Option.getOrUndefined(config.publicUrl),
-          bucket,
+          buckets,
           fileLimits: config.fileLimits,
           timeZone: config.timeZone,
           oauthRedirects: config.oauthRedirects,
@@ -321,7 +324,7 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
       Layer.effectDiscard(
         HttpServer.addressFormattedWith((url) =>
           Effect.log(
-            `scratchpad listening on ${url} (db: ${config.db}${bucket ? ", bucket on" : ""})`,
+            `scratchpad listening on ${url} (db: ${config.db}${backupBucket ? ", backups on" : ""}${fileBucket ? ", files on" : ""})`,
           ),
         ),
       ).pipe(Layer.provideMerge(live)),

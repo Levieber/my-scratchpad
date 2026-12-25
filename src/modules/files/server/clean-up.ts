@@ -12,7 +12,7 @@ import {
   listBackups,
   ownerOfBackup,
 } from "@/modules/data/server/backups";
-import { type Bucket, callBucket } from "@/shared/server/bucket";
+import { type Bucket, type BucketError, callBucket } from "@/shared/server/bucket";
 
 import { fileKey, FILES, filesPrefix, readFileKey } from "./file-key";
 
@@ -47,7 +47,11 @@ const settled = <E>(work: Effect.Effect<void, E>, whose: Record<string, string>)
   );
 
 /** Deletes the strays no backup lists once they have waited long enough; whether it went well. */
-const deleteStrays = (store: Store["Service"], bucket: Bucket, backups: readonly Backup[]) =>
+const deleteStrays = (
+  store: Store["Service"],
+  bucket: Bucket,
+  listedIn: (userId: string, ids: readonly string[]) => Effect.Effect<Set<string>, BucketError>,
+) =>
   Effect.gen(function* () {
     const kept = yield* callBucket(() => bucket.list(FILES));
     const due = yield* store.sweepStrays(kept.flatMap(({ key }) => readFileKey(key) ?? []));
@@ -57,7 +61,7 @@ const deleteStrays = (store: Store["Service"], bucket: Bucket, backups: readonly
         settled(
           Effect.gen(function* () {
             const ids = strays.map(({ id }) => id);
-            const listed = yield* filesInBackups(bucket, backups, userId, ids);
+            const listed = yield* listedIn(userId, ids);
             let deleted = 0;
             for (const id of ids) {
               // Imported or sent again meanwhile, it is a file like any other.
@@ -77,9 +81,14 @@ const deleteStrays = (store: Store["Service"], bucket: Bucket, backups: readonly
   });
 
 /** Answers whether each part went well: every account, the erased ones, and accounts with strays. */
-export const cleanUpFiles = (store: Store["Service"], bucket: Bucket) =>
+export const cleanUpFiles = (
+  store: Store["Service"],
+  bucket: Bucket,
+  /** Without backups there is none to wait for. */
+  backupBucket: Bucket | undefined,
+) =>
   Effect.gen(function* () {
-    const backups = yield* listBackups(bucket);
+    const backups: readonly Backup[] = backupBucket ? yield* listBackups(backupBucket) : [];
     const now = yield* Clock.currentTimeMillis;
     const cleanUp = (userId: string) =>
       Effect.gen(function* () {
@@ -103,6 +112,10 @@ export const cleanUpFiles = (store: Store["Service"], bucket: Bucket) =>
     const went = yield* Effect.forEach(yield* store.users, ({ id }) =>
       settled(cleanUp(id), { user: id }),
     );
+    const listedIn = (userId: string, ids: readonly string[]) =>
+      backupBucket
+        ? filesInBackups(backupBucket, backups, userId, ids)
+        : Effect.succeed(new Set<string>());
     const erased = yield* settled(deleteErasedFiles(store, bucket), {});
-    return [...went, erased, ...(yield* deleteStrays(store, bucket, backups))];
+    return [...went, erased, ...(yield* deleteStrays(store, bucket, listedIn))];
   });
