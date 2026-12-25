@@ -120,7 +120,7 @@ describe("pad files", () => {
       pad("files", "get", "no-such-file"),
     ]);
     expect([refused.code, gone.code, lost.code, never.code]).toEqual([1, 1, 1, 1]);
-    expect(refused.err).toContain("This type of file can't be attached; use png");
+    expect(refused.err).toContain("This type of file can't be attached; use jpg");
     expect(gone.err).toContain("Can't read gone.txt.");
     expect(lost.err).toContain("Note not found");
     expect(never.err).toContain("File not found");
