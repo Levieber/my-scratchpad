@@ -120,6 +120,20 @@ export const CreatedReset = Schema.Struct({
 });
 export type CreatedReset = typeof CreatedReset.Type;
 
+/** A reset link that can still be used, as `GET /api/password-resets` lists it: never its secret. */
+export const OpenReset = Schema.Struct({
+  user_id: Schema.String,
+  name: Schema.String,
+  username: Schema.String,
+  role_position: Schema.Finite,
+  created_by_name: Schema.NullOr(Schema.String).annotate({
+    description: "Who made it; null when the server's own command did",
+  }),
+  created_at: Schema.String,
+  expires_at,
+});
+export type OpenReset = typeof OpenReset.Type;
+
 /** What someone who has the link sees of a password reset. */
 export const ResetPreview = Schema.Struct({ username: Schema.String, expires_at, status });
 export type ResetPreview = typeof ResetPreview.Type;

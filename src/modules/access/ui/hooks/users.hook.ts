@@ -48,9 +48,44 @@ export function useRestoreUser() {
   return { restore, busy, error };
 }
 
+/** Under the directory's key: removing an account ends its link too. */
+const RESETS_KEY = [...USERS_KEY, "resets"] as const;
+
+export function useOpenResets(enabled: boolean) {
+  return useQuery({ queryKey: RESETS_KEY, queryFn: () => api.resets(), enabled });
+}
+
+export function useRevokeReset() {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const revoke = async (id: string, name: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.revokeReset(id);
+      toast.success(t.users.resetRevoked(name));
+      return true;
+    } catch (e) {
+      setError(refusal(e));
+      return false;
+    } finally {
+      // A refusal may mean the link was used or replaced meanwhile.
+      await queryClient.invalidateQueries({ queryKey: RESETS_KEY });
+      setBusy(false);
+    }
+  };
+
+  return { revoke, busy, error };
+}
+
 /** Makes a reset link for someone who can't sign in; kept only while the page is open. */
 export function useCreateReset() {
-  const [created, setCreated] = useState<{ name: string; reset: CreatedReset } | null>(null);
+  const queryClient = useQueryClient();
+  const [created, setCreated] = useState<{ id: string; name: string; reset: CreatedReset } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +94,8 @@ export function useCreateReset() {
     setError(null);
     setCreated(null);
     try {
-      setCreated({ name, reset: await api.createReset(id) });
+      setCreated({ id, name, reset: await api.createReset(id) });
+      await queryClient.invalidateQueries({ queryKey: RESETS_KEY });
     } catch (e) {
       setError(refusal(e));
     } finally {
@@ -67,7 +103,10 @@ export function useCreateReset() {
     }
   };
 
-  return { create, created, busy, error };
+  /** Stops showing the account's link, which no longer works. */
+  const forget = (id: string) => setCreated((shown) => (shown?.id === id ? null : shown));
+
+  return { create, created, forget, busy, error };
 }
 
 export function useRoles(enabled: boolean) {

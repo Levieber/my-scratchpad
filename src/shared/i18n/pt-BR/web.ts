@@ -111,7 +111,8 @@ export const web: typeof en = {
       "backups:write:all": "Executar um backup de todos os usuários",
       "users:read:all": "Ver usuários e seus papéis",
       "users:remove:all": "Remover usuários de nível inferior",
-      "users:reset:all": "Criar links de redefinição de senha para usuários de nível inferior",
+      "users:reset:all":
+        "Criar e revogar links de redefinição de senha para usuários de nível inferior",
       "invites:manage:all": "Criar e revogar links de convite",
       "sessions:manage:self": "Ver e revogar dispositivos conectados",
       "grants:manage:self": "Ver e revogar apps conectados",
@@ -1188,6 +1189,12 @@ export const web: typeof en = {
     resetCreatedHint: (when) =>
       `Envie só para essa pessoa: quem abrir pode entrar na conta dela. Funciona uma vez, até ${when}, e só é exibido agora.`,
     resetCopied: "Link de redefinição de senha copiado.",
+    openResets: "Links de redefinição de senha",
+    openResetsDescription: "Links que ainda podem ser usados. Cada um funciona uma vez.",
+    resetMadeBy: (name) => (name ? `Criado por ${name}` : "Criado no servidor"),
+    resetExpires: (when) => `Expira em ${when}`,
+    revokeResetNamed: (name) => `Revogar o link de redefinição de senha de ${name}`,
+    resetRevoked: (name) => `Link de redefinição de senha de ${name} revogado.`,
     resetTitle: "Defina uma nova senha",
     resetSubtitle: (username) =>
       `Para @${username}. Ao salvar, seus outros navegadores são desconectados.`,

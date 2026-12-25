@@ -76,9 +76,9 @@ Sign in with your username and password. The server exchanges them for a host-on
 
 ## A forgotten password
 
-Someone with a higher role makes a link in **Account & access › Members › Reset password** and sends it to its person, who sets a new password with it and is signed in. It works once, for an hour, and a newer link, or changing the password, ends it. Using it signs out the account's other browsers and leaves connected apps and access tokens working.
+Someone with a higher role makes a link in **Account & access › Members › Reset password** and sends it to its person, who sets a new password with it and is signed in. It works once, for an hour, and a newer link, or changing the password, ends it. Members lists the links that can still be used, without their secrets, and revokes one sent by mistake. Using it signs out the account's other browsers and leaves connected apps and access tokens working.
 
-The server sends no email, so nothing but the link says who is asking: **whoever opens it can sign in as that account**, the person who made it included. They can't do so unnoticed, since the old password stops working. The server's log has who made each link and when it was used.
+The server sends no email, so nothing but the link says who is asking: **whoever opens it can sign in as that account**, the person who made it included. They can't do so unnoticed, since the old password stops working. The server's log has who made or revoked each link and when it was used.
 
 An account nobody ranks above has nobody to ask, so its link comes from the server itself. Run this where the server runs, as the user it runs as and with its `PAD_DB` and `PAD_PUBLIC_URL`; the server may stay up:
 

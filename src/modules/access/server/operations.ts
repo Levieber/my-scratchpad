@@ -11,6 +11,7 @@ import {
   NewInvite,
   NewPassword,
   NewToken,
+  OpenReset,
   RemovedUser,
   ResetPreview,
   TokenSummary,
@@ -174,6 +175,27 @@ export const createReset = operation({
   },
 });
 
+export const listResets = operation({
+  id: "listPasswordResets",
+  summary: "List the password reset links that can still be used, without their secrets",
+  description:
+    "Those of lower-ranked accounts, and the caller's own if the server's command made one.",
+  gives: { status: 200, what: "Links, the next to expire first", as: Schema.Array(OpenReset) },
+  refuses: { 401: NOT_SIGNED_IN, 403: "Credential lacks users:reset:all (forbidden)" },
+});
+
+const revokeReset = operation({
+  id: "revokePasswordReset",
+  summary: "Revoke the unused password reset link of a lower-ranked account, or the caller's own",
+  parameters: [idParam],
+  gives: { status: 204, what: "Link revoked" },
+  refuses: {
+    401: NOT_SIGNED_IN,
+    403: "Credential lacks users:reset:all or target role is equal/higher (forbidden)",
+    404: "User not found (userNotFound), or it has no unused link (resetNotFound)",
+  },
+});
+
 const NO_RESET = "Link unknown, replaced, or its creator lost the right to it (resetNotFound)";
 
 export const previewReset = operation({
@@ -204,7 +226,8 @@ export const acceptReset = operation({
 });
 
 export const resetPaths = {
-  "/api/users/{id}/password-reset": described({ post: createReset }),
+  "/api/password-resets": described({ get: listResets }),
+  "/api/users/{id}/password-reset": described({ post: createReset, delete: revokeReset }),
   "/api/password-resets/preview": described({ get: previewReset }),
   "/api/password-resets/accept": described({ post: acceptReset }),
 };

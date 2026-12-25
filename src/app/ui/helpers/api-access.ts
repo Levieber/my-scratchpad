@@ -12,6 +12,7 @@ import type {
   CreatedToken,
   InvitePreview,
   InviteSummary,
+  OpenReset,
   RemovedUser,
   ResetPreview,
   TokenSummary,
@@ -73,6 +74,9 @@ export const accessApi = (req: Send) => ({
     }),
   createReset: (id: string) =>
     req<CreatedReset>("POST", `/api/users/${encodeURIComponent(id)}/password-reset`),
+  resets: () => req<OpenReset[]>("GET", "/api/password-resets"),
+  revokeReset: (id: string) =>
+    req<void>("DELETE", `/api/users/${encodeURIComponent(id)}/password-reset`),
   previewReset: (token: string) =>
     req<ResetPreview>("GET", "/api/password-resets/preview", undefined, { [LINK_HEADER]: token }),
   acceptReset: (token: string, password: string) =>

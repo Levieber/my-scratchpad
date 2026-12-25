@@ -14,10 +14,19 @@ import { resetPath } from "@/shared/domain/pages";
 import { ruled } from "@/shared/domain/rules";
 
 import { clientKey, hashOpaqueToken, hashPassword, mintOpaqueToken } from "./auth";
-import { acceptReset, createReset, previewReset } from "./operations";
+import { acceptReset, createReset, listResets, previewReset } from "./operations";
 import { mintSession, withSessionCookie } from "./session";
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+type Ranked = { id: string; role_position: number };
+
+/**
+ * Whether `actor` sees the account's link and may revoke it. One's own can only be one that the
+ * server's command made, and with nobody above, nobody else could end it.
+ */
+const mayRevoke = (actor: Ranked, account: Ranked) =>
+  account.id === actor.id || outranks(actor.role_position, account.role_position);
 
 export const resetRoutes = (
   resource: ReturnType<typeof resourceWith>,
@@ -30,6 +39,19 @@ export const resetRoutes = (
   const newPassword = asked(acceptReset);
 
   return [
+    resource("/api/password-resets", "users:reset:all", {
+      GET: Effect.gen(function* () {
+        const { userId } = yield* UserStore;
+        const actor = yield* store.userSummary(userId);
+        if (Option.isNone(actor)) return yield* refuse("unauthorized", 401);
+        const open = yield* store.openResets;
+        return answered(
+          listResets,
+          open.filter((reset) => mayRevoke(actor.value, { ...reset, id: reset.user_id })),
+        );
+      }),
+    }),
+
     resource("/api/users/:id/password-reset", "users:reset:all", {
       POST: Effect.gen(function* () {
         const req = yield* request;
@@ -54,6 +76,20 @@ export const resetRoutes = (
         const origin = publicUrl ?? new URL(req.originalUrl).origin;
         const url = new URL(resetPath(token), origin).toString();
         return answered(createReset, { token, url, expires_at });
+      }),
+      DELETE: Effect.gen(function* () {
+        const { userId } = yield* UserStore;
+        const actor = yield* store.userSummary(userId);
+        const target = yield* store.userSummary(yield* routeId);
+        if (Option.isNone(actor)) return yield* refuse("unauthorized", 401);
+        if (Option.isNone(target)) return yield* refuse("userNotFound", 404);
+        if (!mayRevoke(actor.value, target.value))
+          return yield* refuse("forbidden", 403, ruled("roleOfReset"));
+        yield* store.revokeReset(target.value.id);
+        yield* Effect.log("password reset link revoked").pipe(
+          Effect.annotateLogs({ user: target.value.id, by: userId }),
+        );
+        return noContent;
       }),
     }),
 

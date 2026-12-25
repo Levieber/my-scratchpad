@@ -163,6 +163,62 @@ describe("a password reset link", () => {
     expect(await refusal(await accept(third.token))).toEqual([404, "resetNotFound"]);
   });
 
+  test("is listed without its secret while it can be used, and revoked by someone above its account", async () => {
+    const [low, admin] = [await account("mel"), await account("nico", "admin")];
+    const [member, peer] = [
+      cookieOf(await signIn("mel", OLD)),
+      cookieOf(await signIn("nico", OLD)),
+    ];
+    const { token } = await linkFor(low, peer);
+    // As the server's command makes one, for an account nobody ranks above.
+    const fromServer = (id: string) =>
+      server.run(
+        Effect.flatMap(Store, (store) =>
+          store.createReset({ user_id: id, token_hash: `server-${id}`, created_by: null }),
+        ),
+      );
+    await fromServer(admin);
+    const listed = async (cookie: string) => {
+      const text = await (await as(cookie, "/api/password-resets")).text();
+      expect(text).not.toContain(token);
+      return (JSON.parse(text) as { user_id: string; created_by_name: string | null }[]).filter(
+        ({ user_id }) => user_id === low || user_id === admin,
+      );
+    };
+    const revoke = (cookie: string, id: string) =>
+      as(cookie, `/api/users/${id}/password-reset`, { method: "DELETE" });
+
+    // Nobody sees a link to an account of their own rank, but for their own.
+    expect(await listed(owner)).toMatchObject([{ user_id: low }]);
+    const own = (await listed(peer)).find(({ user_id }) => user_id === admin);
+    expect(own).toMatchObject({ created_by_name: null });
+    expect(await refusal(await as(member, "/api/password-resets"))).toEqual([403, "forbidden"]);
+    expect(await refusal(await revoke(member, low))).toEqual([403, "forbidden"]);
+    expect(await refusal(await revoke(owner, admin))).toEqual([403, "forbidden"]);
+    expect(await refusal(await revoke(owner, "nobody"))).toEqual([404, "userNotFound"]);
+    expect((await preview(token)).status).toBe(200);
+
+    expect((await revoke(peer, admin)).status).toBe(204);
+    expect((await revoke(owner, low)).status).toBe(204);
+    expect(await listed(peer)).toEqual([]);
+    expect(await refusal(await accept(token))).toEqual([404, "resetNotFound"]);
+    expect((await signIn("mel", OLD)).status).toBe(204);
+    expect(await refusal(await revoke(owner, low))).toEqual([404, "resetNotFound"]);
+
+    // A used or expired link is over: neither is listed, and a used one still says it was used.
+    const used = await linkFor(low);
+    await accept(used.token);
+    expect(await listed(owner)).toEqual([]);
+    expect(await refusal(await revoke(owner, low))).toEqual([404, "resetNotFound"]);
+    expect(await refusal(await accept(used.token))).toEqual([410, "resetExpired"]);
+    await linkFor(low);
+    const past = new Date(Date.now() - 1).toISOString();
+    await change(
+      (sql) => sql`UPDATE password_resets SET expires_at = ${past} WHERE user_id = ${low}`,
+    );
+    expect(await listed(owner)).toEqual([]);
+  }, 30_000);
+
   test("ends when whoever made it is removed or no longer ranks above the account", async () => {
     const [low, admin] = [await account("finn"), await account("gwen", "admin")];
     const gwen = cookieOf(await signIn("gwen", OLD));
