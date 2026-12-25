@@ -34,9 +34,9 @@ import { decodeRevision } from "@/modules/notes/storage/rows";
 import { normTags } from "@/modules/properties/domain/tags";
 import type { makeViews } from "@/modules/views/storage/views";
 import { diffStats } from "@/shared/diff/lines";
-import { newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import type { NoteNotFound, PinLimit } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 // Notes are read a page at a time, as `list` caps a page.
@@ -271,17 +271,20 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
   /**
    * Writes one note as the archive had it: its dates, its author and its revisions as they are,
    * without the folding that live edits get. What it leaves out is filled in; a note that exists
-   * is left alone. When the archive carries no activity log, records `note.import` for the note.
+   * under its `planned` id is left alone, and one that came without an id gets a free one. When the
+   * archive carries no activity log, records `note.import` for the note.
    */
   const importNote = (
     note: ArchiveNote,
-    id: string,
+    planned: string | undefined,
+    reserved: ReadonlySet<string>,
     named: ReturnType<typeof renaming>,
     importer: string,
     recordActivity: boolean,
   ) =>
     Effect.gen(function* () {
-      if ((yield* sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${id}`).length)
+      const id = planned ?? (yield* freeId(sql, "notes", { reserved }));
+      if (planned && (yield* sql`SELECT 1 FROM notes WHERE ${mine} AND id = ${id}`).length)
         return { id, created: false, revisionIds: [] as number[] };
       const now = yield* nowIso;
       const body = named.body(note.body ?? "");
@@ -370,16 +373,18 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
         const imported = new Set<string>();
         const revisionIdsByNote = new Map<string, number[]>();
         const renamed = new Map<string, string>();
-        const plannedIds: string[] = [];
+        const plannedIds: (string | undefined)[] = [];
         for (const note of archive.notes) {
           if (note.id === undefined) {
-            plannedIds.push(newId());
+            plannedIds.push(undefined);
           } else {
             const targetId = yield* chooseId(note.id);
             if (targetId !== note.id) renamed.set(note.id, targetId);
             plannedIds.push(targetId);
           }
         }
+        // An id made for one note is never the one a later note of the archive comes with.
+        const reserved = new Set(plannedIds.filter((id) => id !== undefined));
         const idOf = (id: string) => renamed.get(id) ?? id;
         const named = renaming(renamed);
         const recordWrites = !archive.hasActivity;
@@ -388,7 +393,8 @@ export const makeTransfer = (sql: SqlClient.SqlClient, userId: string, parts: Pa
           const note = archive.notes[i]!;
           const { id, created, revisionIds } = yield* importNote(
             note,
-            plannedIds[i]!,
+            plannedIds[i],
+            reserved,
             named,
             importer,
             recordWrites,

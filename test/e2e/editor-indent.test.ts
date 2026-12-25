@@ -145,7 +145,7 @@ describeE2E("editor indent", () => {
     await page.keyboard.press("Tab");
 
     await eventually(async () =>
-      expect(await field.inputValue()).toMatch(/^- see \[\[\w+\|Roadmap\]\]$/),
+      expect(await field.inputValue()).toMatch(/^- see \[\[[\w-]+\|Roadmap\]\]$/),
     );
   });
 });

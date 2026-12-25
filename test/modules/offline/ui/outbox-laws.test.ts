@@ -22,6 +22,13 @@ const byId = <T>(entries: Iterable<[string, T]>) =>
   Object.fromEntries([...entries].toSorted(([a], [b]) => a.localeCompare(b)));
 const bodies = (notes: Map<string, Note>) => byId([...notes].map(([k, n]) => [k, n.body]));
 
+/** The ids given to notes whose own was taken, in order. */
+const copyId = (n: number) => `copy-${n}`;
+const copyIds = () => {
+  let n = 0;
+  return () => copyId(++n);
+};
+
 /** Sends what waits; a send made offline that leaves writes waiting enters `queued-offline`. */
 async function send(syncer: Syncer, outbox: Outbox, reach: (s: "queued-offline") => void) {
   const result = await syncer.run();
@@ -34,27 +41,40 @@ async function send(syncer: Syncer, outbox: Outbox, reach: (s: "queued-offline")
  * started from the server's version: a note made here and left empty is never sent.
  */
 class Queue {
-  waiting: { id: Id; body: string | null; based: boolean }[] = [];
+  waiting: { id: Id; body: string | null; based: boolean; sent: string[] }[] = [];
+  /** The next create gets through and its answer doesn't. */
+  losesAnswer = false;
+  private copies = 0;
 
   write(id: Id, body: string | null, onServer: boolean) {
     const prev = this.waiting.find((w) => w.id === id);
+    if (prev && prev.body !== null && body === null && !prev.based && !prev.sent.length) {
+      this.waiting.splice(this.waiting.indexOf(prev), 1);
+      return;
+    }
     // An edit on top of a waiting one started where that one did.
     const based = prev && prev.body !== null ? prev.based : onServer;
-    if (prev) Object.assign(prev, { body, based });
-    else this.waiting.push({ id, body, based });
+    const sent = prev && prev.body !== null && body !== null ? prev.sent : [];
+    if (prev) Object.assign(prev, { body, based, sent });
+    else this.waiting.push({ id, body, based, sent });
   }
 
   /**
    * Sends to `notes` in order; the writes the server saw. Offline, it stops at the first write
    * that needs the server, but a new note left empty before it needs nothing and is dropped.
-   * Deleted notes move to `trash` (soft-delete): saving that id again restores and updates it.
+   * Deleted notes move to `trash` (soft-delete). A new note whose id is taken, in the trash too, is made under another, unless what has the
+   * id is what an unanswered create of it sent.
    */
   send(notes: Map<string, string>, trash: Set<string>, online = true): string[] {
     const writes: string[] = [];
     while (this.waiting.length) {
-      const { id, body, based } = this.waiting[0]!;
+      const { id, body, based, sent } = this.waiting[0]!;
       const local = body !== null && !based && !body.trim();
-      if (!local && !online) break;
+      if (!local && !online) {
+        // The tab can't tell a create that never left from one whose answer was lost.
+        if (body !== null && !based) sent.push(body);
+        break;
+      }
       this.waiting.shift();
       if (body === null) {
         if (notes.delete(id)) {
@@ -62,14 +82,17 @@ class Queue {
           writes.push(`delete ${id}`);
         }
       } else if (!local) {
-        if (notes.has(id)) {
-          writes.push(`update ${id} ${body}`);
-        } else if (trash.delete(id)) {
-          writes.push(`restore ${id}`, `update ${id} ${body}`);
-        } else {
-          writes.push(`create ${id} ${body}`);
+        const ours = based || sent.includes(notes.get(id) ?? "");
+        const taken = notes.has(id) || trash.has(id);
+        const to = taken && !ours ? copyId(++this.copies) : id;
+        if (!taken || !ours) writes.push(`create ${to} ${body}`);
+        else writes.push(`update ${id} ${body}`);
+        notes.set(to, body);
+        if (this.losesAnswer && writes.at(-1)!.startsWith("create")) {
+          this.losesAnswer = false;
+          this.waiting.unshift({ id, body, based, sent: [...sent, body] });
+          break;
         }
-        notes.set(id, body);
       }
     }
     return writes;
@@ -82,14 +105,16 @@ type Write =
   | Net
   /** `fresh`: the editor has no server version to start from (a note made here). */
   | { type: "save"; id: Id; body: string; fresh: boolean }
-  | { type: "delete"; id: Id };
+  | { type: "delete"; id: Id }
+  /** The next create gets through and its answer doesn't. */
+  | { type: "lose-answer" };
 
 law("outbox: every write accepted offline reaches the server once, in order", {
   statement:
-    "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, and a create whose answer was lost is not made twice.",
+    "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, a create whose answer was lost is not made twice, and a new note whose id another note has is made under one of its own, leaving the other as it is.",
   authority: "src/modules/offline/ui/helpers/outbox.ts and sync.ts",
   limits:
-    "One tab, no writes from elsewhere (the next law has those), the in-memory server of test/modules/offline/ui/fake-server.ts.",
+    "One tab, no writes from elsewhere (the next law has those). A note that says exactly what an unanswered create sent counts as that create's. A copy whose own answer is lost is made again, and a delete typed after an unanswered create goes to whatever has the id. The in-memory server of test/modules/offline/ui/fake-server.ts.",
   inputs: fc.record({
     seeded: fc.subarray([...IDS]),
     ops: fc.array<Write>(
@@ -102,6 +127,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
           fresh: fc.boolean(),
         }),
         fc.record({ type: fc.constant("delete" as const), id: anId }),
+        fc.constant<Write>({ type: "lose-answer" }),
       ),
       { maxLength: 20 },
     ),
@@ -112,8 +138,8 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     "dropped-empty",
     "dropped-offline",
     "lost-create",
+    "taken-id",
     "delete-missing",
-    "restored-trashed",
   ],
   constructed: [
     {
@@ -154,6 +180,19 @@ law("outbox: every write accepted offline reaches the server once, in order", {
       name: "a create whose answer was lost becomes an update",
       enters: ["lost-create"],
       input: {
+        seeded: [],
+        ops: [
+          { type: "lose-answer" },
+          { type: "save", id: "note-a", body: "one", fresh: true },
+          { type: "sync" },
+          { type: "save", id: "note-a", body: "two", fresh: true },
+        ],
+      },
+    },
+    {
+      name: "a new note whose id another note has leaves that one alone",
+      enters: ["taken-id"],
+      input: {
         seeded: ["note-a"],
         ops: [{ type: "save", id: "note-a", body: "two", fresh: true }],
       },
@@ -164,14 +203,14 @@ law("outbox: every write accepted offline reaches the server once, in order", {
       input: { seeded: [], ops: [{ type: "delete", id: "note-c" }] },
     },
     {
-      name: "saving a note that was soft-deleted restores and updates it without deadlocking",
-      enters: ["restored-trashed"],
+      name: "a new note whose id one in the trash has leaves that one there",
+      enters: ["taken-id"],
       input: {
         seeded: ["note-c"],
         ops: [
           { type: "delete", id: "note-c" },
           { type: "sync" },
-          { type: "save", id: "note-c", body: "two", fresh: false },
+          { type: "save", id: "note-c", body: "two", fresh: true },
         ],
       },
     },
@@ -185,19 +224,21 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") online = op.type === "online";
       else if (op.type === "sync") writes.push(...queue.send(notes, trash, online));
+      else if (op.type === "lose-answer") queue.losesAnswer = true;
       else if (op.type === "delete") queue.write(op.id, null, false);
       else queue.write(op.id, op.body, !op.fresh && notes.has(op.id));
     }
-    writes.push(...queue.send(notes, trash));
+    writes.push(...queue.send(notes, trash), ...queue.send(notes, trash));
     return { writes, notes: byId(notes), pending: 0 };
   },
   run: async ({ seeded, ops }, reach) => {
     const s = fakeServer();
+    const makeId = copyIds();
     for (const k of seeded) await s.remote.create({ id: k, body: `seed ${k}` });
     s.writes.length = 0;
     s.state.calls.length = 0;
     const outbox = new Outbox(memoryStorage(), KEY);
-    const syncer = new Syncer(outbox, s.remote);
+    const syncer = new Syncer(outbox, s.remote, makeId);
     syncer.onSettled((o) => {
       if (o.sent.op === "save" && !o.note)
         reach(s.state.offline ? "dropped-offline" : "dropped-empty");
@@ -205,6 +246,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") s.state.offline = op.type === "offline";
       else if (op.type === "sync") await send(syncer, outbox, reach);
+      else if (op.type === "lose-answer") s.state.losesAnswer = true;
       else {
         if (outbox.get(op.id)) reach("coalesced");
         const note = s.notes.get(op.id);
@@ -213,13 +255,15 @@ law("outbox: every write accepted offline reaches the server once, in order", {
       }
     }
     s.state.offline = false;
+    // Twice: the first may lose an answer.
     await syncer.run();
-    // A call the server refused: a create of a note it has, a delete of one it doesn't.
+    await syncer.run();
+    // A call the server refused: a delete of a note it doesn't have.
     const tried = (call: string) => s.state.calls.filter((c) => c === call).length;
     const made = (call: string) => s.writes.filter((w) => w.startsWith(`${call} `)).length;
-    if (tried("create") > made("create")) reach("lost-create");
+    if (s.state.calls.includes("get")) reach("lost-create");
+    if (s.writes.some((w) => w.startsWith("create copy-"))) reach("taken-id");
     if (tried("delete") > made("delete")) reach("delete-missing");
-    if (made("restore") > 0) reach("restored-trashed");
     return { writes: s.writes, notes: bodies(s.notes), pending: outbox.all().length };
   },
 });
@@ -323,11 +367,12 @@ law("outbox: a write's final text is what the person last typed", {
   },
   run: async (ops, reach) => {
     const s = fakeServer();
+    const makeId = copyIds();
     const ID = "the-note";
     let known = await s.remote.create({ id: ID, body: "# start\n- step 1" });
     let view = known.body;
     const outbox = new Outbox(memoryStorage(), KEY);
-    const syncer = new Syncer(outbox, s.remote);
+    const syncer = new Syncer(outbox, s.remote, makeId);
     let conflict = false;
     syncer.onSettled((o) => {
       conflict ||= o.conflict;
@@ -443,9 +488,10 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
   },
   run: async (ops, reach) => {
     const s = fakeServer();
+    const makeId = copyIds();
     const storage = memoryStorage();
     let outbox = new Outbox(storage, KEY);
-    let syncer = new Syncer(outbox, s.remote);
+    let syncer = new Syncer(outbox, s.remote, makeId);
     const seen: string[][] = [];
     const now = () =>
       shown(outbox.all().map((p) => ({ id: p.id, body: p.op === "save" ? p.fields.body : null })));
@@ -459,7 +505,7 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
           reach("reopened-corrupt");
         } else if (outbox.all().length) reach("reopened-with-pending");
         outbox = new Outbox(storage, KEY);
-        syncer = new Syncer(outbox, s.remote);
+        syncer = new Syncer(outbox, s.remote, makeId);
         reopened = Math.max(0, ...outbox.all().map((p) => p.seq));
         seen.push(now());
       } else if (op.type === "sync") await syncer.run();
@@ -467,7 +513,9 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
         const note = s.notes.get(op.id);
         if (op.type === "delete") outbox.delete(op.id);
         else outbox.save(op.id, fields({ body: op.body }), note ? baseOf(note) : null);
-        const { seq } = outbox.get(op.id)!;
+        // Deleted before it was ever sent, it waits for nothing.
+        const seq = outbox.get(op.id)?.seq;
+        if (seq === undefined) continue;
         if (seq <= reopened) misnumbered.push(`${op.type} ${op.id}: ${seq} <= ${reopened}`);
         else if (reopened) reach("numbered-after-reopen");
       }

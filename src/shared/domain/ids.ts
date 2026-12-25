@@ -8,8 +8,20 @@
  */
 export const NOTE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
-/** Sortable, URL-safe id: base36 timestamp + random suffix. */
-export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+/**
+ * A UUIDv7 (RFC 9562): it sorts by when it was made, and its 74 random bits don't repeat, however
+ * many are made at once. Made by hand because the PWA needs it too, where `crypto.randomUUID` is
+ * version 4 and missing from a page served over http.
+ */
+export const newId = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const now = Date.now();
+  for (let i = 0; i < 6; i++) bytes[i] = Math.floor(now / 2 ** (40 - 8 * i)) % 256;
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+};
 
 /**
  * A share link's token (`/s#<token>`): 32 random bytes in base64url, minted by the server. Checked

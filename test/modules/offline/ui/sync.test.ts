@@ -164,13 +164,110 @@ describe("Syncer", () => {
     expect(outbox.all()).toEqual([]);
   });
 
-  test("a create whose answer was lost is not made twice", async () => {
+  test("a create whose answer was lost is not made twice, even with an edit typed since", async () => {
     const { server, outbox, syncer } = setup();
-    await server.remote.create({ id: "dup-note", body: "first try" });
+    server.state.losesAnswer = true;
+    outbox.save("dup-note", fields({ body: "first try", tags: ["Work"] }), null);
+    expect(await syncer.run()).toEqual({ status: "offline" });
+    // The server fills in what a note leaves out, so its copy isn't letter for letter what was sent.
+    server.edit("dup-note", { title: "first try", tags: ["work"] });
+
     outbox.save("dup-note", fields({ body: "retry, newer" }), null);
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect([...server.notes.values()].map((n) => n.body)).toEqual(["retry, newer"]);
+  });
+
+  test("a new note whose id another note has is saved under one of its own", async () => {
+    const { server, outbox, syncer, outcomes } = setup();
+    await server.remote.create({ id: "same-id-1", body: "theirs" });
+    await server.remote.create({ id: "same-id-2", body: "theirs, in the trash" });
+    await server.remote.delete("same-id-2");
+    outbox.save("same-id-1", fields({ body: "mine" }), null);
+    outbox.save("same-id-2", fields({ body: "mine too" }), null);
+
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(server.notes.get("same-id-1")?.body).toBe("theirs");
+    expect(server.trash.get("same-id-2")?.body).toBe("theirs, in the trash");
+    expect(outcomes.map((o) => o.note?.body)).toEqual(["mine", "mine too"]);
+    expect(server.notes.size).toBe(3);
+  });
+
+  test("a create whose answer was lost doesn't write over what an agent added since", async () => {
+    const { server, outbox, syncer } = setup();
+    server.state.losesAnswer = true;
+    outbox.save("lost-note", fields({ body: "plan" }), null);
     await syncer.run();
-    expect(server.notes.size).toBe(1);
-    expect(server.notes.get("dup-note")?.body).toBe("retry, newer");
+    server.edit("lost-note", { body: "plan\n- by the agent" });
+    outbox.save("lost-note", fields({ body: "plan, longer" }), null);
+
+    await syncer.run();
+    expect([...server.notes.values()].map((n) => n.body)).toEqual([
+      "plan\n- by the agent",
+      "plan, longer",
+    ]);
+  });
+
+  test("a create that may have got through is known for ours after the tab reopens", async () => {
+    const server = fakeServer();
+    const storage = memoryStorage();
+    const before = new Outbox(storage);
+    before.save("reopened", fields({ body: "typed" }), null);
+    server.state.losesAnswer = true;
+    await new Syncer(before, server.remote).run();
+
+    const after = new Outbox(storage);
+    after.save("reopened", fields({ body: "typed, and more" }), null);
+    await new Syncer(after, server.remote).run();
+    expect([...server.notes.values()].map((n) => n.body)).toEqual(["typed, and more"]);
+  });
+
+  test("a subpage follows its page to the id that was free, not to the note that had the first", async () => {
+    const { server, outbox, syncer, outcomes } = setup();
+    await server.remote.create({ id: "page-id-1", body: "someone else's page" });
+    outbox.save("page-id-1", fields({ body: "my page" }), null);
+    outbox.save("child-id", { ...fields({ body: "under it" }), parent_id: "page-id-1" }, null);
+
+    expect(await syncer.run()).toEqual({ status: "done" });
+    const page = outcomes[0]!.note!;
+    expect(page.id).not.toBe("page-id-1");
+    expect(server.notes.get("child-id")?.parent_id).toBe(page.id);
+  });
+
+  test("a note deleted before it was ever sent asks nothing of the note with its id", async () => {
+    const { server, outbox, syncer } = setup();
+    await server.remote.create({ id: "same-id-1", body: "theirs" });
+    outbox.save("same-id-1", fields({ body: "mine" }), null);
+    outbox.delete("same-id-1");
+    await syncer.run();
+    expect(server.notes.get("same-id-1")?.body).toBe("theirs");
+  });
+
+  test("a note deleted while it is being saved under another id is the one deleted", async () => {
+    const { server, outbox, syncer } = setup();
+    await server.remote.create({ id: "same-id-1", body: "theirs" });
+    outbox.save("same-id-1", fields({ body: "mine" }), null);
+    const { create } = server.remote;
+    server.remote.create = async (input) => {
+      const note = await create(input);
+      outbox.delete("same-id-1");
+      return note;
+    };
+    await syncer.run();
+    await syncer.run();
+    expect([...server.notes.values()].map((n) => n.body)).toEqual(["theirs"]);
+    expect([...server.trash.values()].map((n) => n.body)).toEqual(["mine"]);
+  });
+
+  test("gives up on ids that keep repeating, and the note stays here to be sent", async () => {
+    const { server, outbox } = setup();
+    const logged = spyOn(console, "error").mockImplementation(() => {});
+    await server.remote.create({ id: "same-id-1", body: "theirs" });
+    outbox.save("same-id-1", fields({ body: "mine" }), null);
+    const result = await new Syncer(outbox, server.remote, () => "same-id-1").run();
+    logged.mockRestore();
+    expect(result.status).toBe("error");
+    expect(server.notes.get("same-id-1")?.body).toBe("theirs");
+    expect(outbox.all()).toHaveLength(1);
   });
 
   test("an edit made offline merges with an agent's append instead of overwriting it", async () => {

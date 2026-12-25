@@ -8,8 +8,8 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import type { RemovedUser } from "@/modules/access/domain/schemas";
 import { SCOPES, type Scope } from "@/modules/access/domain/scopes";
 import { erasedAt, erasureCutoff, type UserSummary } from "@/modules/access/domain/users";
-import { newId } from "@/shared/domain/ids";
 import { LastAdmin, SetupClosed, UsernameTaken, UserNotFound } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 export type RoleRow = {
@@ -99,7 +99,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
     createRole: (input: { name: string; position: number; scopes: readonly Scope[] }) =>
       run(
         Effect.gen(function* () {
-          const id = newId();
+          const id = yield* freeId(sql, "roles");
           const created_at = yield* nowIso;
           const scopes = [...new Set(input.scopes)];
           yield* sql`INSERT INTO roles ${sql.insert({
@@ -116,7 +116,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
             scopes,
             created_at,
           } satisfies RoleRow;
-        }),
+        }).pipe(sql.withTransaction),
       ),
 
     getRole: (id: string) =>
@@ -141,7 +141,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
     createUser: (name: string, roleId: string = MEMBER_ROLE_ID) =>
       run(
         Effect.gen(function* () {
-          const id = newId();
+          const id = yield* freeId(sql, "users");
           const created_at = yield* nowIso;
           yield* sql`INSERT INTO users ${sql.insert({
             id,
@@ -163,7 +163,7 @@ export const makeUsers = (sql: SqlClient.SqlClient) => {
             created_at,
             deleted_at: null,
           } satisfies UserRow;
-        }),
+        }).pipe(sql.withTransaction),
       ),
 
     getUser: (id: string) =>

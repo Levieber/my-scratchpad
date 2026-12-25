@@ -6,8 +6,8 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { InviteId, InviteSummary } from "@/modules/access/domain/schemas";
 import { linkStatus, type UserSummary } from "@/modules/access/domain/users";
-import { newId } from "@/shared/domain/ids";
 import { InviteExpired, InviteNotFound, UsernameTaken } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 type RawInviteRow = Omit<InviteSummary, "status">;
@@ -41,13 +41,13 @@ export const makeInvites = (sql: SqlClient.SqlClient) => {
     ) =>
       run(
         Effect.gen(function* () {
-          const id = newId();
+          const id = yield* freeId(sql, "invites");
           const created_at = yield* nowIso;
           yield* sql`INSERT INTO invites ${sql.insert({ ...input, id, created_at })}`;
           const [row] = yield* sql<RawInviteRow>`
             ${sql.literal(INVITE_SELECT)} WHERE i.id = ${id}`;
           return toSummary(row!, created_at);
-        }),
+        }).pipe(sql.withTransaction),
       ),
 
     listInvites: run(
@@ -112,7 +112,7 @@ export const makeInvites = (sql: SqlClient.SqlClient) => {
           const taken = yield* sql<{ id: string }>`
             SELECT id FROM users WHERE username = ${input.username} COLLATE NOCASE LIMIT 1`;
           if (taken.length > 0) return yield* new UsernameTaken();
-          const userId = newId();
+          const userId = yield* freeId(sql, "users");
           yield* sql`INSERT INTO users ${sql.insert({
             id: userId,
             name: input.name,

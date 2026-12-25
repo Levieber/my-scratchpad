@@ -16,6 +16,7 @@ import {
 import type { Scope } from "@/modules/access/domain/scopes";
 import { newId } from "@/shared/domain/ids";
 import { GrantNotFound, RedirectNotFound } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 // Every write moves the store's version, which every poll's ETag is made of, so a use is written
@@ -237,7 +238,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
       run(
         Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
-          const id = newId();
+          const id = yield* freeId(sql, "oauth_grants");
           yield* sql`DELETE FROM oauth_tokens WHERE expires_at <= ${iso(now)}`;
           // A grant with no token left can never be used again: it is not an app still connected.
           yield* sql`DELETE FROM oauth_grants
@@ -369,7 +370,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             WHERE owner_id = ${ownerId} AND redirect_uri = ${redirectUri}`;
           if (existing) return { created: false, redirect: existing };
           const redirect: UserRedirect = {
-            id: newId(),
+            id: yield* freeId(sql, "user_oauth_redirects"),
             redirect_uri: redirectUri,
             created_at: yield* nowIso,
           };

@@ -6,8 +6,8 @@ import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { SESSION_DAYS } from "@/modules/access/domain/sessions";
-import { newId } from "@/shared/domain/ids";
 import { SessionNotFound } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 // Every write moves the store's version, which every poll's ETag is made of, so a use is written
@@ -51,7 +51,7 @@ export const makeSessions = (sql: SqlClient.SqlClient) => {
           yield* sql`DELETE FROM sessions WHERE last_used_at <= ${yield* ended}`;
           const now = yield* nowIso;
           yield* sql`INSERT INTO sessions ${sql.insert({
-            id: newId(),
+            id: yield* freeId(sql, "sessions"),
             owner_id: ownerId,
             token_hash: tokenHash,
             user_agent: userAgent,

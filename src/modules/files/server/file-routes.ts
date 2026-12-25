@@ -20,7 +20,7 @@ import { CurrentCredential, missingScope, type Resource } from "@/app/server/res
 import { UserStore } from "@/app/storage/store";
 import { BACKUPS_KEPT } from "@/modules/data/server/backups";
 import { FILE_ENDINGS, type FileLimits, filePath, filesIn } from "@/modules/files/domain/files";
-import { NOTE_ID, newId } from "@/shared/domain/ids";
+import { NOTE_ID } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { type Bucket, callBucket } from "@/shared/server/bucket";
 
@@ -37,7 +37,7 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
   const readTarget = Effect.gen(function* () {
     const params = searchParams(yield* request);
     const name = params.get("name") ?? "";
-    const id = params.get("id") ?? newId();
+    const id = params.get("id") ?? (yield* (yield* UserStore).freeFileId);
     const type = yield* checkedType(name);
     if (!NOTE_ID.test(id)) return yield* refuse("invalidParam", 400, ruled("id"));
     return { id, name, type };

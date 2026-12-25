@@ -39,6 +39,7 @@ What each part must hold, how to attack it, and its test: [`.agents/skills/secur
 - **Soft deletes and account isolation.** Every read of notes/views filters `deleted_at IS NULL` (`ALIVE`), and every query, cache/ETag, export, import, and backup is scoped to `owner_id` — no endpoint (including admin tokens) reads or writes another account's notes or archives. Only purge or the 30-day hourly sweep removes rows.
 - **History & revert.** Content edits write `note_revisions` in the same transaction (folding edits from the same author/origin within 5 min, but never one that goes back to an earlier revision, so a restore keeps the text it replaces). `revert.ts` undoes entries via normal writes only while current state still matches; any new activity action needs an inverse there.
 - **Optimistic concurrency.** `updated_at` is the version `If-Match` compares (→ `412 noteChanged`; [http.md](http.md#conditional-requests-rfc-9110-13)); `POST` accepts client-chosen `id` (`409 noteExists`) for safe retries. Check-then-write runs in `sql.withTransaction`.
+- **Ids** are UUIDv7 (`newId`, `src/shared/domain/ids.ts`); shorter ones from before are as valid, and any client may choose its own (`NOTE_ID`). The server gives one through `freeId` (`src/shared/storage/free-id.ts`), which makes another when a row has it. A `409 noteExists` says only that a note has the id: the PWA writes over that note only when it holds what an unanswered create sent, and otherwise saves the new one under another id (`offline/ui/helpers/new-note.ts`).
 
 ## Tooling
 

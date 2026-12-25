@@ -210,7 +210,7 @@ const ask: Record<
     // Saved all the same: the id alone on stdout, for a script, and what is wrong on stderr.
     saved: async ({ body, tags = [], says }) => {
       const { out, err, code } = await pad("add", body, ...tags.flatMap((tag) => ["--tag", tag]));
-      expect(out).toMatch(/^\w+\n$/);
+      expect(out).toMatch(/^[\w-]+\n$/);
       expect(err).toContain(says.message);
       expect(code).toBe(0);
     },

@@ -50,7 +50,7 @@ describe("pad files", () => {
     expect(added).toMatchObject({ code: 0, err: "" });
     expect(other.out).toMatch(/^\[large\.pdf\]\(\/api\/files\/[0-9a-f]{32}\)$/);
     expect(await bodyOf(note.id)).toMatch(
-      /^# Trip\n\[Plan \\\[v2\\\]\.txt\]\(\/api\/files\/\w+\)\n!\[shot\]\(\/api\/files\/\w+\)$/,
+      /^# Trip\n\[Plan \\\[v2\\\]\.txt\]\(\/api\/files\/[\w-]+\)\n!\[shot\]\(\/api\/files\/[\w-]+\)$/,
     );
     const [its, all] = await Promise.all([pad("files", "--note", note.id), pad("files")]);
     expect(its.out).toContain("Plan [v2].txt");
@@ -62,7 +62,7 @@ describe("pad files", () => {
   test("a file added again is the same file, so a command cut short can be repeated, and comes back whole", async () => {
     const both = [await pad("files", "add", "large.pdf"), await pad("files", "add", "large.pdf")];
     expect(both[1]!.out).toBe(both[0]!.out);
-    const address = /\((\/api\/files\/\w+)\)/.exec(both[0]!.out)![1]!;
+    const address = /\((\/api\/files\/[\w-]+)\)/.exec(both[0]!.out)![1]!;
     expect((await pad("files", "get", address, "back.pdf")).out).toBe("saved back.pdf");
     expect(Buffer.compare(readFileSync(join(dir, "back.pdf")), LARGE)).toBe(0);
   });
@@ -78,7 +78,7 @@ describe("pad files", () => {
 
   test("saving under the file's own name never replaces what is here", async () => {
     const { out } = await pad("files", "add", "Plan [v2].txt");
-    const id = /files\/(\w+)/.exec(out)![1]!;
+    const id = /files\/([\w-]+)/.exec(out)![1]!;
     writeFileSync(join(dir, "Plan [v2].txt"), "changed since");
     expect(await pad("files", "get", id)).toMatchObject({ code: 1 });
     expect(readFileSync(join(dir, "Plan [v2].txt"), "utf8")).toBe("changed since");
