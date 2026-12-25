@@ -7,8 +7,8 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 import { TokenId, type TokenSummary } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
-import { newId } from "@/shared/domain/ids";
 import { TokenNotFound } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { run } from "@/shared/storage/sql";
 
 const TOUCH_AFTER = 60 * 60 * 1000;
@@ -46,7 +46,7 @@ export const makeTokens = (sql: SqlClient.SqlClient) => ({
       Effect.gen(function* () {
         const row: PersonalTokenRow = {
           ...input,
-          id: TokenId.make(newId()),
+          id: TokenId.make(yield* freeId(sql, "personal_tokens")),
           scopes: [...new Set(input.scopes)],
           created_at: iso(yield* Clock.currentTimeMillis),
           last_used_at: null,
@@ -58,7 +58,7 @@ export const makeTokens = (sql: SqlClient.SqlClient) => ({
           allowed_clients: JSON.stringify(row.allowed_clients),
         })}`;
         return row;
-      }),
+      }).pipe(sql.withTransaction),
     ),
 
   /** The live personal token matching `tokenHash`, touching `last_used_at` at most hourly. */

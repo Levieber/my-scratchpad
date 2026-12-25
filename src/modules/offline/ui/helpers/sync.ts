@@ -10,7 +10,13 @@ import {
   type NoteInput,
 } from "@/app/ui/helpers/api";
 import { mergeFields, type TitleConflict } from "@/modules/editor/ui/helpers/merge-fields";
-import type { Fields, Outbox, Pending } from "@/modules/offline/ui/helpers/outbox";
+import { copy, create, madeBefore, type Remote } from "@/modules/offline/ui/helpers/new-note";
+import {
+  baseOf,
+  type Fields,
+  type Outbox,
+  type Pending,
+} from "@/modules/offline/ui/helpers/outbox";
 // Sending the outbox (outbox.ts): in order, merging with whatever changed on the server since an
 // edit started. Kept apart from React so it can be tested directly.
 import { newId } from "@/shared/domain/ids";
@@ -20,15 +26,6 @@ import { t } from "@/shared/ui/helpers/lang";
 export { mergeFields, type TitleConflict };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** The subset of `api` that syncing uses; tests pass a fake. */
-export type Remote = {
-  create(input: NoteInput): Promise<Note>;
-  update(id: string, patch: NoteInput, ifMatch?: string): Promise<Note>;
-  get(id: string): Promise<Note>;
-  delete(id: string): Promise<void>;
-  restore(id: string): Promise<Note>;
-};
 
 export type Outcome = {
   sent: Pending;
@@ -51,21 +48,12 @@ const moved = ({ parent_id, ...rest }: Fields, base: Fields): NoteInput =>
 const unrecoverableRestore = (e: unknown) =>
   isApiError(e, "noteNotFound") || (isRefusal(e) && (e.status === 404 || e.status === 403));
 
-/** A create; under a deleted or forbidden page, at the top rather than not at all. */
-async function create(remote: Remote, input: NoteInput) {
-  try {
-    return await remote.create(input);
-  } catch (e) {
-    const inaccessibleParent =
-      isApiError(e, "invalidParent") ||
-      (Boolean(input.parent_id) && isRefusal(e) && e.status === 403);
-    if (!inaccessibleParent) throw e;
-    const { parent_id: _, ...top } = input;
-    return remote.create(top);
-  }
-}
-
-async function push(entry: Pending, remote: Remote, makeId: () => string): Promise<Outcome> {
+async function push(
+  entry: Pending,
+  remote: Remote,
+  makeId: () => string,
+  trying: () => void,
+): Promise<Outcome> {
   const done = (
     note: Note | null,
     merged = false,
@@ -74,34 +62,26 @@ async function push(entry: Pending, remote: Remote, makeId: () => string): Promi
   ): Outcome => ({ sent: entry, note, merged, conflict, titleConflict });
 
   if (entry.op === "delete") {
+    if (entry.tried && !(await madeBefore(entry, remote))) return done(null);
     await remote.delete(entry.id).catch((e) => {
       if (!isApiError(e, "noteNotFound")) throw e;
     });
     return done(null);
   }
 
-  const { id, fields, base } = entry;
+  const { id, fields } = entry;
+  let { base } = entry;
   if (!base) {
     // Started and cleared again before the server saw it: nothing to create.
     if (!fields.body.trim() && !fields.title.trim()) return done(null);
+    trying();
     try {
       return done(await create(remote, { id, ...fields }));
     } catch (e) {
       if (!isApiError(e, "noteExists")) throw e;
-      try {
-        // An earlier attempt got through but its answer was lost; this edit is newer.
-        return done(await remote.update(id, fields));
-      } catch (updateErr) {
-        if (!isApiError(updateErr, "noteNotFound")) throw updateErr;
-        // The id is held by a trashed row: restore it, or create a fresh copy if restore fails.
-        try {
-          await remote.restore(id);
-          return done(await remote.update(id, fields));
-        } catch (restoreErr) {
-          if (!unrecoverableRestore(restoreErr)) throw restoreErr;
-          return done(await create(remote, { id: makeId(), ...fields }));
-        }
-      }
+      const made = await madeBefore(entry, remote);
+      if (!made) return done(await copy(remote, fields, makeId));
+      base = baseOf(made);
     }
   }
 
@@ -130,7 +110,7 @@ async function push(entry: Pending, remote: Remote, makeId: () => string): Promi
           restored = await remote.restore(id);
         } catch (restoreErr) {
           if (!unrecoverableRestore(restoreErr)) throw restoreErr;
-          return done(await create(remote, { id: makeId(), ...fields }));
+          return done(await copy(remote, fields, makeId));
         }
         ({ fields: write, conflict, titleConflict } = mergeFields(base, fields, restored));
         version = restored.updated_at;
@@ -205,7 +185,10 @@ export class Syncer {
     let refused: SyncResult | undefined;
     /** Pages made here that the server doesn't have yet. */
     const missing = new Set<string>();
-    for (const entry of this.outbox.all()) {
+    for (const { id } of this.outbox.all()) {
+      // As it is now: sending its page may have given that another id.
+      const entry = this.outbox.get(id);
+      if (!entry) continue;
       const made = entry.op === "save" && !entry.base;
       // Sent before its page it would lose its place: it waits for the page.
       if (entry.op === "save" && entry.fields.parent_id && missing.has(entry.fields.parent_id)) {
@@ -213,7 +196,9 @@ export class Syncer {
         continue;
       }
       try {
-        const outcome = await push(entry, this.remote, this.makeId);
+        const outcome = await push(entry, this.remote, this.makeId, () =>
+          this.outbox.trying(entry),
+        );
         this.outbox.settle(entry, outcome.note, outcome.merged);
         this.listeners.forEach((fn) => fn(outcome));
       } catch (e) {

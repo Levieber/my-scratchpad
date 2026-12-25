@@ -37,7 +37,12 @@ export function fakeServer() {
   const forbiddenRestore = new Set<string>();
   const forbiddenParents = new Set<string>();
   let clock = 0;
-  const state = { offline: false, calls: [] as string[] };
+  const state = {
+    offline: false,
+    /** The next create gets through and its answer doesn't. */
+    losesAnswer: false,
+    calls: [] as string[],
+  };
   const stamp = () => new Date(Date.UTC(2026, 8, 29, 12, 0, 0, ++clock)).toISOString();
   const guard = (call: string) => {
     if (state.offline) throw new Offline();
@@ -98,6 +103,10 @@ export function fakeServer() {
         };
         notes.set(id, note);
         server.writes.push(`create ${id} ${note.body}`);
+        if (state.losesAnswer) {
+          state.losesAnswer = false;
+          throw new Offline();
+        }
         return note;
       },
       update: async (id: string, patch: NoteInput, ifMatch?: string) => {

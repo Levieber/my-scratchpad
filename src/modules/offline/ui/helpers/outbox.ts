@@ -4,6 +4,9 @@ import type { Note } from "@/app/ui/helpers/api";
 // edit carries the version it started from, and if the note changed since, the two are merged
 // (sync.ts). Kept apart from React so it can be tested directly.
 import { withStoredKind } from "@/modules/notes/domain/reference";
+import { deriveTitle } from "@/modules/notes/domain/title";
+import { normTags } from "@/modules/properties/domain/tags";
+import { hash } from "@/shared/domain/hash";
 
 /**
  * What an edit sets. `parent_id` is the page a note goes under; an entry queued before pages
@@ -21,8 +24,22 @@ export type Base = Fields & { updated_at: string };
 
 export type Pending =
   /** `base` null: a note made here that the server hasn't seen yet. */
-  | { op: "save"; id: string; seq: number; fields: Fields; base: Base | null }
-  | { op: "delete"; id: string; seq: number };
+  | {
+      op: "save";
+      id: string;
+      seq: number;
+      fields: Fields;
+      base: Base | null;
+      /** What each create sent and not answered held (`contentKey`), so the server may have it. */
+      tried?: readonly string[];
+    }
+  | {
+      op: "delete";
+      id: string;
+      seq: number;
+      /** Of a note made here whose create was never answered: the only one this may delete. */
+      tried?: readonly string[];
+    };
 
 export const fieldsOf = (n: Fields): Fields => ({
   title: n.title,
@@ -31,6 +48,13 @@ export const fieldsOf = (n: Fields): Fields => ({
   ...(n.parent_id !== undefined && { parent_id: n.parent_id }),
 });
 export const baseOf = (n: Note): Base => ({ ...fieldsOf(n), updated_at: n.updated_at });
+
+/**
+ * A short name for what a note says, the same before the server fills in its title and tags as
+ * after. Short because every create not answered yet keeps one in localStorage, whose room is small.
+ */
+export const contentKey = ({ title, body, tags }: Fields) =>
+  hash(JSON.stringify([title.trim() || deriveTitle(body), body, normTags(tags)]));
 
 // Never a note's updated_at, so a write sent with it is refused and goes through a merge.
 const STALE = "stale";
@@ -89,11 +113,28 @@ export class Outbox {
   save(id: string, fields: Fields, base: Base | null) {
     const prev = this.entries.get(id);
     const kept = prev?.op === "save" ? prev.base : base;
-    this.set({ op: "save", id, seq: ++this.seq, fields, base: kept });
+    const tried = prev?.op === "save" ? prev.tried : undefined;
+    this.set({ op: "save", id, seq: ++this.seq, fields, base: kept, ...(tried && { tried }) });
+  }
+
+  /** Stores that a create of `sent` is about to leave, before it can get lost on its way back. */
+  trying(sent: Pending) {
+    const cur = this.entries.get(sent.id);
+    if (cur?.op !== "save" || sent.op !== "save") return;
+    const tried = new Set(cur.tried).add(contentKey(sent.fields));
+    if (tried.size !== cur.tried?.length) this.set({ ...cur, tried: [...tried] });
   }
 
   delete(id: string) {
-    this.set({ op: "delete", id, seq: ++this.seq });
+    const prev = this.entries.get(id);
+    // Made here and never sent: a note the server has under this id is another one.
+    if (prev?.op === "save" && !prev.base && !prev.tried) {
+      this.entries.delete(id);
+      this.persist();
+      return;
+    }
+    const tried = prev && !(prev.op === "save" && prev.base) ? prev.tried : undefined;
+    this.set({ op: "delete", id, seq: ++this.seq, ...(tried && { tried }) });
   }
 
   /**
@@ -103,6 +144,7 @@ export class Outbox {
    * next write must be refused and merged too.
    */
   settle(sent: Pending, note: Note | null, merged: boolean) {
+    if (note && note.id !== sent.id) this.follow(sent.id, note.id);
     const cur = this.entries.get(sent.id);
     if (!cur) return;
     if (cur.seq === sent.seq) {
@@ -110,12 +152,27 @@ export class Outbox {
       this.persist();
     } else if (cur.op === "save" && sent.op === "save" && note) {
       if (note.id !== sent.id) this.entries.delete(sent.id);
+      const { tried: _, ...rest } = cur;
       this.set({
-        ...cur,
+        ...rest,
         id: note.id,
         base: merged ? { ...sent.fields, updated_at: STALE } : baseOf(note),
       });
+    } else if (cur.op === "delete" && note && (cur.tried || note.id !== sent.id)) {
+      // Answered: the note to delete is known, whatever it says by then.
+      this.entries.delete(sent.id);
+      this.set({ op: "delete", id: note.id, seq: cur.seq });
     }
+  }
+
+  /**
+   * The page queued as `from` was saved as `to`: what is waiting to go under it goes with it. A note
+   * already under `from` on the server stays there.
+   */
+  private follow(from: string, to: string) {
+    for (const p of this.snapshot)
+      if (p.op === "save" && p.fields.parent_id === from && p.base?.parent_id !== from)
+        this.set({ ...p, fields: { ...p.fields, parent_id: to } });
   }
 
   /** Keeps the list under `key` from here on: the account it belongs to became known. */

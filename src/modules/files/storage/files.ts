@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { FileExists, FileLeaving, FileNotFound, FileQuotaReached } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 export type FileRow = { id: string; name: string; type: string; bytes: number; created_at: string };
@@ -42,6 +43,9 @@ export const makeFiles = (sql: SqlClient.SqlClient, userId: string) => {
     ),
 
     fileBytesUsed: run(used),
+
+    /** For a file sent without an id. */
+    freeFileId: run(freeId(sql, "files", { owner: userId })),
 
     file: (id: string) =>
       run(

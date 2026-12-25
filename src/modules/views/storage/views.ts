@@ -8,9 +8,9 @@ import type { ActivityLog } from "@/modules/activity/storage/activity";
 import type { ArchiveView } from "@/modules/data/domain/archive";
 import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { KnownViewOptions, type NewView, View, type ViewPatch } from "@/shared/domain/domain";
-import { newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { InvalidViewOptions, ViewExists, ViewInTrash, ViewNotFound } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 // Options are a JSON object in one column; the rest of a row is already the API's shape.
@@ -194,7 +194,7 @@ export const makeViews = (sql: SqlClient.SqlClient, userId: string, activity: Ac
         Effect.gen(function* () {
           return yield* insertView(
             {
-              id: newId(),
+              id: yield* freeId(sql, "views"),
               name: input.name,
               query: input.query,
               layout: input.layout ?? null,
@@ -218,7 +218,7 @@ export const makeViews = (sql: SqlClient.SqlClient, userId: string, activity: Ac
           return yield* insertView(
             {
               ...source,
-              id: newId(),
+              id: yield* freeId(sql, "views"),
               name: name ?? freeCopyName(source.name, yield* takenNames),
               created_at: yield* nowIso,
             },
@@ -275,7 +275,7 @@ export const makeViews = (sql: SqlClient.SqlClient, userId: string, activity: Ac
             : true;
           const now = yield* nowIso;
           const row: View = {
-            id: view.id && !idTaken ? view.id : newId(),
+            id: view.id && !idTaken ? view.id : yield* freeId(sql, "views"),
             name,
             query: view.query.trim(),
             layout: view.layout ?? null,

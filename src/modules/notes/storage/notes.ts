@@ -14,7 +14,6 @@ import { deriveTitle } from "@/modules/notes/domain/title";
 import { propertiesIn } from "@/modules/properties/domain/properties";
 import { normTags } from "@/modules/properties/domain/tags";
 import type { Note, NoteInput, Tag } from "@/shared/domain/domain";
-import { newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import {
   EditRefused,
@@ -23,6 +22,7 @@ import {
   NoteExists,
   NoteNotFound,
 } from "@/shared/storage/errors";
+import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
 
 import { makeNoteLinks } from "./note-links";
@@ -89,7 +89,7 @@ export const makeNotes = (
         const body = input.body ?? "";
         const tags = normTags(input.tags);
         const note: Note = {
-          id: input.id ?? newId(),
+          id: input.id ?? (yield* freeId(sql, "notes")),
           title: input.title?.trim() || deriveTitle(body),
           body,
           tags,
