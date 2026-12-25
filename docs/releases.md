@@ -70,7 +70,36 @@ To force a version (the `1.0` the maintainer calls, say), put a `Release-As: 1.0
 
 ## Installing `pad`
 
-The README says how for each system. Windows and macOS show a warning for a program without their own certificate, which costs money every year: these binaries are unsigned, and the release's signature (below) is what proves where a file came from.
+Download the file for your system from the [latest release](https://github.com/Levieber/my-scratchpad/releases/latest), make it executable and put it on your `PATH`; [`pad update`](#updates) keeps it current after that.
+
+| System                | File                  |
+| --------------------- | --------------------- |
+| Linux (x64)           | `pad-linux-x64`       |
+| Linux (arm64)         | `pad-linux-arm64`     |
+| macOS (Apple silicon) | `pad-macos-arm64`     |
+| Windows (x64)         | `pad-windows-x64.exe` |
+
+```sh
+# Linux (x64) — replaces atomically even while pad mcp runs
+cp pad-linux-x64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad
+
+# Linux (arm64)
+cp pad-linux-arm64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad
+
+# macOS (Apple silicon)
+install -m 755 pad-macos-arm64 ~/.local/bin/pad
+
+pad --version
+```
+
+On Windows, put `pad-windows-x64.exe` in a folder on your `PATH` and rename it `pad.exe`.
+
+The first run shows a warning, since the programs have no Windows or macOS certificate (those cost money every year):
+
+- **Windows** says "Windows protected your PC": choose More info → Run anyway.
+- **macOS** says it can't verify the developer: choose System Settings → Privacy & Security → Open Anyway, or run `xattr -d com.apple.quarantine pad-macos-arm64` before installing it.
+
+What proves where a file came from is the release's own signature, which `pad update` checks.
 
 To check a download by hand with the [GitHub CLI](https://cli.github.com):
 

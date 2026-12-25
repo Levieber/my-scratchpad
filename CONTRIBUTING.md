@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. The short version: keep the API as the only way in, and keep every change tested.
+Thanks for helping. The short version: keep the API as the only way in, and keep every change tested. [README.md](README.md) says what the app is for and how to run one.
 
 ## Setup
 
@@ -10,9 +10,37 @@ bun run dev          # http://127.0.0.1:7777 with HMR
 bun run pad ls       # the CLI from source against it, in a home of its own
 ```
 
+Everything else you can run is in [AGENTS.md](AGENTS.md#commands), which is for people as much as for agents.
+
 Trying `pad`, setting up agents with it, and connecting a real agent to the source: [Testing the CLI locally](docs/agents.md#testing-the-cli-locally).
 
 Bun is the only toolchain: no Node, npm, Jest, Vite or Express. Use the version `packageManager` in `package.json` names, or a newer patch. Adding or upgrading a dependency: see [.agents/skills/dependencies/SKILL.md](.agents/skills/dependencies/SKILL.md).
+
+## How it fits together
+
+One HTTP API is the source of truth, and every client is a thin layer over it:
+
+```
+                ┌──────────── Bun server (src/server.ts) ────────────┐
+ PWA (React) ──▶│ /api/notes …   /openapi.json   /llms.txt           │──▶ SQLite + FTS5
+ pad CLI ──────▶│ Bearer token, or the PWA's session cookie          │    (local file or
+ MCP (Claude) ─▶│ every note records who wrote it, and where from    │     Railway volume)
+ curl / agents ▶└────────────────────────────────────────────────────┘
+```
+
+It is written with Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP, SQL, config, CLI, MCP) and React 19 for the PWA; oxlint, oxfmt and knip check it.
+
+| To change              | Read                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| Anything on the server | [architecture](docs/architecture.md): where code goes, routes, errors, migrations          |
+| The API                | [HTTP standards](docs/http.md), and what [each client](docs/clients.md) can do             |
+| Effect code            | [why Effect, and how](docs/effect.md)                                                      |
+| A screen               | [the design system](docs/design-system.md) and [its components](docs/design-components.md) |
+| Sign-in or tokens      | [credentials](docs/tokens.md)                                                              |
+| Deploys or settings    | [deployment](docs/deployment.md)                                                           |
+| What a release holds   | [releases](docs/releases.md)                                                               |
+
+Step-by-step guides for common work are in [.agents/skills/](.agents/skills/), for people and agents alike.
 
 ## Before opening a pull request
 
