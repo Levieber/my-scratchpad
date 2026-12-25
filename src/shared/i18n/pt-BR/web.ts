@@ -901,6 +901,15 @@ export const web: typeof en = {
       textSection: (index) => `Seção ${index} do corpo`,
     },
   },
+  files: {
+    preview: "Visualizar",
+    newTab: "abre em uma nova aba",
+    downloads: "baixa o arquivo",
+    download: (name) => `Baixar ${name}`,
+    downloadHint: "Baixar",
+    missing: "Este arquivo não está aqui: ainda está sendo enviado ou foi removido",
+    imageMissing: "a imagem não pode ser exibida agora",
+  },
   write: {
     bold: "Negrito",
     heading: "Título",

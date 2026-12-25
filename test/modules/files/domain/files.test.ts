@@ -23,12 +23,14 @@ describe("what can be attached", () => {
 
 test("the download's header keeps any name whole without letting it end the value", () => {
   expect(disposition(`a"; x='é*.pdf`, "application/pdf")).toBe(
-    `attachment; filename="a__ x____.pdf"; filename*=UTF-8''a%22%3B%20x%3D%27%C3%A9%2A.pdf`,
+    `inline; filename="a__ x____.pdf"; filename*=UTF-8''a%22%3B%20x%3D%27%C3%A9%2A.pdf`,
   );
 });
 
 test("an image is shown and anything else saved", () => {
   expect(disposition("a.webp", "image/webp")).toStartWith("inline;");
+  // A PDF opens in the browser's own viewer; what a page could be made of never opens.
+  expect(disposition("a.pdf", "application/pdf")).toStartWith("inline;");
   expect(disposition("a.txt", "text/plain")).toStartWith("attachment;");
 });
 

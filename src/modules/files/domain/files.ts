@@ -39,6 +39,12 @@ export const fileTypeOf = (name: string): string | undefined => {
 /** Images are converted when they arrive (files/server/images/), and shown rather than saved. */
 export const isImageType = (type: string) => type.startsWith("image/");
 
+/**
+ * What a browser shows instead of saving: an image, and a PDF in the browser's own viewer. Neither
+ * can run anything as a page of this site.
+ */
+export const opensInBrowser = (type: string) => isImageType(type) || type === FILE_TYPES.pdf;
+
 export const FILE_NAME_MAX = 255;
 
 /** `name` with the ending of `type`, once an image has become another kind than it was sent as. */
@@ -91,6 +97,10 @@ export const UNUSED_DAYS = 30;
 /** How long a file the database doesn't know waits for an import to bring it back. */
 export const STRAY_DAYS = 30;
 
+/** The file `address` reads, or undefined when it leads elsewhere. */
+export const fileIdIn = (address: string | undefined) =>
+  /^\/api\/files\/([A-Za-z0-9_-]{8,64})$/.exec(address ?? "")?.[1];
+
 /** The ids of the files a note's text mentions, as a link, an image or an address on its own. */
 export const filesIn = (text: string) =>
   Array.from(text.matchAll(/\/api\/files\/([A-Za-z0-9_-]{8,64})(?![A-Za-z0-9_-])/g), (m) => m[1]!);
@@ -108,8 +118,8 @@ export const mentionedIn = (texts: Iterable<string>) => {
 };
 
 /**
- * The header that says what a browser does with a file (RFC 6266): shows an image, which can run
- * nothing, and saves anything else. `filename*` is its name as it is, `filename` for a program that
+ * The header that says what a browser does with a file (RFC 6266): shows it (`opensInBrowser`) or
+ * saves it. `filename*` is its name as it is, `filename` for a program that
  * reads only ASCII.
  */
 export const disposition = (name: string, type: string) => {
@@ -118,5 +128,5 @@ export const disposition = (name: string, type: string) => {
     /['()*]/g,
     (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `${isImageType(type) ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  return `${opensInBrowser(type) ? "inline" : "attachment"}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 };

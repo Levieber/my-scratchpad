@@ -9,12 +9,8 @@ import { Button } from "@/shared/ui/components/controls/button";
 import { AlertCard } from "@/shared/ui/components/messages/alert-card";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { Notice } from "@/shared/ui/components/messages/notice";
+import { formatBytes } from "@/shared/ui/helpers/format-bytes";
 import { t } from "@/shared/ui/helpers/lang";
-
-const formatBytes = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 /**
  * Lists and downloads only the signed-in user's own scheduled backups (`backups:read:self`).

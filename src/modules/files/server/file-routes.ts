@@ -101,7 +101,7 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
         return HttpServerResponse.uint8Array(data, {
           contentType: file.type,
           headers: {
-            // Never opened as a page of this site, whatever is in it.
+            // Nothing that could run is opened as a page of this site, whatever its name says.
             "content-disposition": disposition(file.name, file.type),
             // Its id never names other bytes.
             "cache-control": "private, max-age=31536000, immutable",

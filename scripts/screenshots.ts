@@ -12,7 +12,14 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { signIn, signInScreen } from "@test/e2e/steps";
-import { type Api, apiOn, ensureTestOwner, TEST_OWNER, testServer } from "@test/support";
+import {
+  type Api,
+  apiOn,
+  ensureTestOwner,
+  memoryBucket,
+  TEST_OWNER,
+  testServer,
+} from "@test/support";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 
 import { findChrome } from "./chrome";
@@ -105,7 +112,11 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
   const { now, signedIn } = scenario;
   const token = scenario.token ?? (signedIn ? "screenshots-token" : undefined);
   const clock = now === undefined ? undefined : holdClock(now);
-  const server = await testServer({ token, development: needsDev(scenario) });
+  const server = await testServer({
+    token,
+    development: needsDev(scenario),
+    bucket: memoryBucket().bucket,
+  });
   if (token) await ensureTestOwner(server);
   const call = apiOn(server.url, "human", token);
   const api: Api = (...args) => {

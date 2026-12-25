@@ -905,6 +905,15 @@ export const web = {
       textSection: (index: number) => `Body section ${index}`,
     },
   },
+  files: {
+    preview: "Preview",
+    newTab: "opens in a new tab",
+    downloads: "downloads",
+    download: (name: string) => `Download ${name}`,
+    downloadHint: "Download",
+    missing: "This file isn't here: it is still being sent, or it was removed",
+    imageMissing: "the image can't be shown now",
+  },
   write: {
     bold: "Bold",
     heading: "Heading",

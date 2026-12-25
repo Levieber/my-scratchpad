@@ -109,6 +109,8 @@ export const keys = {
   /** A revision whole, as it was at `at` (its updated_at). */
   revision: (id: string, rev: number | null, at: string | null) =>
     [server, "revisions", id, rev, at] as const,
+  /** The account's files. */
+  files: [server, "files"] as const,
   tags: [server, "tags"] as const,
   properties: [server, "properties"] as const,
   views: [server, "views"] as const,
