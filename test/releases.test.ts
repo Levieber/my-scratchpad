@@ -49,11 +49,11 @@ describe("releases", () => {
     expect(read(RELEASE_WORKFLOW)).toContain("--draft=false");
   });
 
-  test("the changelog holds features, fixes and performance, and nothing else", () => {
+  test("the changelog holds what to do after updating, features, fixes and performance, and nothing else", () => {
     const visible = config["changelog-sections"]
       .filter((s: { hidden?: boolean }) => !s.hidden)
       .map((s: { type: string }) => s.type);
-    expect(visible).toEqual(["feat", "fix", "perf"]);
+    expect(visible).toEqual(["upgrade", "feat", "fix", "perf"]);
     const hidden = config["changelog-sections"]
       .filter((s: { hidden?: boolean }) => s.hidden)
       .map((s: { type: string }) => s.type);
