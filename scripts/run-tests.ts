@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import type { BrowserServer } from "playwright-core";
+
 import { buildInfo, web } from "./builds";
 import { ACROSS_BROWSERS, e2eBrowser } from "./e2e-browser";
 
@@ -11,6 +13,8 @@ const MODES = ["all", "unit", "e2e", "changed"] as const;
 export type TestMode = (typeof MODES)[number];
 
 export type TestPlan = {
+  /** Whether every file uses one browser, rather than one of its own (test/e2e/browser.ts). */
+  sharesBrowser: boolean;
   needsPrebuilt: boolean;
   args: string[];
 };
@@ -54,7 +58,8 @@ export function planTestRun({
     if (!other && !hasFlag(extraArgs, "-t", "--test-name-pattern")) args.push("--update-timings");
   }
   args.push(...extraArgs);
-  return { needsPrebuilt: withBrowser, args };
+  // WebKit, opened for each file, now and then never finishes closing on CI's machines.
+  return { sharesBrowser: withBrowser && browser === "webkit", needsPrebuilt: withBrowser, args };
 }
 
 /** A file Bun can read, as it refuses to run with one cut short, or with none it isn't to write. */
@@ -69,11 +74,17 @@ async function readyTimings(path: string) {
 }
 
 async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
-  const browser = mode === "unit" ? null : (e2eBrowser()?.name ?? null);
-  const plan = planTestRun({ mode, extraArgs, cpus: availableParallelism(), browser });
+  const browser = mode === "unit" ? null : e2eBrowser();
+  const plan = planTestRun({
+    mode,
+    extraArgs,
+    cpus: availableParallelism(),
+    browser: browser?.name ?? null,
+  });
   await readyTimings(TIMINGS);
 
   let createdPrebuilt: string | null = null;
+  let browserServer: BrowserServer | null = null;
   const env: Record<string, string | undefined> = { ...process.env };
 
   try {
@@ -84,6 +95,11 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
       const build = await Bun.build(web(dir, buildInfo({})));
       if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
       env["E2E_PREBUILT_DIR"] = dir;
+    }
+
+    if (plan.sharesBrowser && browser) {
+      browserServer = await browser.type.launchServer(browser.options);
+      env["E2E_BROWSER_WS"] = browserServer.wsEndpoint();
     }
 
     const proc = Bun.spawn(["bun", ...plan.args], {
@@ -102,6 +118,7 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
       process.off("SIGTERM", forward);
     }
   } finally {
+    await browserServer?.close().catch(() => {});
     if (createdPrebuilt) rmSync(createdPrebuilt, { recursive: true, force: true });
   }
 }

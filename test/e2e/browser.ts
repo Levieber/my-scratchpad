@@ -1,5 +1,5 @@
 // The browser a test file runs in, its own: one shared by files that run at once has them queue for
-// its one main thread.
+// its one main thread. WebKit's is shared all the same (scripts/run-tests.ts).
 import { e2eBrowser } from "@scripts/e2e-browser";
 import type { Browser } from "playwright-core";
 
@@ -47,6 +47,9 @@ async function lookOften(browser: Browser) {
 
 export async function openBrowser(): Promise<Browser> {
   const { name, type, options } = chosen!;
+  const shared = process.env["E2E_BROWSER_WS"];
+  // Its engine runs in the runner's process, out of reach of what is below.
+  if (shared) return type.connect(shared);
   if (name === "chrome") withoutSuggestions(type);
   const browser = await type.launch(options);
   await lookOften(browser);

@@ -50,6 +50,18 @@ describe("planTestRun", () => {
     expect(plan("unit").needsPrebuilt).toBe(false);
   });
 
+  test("only WebKit is shared by the files, and not when no test needs a browser", () => {
+    const shared = (mode: TestMode, browser: string | null) =>
+      plan(mode, [], browser).sharesBrowser;
+    expect(["chrome", "firefox", "webkit", null].map((name) => shared("e2e", name))).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect(shared("unit", "webkit")).toBe(false);
+  });
+
   test("what the caller asks for is passed on, in the place of the runner's own", () => {
     expect(plan("e2e", ["--shard=2/4"]).args).toEqual([
       "test",
