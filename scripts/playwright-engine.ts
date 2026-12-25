@@ -14,13 +14,16 @@ export const engineOf = (held: unknown) => {
 type Cancelled = { loaderId: string; error: string };
 type EnginePage = {
   delegate: object;
-  mainFrame: () => { _id: string; pendingDocument: () => { documentId?: string } | undefined };
-  frameManager: { frameRequestedNavigation: (frame: string, load: string) => void };
+  mainFrame: () => { pendingDocument: () => { documentId?: string } | undefined };
 };
 type WebKitPage = {
   _page: EnginePage;
+  _provisionalPage: object | null;
   handleProvisionalLoadFailed: (this: WebKitPage, event: Cancelled) => void;
 };
+
+/** A file may open more than one browser, and each finds what the first has changed. */
+const changed = new WeakSet<object>();
 
 /**
  * WebKit now and then cancels a load as it starts, before it asks the server for anything. Playwright
@@ -29,16 +32,18 @@ type WebKitPage = {
  */
 export async function hearCancelledLoads(webkit: Browser) {
   const page = await webkit.newPage();
-  const { delegate, frameManager } = engineOf(page) as EnginePage;
+  const { delegate, mainFrame } = engineOf(page) as EnginePage;
   const engine = Object.getPrototypeOf(delegate) as WebKitPage;
   await page.close();
+  if (changed.has(engine)) return;
   const { handleProvisionalLoadFailed: hear } = engine;
-  if (!hear || !frameManager.frameRequestedNavigation) throw new Error(MOVED);
+  if (!hear || !mainFrame || !("_provisionalPage" in delegate)) throw new Error(MOVED);
+  changed.add(engine);
   engine.handleProvisionalLoadFailed = function (event) {
-    const { _page: opening } = this;
-    const main = opening.mainFrame();
-    if (main.pendingDocument()?.documentId === undefined)
-      opening.frameManager.frameRequestedNavigation(main["_id"], event.loaderId);
+    const { _page: opening, _provisionalPage: announced } = this;
+    const load = opening.mainFrame().pendingDocument();
+    // Only where Playwright goes on to end the load: any other is left as it was noted.
+    if (announced && load && load.documentId === undefined) load.documentId = event.loaderId;
     hear.call(this, event);
   };
 }
@@ -48,12 +53,16 @@ export async function reopenCancelled(webkit: Browser) {
   const page = await webkit.newPage();
   const pages = Object.getPrototypeOf(page) as Pick<Page, "goto">;
   await page.close();
+  if (changed.has(pages)) return;
+  changed.add(pages);
   const { goto } = pages;
   pages.goto = async function (this: Page, ...asked) {
     try {
       return await goto.apply(this, asked);
     } catch (error) {
       if (!String(error).includes("Load request cancelled")) throw error;
+      // Said, so a log shows it when this comes to happen often.
+      console.log(`WebKit cancelled a load, opening it again: ${asked[0]}`);
       return goto.apply(this, asked);
     }
   };
