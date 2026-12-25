@@ -91,6 +91,9 @@ self.addEventListener("fetch", (e) => {
   // Every invite or password reset is previewed at one address, so a copy would answer for another.
   if (url.pathname === "/api/invites/preview") return;
   if (url.pathname === "/api/password-resets/preview") return;
+  // The system reads it again to learn what the installed app is called and takes from other apps.
+  // Its name has no hash, so a copy kept here would never be replaced.
+  if (url.pathname === "/manifest.webmanifest") return;
   // Which build the server is says nothing offline: a cached answer would name a server that may
   // since have been redeployed, and Settings would offer a reload into it (src/app/ui/hooks/version.hook.ts).
   if (url.pathname === "/api/health") return;

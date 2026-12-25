@@ -79,6 +79,10 @@ describe("service worker", () => {
     expect(takes("/api/health")).toBe(false);
   });
 
+  test("leaves the manifest to the network: its name never changes, so a kept one stays old", () => {
+    expect(takes("/manifest.webmanifest")).toBe(false);
+  });
+
   test("takes what another app shares, which a page not open yet can't", () => {
     expect(takes("/share-target", "POST")).toBe(true);
     expect(takes("/api/files", "POST")).toBe(false);

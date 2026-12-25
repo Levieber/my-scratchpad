@@ -125,6 +125,20 @@ describeE2E("sharing to the app from another", () => {
     });
   });
 
+  test("the system is told what the app takes now, not what it took when first opened", async () => {
+    await installed(app, async (page, context) => {
+      await page.evaluate(async () => {
+        const name = (await caches.keys()).find((key) => key.startsWith("scratchpad-v"));
+        const old = new Response('{"name":"Old"}');
+        await (await caches.open(name!)).put("/manifest.webmanifest", old);
+      });
+      await page.reload();
+      const browser = await context.newCDPSession(page);
+      const { data } = await browser.send("Page.getAppManifest");
+      expect(JSON.parse(data!)).toHaveProperty("share_target.action", "/share-target");
+    });
+  });
+
   test("what never arrived is said, to be shared again", async () => {
     const page = await app.open(390, "/?shared=lost");
     await page.getByText("What you shared didn't arrive: share it again").waitFor();
