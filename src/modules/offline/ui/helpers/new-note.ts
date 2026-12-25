@@ -38,10 +38,10 @@ export async function copy(remote: Remote, fields: Fields, makeId: () => string)
 
 /**
  * The note an unanswered create of `entry` made, when `id` holds what one of them sent. Any other
- * is a different note, even one that was ours and has been changed since: writing over it could
- * lose what someone else wrote.
+ * is a different note, even one that was ours and has been changed since: writing over it, or
+ * deleting it, could lose what someone else wrote.
  */
-export async function madeBefore({ id, tried }: Extract<Pending, { op: "save" }>, remote: Remote) {
+export async function madeBefore({ id, tried }: Pending, remote: Remote) {
   if (!tried?.length) return null;
   try {
     const held = await remote.get(id);

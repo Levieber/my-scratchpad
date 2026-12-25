@@ -258,6 +258,41 @@ describe("Syncer", () => {
     expect([...server.trash.values()].map((n) => n.body)).toEqual(["mine"]);
   });
 
+  test("a delete after an unanswered create takes only the note that create made", async () => {
+    const { server, outbox, syncer } = setup();
+    server.state.losesAnswer = true;
+    outbox.save("mine-lost", fields({ body: "mine" }), null);
+    await syncer.run();
+    outbox.delete("mine-lost");
+    await syncer.run();
+    await server.remote.create({ id: "same-id-1", body: "theirs" });
+    server.state.offline = true;
+    outbox.save("same-id-1", fields({ body: "mine too" }), null);
+    await syncer.run();
+    outbox.delete("same-id-1");
+
+    server.state.offline = false;
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect([...server.notes.values()].map((n) => n.body)).toEqual(["theirs"]);
+    expect([...server.trash.keys()]).toEqual(["mine-lost"]);
+    expect(outbox.all()).toEqual([]);
+  });
+
+  test("a delete typed while the create is answered needs no check, whatever changed since", async () => {
+    const { server, outbox, syncer } = setup();
+    outbox.save("answered", fields({ body: "mine" }), null);
+    const { create } = server.remote;
+    server.remote.create = async (input) => {
+      const note = await create(input);
+      outbox.delete("answered");
+      return note;
+    };
+    await syncer.run();
+    server.edit("answered", { body: "mine, and an agent's" });
+    await syncer.run();
+    expect(server.notes.size).toBe(0);
+  });
+
   test("gives up on ids that keep repeating, and the note stays here to be sent", async () => {
     const { server, outbox } = setup();
     const logged = spyOn(console, "error").mockImplementation(() => {});

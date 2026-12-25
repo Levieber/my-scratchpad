@@ -62,6 +62,7 @@ async function push(
   ): Outcome => ({ sent: entry, note, merged, conflict, titleConflict });
 
   if (entry.op === "delete") {
+    if (entry.tried && !(await madeBefore(entry, remote))) return done(null);
     await remote.delete(entry.id).catch((e) => {
       if (!isApiError(e, "noteNotFound")) throw e;
     });

@@ -54,7 +54,8 @@ class Queue {
     }
     // An edit on top of a waiting one started where that one did.
     const based = prev && prev.body !== null ? prev.based : onServer;
-    const sent = prev && prev.body !== null && body !== null ? prev.sent : [];
+    // A delete remembers what an unanswered create sent; a save after a delete starts over.
+    const sent = prev && (body === null || prev.body !== null) ? prev.sent : [];
     if (prev) Object.assign(prev, { body, based, sent });
     else this.waiting.push({ id, body, based, sent });
   }
@@ -77,7 +78,8 @@ class Queue {
       }
       this.waiting.shift();
       if (body === null) {
-        if (notes.delete(id)) {
+        const ours = !sent.length || sent.includes(notes.get(id) ?? "");
+        if (ours && notes.delete(id)) {
           trash.add(id);
           writes.push(`delete ${id}`);
         }
@@ -111,10 +113,10 @@ type Write =
 
 law("outbox: every write accepted offline reaches the server once, in order", {
   statement:
-    "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, a create whose answer was lost is not made twice, and a new note whose id another note has is made under one of its own, leaving the other as it is.",
+    "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, a create whose answer was lost is not made twice, and a new note whose id another note has is made under one of its own, leaving the other as it is, as does a delete of a note whose create was never answered.",
   authority: "src/modules/offline/ui/helpers/outbox.ts and sync.ts",
   limits:
-    "One tab, no writes from elsewhere (the next law has those). A note that says exactly what an unanswered create sent counts as that create's. A copy whose own answer is lost is made again, and a delete typed after an unanswered create goes to whatever has the id. The in-memory server of test/modules/offline/ui/fake-server.ts.",
+    "One tab, no writes from elsewhere (the next law has those). A note that says exactly what an unanswered create sent counts as that create's. A copy whose own answer is lost is made again. The in-memory server of test/modules/offline/ui/fake-server.ts.",
   inputs: fc.record({
     seeded: fc.subarray([...IDS]),
     ops: fc.array<Write>(

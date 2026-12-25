@@ -33,7 +33,13 @@ export type Pending =
       /** What each create sent and not answered held (`contentKey`), so the server may have it. */
       tried?: readonly string[];
     }
-  | { op: "delete"; id: string; seq: number };
+  | {
+      op: "delete";
+      id: string;
+      seq: number;
+      /** Of a note made here whose create was never answered: the only one this may delete. */
+      tried?: readonly string[];
+    };
 
 export const fieldsOf = (n: Fields): Fields => ({
   title: n.title,
@@ -127,7 +133,8 @@ export class Outbox {
       this.persist();
       return;
     }
-    this.set({ op: "delete", id, seq: ++this.seq });
+    const tried = prev && !(prev.op === "save" && prev.base) ? prev.tried : undefined;
+    this.set({ op: "delete", id, seq: ++this.seq, ...(tried && { tried }) });
   }
 
   /**
@@ -151,9 +158,10 @@ export class Outbox {
         id: note.id,
         base: merged ? { ...sent.fields, updated_at: STALE } : baseOf(note),
       });
-    } else if (cur.op === "delete" && note && note.id !== sent.id) {
+    } else if (cur.op === "delete" && note && (cur.tried || note.id !== sent.id)) {
+      // Answered: the note to delete is known, whatever it says by then.
       this.entries.delete(sent.id);
-      this.set({ ...cur, id: note.id });
+      this.set({ op: "delete", id: note.id, seq: cur.seq });
     }
   }
 
