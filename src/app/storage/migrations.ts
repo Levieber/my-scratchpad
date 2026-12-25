@@ -503,6 +503,21 @@ export const MIGRATIONS: Migration[] = [
        )`,
     ],
   },
+  {
+    // A file sent in parts has `part_bytes`, the size of each, until all have arrived; meanwhile
+    // `bytes` is what is to be sent. `file_parts` says which parts the bucket has.
+    id: "0031.file_parts",
+    statements: [
+      "ALTER TABLE files ADD COLUMN part_bytes INTEGER",
+      `CREATE TABLE file_parts (
+         owner_id TEXT NOT NULL,
+         file_id TEXT NOT NULL,
+         part INTEGER NOT NULL,
+         PRIMARY KEY (owner_id, file_id, part),
+         FOREIGN KEY (owner_id, file_id) REFERENCES files(owner_id, id) ON DELETE CASCADE
+       )`,
+    ],
+  },
 ];
 
 /**

@@ -63,7 +63,7 @@ export const restoreFiles = (
         ...(created_at && { created_at }),
       };
       yield* store.reserveFile(kept, quotaBytes).pipe(
-        Effect.andThen(store.finishFile(kept)),
+        Effect.andThen(store.finishFile(kept, quotaBytes)),
         Effect.match({
           onSuccess: () => void tally.created++,
           onFailure: (e) =>

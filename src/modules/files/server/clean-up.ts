@@ -14,7 +14,7 @@ import {
 } from "@/modules/data/server/backups";
 import { type Bucket, type BucketError, callBucket } from "@/shared/server/bucket";
 
-import { fileKey, FILES, filesPrefix, readFileKey } from "./file-key";
+import { fileKey, FILES, filesPrefix, readFileKey, readPartKey, UPLOADS } from "./file-key";
 
 /** Longer than any upload lasts: one under way when its account is erased may still arrive. */
 const LAST_UPLOAD = 60 * 60 * 1000;
@@ -25,10 +25,11 @@ export const deleteErasedFiles = (store: Store["Service"], bucket: Bucket) =>
     let deleted = 0;
     for (const { user_id, requested_at } of yield* store.pendingFileDeletions) {
       const started = yield* Clock.currentTimeMillis;
-      for (const { key } of yield* callBucket(() => bucket.list(filesPrefix(user_id)))) {
-        yield* callBucket(() => bucket.remove(key));
-        deleted++;
-      }
+      for (const prefix of [filesPrefix(user_id), `${UPLOADS}${user_id}/`])
+        for (const { key } of yield* callBucket(() => bucket.list(prefix))) {
+          yield* callBucket(() => bucket.remove(key));
+          deleted++;
+        }
       if (started - Date.parse(requested_at) > LAST_UPLOAD) yield* store.clearFileDeletion(user_id);
     }
     if (deleted)
@@ -45,6 +46,22 @@ const settled = <E>(work: Effect.Effect<void, E>, whose: Record<string, string>)
       ),
     ),
   );
+
+/** Deletes the parts of files that have arrived whole or were given up. */
+const deleteParts = (store: Store["Service"], bucket: Bucket) =>
+  Effect.gen(function* () {
+    const kept = yield* callBucket(() => bucket.list(UPLOADS));
+    if (!kept.length) return;
+    // Asked after the listing: an upload has its row before its first part.
+    const underWay = new Set(
+      (yield* store.uploadsUnderWay).map(({ user_id, id }) => `${user_id}/${id}`),
+    );
+    for (const { key } of kept) {
+      const file = readPartKey(key);
+      if (file && !underWay.has(`${file.user_id}/${file.id}`))
+        yield* callBucket(() => bucket.remove(key));
+    }
+  });
 
 /** Deletes the strays no backup lists once they have waited long enough; whether it went well. */
 const deleteStrays = (
@@ -80,7 +97,10 @@ const deleteStrays = (
     );
   });
 
-/** Answers whether each part went well: every account, the erased ones, and accounts with strays. */
+/**
+ * Answers whether each step went well: every account, the erased ones, the parts of files, and each
+ * account with strays.
+ */
 export const cleanUpFiles = (
   store: Store["Service"],
   bucket: Bucket,
@@ -117,5 +137,6 @@ export const cleanUpFiles = (
         ? filesInBackups(backupBucket, backups, userId, ids)
         : Effect.succeed(new Set<string>());
     const erased = yield* settled(deleteErasedFiles(store, bucket), {});
-    return [...went, erased, ...(yield* deleteStrays(store, bucket, listedIn))];
+    const parts = yield* settled(deleteParts(store, bucket), {});
+    return [...went, erased, parts, ...(yield* deleteStrays(store, bucket, listedIn))];
   });

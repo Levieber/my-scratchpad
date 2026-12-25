@@ -81,6 +81,10 @@ export class ShareExposed extends Schema.TaggedError<ShareExposed>()("ShareExpos
 export class FileNotFound extends Schema.TaggedError<FileNotFound>()("FileNotFound", {
   id: Schema.String,
 }) {}
+/** Nothing is being sent in parts under this id: it never was, has ended or was given up. */
+export class UploadNotFound extends Schema.TaggedError<UploadNotFound>()("UploadNotFound", {
+  id: Schema.String,
+}) {}
 /** The id is taken by a file with other bytes. */
 export class FileExists extends Schema.TaggedError<FileExists>()("FileExists", {
   id: Schema.String,
