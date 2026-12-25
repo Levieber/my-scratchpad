@@ -138,6 +138,80 @@ describeE2E("a note's files", () => {
     expect(await text.inputValue()).toMatch(/plan\.pdf.*\n\n\[budget\.csv\]/);
   });
 
+  // No browser of these tests can open HEIC, only Apple's: an image under its name stands in for one.
+  test("a HEIC photo the browser can open is sent as a JPEG, and one it can't says what to do", async () => {
+    const { page, text } = await write("");
+    const sent = page.waitForRequest(
+      (r) => r.method() === "POST" && r.url().includes("/api/files"),
+    );
+    await give(page, "drop", [{ name: "IMG_2041.HEIC", bytes: [...PNG] }]);
+    expect(new URL((await sent).url()).searchParams.get("name")).toBe("IMG_2041.jpg");
+    expect(await text.inputValue()).toMatch(/^!\[IMG_2041\]\(\/api\/files\/[\w-]+\)$/);
+    const before = await text.inputValue();
+    await give(page, "drop", [{ name: "IMG_2042.heic", bytes: [1, 2, 3] }]);
+    await page
+      .getByText("IMG_2042.heic wasn't added: this browser can't open HEIC photos")
+      .waitFor();
+    expect(await text.inputValue()).toBe(before);
+  });
+
+  test("a HEIC photo ready after another note is opened stays out of that note", async () => {
+    const other = await app.api.create({ title: "Porto", body: "other" });
+    const { page, text } = await write("first");
+    await page.evaluate(() => {
+      const { value: decode } = Object.getOwnPropertyDescriptor(
+        HTMLImageElement.prototype,
+        "decode",
+      ) as { value: (this: HTMLImageElement) => Promise<void> };
+      const { promise: opened, resolve: open } = Promise.withResolvers<void>();
+      addEventListener("photo-opened", () => open(), { once: true });
+      HTMLImageElement.prototype.decode = async function () {
+        await opened;
+        return decode.call(this);
+      };
+    });
+    await give(page, "drop", [{ name: "IMG_2041.heic", bytes: [...PNG] }]);
+    await page.evaluate((path) => {
+      history.pushState(null, "", path);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, notePath(other.id));
+    await page.getByRole("tab", { name: "Write" }).click();
+    await eventually(async () => expect(await text.inputValue()).toBe("other"));
+    await page.evaluate(() => dispatchEvent(new Event("photo-opened")));
+    // Long enough for the photo to be a JPEG, which takes a few milliseconds at this size.
+    await page.waitForTimeout(500);
+    expect(await text.inputValue()).toBe("other");
+  });
+
+  test("a HEIC photo larger than a canvas may be is made smaller, not lost", async () => {
+    const { page, text } = await write("");
+    const photo = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(5000, 4000);
+      canvas.getContext("2d")!.fillRect(0, 0, 5000, 4000);
+      return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
+    });
+    await give(page, "drop", [{ name: "large.heif", bytes: photo }]);
+    await eventually(async () => expect(await text.inputValue()).toContain("![large]"));
+    await page.getByRole("list", { name: "Files being sent" }).waitFor({ state: "detached" });
+    await page.getByRole("tab", { name: "Read" }).click();
+    const shown = page.locator("img[alt='large'][src^='/api/files/']");
+    await eventually(async () =>
+      expect(
+        await shown.evaluate(({ naturalWidth, naturalHeight }: HTMLImageElement) => [
+          naturalWidth,
+          naturalHeight,
+        ]),
+      ).toEqual([4579, 3663]),
+    );
+  });
+
+  test("HEIC can be picked, but not in Safari, which then hands a photo over as JPEG", async () => {
+    const { page } = await write("");
+    const accept = await page.locator("input[type=file]").getAttribute("accept");
+    const apple = await page.evaluate(() => /Apple/.test(navigator.vendor));
+    expect(accept!.split(",").includes(".heic")).toBe(!apple);
+  });
+
   // WebKit keeps no file in a private window, which every page here is.
   testIn("chrome", "firefox")(
     "a file added offline waits on the device, survives closing the tab, and is sent later",

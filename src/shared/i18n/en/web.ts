@@ -917,6 +917,8 @@ export const web = {
     drop: "Drop to add at the cursor",
     dropHint: (limit: string) => `Images, PDF, documents, zip · up to ${limit} each`,
     off: "This server doesn't keep files, so nothing was added",
+    heic: (name: string) =>
+      `${name} wasn't added: this browser can't open HEIC photos. Save it as JPEG first or, on a Mac, add it from Safari`,
     wrongType: (name: string) => `${name} wasn't added: this kind of file can't be kept`,
     empty: (name: string) => `${name} wasn't added: it is empty`,
     tooLarge: (name: string, limit: string) => `${name} wasn't added: it is over ${limit}`,
