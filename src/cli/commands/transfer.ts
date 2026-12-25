@@ -1,15 +1,20 @@
-// Moving notes in and out as a JSON archive (docs/export-format.md).
+// Moving notes in and out as an archive: JSON, or a tar that holds their files too
+// (docs/export-format.md).
+import { renameSync, rmSync } from "node:fs";
+
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { author, caller, client, parent, space, tag, tz } from "@/cli/flags";
-import { pad, out, readText, reported, usage } from "@/cli/root";
+import { pad, out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
-import { importFile } from "@/client/transfer";
+import { exportWithFiles, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/modules/data/domain/archive";
+import { archiveText } from "@/modules/data/domain/archive-files";
 import { timeZoneFor } from "@/modules/search/domain/query";
 
 export const exportCmd = Command.make(
@@ -54,7 +59,7 @@ export const exportCmd = Command.make(
       history,
       a.deleted,
     );
-    const text = JSON.stringify(archive, null, 2) + "\n";
+    const text = archiveText(archive);
     const file = Option.filter(a.file, (f) => f !== "-");
     if (Option.isNone(file)) {
       yield* Effect.sync(() => {
@@ -62,17 +67,52 @@ export const exportCmd = Command.make(
       });
       return;
     }
-    yield* Effect.promise(() => Bun.write(file.value, text));
+    // An older server's archive lists none.
+    const files = archive.files ?? [];
+    const withFiles = file.value.toLowerCase().endsWith(".tar");
+    const leftOut: string[] = [];
+    if (withFiles) {
+      // Beside it until whole, so an export that stops half way doesn't replace a good one.
+      const part = `${file.value}.part`;
+      const sink = Bun.file(part).writer();
+      leftOut.push(
+        ...(yield* exportWithFiles({ ...archive, files }, async (piece) => {
+          void sink.write(await piece.arrayBuffer());
+          await sink.flush();
+        }).pipe(
+          Effect.ensuring(Effect.promise(async () => void (await sink.end()))),
+          Effect.tapError(() => Effect.sync(() => rmSync(part, { force: true }))),
+        )),
+      );
+      yield* Effect.sync(() => renameSync(part, file.value));
+    } else {
+      yield* Effect.promise(() => Bun.write(file.value, text));
+      if (files.length)
+        yield* Console.error(
+          `pad: ${files.length === 1 ? "1 file is" : `${files.length} files are`} listed and not included: export to a name ending in .tar to take them along.`,
+        );
+    }
+    const included = withFiles ? files.length - leftOut.length : 0;
     yield* out(
-      { exported: archive.notes.length, file: file.value, history },
+      {
+        exported: archive.notes.length,
+        file: file.value,
+        history,
+        ...(withFiles && { files: included, left_out: leftOut }),
+      },
       () =>
         `exported ${archive.notes.length} notes to ${file.value}` +
-        (history ? " with their history" : ""),
+        (history ? " with their history" : "") +
+        (withFiles ? `, and ${included} ${included === 1 ? "file" : "files"}` : ""),
     );
+    if (leftOut.length) {
+      yield* Console.error(`pad: the server couldn't read ${leftOut.join(", ")}: left out`);
+      process.exitCode = 1;
+    }
   }, reported),
 ).pipe(
   Command.withDescription(
-    "Write notes, their history, views and pins as a JSON archive (stdout or file)",
+    "Write notes, their history, views and pins as a JSON archive (stdout or file); to a file named .tar, with the files they hold",
   ),
 );
 
@@ -94,11 +134,20 @@ export const importCmd = Command.make(
   Effect.fn(function* (a) {
     const file = Option.filter(a.file, (f) => f !== "-");
     if (Option.isNone(file) && process.stdin.isTTY) {
-      yield* usage("Usage: pad import <file>, or pipe JSON on stdin.");
+      yield* usage("Usage: pad import <file>, or pipe one on stdin.");
       return;
     }
-    const text = yield* readText(Option.getOrUndefined(file));
-    const result = yield* importFile(text);
+    const input = yield* Effect.tryPromise({
+      // A file is read piece by piece, which a pipe can't be.
+      try: async () => {
+        if (Option.isNone(file)) return new Blob([await Bun.stdin.bytes()]);
+        const found = Bun.file(file.value);
+        if (!(await found.exists())) throw new Error("no such file");
+        return found;
+      },
+      catch: () => usage(`Can't read ${Option.getOrElse(file, () => "stdin")}.`),
+    });
+    const result = yield* importFile(input);
     yield* out(result, () => describe(result));
     if (result.failed.length) process.exitCode = 1;
   }, reported),

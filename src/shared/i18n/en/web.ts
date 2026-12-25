@@ -256,10 +256,12 @@ export const web = {
     noTimeZone: "No time zone is called",
     data: "Data",
     dataDescription:
-      "Your notes are yours. Export them all, with their history, views and pins, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here.",
+      "Your notes are yours. Export them all, with their history, views, pins and files, to keep a backup or to move to another server; importing a file adds what it has and never changes a note that is already here.",
     dataOffline: "Export and import need the server.",
     exportAll: "Export all",
     exported: "Export saved",
+    exportedWithout: (n: number, names: string) =>
+      `Export saved without ${count(n, "file", "files")} the server couldn’t read: ${names}`,
     signedOut: (device: string) => `Signed out ${device}`,
     signingOut: (device: string) => `Signing out ${device}…`,
     exportThese: "Export these",
@@ -267,7 +269,8 @@ export const web = {
     includeDeleted: "Include the trash",
     import: "Import…",
     importFile: "Import file",
-    importHint: (mb: number) => `A file made by Export (or \`pad export\`), up to ${mb} MB.`,
+    importHint: (mb: number) =>
+      `A file made by Export (or \`pad export\`), with up to ${mb} MB of notes.`,
     importFailed: (n: number) => `${count(n, "item", "items")} could not be imported:`,
     about: "About",
     aboutDescription:
@@ -292,6 +295,8 @@ export const web = {
   transfer: {
     tooLarge: (size: string, max: string) =>
       `This file is ${size} MB; the server takes at most ${max} MB.`,
+    damaged: "This file is damaged or incomplete. Export it again.",
+    notExport: "This .tar wasn’t made by Export.",
     notJson: "This is not a JSON file. Choose one made by Export.",
     nothing: "Nothing to import.",
     /** What an import couldn't take: one item of a part, or the whole part without `ref`. */

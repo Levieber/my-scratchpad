@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import type { ImportResult } from "@/modules/data/domain/archive";
+import type { ExportArchive, ImportResult } from "@/modules/data/domain/archive";
+import { packArchive } from "@/modules/data/domain/archive-files";
 import {
   exportFilename,
   exportPath,
@@ -8,6 +9,25 @@ import {
   readImportFile,
   tooLarge,
 } from "@/modules/data/ui/helpers/transfer";
+
+const FILE = {
+  id: "file-0001",
+  name: "a.txt",
+  type: "text/plain",
+  bytes: 5,
+  sha256: "0".repeat(64),
+  created_at: "2026-10-04T23:59:00.000Z",
+};
+const archiveOf = (files: ExportArchive["files"]): ExportArchive => ({
+  format: "pad-export",
+  version: 2,
+  exported_at: "2026-10-04T23:59:00.000Z",
+  source: { app_version: "0" },
+  notes: [],
+  views: [],
+  pins: [],
+  files,
+});
 
 const result = (over: Partial<ImportResult> = {}): ImportResult => ({
   created: 0,
@@ -28,7 +48,9 @@ describe("what is exported", () => {
   });
 
   test("the file is named for the day it was made", () => {
-    expect(exportFilename("2026-10-04T23:59:00.000Z")).toBe("pad-export-2026-10-04.json");
+    const archive = archiveOf([]);
+    expect(exportFilename(archive)).toBe("pad-export-2026-10-04.json");
+    expect(exportFilename(archiveOf([FILE]))).toBe("pad-export-2026-10-04.tar");
   });
 });
 
@@ -41,14 +63,35 @@ describe("what is imported", () => {
     );
   });
 
-  test("a file is read as JSON, or refused in words", () => {
-    expect(readImportFile('{"a":1}')).toEqual({ data: { a: 1 } });
-    expect(readImportFile("[1]")).toEqual({ data: [1] });
-    expect(readImportFile("not json")).toEqual({
-      error: "This is not a JSON file. Choose one made by Export.",
-    });
-    expect(readImportFile("")).toEqual({
-      error: "This is not a JSON file. Choose one made by Export.",
+  test("a file is read as JSON, or refused in words", async () => {
+    const read = (text: string) => readImportFile(new Blob([text]), 10);
+    expect(await read('{"a":1}')).toEqual({ archive: { a: 1 }, files: new Map() });
+    expect(await read("[1]")).toEqual({ archive: [1], files: new Map() });
+    for (const text of ["not json", ""])
+      expect(await read(text)).toEqual({
+        error: "This is not a JSON file. Choose one made by Export.",
+      });
+    expect(await read("12345678901")).toHaveProperty("error");
+  });
+
+  test("a tar is read with its files, its limit being its notes' alone; one cut short says so", async () => {
+    const archive = archiveOf([FILE]);
+    const data = new Blob([new Uint8Array(5000)]);
+    const tar = new Blob(
+      await Array.fromAsync(
+        packArchive(
+          archive,
+          async () => data,
+          () => {},
+        ),
+      ),
+    );
+    const read = await readImportFile(tar, 2000);
+    if ("error" in read) throw new Error(read.error);
+    expect(read.archive).toEqual(archive);
+    expect([...read.files.keys()]).toEqual(["file-0001"]);
+    expect(await readImportFile(tar.slice(0, 3000), 2000)).toEqual({
+      error: "This file is damaged or incomplete. Export it again.",
     });
   });
 

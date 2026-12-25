@@ -91,6 +91,15 @@ One JSON object:
 - **`hook_selections`**, in older archives, is skipped like any unknown field; nothing writes it. `test/fixtures/export-v2.json` keeps one, so this stays tested.
 - `GET /api/export?history=false` leaves `revisions` out. With the list's filters (`q`, `author`, `client`, `caller`, `model` and `tag`) it holds only the notes they match and the pins on those: views are the user's own setup, not part of a subset, so they are `[]`.
 
+## With its files: a `.tar`
+
+`pad export <name>.tar`, and **Export** in the PWA when the notes have files, save a tar: `pad-export.json`, the archive above, and `files/<id>.<ending>`, the bytes of each file it lists. Any system's `tar` opens it, and one packed again by hand still imports. The client puts it together from `GET /api/export` and `GET /api/files/{id}`, and takes it apart (`src/modules/data/domain/archive-files.ts`, `tar.ts`): the API itself speaks only JSON, so the server never holds a whole scratchpad's files at once.
+
+- **Exporting**, a file the server can't read is left out and named; the rest is saved.
+- **Importing** sends each file the account doesn't have to `POST /api/files` under its own id, then the archive to `POST /api/import`. A file sent this way is dated when it was sent. One the server refuses (too large, no room, a type it doesn't take) is in `failed` with that reason, and the notes import. A tar cut short is refused before anything is sent.
+- `pad` needs a sign-in that may read and write files (`files:read:self`, `files:write:self`); one approved without them is refused naming the scope, and `pad login` again gives them.
+- The import's limit is for the JSON alone; each file has the server's limit for one file.
+
 ## Version 1
 
 A bare JSON array of notes (the same objects as `GET /api/notes`) with no history, views, or pins. Importers still read it: each note's history starts at its current content, with its own author and dates.

@@ -255,10 +255,12 @@ export const web: typeof en = {
     noTimeZone: "Nenhum fuso horário se chama",
     data: "Dados",
     dataDescription:
-      "Suas notas são suas. Exporte todas, com histórico, visualizações e fixações, para guardar um backup ou mudar de servidor; importar um arquivo acrescenta o que ele tem e nunca altera uma nota que já está aqui.",
+      "Suas notas são suas. Exporte todas, com histórico, visualizações, fixações e arquivos, para guardar um backup ou mudar de servidor; importar um arquivo acrescenta o que ele tem e nunca altera uma nota que já está aqui.",
     dataOffline: "Exportar e importar precisam do servidor.",
     exportAll: "Exportar tudo",
     exported: "Exportação salva",
+    exportedWithout: (n, names) =>
+      `Exportação salva sem ${count(n, "arquivo", "arquivos")} que o servidor não conseguiu ler: ${names}`,
     signedOut: (device) => `${device} desconectado`,
     signingOut: (device) => `Desconectando ${device}…`,
     exportThese: "Exportar estas",
@@ -266,7 +268,8 @@ export const web: typeof en = {
     includeDeleted: "Incluir a lixeira",
     import: "Importar…",
     importFile: "Importar arquivo",
-    importHint: (mb) => `Um arquivo feito por Exportar (ou \`pad export\`), de até ${mb} MB.`,
+    importHint: (mb) =>
+      `Um arquivo feito por Exportar (ou \`pad export\`), com até ${mb} MB de notas.`,
     importFailed: (n) =>
       n === 1
         ? "1 item não pôde ser importado:"
@@ -294,6 +297,8 @@ export const web: typeof en = {
   transfer: {
     tooLarge: (size, max) =>
       `Este arquivo tem ${size.replace(".", ",")} MB; o servidor aceita no máximo ${max.replace(".", ",")} MB.`,
+    damaged: "Este arquivo está danificado ou incompleto. Exporte de novo.",
+    notExport: "Este .tar não foi feito por Exportar.",
     notJson: "Este não é um arquivo JSON. Escolha um feito por Exportar.",
     nothing: "Nada para importar.",
     failedItem: (part, ref) => {

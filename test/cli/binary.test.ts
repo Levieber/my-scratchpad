@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -859,6 +860,18 @@ describe("compiled pad", () => {
       }),
     ]);
     expect((await run(["shares"])).out).not.toContain(hub);
+  });
+
+  test("exports to a .tar and imports it, without a file left half written", async () => {
+    const file = join(dir, "export.tar");
+    const whole = await run(["export", file]);
+    expect([whole.code, whole.out]).toEqual([0, expect.stringMatching(/history, and 0 files$/)]);
+    expect(existsSync(`${file}.part`)).toBe(false);
+    const again = await run(["import", file]);
+    expect(again.code).toBe(0);
+    expect(again.out).toContain("created 0, skipped");
+    const missing = await run(["import", join(dir, "nothing.tar")]);
+    expect([missing.code, missing.err]).toEqual([1, expect.stringContaining("Can't read")]);
   });
 
   test("exports filtered by --query and --parent", async () => {

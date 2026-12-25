@@ -1,7 +1,7 @@
 // Handing the person a file: the browser saves it, as a link with `download` does.
 
-export function saveFile(name: string, text: string, type = "application/json") {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+export function saveFile(name: string, file: Blob) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

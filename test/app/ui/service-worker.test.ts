@@ -52,6 +52,11 @@ describe("service worker", () => {
     expect(takes("/api/export?q=zebra&history=false")).toBe(false);
   });
 
+  test("leaves the bytes of files to the network: an export reads them all, which would fill the cache", () => {
+    expect(takes("/api/files/file-0001")).toBe(false);
+    expect(takes("/api/files")).toBe(true);
+  });
+
   test("leaves a shared note to the network: a copy kept would outlive its link", () => {
     expect(takes(`/api/shared/${"a".repeat(43)}`)).toBe(false);
     expect(takes("/api/shared/note")).toBe(false);
