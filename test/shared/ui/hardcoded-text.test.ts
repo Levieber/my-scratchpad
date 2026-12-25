@@ -12,6 +12,8 @@ const SAME_EVERYWHERE: Record<string, string[]> = {
   "src/modules/editor/ui/components/history.tsx": ["human"],
   // Attributes of the rendered markdown.
   "src/modules/editor/ui/components/markdown-elements.tsx": ["data-source", "aria-label"],
+  // What a browser calls dragged files.
+  "src/modules/editor/ui/helpers/file-edit.ts": ["Files"],
   // Keys, spelled the same on every keyboard.
   "src/app/ui/components/home/home-page.tsx": ["Mod+K"],
   "src/modules/search/ui/components/search-box.tsx": ["Mod+K"],

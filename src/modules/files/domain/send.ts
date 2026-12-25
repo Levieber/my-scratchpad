@@ -1,6 +1,6 @@
 // Moving a file over a connection that may fail: what is worth asking again, how long to wait, and
 // a large file in parts, so what has arrived isn't sent twice. Every client that sends one uses it.
-import { PART_BYTES } from "./files";
+import { PART_BYTES, partsOf } from "./files";
 import type { NewUpload, StoredFile, Upload } from "./schemas";
 
 /** A failed request: status 0 when nobody answered, or not in time. */
@@ -76,6 +76,8 @@ export async function sendFile(
   { id, name, data }: { id: string; name: string; data: Blob },
   wire: Wire,
   waits = WAITS,
+  /** Told how much has arrived, from 0 to 1, after each part. */
+  onShare: (share: number) => void = () => {},
 ): Promise<StoredFile> {
   const persistently = persist(wire.failureOf, waits);
   // A page served without HTTPS has no `subtle`, so it can't say what the parts must make.
@@ -85,9 +87,13 @@ export async function sendFile(
   for (let round = 1; ; round++) {
     try {
       const { missing, part_bytes } = await persistently((within) => wire.start(upload, within));
+      const parts = partsOf(data.size, part_bytes);
+      let left = missing.length;
+      onShare(1 - left / parts);
       for (const part of missing) {
         const piece = data.slice(part * part_bytes, (part + 1) * part_bytes);
         await persistently((within) => wire.part(id, part, piece, within));
+        onShare(1 - --left / parts);
       }
       return await persistently((within) => wire.complete(id, within), COMPLETE_LIMIT);
     } catch (error) {
