@@ -387,7 +387,8 @@ export type PropertyChange = {
  * lists only the notes it shows that are shared themselves, each with only the tags that view
  * displays (its grouping, properties, sort and highlight rules) so a board can sort them into
  * columns; `links` holds only the `[[targets]]` that name a shared note, each with its page: a
- * visitor can't tell a note that isn't shared from one that doesn't exist.
+ * visitor can't tell a note that isn't shared from one that doesn't exist. `files` are those its
+ * body mentions, each read at `GET /api/shared/files/{id}` with the same secret.
  */
 export type SharedNote = {
   title: string;
@@ -426,6 +427,7 @@ export type SharedNote = {
   ))[];
   /** Counts for `pad-stat` components (including those in `pad-row`), counting shared notes only. */
   stats: { ref: number; label: string; count: number }[];
+  files: { id: string; name: string; type: string; bytes: number }[];
   links: { target: string; path: string }[];
 };
 

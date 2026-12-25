@@ -16,6 +16,7 @@ import {
 } from "@/modules/blocks/ui/helpers/note-markdown";
 import { codeBlock, sectionHeading } from "@/modules/editor/ui/components/reading-tools";
 import { fileIdIn, filePath } from "@/modules/files/domain/files";
+import { FileLink } from "@/modules/files/ui/components/file-link";
 import { NoteFile } from "@/modules/files/ui/components/note-file";
 import { NoteImage } from "@/modules/files/ui/components/note-image";
 import { FILE_TAG, type FileProps } from "@/modules/files/ui/helpers/file-blocks";
@@ -107,6 +108,14 @@ function PartLink({ href, children, ...props }: ComponentProps<"a"> & { href: st
 
 // Addresses in a note are the note's author's; they open outside the app and learn nothing of it.
 function Link({ href, children, ...props }: ComponentProps<"a">) {
+  const files = useContext(NoteFilesContext);
+  const id = fileIdIn(href);
+  if (files?.read && id)
+    return (
+      <FileLink id={id} files={files} read={files.read} className={LINK}>
+        {children}
+      </FileLink>
+    );
   if (href?.startsWith("#"))
     return (
       <PartLink {...props} href={href}>
@@ -173,7 +182,8 @@ function NoteLink({
 function Image({ src, alt }: ComponentProps<"img">) {
   const files = useContext(NoteFilesContext);
   const id = fileIdIn(src);
-  if (files && id) return <NoteImage id={id} alt={alt ?? ""} />;
+  // A visitor is told only of the files the link shows.
+  if (files && id && (!files.read || files.find(id))) return <NoteImage id={id} alt={alt ?? ""} />;
   return <Link href={typeof src === "string" ? src : undefined}>{alt || t.editor.image}</Link>;
 }
 

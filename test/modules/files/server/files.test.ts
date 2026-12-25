@@ -308,3 +308,80 @@ describe("when the bucket fails", () => {
     expect(await codeOf(await upload({ name: "a.txt" }))).toEqual([503, "filesDisabled"]);
   });
 });
+
+describe("a shared note's files, for whoever holds its link", () => {
+  async function shared() {
+    const booted = await boot();
+    const { call, upload } = booted;
+    const send = (path: string, method: string, body: unknown, token?: string) =>
+      call(
+        path,
+        { method, body: JSON.stringify(body), headers: { "content-type": "application/json" } },
+        token,
+      );
+    const share = async (body: string, token?: string) => {
+      const note = await (await send("/api/notes", "POST", { body }, token)).json();
+      const made = await (await send(`/api/notes/${note.id}/share`, "POST", {}, token)).json();
+      return { id: note.id as string, secret: made.share.token as string };
+    };
+    /** As a visitor: no token, and the secret in its header. */
+    const visit = (path: string, secret?: string) =>
+      fetch(new URL(path, booted.server.url), {
+        headers: secret === undefined ? {} : { "x-pad-link": secret },
+      });
+    await upload({ name: "plan.pdf", id: "shown-file" }, "the plan");
+    return { ...booted, send, share, visit };
+  }
+  const FILE = "/api/shared/files/shown-file";
+
+  test("are listed with it and read with its secret, kept nowhere on the way", async () => {
+    const { share, visit } = await shared();
+    const { secret } = await share(
+      "[plan](/api/files/shown-file) and [gone](/api/files/never-was)",
+    );
+    expect((await (await visit("/api/shared/note", secret)).json()).files).toEqual([
+      { id: "shown-file", name: "plan.pdf", type: "application/pdf", bytes: 8 },
+    ]);
+    const res = await visit(FILE, secret);
+    expect([res.status, await res.text()]).toEqual([200, "the plan"]);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("content-disposition")).toStartWith("inline;");
+    // The link opens the shared address alone.
+    expect((await visit("/api/files/shown-file", secret)).status).toBe(401);
+  });
+
+  test("are none without the secret, with a wrong one, or once it is revoked", async () => {
+    const { share, visit, call } = await shared();
+    const { id, secret } = await share("[plan](/api/files/shown-file)");
+    for (const wrong of [undefined, "", "x".repeat(43)])
+      expect(await codeOf(await visit(FILE, wrong))).toEqual([404, "shareNotFound"]);
+    await call(`/api/notes/${id}/share`, { method: "DELETE" });
+    expect(await codeOf(await visit(FILE, secret))).toEqual([404, "shareNotFound"]);
+  });
+
+  test("are only those its text shows now, whatever else the account keeps", async () => {
+    const { share, visit, send } = await shared();
+    const other = await share("Nothing here");
+    expect(await codeOf(await visit(FILE, other.secret))).toEqual([404, "fileNotFound"]);
+    // A block's search is the owner's: a visitor isn't shown it, nor the file it names.
+    const hidden = await share('```pad-view\nq = "/api/files/shown-file"\n```');
+    expect((await (await visit("/api/shared/note", hidden.secret)).json()).files).toEqual([]);
+    expect(await codeOf(await visit(FILE, hidden.secret))).toEqual([404, "fileNotFound"]);
+    // Nor what another note says, shared with this one or not.
+    const linking = await share("See [[Plans]]");
+    await share("# Plans\n[plan](/api/files/shown-file)");
+    expect(await codeOf(await visit(FILE, linking.secret))).toEqual([404, "fileNotFound"]);
+    // Taken out of the text, it is no longer shown, though its history has it.
+    const { id, secret } = await share("[plan](/api/files/shown-file)");
+    await send(`/api/notes/${id}`, "PATCH", { body: "No plan" });
+    expect(await codeOf(await visit(FILE, secret))).toEqual([404, "fileNotFound"]);
+  });
+
+  test("are never another account's, even when the text names one", async () => {
+    const { share, visit, tokenOf } = await shared();
+    const bruno = await tokenOf("bruno");
+    const { secret } = await share("[mine?](/api/files/shown-file)", bruno);
+    expect((await (await visit("/api/shared/note", secret)).json()).files).toEqual([]);
+    expect(await codeOf(await visit(FILE, secret))).toEqual([404, "fileNotFound"]);
+  });
+});

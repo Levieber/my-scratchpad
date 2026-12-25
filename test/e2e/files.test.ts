@@ -308,6 +308,82 @@ describeE2E("a note's files", () => {
       await context.close();
     }
   }, 40_000);
+
+  test("a visitor sees a shared note's image, opens its PDF and saves the rest", async () => {
+    const [picture, pdf, zip] = await Promise.all([
+      send("tram.png", new Uint8Array(PNG)),
+      send("plan.pdf", new Uint8Array(Buffer.from("%PDF-1.4"))),
+      send("photos.zip", new Uint8Array([80, 75, 3, 4])),
+    ]);
+    const note = await app.api.create({
+      title: "Lisbon",
+      body: `![tram](${picture.url})\n\n[plan](${pdf.url})\n\nAlso [the photos](${zip.url}) and [an old map](/api/files/nowhere00).`,
+    });
+    const { share } = await app.api.share(note.id);
+    const page = await (await app.context(320)).newPage();
+    const refused: string[] = [];
+    page.on("response", (res) => {
+      if (res.status() >= 400) refused.push(res.url());
+    });
+    await page.goto(share.path);
+    await page.waitForFunction(
+      () => document.querySelector<HTMLImageElement>("img[alt='tram']")?.naturalWidth === 1,
+    );
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "the photos" }).click();
+    expect((await saved).suggestedFilename()).toBe("photos.zip");
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("button", { name: /^plan\.pdf/ }).click();
+    const tab = await opened;
+    await eventually(async () => expect(tab.url()).toStartWith("blob:"));
+    // What isn't here is only named, and nothing the page did was refused.
+    expect(await page.getByText("an old map").count()).toBe(1);
+    expect(await page.getByRole("link", { name: "an old map" }).count()).toBe(0);
+    expect(refused).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    // Trying again would never work once the link is revoked, so it isn't offered.
+    await fetch(new URL(`/api/notes/${note.id}/share`, app.server.url), { method: "DELETE" });
+    await page.getByRole("button", { name: "the photos" }).click();
+    await page.getByText("photos.zip isn't shared any more").waitFor();
+  });
+
+  test("what the server can't hand over says so once, with a button to try again", async () => {
+    const picture = await send("tram.png", new Uint8Array(PNG));
+    const zip = await send("photos.zip", new Uint8Array([80, 75, 3, 4]));
+    const note = await app.api.create({
+      title: "Lisbon",
+      body: `![Tram 28](${picture.url})\n\nAnd [the photos](${zip.url}).`,
+    });
+    const { share } = await app.api.share(note.id);
+    const page = await (await app.context(320)).newPage();
+    let down = true;
+    await page.route("**/api/shared/files/*", (route) =>
+      down
+        ? route.fulfill({ status: 502, json: { error: "filesUnavailable", message: "Down" } })
+        : route.continue(),
+    );
+    await page.goto(share.path);
+    await page.getByText("the image can't be shown now").waitFor();
+    const written = page.getByText(/^Tram 28/).filter({ visible: true });
+    const wide = await written.evaluateAll(
+      (all) => all.filter((el) => el.getBoundingClientRect().width > 1).length,
+    );
+    expect(wide).toBe(1);
+
+    // Both the file and the image can be asked for again, right where they failed.
+    await page.getByRole("button", { name: "the photos" }).click();
+    await page.getByText("photos.zip couldn't be opened").waitFor();
+    down = false;
+    const saved = page.waitForEvent("download");
+    await page.locator("[data-sonner-toast]").getByRole("button", { name: "Try again" }).click();
+    expect((await saved).suggestedFilename()).toBe("photos.zip");
+    await page.locator("figure").getByRole("button", { name: "Try again" }).click();
+    await page.waitForFunction(
+      () => document.querySelector<HTMLImageElement>("img[alt='Tram 28']")?.naturalWidth === 1,
+    );
+  });
 });
 
 describeE2E("a server that keeps no files", () => {

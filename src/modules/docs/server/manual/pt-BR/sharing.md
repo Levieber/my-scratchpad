@@ -1,12 +1,14 @@
 ---
 title: Compartilhando uma nota
 summary: Dê a qualquer pessoa um link que lê uma nota, e encerre-o quando quiser.
-english: 8b180e747608
+english: ab1092f7a15d
 ---
 
 Abra a nota e escolha <<ui:common.share>>, depois <<ui:share.create>>. Quem tiver o link lê a versão mais recente da nota, sem entrar com uma conta. Não pode mudá-la, nem vê suas tags, autor ou histórico.
 
 As notas que ela liga ou mostra em uma lista não são compartilhadas junto. <<ui:share.shareThem>> as inclui.
+
+As imagens e os arquivos dela vão junto, e só pelo link: ao revogá-lo, eles também deixam de abrir.
 
 <<ui:share.previews>> permite que aplicativos de conversa mostrem o título e a primeira linha da nota quando você envia o link. Deixe desativada para o que for privado: o link pode então ficar registrado nos logs dos servidores por onde passa.
 

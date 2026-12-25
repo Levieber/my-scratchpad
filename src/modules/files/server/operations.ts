@@ -1,7 +1,7 @@
 // The operations on files: what each takes, answers and refuses.
 import { jsonSchema } from "@/modules/docs/server/api/from-domain";
 import { described, operation } from "@/modules/docs/server/api/operation";
-import { idParam, json } from "@/modules/docs/server/api/parts";
+import { idParam, json, linkHeader } from "@/modules/docs/server/api/parts";
 import { FILE_ENDINGS, UNUSED_DAYS } from "@/modules/files/domain/files";
 import { FileList, NewUpload, StoredFile, Upload } from "@/modules/files/domain/schemas";
 import { NOTE_ID } from "@/shared/domain/ids";
@@ -142,10 +142,40 @@ const readFile = operation({
   refuses: { 404: "No file of yours has this id (fileNotFound)", 502: UNREACHABLE },
 });
 
+const readSharedFile = operation({
+  id: "readSharedFile",
+  summary: "A file a shared note shows, for anyone holding its link: no token needed",
+  description:
+    "One of the note's `files`. Answered with `Cache-Control: no-store`, so it stops with the link, or once the note no longer mentions it.",
+  open: true,
+  parameters: [idParam, linkHeader],
+  gives: {
+    status: 200,
+    what: "Its bytes: an image or a PDF to show, anything else as an attachment",
+  },
+  refuses: {
+    404: "The link was revoked, its note deleted, or it never was one (shareNotFound); or not a file the note shows (fileNotFound)",
+    502: UNREACHABLE,
+    503: NO_BUCKET,
+  },
+});
+
 const collection = described({ get: listFiles, post: uploadFile });
-const one = described({ get: readFile });
 const part = described({ put: sendPart });
 const complete = described({ post: completeUpload });
+
+const answeringBytes = (op: typeof readFile) => {
+  const { get } = described({ get: op });
+  return {
+    get: {
+      ...get!,
+      responses: {
+        ...get!.responses,
+        200: { description: op.gives.what, content: { "application/octet-stream": binary } },
+      },
+    },
+  };
+};
 
 export const filePaths = {
   "/api/files": {
@@ -179,13 +209,6 @@ export const filePaths = {
       },
     },
   },
-  "/api/files/{id}": {
-    get: {
-      ...one["get"]!,
-      responses: {
-        ...one["get"]!.responses,
-        200: { description: readFile.gives.what, content: { "application/octet-stream": binary } },
-      },
-    },
-  },
+  "/api/files/{id}": answeringBytes(readFile),
+  "/api/shared/files/{id}": answeringBytes(readSharedFile),
 };

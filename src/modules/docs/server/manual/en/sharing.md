@@ -7,6 +7,8 @@ Open the note and choose <<ui:common.share>>, then <<ui:share.create>>. Whoever 
 
 Notes it links to or shows in a list aren't shared with it. <<ui:share.shareThem>> includes them.
 
+Its images and files are shared with it, and only through the link: revoking it closes them too.
+
 <<ui:share.previews>> lets chat apps show the note's title and first line when you send the link. Leave it off for anything private: the link may then be recorded in the logs of the servers it goes through.
 
 <<ui:shell.shared>>, in the sidebar, lists every link. There, <<ui:share.revoke>> ends one at once, and <<ui:share.renew>> replaces it with a new link.

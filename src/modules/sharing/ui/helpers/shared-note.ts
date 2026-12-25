@@ -1,6 +1,7 @@
 import { answerOf, Offline, params } from "@/app/ui/helpers/api";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import type { Listed } from "@/app/ui/hooks/listed.hook";
+import type { NoteFiles, ReadFile } from "@/modules/files/ui/helpers/note-files";
 import { noteLinks } from "@/modules/notes/domain/links";
 // A shared note as its page reads and shows it: where each link leads, whether anything is left out, and
 // its embedded views' notes as the layouts take them.
@@ -22,6 +23,27 @@ export async function sharedNote(shareToken: string): Promise<SharedNote> {
   }
   return (await answerOf(res)) as SharedNote;
 }
+
+/** A file the note shows, read with the same secret: its address alone would be refused. */
+export async function sharedFile(shareToken: string, id: string): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/shared/files/${id}`, { headers: { [LINK_HEADER]: shareToken } });
+    if (res.ok) return await res.blob();
+  } catch {
+    throw new Offline();
+  }
+  return (await answerOf(res)) as never;
+}
+
+/** What the page knows of the note's files. */
+export const sharedFiles = (note: SharedNote, read: ReadFile): NoteFiles => ({
+  find: (id) => note.files.find((file) => file.id === id),
+  known: true,
+  upload: () => undefined,
+  tryAgain: () => {},
+  read,
+});
 
 /** The page each `[[target]]` leads to; a target that isn't here leads nowhere. */
 export const linkPaths = (note: SharedNote) =>

@@ -27,6 +27,7 @@ import {
   type SharedPlaceholder,
   placeholderText,
 } from "@/modules/blocks/domain/shared-placeholders";
+import { filesIn } from "@/modules/files/domain/files";
 import { inputParams, type TotalsAnswer } from "@/modules/formulas/domain/formula";
 import { sameTitle, targetsIn, withoutIds } from "@/modules/notes/domain/links";
 import { spaceDescription } from "@/modules/notes/domain/spaces";
@@ -67,6 +68,7 @@ import {
   type View,
 } from "@/shared/domain/domain";
 import { sharePath } from "@/shared/domain/pages";
+import { FileNotFound } from "@/shared/storage/errors";
 
 import { withoutComponents, withPlaceholders } from "./shared-body";
 
@@ -443,6 +445,26 @@ export const sharedNote = (store: Store["Service"], token: string, timeZone: str
     sharedIn(store.forUser(ownerId), note, timeZone),
   );
 
+/** The files a visitor is shown: those `body`, the text they are served, mentions. */
+const filesShown = (store: Shares, body: string) => {
+  const mentioned = new Set(filesIn(body));
+  if (!mentioned.size) return Effect.succeed([]);
+  return Effect.map(store.files, (files) =>
+    files.flatMap(({ id, name, type, bytes }) =>
+      mentioned.has(id) ? [{ id, name, type, bytes }] : [],
+    ),
+  );
+};
+
+/** A file of the note `token` shares, and whose it is; any other is one that doesn't exist. */
+export const sharedFile = (store: Store["Service"], token: string, id: string) =>
+  Effect.gen(function* () {
+    const { note, ownerId } = yield* store.sharedNote(token);
+    const shown = filesIn(withoutComponents(note.body)).includes(id);
+    if (!shown) return yield* new FileNotFound({ id });
+    return { file: yield* store.forUser(ownerId).file(id), ownerId };
+  });
+
 /**
  * What a chat app is told of a shared note: its title and first line, both of which a visitor reads
  * on its page. Null unless its owner chose a standard address, whichever form was asked for.
@@ -624,6 +646,7 @@ const sharedIn = (store: Shares, note: Note, timeZone: string) =>
       progress: goals,
       histories,
       charts,
+      files: yield* filesShown(store, stripped.body),
       links: [...resolved].flatMap(([target, id]) => {
         const path = pathOf(id);
         return path ? [{ target, path }] : [];
