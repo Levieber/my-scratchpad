@@ -261,6 +261,10 @@ export const web: typeof en = {
     exported: "Exportação salva",
     exportedWithout: (n, names) =>
       `Exportação salva sem ${count(n, "arquivo", "arquivos")} que o servidor não conseguiu ler: ${names}`,
+    exportCut: (done, total) =>
+      `A conexão caiu com ${done} de ${count(total, "arquivo lido", "arquivos lidos")}, então nada foi salvo. Exporte de novo quando ela voltar.`,
+    importCut: (done, total) =>
+      `A conexão caiu com ${done} de ${count(total, "arquivo enviado", "arquivos enviados")}. Importe o mesmo arquivo de novo para continuar dali.`,
     signedOut: (device) => `${device} desconectado`,
     signingOut: (device) => `Desconectando ${device}…`,
     exportThese: "Exportar estas",

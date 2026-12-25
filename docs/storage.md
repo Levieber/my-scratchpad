@@ -45,7 +45,14 @@ A file can be sent whole (`POST /api/files`) or in parts of `PART_BYTES` (`src/m
 2. `PUT …/parts/{part}` sends one, in any order.
 3. `POST …/complete` puts them together, checks the sha256, and from there does as for a file sent whole. Until it has, no read shows the file.
 
-Every step may be repeated, so a client that got no answer asks again. The parts wait in the bucket, where a deploy doesn't lose them. An upload nobody has sent a part of for a day is given up.
+Every step may be repeated, so a client that got no answer asks again (`src/modules/files/domain/send.ts`): after 1, 2, 4 and 8 seconds, and with twice the time for each new try, from 30 seconds to 2 minutes, so a slow connection gets through and a dead one is noticed. The parts wait in the bucket, where a deploy doesn't lose them. An upload nobody has sent a part of for a day is given up.
+
+The protocol is this server's own, because the alternatives cost more than they give while only its own clients upload:
+
+- **S3's multipart upload** is between a program and the bucket, and the connection that fails is the one between a person's device and the server. Sending straight to the bucket would skip the server, which checks the space and the file and converts images. Its parts are also at least 5 MB, all but the last, so a cut would cost more.
+- **[tus](https://tus.io/protocols/resumable-upload)** and the IETF's **[Resumable Uploads for HTTP](https://datatracker.ietf.org/doc/draft-ietf-httpbis-resumable-upload/)**, a draft, go on from a byte position. They would let other people's upload libraries work here, but the bucket would still need the pieces kept apart.
+
+An app of someone else's that uploads, or the draft becoming a standard, is a reason to add one of them as another way in, over the same checks, storage and clean-up.
 
 ### Unused files
 

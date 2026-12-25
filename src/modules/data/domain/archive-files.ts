@@ -16,9 +16,24 @@ const entryOf = ({ id, name }: Pick<ExportedFile, "id" | "name">) =>
 
 export const archiveText = (archive: ExportArchive) => JSON.stringify(archive, null, 2) + "\n";
 
+/** An export or import ended with `done` of its `total` files moved; `cause` says why. */
+export class Cut extends Error {
+  constructor(
+    readonly done: number,
+    readonly total: number,
+    cause: unknown,
+  ) {
+    super("Cut on the way", { cause });
+  }
+}
+
+const cutAt = (done: number, total: number) => (cause: unknown) => {
+  throw new Cut(done, total, cause);
+};
+
 /**
  * The pieces of the tar. A file that can't be read is left out and told to `leftOut`: an export
- * goes on without it, as the rest is still worth having.
+ * goes on without it, as the rest is still worth having. Rejects with `Cut` when `read` does.
  */
 export function packArchive(
   archive: ExportArchive,
@@ -27,8 +42,8 @@ export function packArchive(
 ) {
   async function* entries(): AsyncGenerator<TarEntry> {
     yield { name: ARCHIVE, data: new Blob([archiveText(archive)]) };
-    for (const file of archive.files) {
-      const data = await read(file);
+    for (const [done, file] of archive.files.entries()) {
+      const data = await read(file).catch(cutAt(done, archive.files.length));
       if (data) yield { name: entryOf(file), data };
       else leftOut(file);
     }
@@ -73,7 +88,8 @@ const listed = (archive: unknown): { id: string; name: string }[] => {
 
 /**
  * Imports `archive`, its files sent first so the server finds them. What the server then says is
- * missing is told with the reason it wasn't taken, when that is known.
+ * missing is told with the reason it wasn't taken, when that is known. Rejects with `Cut` once the
+ * server has said what it has: importing the same archive again then goes on from there.
  */
 export async function importWithFiles(
   archive: unknown,
@@ -90,18 +106,18 @@ export async function importWithFiles(
   const server = await api.list();
   const here = new Set(server?.files.map(({ id }) => id));
   let sent = 0;
-  for (const { id, name } of carried) {
+  for (const [done, { id, name }] of carried.entries()) {
     if (here.has(id)) continue;
     if (!server?.enabled) {
       refuse(id, { error: "filesDisabled", message: ERROR_MESSAGES.filesDisabled });
       continue;
     }
-    const answer = await api.upload(id, name, files.get(id)!);
+    const answer = await api.upload(id, name, files.get(id)!).catch(cutAt(done, carried.length));
     if ("error" in answer) refuse(id, answer);
     else sent++;
   }
 
-  const result = await send(archive);
+  const result = await send(archive).catch(cutAt(carried.length, carried.length));
   const told = new Set(refused.keys());
   return {
     ...result,

@@ -67,6 +67,7 @@ function pwaEndpoints(): Set<string> {
         /^\/api\/notes\/\$\{[^}]+\}\/revisions\/\$\{[^}]+\}$/,
         "/api/notes/{id}/revisions/{rev}",
       )
+      .replace(/\/parts\/\$\{[^}]+\}$/, "/parts/{part}")
       .replace(/^\/api\/backups\/\$\{[^}]+\}$/, "/api/backups/{name}")
       .replace(/^\/api\/components\/\$\{[^}]+\}\/previews$/, "/api/components/{name}/previews")
       .replace(/^\/api\/docs\/\$\{[^}]+\}$/, "/api/docs/{name}")
@@ -76,6 +77,8 @@ function pwaEndpoints(): Set<string> {
     "src/app/ui/helpers/api.ts",
     "src/app/ui/helpers/api-access.ts",
     "src/modules/docs/ui/helpers/api-docs.ts",
+    "src/modules/data/ui/helpers/api-data.ts",
+    "src/modules/files/ui/helpers/api-files.ts",
   ]) {
     const src = readFileSync(join(ROOT, rel), "utf8");
     for (const m of src.matchAll(
@@ -88,6 +91,7 @@ function pwaEndpoints(): Set<string> {
       ["totalsPath(", "GET /api/totals"],
       ["historyPath(", "GET /api/notes/{id}/properties/{name}/history"],
       ["exportPath(", "GET /api/export"],
+      ["filePath(", "GET /api/files/{id}"],
     ] as const) {
       if (src.includes(helper)) found.add(endpoint);
     }

@@ -6,10 +6,12 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 
 import { ClientConfig } from "@/config/client";
 import { normalizeModel } from "@/modules/access/domain/author";
@@ -28,7 +30,7 @@ import type { DocsEntry, DocsPage } from "@/modules/docs/domain/docs";
 import type { Onboarding, OnboardingPatch, StarterResult } from "@/modules/docs/domain/onboarding";
 import type { PlaygroundInput, PlaygroundResult } from "@/modules/docs/domain/playground";
 import { filePath } from "@/modules/files/domain/files";
-import type { FileList, StoredFile } from "@/modules/files/domain/schemas";
+import type { FileList, NewUpload, StoredFile, Upload } from "@/modules/files/domain/schemas";
 import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
 import type { Edit } from "@/modules/notes/domain/replace";
 import type { Trash } from "@/modules/notes/domain/trash";
@@ -149,7 +151,10 @@ export class ApiError extends Schema.TaggedError<ApiError>()("ApiError", {
 // packets refuses nothing, and fetch would wait for good. An archive moves a whole scratchpad, and
 // gets longer.
 const TIMEOUT: Duration.Input = "30 seconds";
-const ARCHIVE_TIMEOUT: Duration.Input = "10 minutes";
+const IMPORT_TIMEOUT: Duration.Input = "10 minutes";
+const EXPORT_TIMEOUT: Duration.Input = "2 minutes";
+// How long an answer that has begun may stop coming; one that is only slow has no limit.
+const STALL: Duration.Input = "30 seconds";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -278,6 +283,24 @@ const make = Effect.fnUntraced(function* ({
       method === "GET"
         ? ""
         : " The change may or may not have been made: check before repeating it.";
+    const silent = (told: string) => new ApiError({ status: 0, message: `${told}${unsure}` });
+    const bodyOf = (res: HttpClientResponse.HttpClientResponse) =>
+      res.stream.pipe(
+        Stream.catchIf(
+          (e) => e.reason._tag === "EmptyBodyError",
+          () => Stream.empty,
+        ),
+        Stream.mapError(() => unreachable),
+        Stream.timeoutOrElse({
+          duration: timeout ?? STALL,
+          orElse: () =>
+            Stream.fail(silent(`Scratchpad server at ${url} stopped half way through its answer.`)),
+        }),
+        Stream.runCollect,
+        Effect.flatMap((pieces) =>
+          Effect.promise(() => new Blob(pieces as Uint8Array<ArrayBuffer>[]).bytes()),
+        ),
+      );
     return Effect.gen(function* () {
       if (refusal !== undefined) return yield* new ApiError({ status: 0, message: refusal });
       const writer: Writer = (yield* WritingAs) ?? { author, caller: program };
@@ -307,7 +330,13 @@ const make = Effect.fnUntraced(function* ({
           request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
         if (body instanceof Uint8Array) request = HttpClientRequest.bodyUint8Array(request, body);
         else if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
-        return Effect.mapError(http.execute(request), () => unreachable);
+        return Effect.mapError(http.execute(request), () => unreachable).pipe(
+          Effect.timeoutOrElse({
+            duration: limit,
+            orElse: () =>
+              Effect.fail(silent(`Scratchpad server at ${url} didn't answer in ${seconds} s.`)),
+          }),
+        );
       };
       let res = yield* send(Option.isSome(caller) ? caller : bearer);
       // A token that was handed in is not the Client's to renew.
@@ -330,9 +359,11 @@ const make = Effect.fnUntraced(function* ({
         res = yield* send(next);
       }
       if (res.status === 204) return undefined as T;
-      if (read === "bytes" && res.status < 400)
-        return new Uint8Array(yield* Effect.mapError(res.arrayBuffer, () => unreachable)) as T;
-      const data: unknown = yield* res.json.pipe(Effect.orElseSucceed(() => ({})));
+      const said = yield* bodyOf(res);
+      if (read === "bytes" && res.status < 400) return said as T;
+      const data: unknown = yield* Effect.try(() =>
+        JSON.parse(new TextDecoder().decode(said)),
+      ).pipe(Effect.orElseSucceed(() => ({})));
       if (res.status >= 400) {
         const { code, message, ...details } = readError(data);
         return yield* new ApiError({
@@ -344,18 +375,7 @@ const make = Effect.fnUntraced(function* ({
         });
       }
       return data as T;
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: limit,
-        orElse: () =>
-          Effect.fail(
-            new ApiError({
-              status: 0,
-              message: `Scratchpad server at ${url} didn't answer in ${seconds} s.${unsure}`,
-            }),
-          ),
-      }),
-    );
+    });
   };
 
   return {
@@ -503,18 +523,25 @@ const make = Effect.fnUntraced(function* ({
         `/api/export${query({ ...q, history: history ? undefined : false, deleted: deleted || undefined })}`,
         undefined,
         {},
-        ARCHIVE_TIMEOUT,
+        EXPORT_TIMEOUT,
       ),
     /** An archive, or an array of notes (version 1), as parsed JSON; the server reads it. */
     importArchive: (archive: unknown) =>
-      req<ImportResult>("POST", "/api/import", archive, {}, ARCHIVE_TIMEOUT),
+      req<ImportResult>("POST", "/api/import", archive, {}, IMPORT_TIMEOUT),
     /** The account's files and the room for more. */
     files: () => req<FileList>("GET", "/api/files"),
-    readFile: (id: string) =>
-      req<Uint8Array<ArrayBuffer>>("GET", filePath(id), undefined, {}, ARCHIVE_TIMEOUT, "bytes"),
+    readFile: (id: string, within?: Duration.Input) =>
+      req<Uint8Array<ArrayBuffer>>("GET", filePath(id), undefined, {}, within, "bytes"),
     /** Under an id of the caller's, so sending it again is no second file. */
-    uploadFile: (id: string, name: string, data: Uint8Array) =>
-      req<StoredFile>("POST", `/api/files${query({ id, name })}`, data, {}, ARCHIVE_TIMEOUT),
+    uploadFile: (id: string, name: string, data: Uint8Array, within?: Duration.Input) =>
+      req<StoredFile>("POST", `/api/files${query({ id, name })}`, data, {}, within),
+    /** What is left to send of a file sent in parts (modules/files/domain/send.ts). */
+    startUpload: (upload: typeof NewUpload.Type, within?: Duration.Input) =>
+      req<Upload>("POST", "/api/files/uploads", upload, {}, within),
+    sendPart: (id: string, part: number, data: Uint8Array, within?: Duration.Input) =>
+      req<Upload>("PUT", `/api/files/uploads/${id}/parts/${part}`, data, {}, within),
+    completeUpload: (id: string, within?: Duration.Input) =>
+      req<StoredFile>("POST", `/api/files/uploads/${id}/complete`, undefined, {}, within),
     /** Whether it answers, and the commit it was built from (absent from an older server). */
     health: () => req<Health>("GET", "/api/health"),
     /** Who the sign-in in use writes as, as the person approved it. */
