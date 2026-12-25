@@ -925,6 +925,7 @@ export const web = {
     download: (name: string) => `Download ${name}`,
     downloadHint: "Download",
     missing: "This file isn't here: it is still being sent, or it was removed",
+    notOpened: (name: string) => `${name} couldn't be opened: try again`,
     imageMissing: "the image can't be shown now",
   },
   write: {

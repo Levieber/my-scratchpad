@@ -83,7 +83,7 @@ export const routes = (
         ...oauthRoutes(resource, globalStore, auth, publicUrl, oauthRedirects),
 
         ...noteRoutes(resource),
-        ...shareRoutes(resource, globalStore, publicUrl),
+        ...shareRoutes(resource, globalStore, publicUrl, buckets.files),
 
         ...activityRoutes(resource),
         ...catalogRoutes(resource),

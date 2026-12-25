@@ -1169,7 +1169,7 @@ const SharedNote = {
   type: "object",
   description:
     "A shared note as a visitor sees it: no id, tags, author or history. Each component block of `body` (`pad-view`, `pad-stat`, `pad-total`, `pad-progress`, `pad-chart`, `pad-history`, `pad-row`, `pad-form`) is replaced by a ```` ```pad-shared ```` fence naming what the server resolved for it by `ref` (`view 0`, `stat 1`, `total 2`, `progress 3`, `history 4`, `chart 5`, `row 6 7`, or `hidden`), so no search, formula or tag name of the owner's is sent. Embedded views carry their layout and options and list only the notes they show that are shared too, each with only the tags that view displays (its grouping, properties, sort and highlight rules) and never an id or author; `stats`, `totals` and `progress` hold shared-only figures; `histories` answer only for a note that is shared itself, with no author; `charts` follow the rules of `totals` and `histories`; `links` only the `[[targets]]` that name a shared note: a visitor can't tell a note that isn't shared from one that doesn't exist",
-  required: ["title", "body", "updated_at", "embeds", "stats", "links"],
+  required: ["title", "body", "updated_at", "embeds", "stats", "links", "files"],
   properties: {
     title: { type: "string" },
     body: { type: "string", description: DIALECT },
@@ -1306,6 +1306,20 @@ const SharedNote = {
               },
             },
           },
+        },
+      },
+    },
+    files: {
+      type: "array",
+      description: "The files its body mentions, each read at `/api/shared/files/{id}`",
+      items: {
+        type: "object",
+        required: ["id", "name", "type", "bytes"],
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          type: { type: "string" },
+          bytes: { type: "integer" },
         },
       },
     },

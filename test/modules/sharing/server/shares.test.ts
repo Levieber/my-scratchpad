@@ -310,6 +310,7 @@ describe("share links", () => {
       totals: [],
       progress: [],
       histories: [],
+      files: [],
       links: [],
     });
 

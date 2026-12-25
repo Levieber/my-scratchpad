@@ -10,11 +10,16 @@ import {
 import { type ReactNode, useContext } from "react";
 
 import { filePath, isImageType, opensInBrowser } from "@/modules/files/domain/files";
-import type { StoredFile } from "@/modules/files/domain/schemas";
 import { NoteImage } from "@/modules/files/ui/components/note-image";
 import { TryAgain, UploadStatus } from "@/modules/files/ui/components/upload-status";
 import type { FileProps } from "@/modules/files/ui/helpers/file-blocks";
-import { NEW_TAB, NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
+import {
+  NEW_TAB,
+  NoteFilesContext,
+  type ReadFile,
+  type ShownFile,
+} from "@/modules/files/ui/helpers/note-files";
+import { openFile } from "@/modules/files/ui/helpers/open-file";
 import { ClickableCard, CoverButton } from "@/shared/ui/components/content/clickable-card";
 import { IconButton } from "@/shared/ui/components/controls/icon-button";
 import { formatBytes } from "@/shared/ui/helpers/format-bytes";
@@ -53,11 +58,17 @@ function CardFrame({
   );
 }
 
-function FileCard({ file }: { file: StoredFile }) {
+function FileCard({ file, read }: { file: ShownFile; read: ReadFile | undefined }) {
   const { name, bytes } = file;
   const href = filePath(file.id);
   const opens = opensInBrowser(file.type);
   const ending = endingOf(name);
+  const leads = (save: boolean, label?: string) =>
+    read ? (
+      <button type="button" aria-label={label} onClick={() => void openFile(file, read, save)} />
+    ) : (
+      <a href={href} aria-label={label} {...(save ? { download: name } : NEW_TAB)} />
+    );
   return (
     <CardFrame
       icon={ICONS[ending] ?? FileTextIcon}
@@ -78,10 +89,7 @@ function FileCard({ file }: { file: StoredFile }) {
         </>
       }
       title={
-        <CoverButton
-          className="truncate"
-          render={<a href={href} {...(opens ? NEW_TAB : { download: name })} />}
-        >
+        <CoverButton className="truncate" render={leads(!opens)}>
           {name}
           <span className="sr-only"> ({opens ? t.files.newTab : t.files.downloads})</span>
         </CoverButton>
@@ -92,8 +100,8 @@ function FileCard({ file }: { file: StoredFile }) {
             label={t.files.download(name)}
             hint={t.files.downloadHint}
             className="relative z-10"
-            nativeButton={false}
-            render={<a href={href} download={name} aria-label={t.files.download(name)} />}
+            nativeButton={read !== undefined}
+            render={leads(true, t.files.download(name))}
           >
             <DownloadIcon />
           </IconButton>
@@ -113,7 +121,8 @@ export function NoteFile({
   named,
 }: FileProps & { named: ReactNode }) {
   const files = useContext(NoteFilesContext);
-  if (!files) return <p className="my-2">{named}</p>;
+  // A visitor is told only of the files the link shows.
+  if (!files || (files.read && !files.find(id))) return <p className="my-2">{named}</p>;
   const file = files.find(id);
   const upload = files.upload(id);
   if (upload && !upload.preview)
@@ -136,7 +145,7 @@ export function NoteFile({
         )}
       </figure>
     );
-  if (file) return <FileCard file={file} />;
+  if (file) return <FileCard file={file} read={files.read} />;
   if (!files.known) return <p className="my-2">{named}</p>;
   return (
     <CardFrame

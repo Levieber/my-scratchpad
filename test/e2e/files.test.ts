@@ -308,6 +308,42 @@ describeE2E("a note's files", () => {
       await context.close();
     }
   }, 40_000);
+
+  test("a visitor sees a shared note's image, opens its PDF and saves the rest", async () => {
+    const [picture, pdf, zip] = await Promise.all([
+      send("tram.png", new Uint8Array(PNG)),
+      send("plan.pdf", new Uint8Array(Buffer.from("%PDF-1.4"))),
+      send("photos.zip", new Uint8Array([80, 75, 3, 4])),
+    ]);
+    const note = await app.api.create({
+      title: "Lisbon",
+      body: `![tram](${picture.url})\n\n[plan](${pdf.url})\n\nAlso [the photos](${zip.url}) and [an old map](/api/files/nowhere00).`,
+    });
+    const { share } = await app.api.share(note.id);
+    const page = await (await app.context(320)).newPage();
+    const refused: string[] = [];
+    page.on("response", (res) => {
+      if (res.status() >= 400) refused.push(res.url());
+    });
+    await page.goto(share.path);
+    await page.waitForFunction(
+      () => document.querySelector<HTMLImageElement>("img[alt='tram']")?.naturalWidth === 1,
+    );
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "the photos" }).click();
+    expect((await saved).suggestedFilename()).toBe("photos.zip");
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("button", { name: /^plan\.pdf/ }).click();
+    const tab = await opened;
+    await eventually(async () => expect(tab.url()).toStartWith("blob:"));
+    // What isn't here is only named, and nothing the page did was refused.
+    expect(await page.getByText("an old map").count()).toBe(1);
+    expect(await page.getByRole("link", { name: "an old map" }).count()).toBe(0);
+    expect(refused).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
 });
 
 describeE2E("a server that keeps no files", () => {

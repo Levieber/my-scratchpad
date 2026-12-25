@@ -6,25 +6,18 @@ import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
-import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { answered, json, readBytes, refuse, routeId, searchParams } from "@/app/server/http";
 import type { Resource } from "@/app/server/resource";
 import { UserStore } from "@/app/storage/store";
-import {
-  disposition,
-  FILE_ENDINGS,
-  type FileLimits,
-  filePath,
-  filesIn,
-} from "@/modules/files/domain/files";
+import { FILE_ENDINGS, type FileLimits, filePath, filesIn } from "@/modules/files/domain/files";
 import { NOTE_ID, newId } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
-import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
+import type { Bucket } from "@/shared/server/bucket";
 
-import { fileKey } from "./file-key";
-import { answerOf, bucketDown, checkedType, fileTooLarge, keepFile } from "./keep-file";
+import { answerOf, checkedType, fileTooLarge, keepFile } from "./keep-file";
 import { listFiles, uploadFile } from "./operations";
+import { sendFile } from "./send-file";
 
 export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Bucket) => {
   const request = HttpServerRequest.HttpServerRequest;
@@ -89,24 +82,8 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
       GET: Effect.gen(function* () {
         const store = yield* UserStore;
         const file = yield* store.file(yield* routeId);
-        if (!bucket) return yield* refuse("filesDisabled", 503);
-        const data = yield* callBucket(() => bucket.read(fileKey(store.userId, file.id))).pipe(
-          Effect.flatMap((found) =>
-            found
-              ? Effect.succeed(found)
-              : Effect.fail(new BucketError({ cause: "a stored file's bytes are missing" })),
-          ),
-          Effect.catchTag("BucketError", bucketDown),
-        );
-        return HttpServerResponse.uint8Array(data, {
-          contentType: file.type,
-          headers: {
-            // Nothing that could run is opened as a page of this site, whatever its name says.
-            "content-disposition": disposition(file.name, file.type),
-            // Its id never names other bytes.
-            "cache-control": "private, max-age=31536000, immutable",
-          },
-        });
+        // Its id never names other bytes.
+        return yield* sendFile(bucket, store.userId, file, "private, max-age=31536000, immutable");
       }),
     }),
   ];

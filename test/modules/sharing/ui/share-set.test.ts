@@ -47,6 +47,7 @@ describe("a shared note's page", () => {
     updated_at: "2026-01-01T00:00:00Z",
     embeds: [],
     stats: [],
+    files: [],
     links: [],
     ...over,
   });

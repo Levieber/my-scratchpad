@@ -16,14 +16,24 @@ import {
 } from "@/app/server/http";
 import { polledUser, type Resource } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
+import { sendFile } from "@/modules/files/server/send-file";
 import type { ShareResult } from "@/shared/domain/domain";
+import type { Bucket } from "@/shared/server/bucket";
 
-import { embeddedNotes, linkedNotes, sharedNote, shareOf, sharePreview } from "./shares";
+import {
+  embeddedNotes,
+  linkedNotes,
+  sharedFile,
+  sharedNote,
+  shareOf,
+  sharePreview,
+} from "./shares";
 
 export const shareRoutes = (
   resource: Resource,
   globalStore: Store["Service"],
   publicUrl?: string,
+  bucket?: Bucket,
 ) => {
   const request = HttpServerRequest.HttpServerRequest;
 
@@ -118,6 +128,13 @@ export const shareRoutes = (
     // so revoking a link ends it everywhere at once.
     resource("/api/shared/note", "shared:read:public", {
       GET: Effect.flatMap(linkSecret, visited),
+    }),
+
+    resource("/api/shared/files/:id", "shared:read:public", {
+      GET: Effect.gen(function* () {
+        const { file, ownerId } = yield* sharedFile(globalStore, yield* linkSecret, yield* routeId);
+        return yield* sendFile(bucket, ownerId, file, "no-store");
+      }),
     }),
   ];
 };

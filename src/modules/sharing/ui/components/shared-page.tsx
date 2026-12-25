@@ -1,7 +1,8 @@
 import { ArrowUpIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { renderSharedComponent } from "@/modules/blocks/ui/components/note-components";
+import { NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
 import { LeftOut } from "@/modules/sharing/ui/components/left-out";
 import { SharedBar } from "@/modules/sharing/ui/components/shared-bar";
 import { SharedFrame, SharedLoading, SHEET } from "@/modules/sharing/ui/components/shared-frame";
@@ -16,7 +17,12 @@ import {
   OUTLINE_FROM,
   scrollToHeading,
 } from "@/modules/sharing/ui/helpers/shared-headings";
-import { leavesOut, linkPaths } from "@/modules/sharing/ui/helpers/shared-note";
+import {
+  leavesOut,
+  linkPaths,
+  sharedFile,
+  sharedFiles,
+} from "@/modules/sharing/ui/helpers/shared-note";
 import { needsRoom, needsTitle } from "@/modules/sharing/ui/helpers/shared-reading";
 import { overflows, toTop, usePageScroll } from "@/modules/sharing/ui/hooks/page-scroll.hook";
 import { useSharedNote } from "@/modules/sharing/ui/hooks/shares.hook";
@@ -65,14 +71,19 @@ function Addressed() {
 
 function Sheet({
   note,
+  token,
   room,
   onShown,
 }: {
   note: SharedNote;
+  token: string;
   room: boolean;
   onShown: (headings: Heading[]) => void;
 }) {
   const paths = useMemo(() => linkPaths(note), [note]);
+  // The same while the note is read again: another would read every image again.
+  const read = useCallback((id: string) => sharedFile(token, id), [token]);
+  const files = useMemo(() => sharedFiles(note, read), [note, read]);
   const renderComponent = useMemo(() => renderSharedComponent(note), [note]);
   return (
     <article data-slot="pad-shared-sheet" className={SHEET}>
@@ -80,12 +91,14 @@ function Sheet({
       {needsTitle(note) && <h1 className="mb-2 text-2xl font-bold wrap-anywhere">{note.title}</h1>}
       <div data-slot="pad-shared-body" className={cn("min-w-0 text-base/relaxed", room && MEASURE)}>
         <Suspense fallback={<Loading shape="lines" code />}>
-          <NoteMarkdown
-            body={note.body}
-            linkTo={(target) => paths.get(target) ?? null}
-            renderComponent={renderComponent}
-            reading={READING}
-          />
+          <NoteFilesContext.Provider value={files}>
+            <NoteMarkdown
+              body={note.body}
+              linkTo={(target) => paths.get(target) ?? null}
+              renderComponent={renderComponent}
+              reading={READING}
+            />
+          </NoteFilesContext.Provider>
           <Outlined key={note.body} onShown={onShown} />
           <Addressed />
         </Suspense>
@@ -134,7 +147,7 @@ export function SharedPage({ token }: { token: string }) {
         footer={<BackToTop />}
       >
         {note ? (
-          <Sheet note={note} room={room} onShown={setHeadings} />
+          <Sheet note={note} token={token} room={room} onShown={setHeadings} />
         ) : problem ? (
           <SharedProblem problem={problem} retry={retry} retrying={retrying} />
         ) : (
