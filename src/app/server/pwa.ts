@@ -19,18 +19,17 @@ import { staticFile } from "./http";
 // checked again (the service worker has its own copy until its cache version changes).
 const daily = { "cache-control": "public, max-age=86400" };
 
+// What an installed app learns of a change from. Never stored: in an executable every file is dated
+// 1970, so a browser without a rule would keep one for years, and its ETag is only its size, so one
+// that asks whether its copy is current is told yes after a change that keeps the size.
+const unstored = { "cache-control": "no-store" };
+
 export const pwaRoutes = [
-  HttpRouter.route(
-    "GET",
-    "/sw.js",
-    staticFile(serviceWorker, undefined, { "cache-control": "no-cache" }),
-  ),
+  HttpRouter.route("GET", "/sw.js", staticFile(serviceWorker, undefined, unstored)),
   HttpRouter.route(
     "GET",
     "/manifest.webmanifest",
-    // Never stored: without a rule, a browser guesses how long to keep it by its date, which is 1970
-    // in an executable, so for years. Its ETag there is only its size, which a change may not alter.
-    staticFile(manifest, "application/manifest+json", { "cache-control": "no-store" }),
+    staticFile(manifest, "application/manifest+json", unstored),
   ),
   // The service worker takes what another app shares (public/sw.js). Without one, the app opens and
   // says it didn't arrive.
