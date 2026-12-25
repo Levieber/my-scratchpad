@@ -114,7 +114,37 @@ async function seed(api: Api) {
     },
   });
   const { share } = await api<{ share: { path: string } }>("POST", `/api/notes/${notes.id}/share`);
-  return { plan: plan.id, notes: notes.id, shared: share.path };
+  return { plan: plan.id, shared: share.path };
+}
+
+/** A note with a photo, which only a browser can draw from its SVG, and a PDF. */
+async function openTrip(page: Page) {
+  const svg = await Bun.file(join(import.meta.dir, "readme-photo.svg")).text();
+  const photo = await page.evaluate(async (drawing) => {
+    const image = new Image();
+    image.src = `data:image/svg+xml,${encodeURIComponent(drawing)}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext("2d")!.drawImage(image, 0, 0);
+    return canvas.toDataURL().split(",")[1]!;
+  }, svg);
+  const post = async (path: string, data: Buffer | object) =>
+    (await (await page.request.post(path, { data })).json()) as { id: string; url: string };
+  const tram = await post("/api/files?name=tram-28.png", Buffer.from(photo, "base64"));
+  const plan = await post("/api/files?name=itinerary.pdf", Buffer.alloc(2_400_000));
+  const { id } = await post("/api/notes", {
+    title: "Weekend in Lisbon",
+    tags: ["travel"],
+    body: `Start early at Santa Luzia, before the tour buses arrive.\n\n![Tram 28 climbing to Alfama](${tram.url})\n\n[itinerary.pdf](${plan.url})\n\n- [x] Book the train\n- [ ] Buy the 24-hour tram ticket`,
+  });
+  await page.goto(`/notes?note=${id}`);
+  await page.waitForFunction(
+    () => document.querySelector<HTMLImageElement>("img[alt^='Tram 28']")?.naturalWidth,
+  );
+  await page.getByText("Preview").waitFor();
+  await page.mouse.move(640, 0);
 }
 
 /** Waits until the open note's Read view has drawn `text`. */
@@ -124,7 +154,7 @@ const reads = (text: string) => (page: Page) =>
 const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
   now: NOW,
   seed,
-  shots: ({ plan, notes, shared }): Shot[] => {
+  shots: ({ plan, shared }): Shot[] => {
     const openPlan = {
       path: `/notes?note=${plan}`,
       act: (page: Page) =>
@@ -173,22 +203,6 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
         },
       },
       {
-        name: "links",
-        ...gallery,
-        path: `/notes?note=${notes}`,
-        height: 600,
-        // Following `[[Beta feedback]]` from the release notes: where a link leads, and what links
-        // back.
-        act: async (page) => {
-          await page.getByRole("tabpanel").getByRole("button", { name: "Beta feedback" }).click();
-          await page
-            .getByRole("navigation", { name: "Linked from" })
-            .getByText("Release notes")
-            .waitFor();
-          await page.getByRole("tabpanel").getByRole("button", { name: "Launch plan" }).waitFor();
-        },
-      },
-      {
         name: "history",
         ...gallery,
         path: `/notes?note=${plan}`,
@@ -222,6 +236,8 @@ const scenario: Scenario<Awaited<ReturnType<typeof seed>>> = {
         scale: 1,
         act: (page) => page.getByRole("heading", { name: "Release notes" }).waitFor(),
       },
+      // Last: its note would show in the lists of the others.
+      { name: "files", ...gallery, path: "/notes", height: 900, act: openTrip },
     ];
   },
 };

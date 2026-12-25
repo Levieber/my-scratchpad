@@ -7,7 +7,7 @@ pad agent list                                # status, author, and stale files
 pad agent remove codex                        # remove wiring and sign-in
 ```
 
-Requires `pad` ([install](../README.md#install-pad)) and `pad login` (no Bun or checkout). Adapters: `claude-code`, `codex`, `opencode`, `antigravity`. Each gets an OAuth sign-in, `pad mcp` entry, skill, instructions block, and (where supported) permissions. Restart agent sessions after changes.
+Requires `pad` ([install](releases.md#installing-pad)) and `pad login` (no Bun or checkout). Adapters: `claude-code`, `codex`, `opencode`, `antigravity`. Each gets an OAuth sign-in, `pad mcp` entry, skill, instructions block, and (where supported) permissions. Restart agent sessions after changes.
 
 Re-running is idempotent. Edited files are backed up first (`<file>.bak-scratchpad`); unsafe formats (JSONC, inline TOML tables) are skipped with manual instructions. Removing restores unchanged files. `pad agent add`/`remove` refuse when `PAD_AGENT` or `--agent` is set so agents cannot widen themselves.
 

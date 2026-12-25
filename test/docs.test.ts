@@ -9,7 +9,13 @@ import { Glob } from "bun";
 import { openapi } from "@/modules/docs/server/api/openapi";
 import { GROUP_BY_SHAPES } from "@/shared/domain/domain";
 
-const DOC_GLOBS = ["AGENTS.md", "README.md", "docs/*.md", ".agents/skills/**/*.md"];
+const DOC_GLOBS = [
+  "AGENTS.md",
+  "README.md",
+  "CONTRIBUTING.md",
+  "docs/*.md",
+  ".agents/skills/**/*.md",
+];
 const REPO_PATH_PREFIX =
   /^(?:src|test|scripts|docs|integrations|public|repos|\.agents|\.claude|\.github|\.infra)\//;
 const NON_LITERAL_PATH = /[<>*{}[\]|]|\.\.\.|…|\s|:/;
