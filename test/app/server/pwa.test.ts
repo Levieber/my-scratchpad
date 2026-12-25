@@ -65,9 +65,9 @@ describe("sharing to the app from another", () => {
     );
   });
 
-  test("no browser keeps what the app takes, or an installed one would never learn of a change", async () => {
-    const res = await get("/manifest.webmanifest");
-    expect(res.headers.get("cache-control")).toBe("no-store");
+  test("no browser keeps the manifest or the service worker, or an installed app would never learn of a change", async () => {
+    for (const path of ["/manifest.webmanifest", "/sw.js"])
+      expect([path, (await get(path)).headers.get("cache-control")]).toEqual([path, "no-store"]);
   });
 
   test("without a service worker to take it, the app opens and says it didn't arrive", async () => {
@@ -106,8 +106,6 @@ describe("PWA icons", () => {
         path,
         "public, max-age=86400",
       ]);
-    // The service worker and manifest must be re-checked on every load, or an update never lands.
-    expect((await get("/sw.js")).headers.get("cache-control")).toBe("no-cache");
   });
 
   test("an icon is either `any` or `maskable`, never both: one image can't suit both", async () => {
@@ -408,7 +406,7 @@ describe("a prebuilt PWA", () => {
 
   test("the API and the PWA's own files are untouched", async () => {
     expect((await fetchPrebuilt("/api/health")).status).toBe(200);
-    expect((await fetchPrebuilt("/sw.js")).headers.get("cache-control")).toBe("no-cache");
+    expect((await fetchPrebuilt("/sw.js")).headers.get("cache-control")).toBe("no-store");
   });
 });
 
