@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.15.0](https://github.com/Levieber/my-scratchpad/compare/v0.14.2...v0.15.0) (2026-12-26)
+
+
+### Features
+
+* **access:** limit an access token or an app to one tag ([#576](https://github.com/Levieber/my-scratchpad/issues/576)) ([9e79ad3](https://github.com/Levieber/my-scratchpad/commit/9e79ad39b131c23a34c12f0a304a11982a4464c0))
+* **pwa:** limit an app or an access token to one tag ([#579](https://github.com/Levieber/my-scratchpad/issues/579)) ([4698930](https://github.com/Levieber/my-scratchpad/commit/46989300fc225e7674a7f029bd47caf2ddad6377))
+
+
+### Bug Fixes
+
+* **access:** read a limit's tag the same with or without its # ([#585](https://github.com/Levieber/my-scratchpad/issues/585)) ([496038a](https://github.com/Levieber/my-scratchpad/commit/496038a9aeff8b8647df8bb4eb5c63dc4ebb4ff5))
+* **access:** refuse an approval with a field it doesn't know ([#582](https://github.com/Levieber/my-scratchpad/issues/582)) ([b3e6e92](https://github.com/Levieber/my-scratchpad/commit/b3e6e928bdad7ca81d960d909176990e76a898bd))
+* **cli:** pick a free port and report startup failures in release smoke test ([#578](https://github.com/Levieber/my-scratchpad/issues/578)) ([cf56e7a](https://github.com/Levieber/my-scratchpad/commit/cf56e7a284e508b006b250dea53c2757e0ca16c9))
+* **pwa:** keep account hub and access tokens form inside their card from 320px up ([#583](https://github.com/Levieber/my-scratchpad/issues/583)) ([a855476](https://github.com/Levieber/my-scratchpad/commit/a855476c4f10c20280e7668e264ff367678de235))
+* **pwa:** open a note whose left edit is being sent, and show one that comes late ([#584](https://github.com/Levieber/my-scratchpad/issues/584)) ([716e298](https://github.com/Levieber/my-scratchpad/commit/716e298a2a6fc052ef386fa02bb4f3c91c392c49))
+
 ## [0.14.2](https://github.com/Levieber/my-scratchpad/compare/v0.14.1...v0.14.2) (2026-12-25)
 
 
