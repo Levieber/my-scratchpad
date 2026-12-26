@@ -25,7 +25,7 @@ import {
   searchParams,
   together,
 } from "@/app/server/http";
-import { polledUser, type Resource } from "@/app/server/resource";
+import { polledUser, type Resource, wholeAccount } from "@/app/server/resource";
 import { UserStore, type UserStoreShape } from "@/app/storage/store";
 import { readsDay } from "@/modules/formulas/domain/formula";
 import { linksById, targetsIn } from "@/modules/notes/domain/links";
@@ -277,46 +277,54 @@ export const noteRoutes = (resource: Resource) => [
   ),
 
   resource("/api/notes/:id/revisions", "notes:read:self", {
-    GET: Effect.gen(function* () {
-      const store = yield* UserStore;
-      const id = yield* routeId;
-      yield* store.get(id);
-      return json(yield* store.revisions(id, yield* readPage(searchParams(yield* request))));
-    }),
+    GET: wholeAccount(
+      Effect.gen(function* () {
+        const store = yield* UserStore;
+        const id = yield* routeId;
+        yield* store.get(id);
+        return json(yield* store.revisions(id, yield* readPage(searchParams(yield* request))));
+      }),
+    ),
   }),
 
   resource("/api/notes/:id/revisions/:rev", "notes:read:self", {
-    GET: Effect.gen(function* () {
-      const store = yield* UserStore;
-      const id = yield* routeId;
-      const rev = Number((yield* HttpRouter.params)["rev"]);
-      yield* store.get(id);
-      if (!Number.isInteger(rev)) return yield* new RevisionNotFound({ id: rev });
-      return json(yield* store.revision(id, rev));
-    }),
+    GET: wholeAccount(
+      Effect.gen(function* () {
+        const store = yield* UserStore;
+        const id = yield* routeId;
+        const rev = Number((yield* HttpRouter.params)["rev"]);
+        yield* store.get(id);
+        if (!Number.isInteger(rev)) return yield* new RevisionNotFound({ id: rev });
+        return json(yield* store.revision(id, rev));
+      }),
+    ),
   }),
 
   // How a property changed. A range such as `this-year` moves with the day, so it is part
   // of the version.
   resource("/api/notes/:id/properties/:name/history", "notes:read:self", {
-    GET: Effect.gen(function* () {
-      const store = yield* UserStore;
-      const id = yield* routeId;
-      const { name = "" } = yield* HttpRouter.params;
-      const params = searchParams(yield* request);
-      const { property, query, today } = yield* readHistory(name, params);
-      yield* store.get(id);
-      return yield* polled(
-        Effect.map(store.version, (v) => `${v}-${today}`),
-        Effect.map(propertyHistory(store, id, property, query, today), (h) => h.rows),
-      );
-    }),
+    GET: wholeAccount(
+      Effect.gen(function* () {
+        const store = yield* UserStore;
+        const id = yield* routeId;
+        const { name = "" } = yield* HttpRouter.params;
+        const params = searchParams(yield* request);
+        const { property, query, today } = yield* readHistory(name, params);
+        yield* store.get(id);
+        return yield* polled(
+          Effect.map(store.version, (v) => `${v}-${today}`),
+          Effect.map(propertyHistory(store, id, property, query, today), (h) => h.rows),
+        );
+      }),
+    ),
   }),
 
   resource("/api/notes/:id/diff", "notes:read:self", {
-    GET: Effect.gen(function* () {
-      const store = yield* UserStore;
-      return json(yield* noteDiff(store, yield* routeId, searchParams(yield* request)));
-    }),
+    GET: wholeAccount(
+      Effect.gen(function* () {
+        const store = yield* UserStore;
+        return json(yield* noteDiff(store, yield* routeId, searchParams(yield* request)));
+      }),
+    ),
   }),
 ];

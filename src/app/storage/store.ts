@@ -4,6 +4,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
+import type { TokenLimit } from "@/modules/access/domain/limit";
 import type { TokenId } from "@/modules/access/domain/schemas";
 import type { UserSummary } from "@/modules/access/domain/users";
 import { makeInvites } from "@/modules/access/storage/invites";
@@ -36,6 +37,7 @@ import { makeViews } from "@/modules/views/storage/views";
 import { DatabaseUnavailable } from "@/shared/storage/errors";
 import { run } from "@/shared/storage/sql";
 
+import { within } from "./limit";
 import { sqlite } from "./sqlite";
 
 const makeForUser = (
@@ -155,6 +157,11 @@ const make = Effect.gen(function* () {
     usePersonalToken: tokens.usePersonalToken,
     sharedNote: (token: string) => findSharedNote(sql, token),
     forUser,
+    /** Runs what answers a limited credential, its reads held to the limit (limit.ts). */
+    within:
+      (limit: TokenLimit, userId: string) =>
+      <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+        within(sql, limit, userId)(effect),
 
     /**
      * Reads a row of the notes table: fails when the file can't be read at all, not just when a

@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import { readJson, readListQuery, refuse, type Request } from "@/app/server/http";
+import { withoutLimit } from "@/app/storage/limit";
 import { Store } from "@/app/storage/store";
 import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import { leafComponents } from "@/modules/blocks/domain/components";
@@ -113,6 +114,7 @@ const run = ({ body, query, notes: samples = [] }: PlaygroundInput, tz: string) 
     // `local`: the server has built this layer already, and Effect would answer with that one, whose
     // database holds everyone's notes.
     Effect.provide(Store.layer(":memory:"), { local: true }),
+    withoutLimit,
     Effect.orDie,
   );
 

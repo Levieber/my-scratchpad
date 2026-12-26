@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
+import type { TokenLimit } from "@/modules/access/domain/limit";
 import { TokenId, type TokenSummary } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
 import { TokenNotFound } from "@/shared/storage/errors";
@@ -18,9 +19,10 @@ const iso = (ms: number) => new Date(ms).toISOString();
 export type PersonalTokenRow = Omit<TokenSummary, "client"> & {
   owner_id: string;
   allowed_clients: string[];
+  limit?: TokenLimit | null;
 };
 
-type RawPersonalToken = Omit<PersonalTokenRow, "scopes" | "allowed_clients"> & {
+type RawPersonalToken = Omit<PersonalTokenRow, "scopes" | "allowed_clients" | "limit"> & {
   scopes: string;
   allowed_clients: string;
 };

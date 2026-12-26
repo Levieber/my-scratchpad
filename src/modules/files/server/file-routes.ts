@@ -17,6 +17,7 @@ import {
   searchParams,
 } from "@/app/server/http";
 import { CurrentCredential, missingScope, type Resource } from "@/app/server/resource";
+import { Limit } from "@/app/storage/limit";
 import { UserStore } from "@/app/storage/store";
 import { BACKUPS_KEPT } from "@/modules/data/server/backups";
 import { FILE_ENDINGS, type FileLimits, filePath, filesIn } from "@/modules/files/domain/files";
@@ -103,13 +104,9 @@ export const fileRoutes = (resource: Resource, limits: FileLimits, bucket?: Buck
         GET: Effect.gen(function* () {
           const store = yield* UserStore;
           const file = yield* store.file(yield* routeId);
-          // Its id never names other bytes.
-          return yield* sendFile(
-            bucket,
-            store.userId,
-            file,
-            "private, max-age=31536000, immutable",
-          );
+          // Its id never names other bytes, but a limited credential may stop reaching it.
+          const lasts = (yield* Limit) ? "no-cache" : "max-age=31536000, immutable";
+          return yield* sendFile(bucket, store.userId, file, `private, ${lasts}`);
         }),
         DELETE: Effect.gen(function* () {
           if (!bucket) return yield* refuse("filesDisabled", 503);
