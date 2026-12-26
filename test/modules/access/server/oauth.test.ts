@@ -750,7 +750,7 @@ describe("role-scoped OAuth grants", () => {
 });
 
 describe("an app limited to a tag", () => {
-  const READ = { scope: "notes:read:self", limit_tag: "Blog" };
+  const READ = { scope: "notes:read:self", limit_tag: "#Blog" };
   const refresh = (client_id: string, refresh_token: string) =>
     form("/oauth/token", { grant_type: "refresh_token", client_id, refresh_token });
   const plainHashes = (secrets: string[]) =>

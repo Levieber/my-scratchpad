@@ -1,11 +1,12 @@
 import { useState } from "react";
 
+import { limitTag } from "@/modules/access/domain/limit";
 import type { CreateTokenInput } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
 import type { TokenExpiry } from "@/modules/access/domain/tokens";
 import { LimitField } from "@/modules/access/ui/components/limit-field";
 import { PermissionsPicker } from "@/modules/access/ui/components/permissions";
-import { canBeLimited, typedTag } from "@/modules/access/ui/helpers/limit";
+import { canBeLimited } from "@/modules/access/ui/helpers/limit";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Select } from "@/shared/ui/components/controls/select";
@@ -30,7 +31,7 @@ export function TokensCreateForm({
   const [client, setClient] = useState("");
   const [caller, setCaller] = useState("");
   const [limitedTo, setLimitedTo] = useState("");
-  const tag = typedTag(limitedTo);
+  const tag = limitTag(limitedTo);
   // A limit takes the other permissions away, and gives them back when it is cleared.
   const offered = tag === null ? availableScopes : availableScopes.filter((s) => canBeLimited([s]));
   const held = scopes.filter((s) => offered.includes(s));

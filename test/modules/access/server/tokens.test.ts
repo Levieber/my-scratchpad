@@ -245,7 +245,7 @@ describe("a token limited to a tag", () => {
   test("reads the notes with the tag, and the lists say which", async () => {
     const made = await create({
       scopes: ["notes:read:self", "files:read:self"],
-      limit: { tag: " Status:Published " },
+      limit: { tag: " #Status:Published " },
     });
     const { token, id, limit } = await made.json();
     expect([made.status, limit]).toEqual([201, { tag: "status:published" }]);
@@ -270,7 +270,14 @@ describe("a token limited to a tag", () => {
     const other = await create({ scopes, limit: { tag: "blog" } });
     expect(other.status).toBe(400);
     expect((await other.json()).message).toContain("notes:write:self");
-    for (const limit of [{}, { tag: " " }, { tag: 1 }, "blog", { tag: "blog", space: "x" }])
+    for (const limit of [
+      {},
+      { tag: " " },
+      { tag: "#" },
+      { tag: 1 },
+      "blog",
+      { tag: "blog", space: "x" },
+    ])
       expect([limit, (await create({ limit })).status]).toEqual([limit, 400]);
     expect((await (await create({ limit: null })).json()).limit).toBeNull();
   });

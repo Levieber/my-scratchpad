@@ -5,7 +5,8 @@ import { api, explain, isRefusal } from "@/app/ui/helpers/api";
 import type { ConsentAnswer } from "@/app/ui/helpers/api-access";
 import { handle } from "@/app/ui/helpers/failures";
 import { keys } from "@/app/ui/helpers/queries";
-import { canBeLimited, typedTag } from "@/modules/access/ui/helpers/limit";
+import { limitTag } from "@/modules/access/domain/limit";
+import { canBeLimited } from "@/modules/access/ui/helpers/limit";
 
 /**
  * An app's own scheme (`raycast://…`), not a web address: the browser hands the answer to the app
@@ -59,7 +60,7 @@ export function useConsent() {
         answer.mutate({
           decision,
           ...writer,
-          ...(limitable && { limit_tag: typedTag(limitedTo) }),
+          ...(limitable && { limit_tag: limitTag(limitedTo) }),
         });
     },
     /** The answer being sent, or the redirect after it, so neither button can be pressed twice. */

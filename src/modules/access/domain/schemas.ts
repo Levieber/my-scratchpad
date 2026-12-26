@@ -6,8 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 
-import { normTags } from "@/modules/properties/domain/tags";
-
+import { limitTag } from "./limit";
 import { SCOPES } from "./scopes";
 import { TOKEN_EXPIRIES } from "./tokens";
 
@@ -31,7 +30,7 @@ export const GivenLimit = Schema.Record(Schema.String, Schema.String).pipe(
   Schema.annotate({ description: 'The only notes it reads: {"tag": "status:published"}' }),
   Schema.check(Schema.makeFilter((limit) => Object.keys(limit).every((part) => part === "tag"))),
   Schema.decodeTo(TokenLimit, {
-    decode: SchemaGetter.transform((limit) => ({ tag: normTags([limit["tag"] ?? ""])[0] ?? "" })),
+    decode: SchemaGetter.transform((limit) => ({ tag: limitTag(limit["tag"] ?? "") ?? "" })),
     encode: SchemaGetter.transform(({ tag }) => ({ tag })),
   }),
 );
