@@ -3,7 +3,7 @@
 import { expect } from "bun:test";
 
 import { signIn, signInScreen } from "@test/e2e/steps";
-import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, poll, test, useApp } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -157,12 +157,14 @@ describeE2E("unsent edits", () => {
     expect(next.url()).toContain(note.id);
   });
 
-  test("reach their note though it opened before the closed tab let go of them", async () => {
-    const { context, note } = await leftIn("42");
-    // Holds the closed tab's lock, from a page of this origin that isn't the app.
+  /** Their note open in a new tab while the closed one still holds its lock, until `letGo`. */
+  const openedEarly = async (value: string) => {
+    const { context, note } = await leftIn(value);
+    // The lock is held from a page of this origin that isn't the app.
     const closing = await context.newPage();
     await closing.goto("/api/health");
     const [key] = await stored(closing);
+    const lock = `pad-outbox:${key!.split(":")[2]}`;
     await closing.evaluate(
       (name) =>
         new Promise<void>((held) => {
@@ -171,13 +173,40 @@ describeE2E("unsent edits", () => {
             return new Promise(() => {});
           });
         }),
-      `pad-outbox:${key!.split(":")[2]}`,
+      lock,
     );
     const next = await asOwner(context, notePath(note.id));
     await rate(next).waitFor();
     expect(await rate(next).inputValue()).toBe("5");
-    await closing.close();
+    const letGo = async () => {
+      await closing.close();
+      // The browser frees it a moment after the page is gone.
+      await eventually(async () =>
+        expect(
+          await next.evaluate(async () => (await navigator.locks.query()).held!.map((l) => l.name)),
+        ).not.toContain(lock),
+      );
+    };
+    return { note, next, letGo };
+  };
+
+  test("reach their note though it opened before the closed tab let go of them", async () => {
+    const { note, next, letGo } = await openedEarly("42");
+    await letGo();
     await eventually(async () => expect(await rate(next).inputValue()).toBe("42"), 10_000);
     await inNote(note.id, "42");
+  });
+
+  test("don't replace what is being typed in a field of their note, and both are kept", async () => {
+    const { note, next, letGo } = await openedEarly("43");
+    await rate(next).fill("7");
+    await letGo();
+    await poll(next);
+    // Long enough to take the edit over, were it not to wait.
+    await next.waitForTimeout(1_000);
+    expect(await rate(next).inputValue()).toBe("7");
+    await rate(next).blur();
+    await inNote(note.id, "7");
+    await inNote(note.id, "43");
   });
 });

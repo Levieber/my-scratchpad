@@ -247,12 +247,11 @@ export class EditorSession {
     edit.id === this.latest.current?.id &&
     (this.latest.dirty || edit.op === "delete");
 
-  /** Shows the edit taken over for the open note, as opening the note would. */
-  showWaiting = () => {
-    const { current, dirty } = this.latest;
-    const waiting = current && this.deps.outbox.get(current.id);
-    if (!this.ui.open || dirty || waiting?.op !== "save") return;
-    this.latest.draft = toDraft(waiting.fields);
+  /** Shows the open note's edit among those just taken over, as opening the note would. */
+  showLeft = (edits: readonly Pending[]) => {
+    const edit = edits.find((p) => p.id === this.latest.current?.id);
+    if (edit?.op !== "save") return;
+    this.latest.draft = toDraft(edit.fields);
     this.ui.external++;
     this.set({ saveState: "local" });
   };

@@ -25,7 +25,10 @@ export const outbox = new Outbox(storage, listKey(undefined, tab));
 export const syncer = new Syncer(outbox, api);
 
 /** Takes over what this account's closed tabs left, as `adoptLeft` does. */
-export async function adoptEdits(busy: (edit: Pending) => boolean, taken: () => void) {
+export async function adoptEdits(
+  busy: (edit: Pending) => boolean,
+  taken: (edits: readonly Pending[]) => void,
+) {
   if (startedOver()) return;
   const account = pageAccount();
   outbox.keepAt(listKey(account, tab));

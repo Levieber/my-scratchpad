@@ -22,8 +22,16 @@ import { Store } from "@/shared/ui/helpers/store";
 /** The open note and its form, as the editor session has them (editor/ui/helpers/editor-session.ts). */
 export const useEditor = () => useSyncExternalStore(session.subscribe, session.getSnapshot);
 
-/** Whether the cursor is in the open note's body, where new text would change under it. */
-const inBody = () => bodyRef.current !== null && document.activeElement === bodyRef.current;
+/**
+ * Whether the person is in the note's text, which would change under the cursor: its body, or a
+ * `pad-input` field, whose value the session doesn't have until it is left.
+ */
+const writing = () => {
+  const at = document.activeElement;
+  return (
+    at !== null && (at === bodyRef.current || at.closest("[data-slot=pad-note-input]") !== null)
+  );
+};
 
 /**
  * Takes over what this account's closed tabs left unsent. The open note shows its own at once,
@@ -31,8 +39,8 @@ const inBody = () => bodyRef.current !== null && document.activeElement === body
  */
 export const adoptLeftEdits = () =>
   adoptEdits(
-    (edit) => session.keeps(edit) || (inBody() && edit.id === session.getSnapshot().current?.id),
-    session.showWaiting,
+    (edit) => session.keeps(edit) || (writing() && edit.id === session.getSnapshot().current?.id),
+    session.showLeft,
   );
 
 /**
@@ -120,6 +128,6 @@ export function useLiveOpenNote() {
   });
   // Every answer, not only a changed one: one skipped while the person typed applies after.
   useEffect(() => {
-    if (dataUpdatedAt > 0 && data && !inBody()) session.receive(data);
+    if (dataUpdatedAt > 0 && data && !writing()) session.receive(data);
   }, [data, dataUpdatedAt]);
 }

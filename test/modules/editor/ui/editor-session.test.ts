@@ -174,7 +174,7 @@ describe("EditorSession", () => {
       const edit = left(note, "one\ntwo\nleft");
       expect(session.keeps(edit)).toBe(false);
       outbox.adopt([edit], session.keeps);
-      session.showWaiting();
+      session.showLeft(outbox.all());
       expect(state()).toMatchObject({ draft: { body: "one\ntwo\nleft" }, saveState: "local" });
       session.edit({ body: `${state().draft.body}\ntyped` });
       await settle();
@@ -188,10 +188,22 @@ describe("EditorSession", () => {
       session.edit({ body: "ONE\ntwo\nthree" });
       await settle();
       outbox.adopt([left(note, "one\ntwo\nTHREE")], session.keeps);
-      session.showWaiting();
+      session.showLeft(outbox.all());
       await session.sync();
       expect(server.notes.get(note.id)?.body).toBe("ONE\ntwo\nTHREE");
       expect(state().draft.body).toBe("ONE\ntwo\nTHREE");
+    });
+
+    test("to another note changes nothing of the open one, whose own edit is waiting", async () => {
+      const { server, session, seed, state } = setup();
+      const [note, other] = [await seed("a"), await seed("b")];
+      await session.open(async () => note);
+      server.state.offline = true;
+      session.edit({ body: "ab" });
+      await settle();
+      const before = state();
+      session.showLeft([left(other, "left")]);
+      expect(state()).toBe(before);
     });
 
     test("waits while something typed isn't queued yet, and a deletion until the note closes", async () => {

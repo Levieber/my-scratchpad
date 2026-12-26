@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 
 import { fields, memoryStorage } from "@test/modules/offline/ui/fake-server";
 
-import { Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { Outbox, type Pending } from "@/modules/offline/ui/helpers/outbox";
 import { adoptLeft, holdList, listKey } from "@/modules/offline/ui/helpers/outbox-lists";
 
 /** Web Locks as far as the lists use them, with a way to close the tab that holds one. */
@@ -29,8 +29,10 @@ function browser() {
   const open = (account: string | undefined, tab: string) => {
     holdList(locks, tab);
     const outbox = new Outbox(storage, listKey(account, tab));
-    const adopt = (busy: string | null = null, taken = () => {}) =>
-      adoptLeft(outbox, storage, locks, { account, tab, busy: ({ id }) => id === busy, taken });
+    const adopt = (
+      busy: string | null = null,
+      taken: (edits: readonly Pending[]) => void = () => {},
+    ) => adoptLeft(outbox, storage, locks, { account, tab, busy: ({ id }) => id === busy, taken });
     return { outbox, adopt };
   };
   return { storage, open, close };
@@ -78,19 +80,23 @@ describe("the outboxes of one browser", () => {
     expect(storage.getItem("pad-outbox")).toBeNull();
   });
 
-  test("says it took edits over in the same step, before anything can be typed over them", async () => {
+  test("says which edits it took over in the same step, before anything can be typed over them", async () => {
     const { open, close } = browser();
     open("ann", "a").outbox.save("note-a", text("left"), null);
     const b = open("ann", "b");
-    const seen: string[][] = [];
-    const taken = () => void seen.push(ids(b));
+    b.outbox.save("note-b", text("b's own"), null);
+    const seen: string[] = [];
+    const taken = (edits: readonly Pending[]) => {
+      for (const { id } of edits) expect(ids(b)).toContain(id);
+      seen.push(...edits.map((p) => p.id));
+    };
     await b.adopt(null, taken);
     expect(seen).toEqual([]);
     close("a");
     await b.adopt("note-a", taken);
     expect(seen).toEqual([]);
     await b.adopt(null, taken);
-    expect(seen).toEqual([["note-a"]]);
+    expect(seen).toEqual(["note-a"]);
   });
 
   test("an edit to a note that is busy, or to one with an edit waiting, stays for later", async () => {

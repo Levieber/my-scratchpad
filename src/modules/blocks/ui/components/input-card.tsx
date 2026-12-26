@@ -15,6 +15,7 @@ export function InputCard({ input, nested }: { input: PadInputData; nested: bool
   const { set } = useNoteInputs();
   return set ? (
     <form
+      data-slot="pad-note-input"
       aria-label={t.properties.inputsRegion}
       className={nested ? "min-w-0" : "my-3 min-w-0"}
       onSubmit={(e) => e.preventDefault()}
