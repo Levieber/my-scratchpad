@@ -426,7 +426,8 @@ export const oauthRoutes = (
         }),
         POST: Effect.gen(function* () {
           const req = yield* request;
-          const fields = readFields(yield* readJson(req));
+          const body = yield* readJson(req);
+          const fields = readFields(body);
           const checked = yield* checkAuthorization(fields);
           const origin = yield* issuer;
           const state = fields.get("state") ?? undefined;
@@ -449,7 +450,8 @@ export const oauthRoutes = (
           const userStore = yield* UserStore;
           const code = randomToken("padac_");
           const { scopes, caller, allowed_clients } = checked.shown;
-          const tag = fields.get("limit_tag");
+          // Not from `fields`, which leaves out what isn't text: that would approve without a limit.
+          const tag = (isObject(body) ? body["limit_tag"] : undefined) ?? null;
           const limit = tag === null ? null : Option.getOrUndefined(readLimit({ tag }));
           if (limit === undefined) return yield* bad("limitTag");
           const beyond = limit && limitRefusal(scopes);

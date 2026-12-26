@@ -226,11 +226,14 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
           if (!row || row.expires_at <= (yield* nowIso)) return Option.none<CodeRow>();
           const [client] = yield* sql<{ name: string }>`
             SELECT name FROM oauth_clients WHERE id = ${row.client_id}`;
+          const approval = approvalOf(row, client?.name ?? "");
+          // Its grant would be stored as one that never had the limit this code can't read.
+          if (row.limit !== null && approval.limit === null) return Option.none<CodeRow>();
           return Option.some<CodeRow>({
             client_id: row.client_id,
             redirect_uri: row.redirect_uri,
             challenge: row.challenge,
-            ...approvalOf(row, client?.name ?? ""),
+            ...approval,
           });
         }).pipe(sql.withTransaction),
       ),

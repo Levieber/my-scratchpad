@@ -814,6 +814,30 @@ describe("an app limited to a tag", () => {
     }
   });
 
+  test("is never approved without the limit that was sent, however wrong its type", async () => {
+    const { client_id } = await register();
+    for (const limit_tag of [123, true, {}, [], ["blog"], { tag: "blog" }]) {
+      const res = await asPerson("/api/oauth/authorization", {
+        method: "POST",
+        body: { ...authParams(client_id, LOOPBACK), decision: "allow", limit_tag },
+      });
+      expect([limit_tag, res.status]).toEqual([limit_tag, 400]);
+    }
+  });
+
+  test("can't trade a code whose limit can't be read", async () => {
+    const { client_id } = await register();
+    const code = await approve(client_id, LOOPBACK, READ);
+    await server.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) =>
+          sql`UPDATE oauth_codes SET "limit" = '{"space":"x"}' WHERE client_id = ${client_id}`,
+      ),
+    );
+    expect((await exchange(client_id, code)).status).toBe(400);
+  });
+
   test("reaches nothing when its limit can't be read, and its next tokens stay marked", async () => {
     const { client_id, tokens } = await signIn(READ);
     const { id } = await (await withBearer(tokens.access_token, "/api/oauth/grant")).json();
