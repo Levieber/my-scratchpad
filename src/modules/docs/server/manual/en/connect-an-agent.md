@@ -47,6 +47,12 @@ Or by running `pad` on your computer, after `pad login`:
 
 This one uses your own sign-in, so the program can do everything your `pad` can. Let it ask you before it deletes or shares.
 
+## An app that reads only some notes
+
+A site or an app that only reads can be limited to one tag, such as `status:published`. Type the tag when you allow the app, or when you make an access token for it in <<ui:accountNav.title>> › <<ui:accountNav.tokens>>. It then sees the notes with that tag and the files they show. Take the tag off a note and it is gone for the app at once.
+
+It can't read a note's history. The text it reads is whole, so a link in it still shows the title of a note the app can't open.
+
 ## A rule to start with
 
 Put this in the instructions of any agent you connect:

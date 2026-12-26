@@ -187,6 +187,80 @@ describeE2E("signing an app in", () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test("an app that only reads can be limited to a tag, which Connected apps then names", async () => {
+    for (const [body, tags] of [
+      ["In the blog", ["status:published"]],
+      ["Private", ["diary"]],
+    ] as const)
+      await app.call("POST", "/api/notes", { body, tags });
+    const { page, clientId } = await consentOf("Blog", 390, { scope: "notes:read:self" });
+    const field = page.getByRole("combobox", { name: "Only notes with this tag (optional)" });
+    await page.getByText("Leave it empty to let it read every note.").waitFor();
+    await field.fill("#publi");
+    await page.getByText("No note has this tag, so it reads nothing until one does.").waitFor();
+    await page.getByRole("option", { name: "#status:published" }).click();
+    await page
+      .getByText("It reads only the note with this tag, and the files they show.")
+      .waitFor();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const code = new URL(page.url()).searchParams.get("code")!;
+    const { access_token } = await tokenFor(clientId, code);
+    const found = await fetch(new URL("/api/notes", app.server.url), {
+      headers: { authorization: `Bearer ${access_token}` },
+    });
+    expect((await found.json()).map((n: { body: string }) => n.body)).toEqual(["In the blog"]);
+
+    await page.goto("/account/apps");
+    const apps = page.getByRole("region", { name: "Connected apps" });
+    await apps.getByText(/Reads only #status:published/).waitFor();
+  });
+
+  test("a limit the app's own request asks for is shown, and clearing it is the person's choice", async () => {
+    const asked = { scope: "notes:read:self", limit_tag: "status:published" };
+    const { page, clientId } = await consentOf("Reader", 1280, asked);
+    const field = page.getByRole("combobox", { name: "Only notes with this tag (optional)" });
+    expect(await field.inputValue()).toBe("status:published");
+    await field.fill("");
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    const code = new URL(page.url()).searchParams.get("code")!;
+    const { access_token } = await tokenFor(clientId, code);
+    const grant = await fetch(new URL("/api/oauth/grant", app.server.url), {
+      headers: { authorization: `Bearer ${access_token}` },
+    });
+    expect((await grant.json()).limit).toBeNull();
+  });
+
+  test("an app that asks to write is offered no limit", async () => {
+    const { page } = await consentOf("Writer");
+    await page.getByRole("button", { name: "Allow" }).waitFor();
+    expect(await page.getByRole("combobox").count()).toBe(0);
+  });
+
+  test("an access token limited to a tag keeps only the permissions to read", async () => {
+    const page = await app.open(1280, "/account/tokens");
+    await signIn(page, TEST_OWNER.password);
+    const section = page.getByRole("region", { name: "Access tokens" });
+    await section.getByRole("textbox", { name: "Token name" }).fill("Blog reader");
+    const writes = section.getByRole("checkbox", { name: /Create and edit notes/ });
+    await writes.click();
+    await section
+      .getByRole("combobox", { name: "Only notes with this tag (optional)" })
+      .fill("Diary");
+    await writes.waitFor({ state: "detached" });
+    await page.keyboard.press("Tab");
+    await page.getByRole("listbox").waitFor({ state: "detached" });
+    expect(await violations(page)).toEqual([]);
+    await section.getByRole("button", { name: "Create token" }).click();
+    await section.getByText(/Reads only #diary/).waitFor();
+    const { scopes, limit } = (await app.call("GET", "/api/tokens")).find(
+      (made: { name: string }) => made.name === "Blog reader",
+    );
+    expect([scopes, limit]).toEqual([["notes:read:self"], { tag: "diary" }]);
+  });
+
   test("denying sends the app back with access_denied and no code", async () => {
     const { page } = await consentOf("Launcher");
     await page.getByRole("button", { name: "Deny" }).click();

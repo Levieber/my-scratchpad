@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 
 import type { Scope } from "@/modules/access/domain/scopes";
 import { ConsentWriter } from "@/modules/access/ui/components/consent-writer";
+import { LimitField } from "@/modules/access/ui/components/limit-field";
 import { groupScopes, PermissionsList } from "@/modules/access/ui/components/permissions";
 import { useConsent } from "@/modules/access/ui/hooks/consent.hook";
 import { Badge } from "@/shared/ui/components/content/badge";
@@ -87,7 +88,18 @@ function ConsentPermissions({
  * what lets them answer; a request the server won't take is told here and sends nothing to the app.
  */
 export function ConsentScreen() {
-  const { request, refusal, writer, setWriter, answer, answering, sent, finished } = useConsent();
+  const {
+    request,
+    refusal,
+    writer,
+    setWriter,
+    limitedTo,
+    setLimitedTo,
+    answer,
+    answering,
+    sent,
+    finished,
+  } = useConsent();
   const name = request?.client_name ?? "";
   useTitle(
     !request
@@ -135,6 +147,7 @@ export function ConsentScreen() {
             </h1>
             <p className="text-sm text-muted-foreground">{t.oauth.consentIntro}</p>
             <ConsentPermissions clientName={request.client_name} scopes={request.scopes} />
+            {limitedTo !== undefined && <LimitField value={limitedTo} onChange={setLimitedTo} />}
             <ConsentWriter request={request} writer={writer} onChange={setWriter} />
             <p className="text-xs text-muted-foreground wrap-break-word">
               {t.oauth.sendsBackTo(hostOf(request.redirect_uri))}

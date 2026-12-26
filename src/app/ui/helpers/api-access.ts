@@ -40,7 +40,13 @@ type Send = <T>(
 export const AS_PERSON = { "x-pad-author": "human", "x-pad-client": "pwa" };
 
 /** The person's answer to an app, and who its changes are recorded as: them, or a name. */
-export type ConsentAnswer = { decision: "allow" | "deny"; as: "human" | "app"; author: string };
+export type ConsentAnswer = {
+  decision: "allow" | "deny";
+  as: "human" | "app";
+  author: string;
+  /** The tag it is limited to, or null for none; left out when it can't be limited. */
+  limit_tag?: string | null;
+};
 
 /** Who has access: auth/setup, sessions, users, roles, invites, OAuth grants/consent; an account's first steps. */
 export const accessApi = (req: Send) => ({
@@ -88,12 +94,10 @@ export const accessApi = (req: Send) => ({
   authorization: (query: string) =>
     req<AuthorizationRequest>("GET", `/api/oauth/authorization${query}`),
   /** Allows or denies it: where to send the browser next. */
-  answerAuthorization: (query: string, { decision, as, author }: ConsentAnswer) =>
+  answerAuthorization: (query: string, answer: ConsentAnswer) =>
     req<{ redirect_to: string }>("POST", "/api/oauth/authorization", {
       ...Object.fromEntries(new URLSearchParams(query)),
-      decision,
-      as,
-      author,
+      ...answer,
     }),
   grants: () => req<ConnectedApp[]>("GET", "/api/oauth/grants"),
   revokeGrant: (id: string) => req<void>("DELETE", `/api/oauth/grants/${id}`),

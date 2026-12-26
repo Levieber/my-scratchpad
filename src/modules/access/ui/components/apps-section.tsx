@@ -51,7 +51,8 @@ export function AppsSection() {
                   label={t.settings.appScopes(app.scopes.length)}
                 />
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground wrap-break-word">
+                {app.limit && `${t.limit.only(app.limit.tag)} · `}
                 {app.as_human ? t.settings.appWritesAsYou : t.settings.appWritesAsApp(app.author)}
                 {from(app)}
                 {" · "}

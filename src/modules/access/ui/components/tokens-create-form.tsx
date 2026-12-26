@@ -3,7 +3,9 @@ import { useState } from "react";
 import type { CreateTokenInput } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
 import type { TokenExpiry } from "@/modules/access/domain/tokens";
+import { LimitField } from "@/modules/access/ui/components/limit-field";
 import { PermissionsPicker } from "@/modules/access/ui/components/permissions";
+import { canBeLimited, typedTag } from "@/modules/access/ui/helpers/limit";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Select } from "@/shared/ui/components/controls/select";
@@ -27,21 +29,28 @@ export function TokensCreateForm({
   const [author, setAuthor] = useState<"human" | "token">("token");
   const [client, setClient] = useState("");
   const [caller, setCaller] = useState("");
+  const [limitedTo, setLimitedTo] = useState("");
+  const tag = typedTag(limitedTo);
+  // A limit takes the other permissions away, and gives them back when it is cleared.
+  const offered = tag === null ? availableScopes : availableScopes.filter((s) => canBeLimited([s]));
+  const held = scopes.filter((s) => offered.includes(s));
 
   const submit = async () => {
-    if (!name.trim() || scopes.length === 0) return;
+    if (!name.trim() || held.length === 0) return;
     const ok = await onCreate({
       name: name.trim(),
-      scopes,
+      scopes: held,
       expires_in: expiresIn,
       author,
       ...(client.trim() && { client: client.trim() }),
       ...(caller.trim() && { caller: caller.trim() }),
+      ...(tag !== null && { limit: { tag } }),
     });
     if (ok) {
       setName("");
       setClient("");
       setCaller("");
+      setLimitedTo("");
     }
   };
 
@@ -106,9 +115,11 @@ export function TokensCreateForm({
         </FormField>
       </div>
 
+      <LimitField value={limitedTo} onChange={setLimitedTo} disabled={disabled || creating} />
+
       <PermissionsPicker
-        available={availableScopes}
-        selected={scopes}
+        available={offered}
+        selected={held}
         onChange={setScopes}
         disabled={disabled || creating}
       />
@@ -117,7 +128,7 @@ export function TokensCreateForm({
         <Button
           type="submit"
           pending={creating}
-          disabled={disabled || !name.trim() || scopes.length === 0}
+          disabled={disabled || !name.trim() || held.length === 0}
         >
           {t.settings.createToken}
         </Button>

@@ -139,6 +139,14 @@ export const web: typeof en = {
       admin: "Administração",
     },
   },
+  limit: {
+    label: "Só notas com esta tag (opcional)",
+    none: "Deixe em branco para ele ler todas as notas.",
+    some: (n) =>
+      `Ele lê só ${n === 1 ? "a nota" : `as ${n} notas`} com esta tag e os arquivos que elas mostram.`,
+    unused: "Nenhuma nota tem esta tag: ele não lê nada até que uma tenha.",
+    only: (tag) => `Lê só #${tag}`,
+  },
   settings: {
     devices: "Dispositivos conectados",
     devicesDescription:
