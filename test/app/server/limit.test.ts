@@ -166,6 +166,12 @@ test("a file opens only while a note it reads mentions that very file", async ()
   });
   await call(WHOLE, `/api/notes/${trashed}`, { method: "DELETE" });
 
+  // A title is part of a note's text, as it is for keeping a file.
+  expect(await upload("titled-file")).toBe(201);
+  const titled = await make({ title: "/api/files/titled-file", tags: ["status:published"] });
+  expect((await call("published", "/api/files/titled-file")).status).toBe(200);
+  await call(WHOLE, `/api/notes/${titled}`, { method: "DELETE" });
+
   const list = await (await call("published", "/api/files")).json();
   expect(list.files.map((f: { id: string }) => f.id)).toEqual(["shown-file-1"]);
   expect(list.files[0].used_in.map((u: { id: string }) => u.id)).toEqual([shown]);

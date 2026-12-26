@@ -62,8 +62,8 @@ const standIns = (sql: SqlClient.SqlClient, { tag }: TokenLimit, userId: string)
     SELECT f.* FROM main.files f
     WHERE f.owner_id = ${userId} AND f.stored_at IS NOT NULL AND f.removed_at IS NULL
       AND EXISTS (SELECT 1 FROM notes n
-        WHERE instr(n.body, '/api/files/' || f.id) > 0
-          AND n.body || ' ' GLOB '*/api/files/' || f.id || '[^A-Za-z0-9_-]*')),
+        WHERE instr(n.title || ' ' || n.body, '/api/files/' || f.id) > 0
+          AND n.title || ' ' || n.body || ' ' GLOB '*/api/files/' || f.id || '[^A-Za-z0-9_-]*')),
   ${sql.literal(EMPTIED.map((table) => `${table} AS (SELECT * FROM main.${table} WHERE 0)`).join(", "))}`;
 
 const throughStandIns = (
