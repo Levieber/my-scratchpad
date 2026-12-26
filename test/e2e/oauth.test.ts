@@ -126,6 +126,13 @@ describeE2E("signing an app in", () => {
     expect((await made.json()).author).toBe("raycast");
   });
 
+  test("what the app's address says beyond the server's fields doesn't stop the answer", async () => {
+    const { page } = await consentOf("Extras", 1280, { nonce: "n", prompt: "consent" });
+    await page.getByRole("button", { name: "Allow" }).click();
+    await page.waitForURL(/127\.0\.0\.1:43210\/callback/);
+    expect(new URL(page.url()).searchParams.has("code")).toBe(true);
+  });
+
   test("writing as the person is the person's choice", async () => {
     const { page, clientId } = await consentOf("Alfred");
     await page.getByRole("radio", { name: "You" }).click();

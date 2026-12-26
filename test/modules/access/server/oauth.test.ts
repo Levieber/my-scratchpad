@@ -7,7 +7,7 @@ import { ownerSessionCookies, testServer, type TestServer } from "@test/support"
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
+import { AUTHORIZATION_FIELDS, GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
 import { hashOpaqueToken } from "@/modules/access/server/auth";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
@@ -823,6 +823,40 @@ describe("an app limited to a tag", () => {
       });
       expect([limit_tag, res.status]).toEqual([limit_tag, 400]);
     }
+  });
+
+  test("is never approved without a limit sent under another name or in the address", async () => {
+    const { client_id } = await register();
+    const READS = authParams(client_id, LOOPBACK, { scope: "notes:read:self" });
+    const answer = (path: string, extra: Record<string, unknown> = {}) =>
+      asPerson(`/api/oauth/authorization${path}`, {
+        method: "POST",
+        body: { ...READS, decision: "allow", ...extra },
+      });
+    for (const [path, extra] of [
+      ["", { limit: { tag: "blog" } }],
+      ["", { limitTag: "blog" }],
+      ["", { tag: null }],
+      ["?limit_tag=blog", {}],
+      ["?limit_tag=blog", { limit_tag: "blog" }],
+    ] as const) {
+      const res = await answer(path, extra);
+      expect([path, extra, res.status, (await res.json()).error]).toEqual([
+        path,
+        extra,
+        400,
+        "invalidAuthorization",
+      ]);
+    }
+    // The consent screen sends each of these when the app's address has it.
+    const sent = Object.fromEntries(AUTHORIZATION_FIELDS.map((name) => [name, "x"]));
+    expect((await answer("", { ...sent, ...READS, limit_tag: null })).status).toBe(200);
+  });
+
+  test("is asked about whatever else the app's address says, as OAuth has it", async () => {
+    const { client_id } = await register();
+    const query = new URLSearchParams(authParams(client_id, LOOPBACK, { nonce: "n", prompt: "x" }));
+    expect((await asPerson(`/api/oauth/authorization?${query}`)).status).toBe(200);
   });
 
   test("can't trade a code whose limit can't be read", async () => {

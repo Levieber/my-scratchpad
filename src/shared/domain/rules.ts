@@ -174,6 +174,8 @@ const DETAIL_RULES = {
     `A credential limited to a tag only reads notes and files: it can't hold ${scope}`,
   tokenLimit: () => 'limit must be {"tag": "<tag>"} or null',
   limitTag: () => "limit_tag must be a tag",
+  approvalField: (name: string) => `The approval takes no ${name}, so nothing was approved`,
+  approvalQuery: () => "The approval goes in the body, not in the address: nothing was approved",
   noSession: () => "This request carries no session",
   tokenScopes: () => "scopes must be a non-empty array of valid non-public scopes",
   tokenScopeNotHeld: (scope: string) =>

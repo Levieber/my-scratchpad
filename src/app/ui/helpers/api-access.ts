@@ -1,9 +1,10 @@
 import { params } from "@/app/ui/helpers/api-query";
-import type {
-  AuthorizationRequest,
-  ConnectedApp,
-  OAuthRedirects,
-  UserRedirect,
+import {
+  AUTHORIZATION_FIELDS,
+  type AuthorizationRequest,
+  type ConnectedApp,
+  type OAuthRedirects,
+  type UserRedirect,
 } from "@/modules/access/domain/oauth";
 import type {
   CreateTokenInput,
@@ -96,7 +97,9 @@ export const accessApi = (req: Send) => ({
   /** Allows or denies it: where to send the browser next. */
   answerAuthorization: (query: string, answer: ConsentAnswer) =>
     req<{ redirect_to: string }>("POST", "/api/oauth/authorization", {
-      ...Object.fromEntries(new URLSearchParams(query)),
+      ...Object.fromEntries(
+        [...new URLSearchParams(query)].filter(([name]) => AUTHORIZATION_FIELDS.includes(name)),
+      ),
       ...answer,
     }),
   grants: () => req<ConnectedApp[]>("GET", "/api/oauth/grants"),

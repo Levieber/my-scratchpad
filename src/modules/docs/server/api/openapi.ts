@@ -1864,6 +1864,8 @@ export const openapi = {
       post: {
         operationId: "answerAuthorization",
         summary: "Allow or deny an app: the address to send the browser to",
+        description:
+          "Takes the fields below and no other, all in the body: an unknown field or a query parameter is a 400, since ignoring one could approve more than was meant.",
         requestBody: {
           required: true,
           ...json({
@@ -1894,8 +1896,12 @@ export const openapi = {
               code_challenge_method: { type: "string", enum: ["S256"] },
               scope: { type: "string" },
               state: { type: "string" },
+              resource: { type: "string", description: "`<origin>/mcp` for the remote MCP server" },
+              pad_author: { type: "string" },
+              pad_caller: { type: "string" },
+              pad_clients: { type: "string" },
               limit_tag: {
-                type: "string",
+                type: ["string", "null"],
                 description:
                   "Let the app read only the notes with this tag, and the files they mention. Refused with a scope other than `notes:read:self` and `files:read:self`",
               },
