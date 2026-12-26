@@ -1,6 +1,6 @@
 import { api } from "@/app/ui/helpers/api";
 import { pageAccount, startedOver } from "@/modules/access/ui/helpers/session-gate";
-import { Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { Outbox, type Pending } from "@/modules/offline/ui/helpers/outbox";
 import { adoptLeft, holdList, listKey } from "@/modules/offline/ui/helpers/outbox-lists";
 import { Syncer } from "@/modules/offline/ui/helpers/sync";
 // What this browser remembers: the outbox of edits the server doesn't have yet.
@@ -24,11 +24,15 @@ holdList(locks, tab);
 export const outbox = new Outbox(storage, listKey(undefined, tab));
 export const syncer = new Syncer(outbox, api);
 
-/** Takes over what this account's closed tabs left, except an edit to the note `busy` names. */
-export async function adoptEdits(busy: () => string | null) {
+/** Takes over what this account's closed tabs left, as `adoptLeft` does. */
+export async function adoptEdits(
+  busy: (edit: Pending) => boolean,
+  taken: (edits: readonly Pending[]) => void,
+) {
   if (startedOver()) return;
   const account = pageAccount();
   outbox.keepAt(listKey(account, tab));
   // What can't be taken over now stays stored, for a later call.
-  if (storage) await adoptLeft(outbox, storage, locks, { account, tab, busy }).catch(() => {});
+  if (storage)
+    await adoptLeft(outbox, storage, locks, { account, tab, busy, taken }).catch(() => {});
 }

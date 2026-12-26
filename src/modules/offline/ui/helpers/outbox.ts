@@ -185,11 +185,11 @@ export class Outbox {
   }
 
   /**
-   * Takes over edits another list held, and answers those it didn't take: edits to `busy`, or to a
-   * note with one waiting here, which has to be sent first.
+   * Takes over edits another list held, and answers those it didn't take: the `busy` ones, and any
+   * to a note with one waiting here, which has to be sent first.
    */
-  adopt(left: readonly Pending[], busy: string | null): Pending[] {
-    const taken = left.filter((p) => p.id !== busy && !this.entries.has(p.id));
+  adopt(left: readonly Pending[], busy: (edit: Pending) => boolean): Pending[] {
+    const taken = left.filter((p) => !busy(p) && !this.entries.has(p.id));
     if (!taken.length) return [...left];
     for (const p of taken) this.entries.set(p.id, { ...upgraded(p), seq: ++this.seq });
     // Not stored here, they stay where they are: sent twice rather than lost with this tab.

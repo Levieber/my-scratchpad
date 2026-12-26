@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 
 import { POLL_MS } from "@/app/ui/helpers/queries";
-import { adoptLeftEdits, session } from "@/modules/editor/ui/helpers/session";
+import { session } from "@/modules/editor/ui/helpers/session";
+import { adoptLeftEdits } from "@/modules/editor/ui/hooks/editor.hook";
 import { sendLeftFiles, uploads } from "@/modules/files/ui/helpers/browser-uploads";
 import { outbox } from "@/modules/offline/ui/helpers/storage";
 

@@ -3,11 +3,11 @@
 import { expect } from "bun:test";
 
 import { signIn, signInScreen } from "@test/e2e/steps";
-import { describeE2E, eventually, test, useApp } from "@test/e2e/support";
+import { describeE2E, eventually, poll, test, useApp } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
 import type { BrowserContext, Page } from "playwright-core";
 
-import { LINK_HEADER } from "@/shared/domain/pages";
+import { LINK_HEADER, notePath } from "@/shared/domain/pages";
 
 const BOB = { username: "bob", password: "a-long-enough-password" };
 const RATE = [
@@ -123,5 +123,90 @@ describeE2E("unsent edits", () => {
     await inNote(notes[0]!.id, "30");
     await inNote(notes[1]!.id, "31");
     await eventually(async () => expect(await stored(next)).toEqual([]));
+  });
+
+  /** A note edited offline in a tab since closed, in a browser that is online again. */
+  const leftIn = async (value: string) => {
+    const context = await app.context();
+    const note = await app.api.create({ title: "Left", body: RATE });
+    const page = await asOwner(context, notePath(note.id));
+    await rate(page).waitFor();
+    await context.setOffline(true);
+    await rate(page).fill(value);
+    const closed = page.waitForEvent("close");
+    await page.close({ runBeforeUnload: true });
+    await closed;
+    await context.setOffline(false);
+    return { context, note };
+  };
+
+  test("don't stop their note from opening when they are sent while it is read", async () => {
+    const { context, note } = await leftIn("41");
+    const next = await context.newPage();
+    // Until the app has the server's answer, not only the browser: it then forgets the edit.
+    const sent = next
+      .waitForResponse((r) => r.request().method() === "PATCH")
+      .then(() => eventually(async () => expect(await stored(next)).toEqual([])));
+    // The lists too: a note one of them names opens as it has it.
+    await next.route(/\/api\/notes(\?|\/[\w-]+$)/, async (route) => {
+      if (route.request().method() === "GET") await sent;
+      await route.fallback();
+    });
+    await next.goto(notePath(note.id));
+    await eventually(async () => expect(await rate(next).inputValue()).toBe("41"));
+    expect(next.url()).toContain(note.id);
+  });
+
+  /** Their note open in a new tab while the closed one still holds its lock, until `letGo`. */
+  const openedEarly = async (value: string) => {
+    const { context, note } = await leftIn(value);
+    // The lock is held from a page of this origin that isn't the app.
+    const closing = await context.newPage();
+    await closing.goto("/api/health");
+    const [key] = await stored(closing);
+    const lock = `pad-outbox:${key!.split(":")[2]}`;
+    await closing.evaluate(
+      (name) =>
+        new Promise<void>((held) => {
+          void navigator.locks.request(name, () => {
+            held();
+            return new Promise(() => {});
+          });
+        }),
+      lock,
+    );
+    const next = await asOwner(context, notePath(note.id));
+    await rate(next).waitFor();
+    expect(await rate(next).inputValue()).toBe("5");
+    const letGo = async () => {
+      await closing.close();
+      // The browser frees it a moment after the page is gone.
+      await eventually(async () =>
+        expect(
+          await next.evaluate(async () => (await navigator.locks.query()).held!.map((l) => l.name)),
+        ).not.toContain(lock),
+      );
+    };
+    return { note, next, letGo };
+  };
+
+  test("reach their note though it opened before the closed tab let go of them", async () => {
+    const { note, next, letGo } = await openedEarly("42");
+    await letGo();
+    await eventually(async () => expect(await rate(next).inputValue()).toBe("42"), 10_000);
+    await inNote(note.id, "42");
+  });
+
+  test("don't replace what is being typed in a field of their note, and both are kept", async () => {
+    const { note, next, letGo } = await openedEarly("43");
+    await rate(next).fill("7");
+    await letGo();
+    await poll(next);
+    // Long enough to take the edit over, were it not to wait.
+    await next.waitForTimeout(1_000);
+    expect(await rate(next).inputValue()).toBe("7");
+    await rate(next).blur();
+    await inNote(note.id, "7");
+    await inNote(note.id, "43");
   });
 });

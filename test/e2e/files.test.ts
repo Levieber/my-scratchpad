@@ -226,7 +226,10 @@ describeE2E("a note's files", () => {
       await page.getByRole("tab", { name: "Write" }).click();
       const id = /files\/([\w-]+)/.exec(await text.inputValue())![1]!;
       const context = page.context();
-      await page.close();
+      // As a person closes it: the note's edit, not autosaved yet, is stored as the page unloads.
+      const closed = page.waitForEvent("close");
+      await page.close({ runBeforeUnload: true });
+      await closed;
       await context.setOffline(false);
       const next = await context.newPage();
       await next.goto(notePath(note.id));
