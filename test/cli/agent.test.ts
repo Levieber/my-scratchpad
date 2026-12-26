@@ -46,8 +46,7 @@ esac
 `;
 
 beforeAll(async () => {
-  // Its code compiled as it ships is binary.test.ts's to hold.
-  await buildTarget("pad", pad, "--no-aot");
+  await buildTarget("pad", pad);
   mkdirSync(join(dir, "path"));
   writeFileSync(join(dir, "path", "claude"), CLAUDE);
   chmodSync(join(dir, "path", "claude"), 0o755);

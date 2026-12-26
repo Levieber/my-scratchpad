@@ -1,4 +1,4 @@
-import { expect } from "bun:test";
+import { afterAll, beforeAll, expect } from "bun:test";
 
 import { law } from "@test/laws";
 import { testStore } from "@test/support";
@@ -10,6 +10,17 @@ import { Store } from "@/app/storage/store";
 const HOUR = 60 * 60 * 1000;
 const PEOPLE = ["ana", "ben"] as const;
 type Person = (typeof PEOPLE)[number];
+
+let shared: Awaited<ReturnType<typeof testStore>>;
+let runId = 0;
+
+beforeAll(async () => {
+  shared = await testStore();
+});
+
+afterAll(async () => {
+  await shared.dispose();
+});
 
 type Step =
   | { do: "make" | "revoke" | "remove" | "restore"; who: Person }
@@ -89,90 +100,85 @@ law("a reset link works only as its account's newest, once, within its hour", {
   ],
   runs: 100,
   check: async (history, reach) => {
-    const { run, advance, dispose } = await testStore();
+    const id = runId++;
+    const { run, advance } = shared;
     const withStore = <A, E>(f: (store: Store["Service"]) => Effect.Effect<A, E>) =>
       run(Effect.flatMap(Store, f) as Effect.Effect<A, never, Store>);
-    try {
-      const ids = {} as Record<Person, string>;
-      for (const name of PEOPLE)
-        ids[name] = (await withStore((store) => store.createUser(name))).id;
-      const links: {
-        who: Person;
-        at: number;
-        state: "live" | "spent" | "replaced" | "revoked" | "removed";
-      }[] = [];
-      const active = { ana: true, ben: true };
-      const passwords: Record<Person, string | null> = { ana: null, ben: null };
-      const end = (person: Person, state: "replaced" | "revoked" | "removed") => {
-        for (const link of links)
-          if (link.who === person && (link.state === "live" || link.state === "spent"))
-            link.state = state;
-      };
-      let now = 0;
-      for (const [i, step] of history.entries()) {
-        if (step.do === "wait") {
-          await advance(step.ms);
-          now += step.ms;
-        } else if (step.do === "make") {
-          // The route makes none for a removed account.
-          if (!active[step.who]) continue;
-          end(step.who, "replaced");
-          await withStore((store) =>
-            store.createReset({
-              user_id: ids[step.who],
-              token_hash: `link-${links.length}`,
-              created_by: null,
-            }),
-          );
-          links.push({ who: step.who, at: now, state: "live" });
-        } else if (step.do === "revoke") {
-          const open = links.find((link) => link.who === step.who && link.state === "live");
-          const ended = await withStore((store) =>
-            store
-              .revokeReset(ids[step.who])
-              .pipe(Effect.match({ onFailure: () => false, onSuccess: () => true })),
-          );
-          expect(ended).toBe(open !== undefined);
-          if (open) open.state = "revoked";
-        } else if (step.do === "use") {
-          const index = links.length - 1 - step.back;
-          const link = links[index];
-          if (!link) continue;
-          const late = now - link.at >= HOUR;
-          const tag = await withStore((store) =>
-            store
-              .acceptReset(`link-${index}`, `password-${i}`)
-              .pipe(
-                Effect.match({ onFailure: (e) => e._tag, onSuccess: ({ user_id }) => user_id }),
-              ),
-          );
-          if (link.state === "live" && !late) {
-            expect(tag).toBe(ids[link.who]);
-            link.state = "spent";
-            passwords[link.who] = `password-${i}`;
-            reach("used");
-          } else {
-            expect(tag).toBe(
-              link.state === "live" || link.state === "spent" ? "ResetExpired" : "ResetNotFound",
-            );
-            reach(link.state === "live" ? "expired" : link.state);
-          }
+    const ids = {} as Record<Person, string>;
+    for (const name of PEOPLE)
+      ids[name] = (await withStore((store) => store.createUser(`${name}-${id}`))).id;
+    const links: {
+      who: Person;
+      at: number;
+      state: "live" | "spent" | "replaced" | "revoked" | "removed";
+    }[] = [];
+    const active = { ana: true, ben: true };
+    const passwords: Record<Person, string | null> = { ana: null, ben: null };
+    const end = (person: Person, state: "replaced" | "revoked" | "removed") => {
+      for (const link of links)
+        if (link.who === person && (link.state === "live" || link.state === "spent"))
+          link.state = state;
+    };
+    let now = 0;
+    for (const [i, step] of history.entries()) {
+      if (step.do === "wait") {
+        await advance(step.ms);
+        now += step.ms;
+      } else if (step.do === "make") {
+        // The route makes none for a removed account.
+        if (!active[step.who]) continue;
+        end(step.who, "replaced");
+        await withStore((store) =>
+          store.createReset({
+            user_id: ids[step.who],
+            token_hash: `link-${id}-${links.length}`,
+            created_by: null,
+          }),
+        );
+        links.push({ who: step.who, at: now, state: "live" });
+      } else if (step.do === "revoke") {
+        const open = links.find((link) => link.who === step.who && link.state === "live");
+        const ended = await withStore((store) =>
+          store
+            .revokeReset(ids[step.who])
+            .pipe(Effect.match({ onFailure: () => false, onSuccess: () => true })),
+        );
+        expect(ended).toBe(open !== undefined);
+        if (open) open.state = "revoked";
+      } else if (step.do === "use") {
+        const index = links.length - 1 - step.back;
+        const link = links[index];
+        if (!link) continue;
+        const late = now - link.at >= HOUR;
+        const tag = await withStore((store) =>
+          store
+            .acceptReset(`link-${id}-${index}`, `password-${i}`)
+            .pipe(Effect.match({ onFailure: (e) => e._tag, onSuccess: ({ user_id }) => user_id })),
+        );
+        if (link.state === "live" && !late) {
+          expect(tag).toBe(ids[link.who]);
+          link.state = "spent";
+          passwords[link.who] = `password-${i}`;
+          reach("used");
         } else {
-          const removing = step.do === "remove";
-          if (active[step.who] !== removing) continue;
-          active[step.who] = !removing;
-          if (removing) end(step.who, "removed");
-          await withStore((store) =>
-            removing ? store.removeUser(ids[step.who]) : store.restoreUser(ids[step.who]),
+          expect(tag).toBe(
+            link.state === "live" || link.state === "spent" ? "ResetExpired" : "ResetNotFound",
           );
+          reach(link.state === "live" ? "expired" : link.state);
         }
-        for (const name of PEOPLE) {
-          const row = await withStore((store) => store.getUser(ids[name]));
-          expect(row._tag === "Some" && row.value.password_hash).toBe(passwords[name]);
-        }
+      } else {
+        const removing = step.do === "remove";
+        if (active[step.who] !== removing) continue;
+        active[step.who] = !removing;
+        if (removing) end(step.who, "removed");
+        await withStore((store) =>
+          removing ? store.removeUser(ids[step.who]) : store.restoreUser(ids[step.who]),
+        );
       }
-    } finally {
-      await dispose();
+      for (const name of PEOPLE) {
+        const row = await withStore((store) => store.getUser(ids[name]));
+        expect(row._tag === "Some" && row.value.password_hash).toBe(passwords[name]);
+      }
     }
   },
 });
