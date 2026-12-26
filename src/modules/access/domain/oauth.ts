@@ -128,6 +128,23 @@ export const HINTS = {
   clients: "pad_clients",
 } as const;
 
+/**
+ * What of an app's authorization request the server reads. OAuth has the rest ignored, so the
+ * consent screen leaves it out of the answer, where an unknown field is refused.
+ */
+export const AUTHORIZATION_FIELDS: readonly string[] = [
+  "client_id",
+  "redirect_uri",
+  "response_type",
+  "code_challenge",
+  "code_challenge_method",
+  "scope",
+  "state",
+  "resource",
+  "limit_tag",
+  ...Object.values(HINTS),
+];
+
 /** A local program's `HINTS`, as it asks for them: who to write as, and through which clients. */
 export type AskedAttribution = {
   author: string;

@@ -1826,7 +1826,7 @@ export const openapi = {
         operationId: "getAuthorization",
         summary: "What an app's sign-in request asks, checked: the consent screen's content",
         description:
-          "Needs the person's session (`oauth:approve:self`, which no app holds). Takes the authorization request's query (`client_id`, `redirect_uri`, `response_type=code`, `code_challenge`, `code_challenge_method=S256`, `scope`, `state`). A program on the person's own machine (a loopback redirect) may also say what it would be recorded as: `pad_author`, `pad_caller` and `pad_clients` (`mcp pad`). A request that can't be trusted is a 400 told on the screen, never redirected to the app.",
+          "Needs the person's session (`oauth:approve:self`, which no app holds). Takes the authorization request's query (`client_id`, `redirect_uri`, `response_type=code`, `code_challenge`, `code_challenge_method=S256`, `scope`, `state`, `resource`, and `limit_tag` for the tag it asks to be limited to, which only the answer sets). A program on the person's own machine (a loopback redirect) may also say what it would be recorded as: `pad_author`, `pad_caller` and `pad_clients` (`mcp pad`). A request that can't be trusted is a 400 told on the screen, never redirected to the app.",
         responses: {
           200: {
             description: "Who asks and what",
@@ -1864,6 +1864,8 @@ export const openapi = {
       post: {
         operationId: "answerAuthorization",
         summary: "Allow or deny an app: the address to send the browser to",
+        description:
+          "Takes the fields below and no other, all in the body: an unknown field or a query parameter is a 400, since ignoring one could approve more than was meant.",
         requestBody: {
           required: true,
           ...json({
@@ -1894,8 +1896,12 @@ export const openapi = {
               code_challenge_method: { type: "string", enum: ["S256"] },
               scope: { type: "string" },
               state: { type: "string" },
+              resource: { type: "string", description: "`<origin>/mcp` for the remote MCP server" },
+              pad_author: { type: "string" },
+              pad_caller: { type: "string" },
+              pad_clients: { type: "string" },
               limit_tag: {
-                type: "string",
+                type: ["string", "null"],
                 description:
                   "Let the app read only the notes with this tag, and the files they mention. Refused with a scope other than `notes:read:self` and `files:read:self`",
               },

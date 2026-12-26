@@ -16,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { json, noContent, readJson, refuse, routeId } from "@/app/server/http";
+import { bodyProblems } from "@/app/server/request-problems";
 import type { resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
@@ -427,6 +428,10 @@ export const oauthRoutes = (
         POST: Effect.gen(function* () {
           const req = yield* request;
           const body = yield* readJson(req);
+          // Refused rather than told beside the answer: what is ignored may be the limit.
+          if (new URL(req.originalUrl, "http://x").search) return yield* bad("approvalQuery");
+          const unknown = (yield* bodyProblems)[0]?.field;
+          if (unknown !== undefined) return yield* bad("approvalField", unknown);
           const fields = readFields(body);
           const checked = yield* checkAuthorization(fields);
           const origin = yield* issuer;

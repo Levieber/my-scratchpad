@@ -34,7 +34,7 @@ A `400` lists every field or parameter that is wrong in `problems`; `message` is
 
 ## What is accepted all the same
 
-A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/modules/docs/server/api/openapi.ts` (`src/app/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked.
+A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/modules/docs/server/api/openapi.ts` (`src/app/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked. An app's approval (`POST /api/oauth/authorization`) is refused instead.
 
 ## Authentication
 
@@ -62,17 +62,17 @@ Headers normalize like author names (lowercase, non-alnum → `-`, max 40). **`m
 
 ## Signing apps in with OAuth
 
-| Endpoint                                            | Purpose                                                                                                       |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/oauth-authorization-server`       | RFC 8414 metadata (`S256` PKCE only, `iss`)                                                                   |
-| `POST /oauth/register`                              | RFC 7591 dynamic registration (`client_name`, `redirect_uris`, `token_endpoint_auth_method`)                  |
-| `GET /oauth/authorize`                              | PWA consent screen (redirects to sign-in if needed)                                                           |
-| `POST /oauth/token`                                 | `authorization_code` + PKCE verifier, `refresh_token`; returns `{ error, error_description }`                 |
-| `POST /oauth/revoke`                                | RFC 7009: revokes grant                                                                                       |
-| `GET`, `POST /api/oauth/authorization`              | Consent screen read/submit (`oauth:approve:self`; `limit_tag` limits the app to a tag); returns `redirect_to` |
-| `GET /api/oauth/grant`                              | Remote MCP token check (OAuth access tokens only; `id`, `name`, `scopes`, `limit`, attribution, or `401`)     |
-| `GET /api/oauth/grants`, `DELETE …/{id}`            | Connected apps & revocation (`grants:manage:self`)                                                            |
-| `GET`, `POST /api/oauth/redirects`, `DELETE …/{id}` | `env` (`PAD_OAUTH_REDIRECTS`) and `user` (`user_oauth_redirects`) redirect URIs (`grants:manage:self`)        |
+| Endpoint                                            | Purpose                                                                                                                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-authorization-server`       | RFC 8414 metadata (`S256` PKCE only, `iss`)                                                                                                                                                                                                                   |
+| `POST /oauth/register`                              | RFC 7591 dynamic registration (`client_name`, `redirect_uris`, `token_endpoint_auth_method`)                                                                                                                                                                  |
+| `GET /oauth/authorize`                              | PWA consent screen (redirects to sign-in if needed)                                                                                                                                                                                                           |
+| `POST /oauth/token`                                 | `authorization_code` + PKCE verifier, `refresh_token`; returns `{ error, error_description }`                                                                                                                                                                 |
+| `POST /oauth/revoke`                                | RFC 7009: revokes grant                                                                                                                                                                                                                                       |
+| `GET`, `POST /api/oauth/authorization`              | Consent screen read/submit (`oauth:approve:self`; `limit_tag` limits the app to a tag); returns `redirect_to`. The answer takes only the fields it describes, in the body: anything else is a `400`, since an ignored limit would approve more than was meant |
+| `GET /api/oauth/grant`                              | Remote MCP token check (OAuth access tokens only; `id`, `name`, `scopes`, `limit`, attribution, or `401`)                                                                                                                                                     |
+| `GET /api/oauth/grants`, `DELETE …/{id}`            | Connected apps & revocation (`grants:manage:self`)                                                                                                                                                                                                            |
+| `GET`, `POST /api/oauth/redirects`, `DELETE …/{id}` | `env` (`PAD_OAUTH_REDIRECTS`) and `user` (`user_oauth_redirects`) redirect URIs (`grants:manage:self`)                                                                                                                                                        |
 
 Rules:
 
