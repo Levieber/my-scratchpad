@@ -282,7 +282,6 @@ describeE2E("account and access", () => {
     const overflows: string[] = [];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
-      await page.waitForTimeout(100);
       const found = await region.locator("form").evaluate((form) => {
         const problems: string[] = [];
         const doc = document.documentElement;

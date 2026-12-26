@@ -24,8 +24,8 @@ import { t } from "@/shared/ui/helpers/lang";
 import { cn } from "@/shared/ui/helpers/utils";
 
 /**
- * Unified Account & access hub (`/account` and sub-pages): pairs an in-page sub-sidebar on wide
- * screens (wrapping links on phones) with personal auth settings and admin access management.
+ * Unified Account & access hub (`/account` and sub-pages): personal auth settings and admin access
+ * management, with their links beside them, or wrapping above where the rail leaves too little room.
  */
 export function AccountPageView({ active }: { active: AccountPage }) {
   const groups = useAccountNavGroups();
@@ -36,87 +36,89 @@ export function AccountPageView({ active }: { active: AccountPage }) {
   const current: AccountPage = allowed ? active : "account";
 
   return (
-    <Page width="wide" header={<PageHeader title={t.accountNav.title} leading={<PageNav />} />}>
-      <div className="@container min-w-0">
-        <div className="flex min-w-0 flex-col gap-6 @3xl:flex-row @3xl:items-start @3xl:gap-8">
-          <nav
-            aria-label={t.accountNav.nav}
-            className="flex min-w-0 flex-none flex-col gap-4 @3xl:sticky @3xl:top-0 @3xl:w-52"
-          >
-            {groups.map((group) => (
-              <div key={group.id} className="flex flex-col gap-1">
-                <span className="px-0 text-label font-semibold uppercase tracking-wide text-muted-foreground @3xl:px-2">
-                  {group.label}
-                </span>
-                <div className="flex flex-row flex-wrap gap-1.5 @3xl:flex-col @3xl:gap-0.5">
-                  {group.items.map((item) => {
-                    const isCurrent = item.page === current;
-                    const link = {
-                      href: PAGES[item.page],
-                      "aria-current": isCurrent ? ("page" as const) : undefined,
-                      onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
-                        if (opensElsewhere(event)) return;
-                        event.preventDefault();
-                        go(item.page);
-                      },
-                    };
-                    return (
-                      <Row
-                        key={item.page}
-                        current={isCurrent}
-                        render={<a {...link} />}
-                        className={cn(
-                          "focus-ring flex min-h-8 items-center gap-2 border border-border bg-card px-2.5 text-sm data-current:border-input data-current:font-semibold @3xl:border-transparent @3xl:bg-transparent @3xl:hover:border-border @3xl:hover:bg-card @3xl:data-current:border-input @3xl:data-current:bg-card",
-                        )}
+    <Page
+      width="wide"
+      header={<PageHeader title={t.accountNav.title} leading={<PageNav />} />}
+      className="@container"
+    >
+      <div className="flex min-w-0 flex-col gap-6 @3xl:flex-row @3xl:items-start @3xl:gap-8">
+        <nav
+          aria-label={t.accountNav.nav}
+          className="flex min-w-0 flex-none flex-col gap-4 @3xl:sticky @3xl:top-0 @3xl:w-52"
+        >
+          {groups.map((group) => (
+            <div key={group.id} className="flex flex-col gap-1">
+              <span className="px-2 text-label font-semibold uppercase tracking-wide text-muted-foreground @max-3xl:px-0">
+                {group.label}
+              </span>
+              <div className="flex flex-col gap-0.5 @max-3xl:flex-row @max-3xl:flex-wrap @max-3xl:gap-1.5">
+                {group.items.map((item) => {
+                  const isCurrent = item.page === current;
+                  const link = {
+                    href: PAGES[item.page],
+                    "aria-current": isCurrent ? ("page" as const) : undefined,
+                    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+                      if (opensElsewhere(event)) return;
+                      event.preventDefault();
+                      go(item.page);
+                    },
+                  };
+                  return (
+                    <Row
+                      key={item.page}
+                      current={isCurrent}
+                      render={<a {...link} />}
+                      className={cn(
+                        "focus-ring flex min-h-8 items-center gap-2 px-2.5 text-sm data-current:font-semibold @max-3xl:border-border @max-3xl:bg-card @max-3xl:data-current:border-input",
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className="flex flex-none text-muted-foreground group-data-current/row:text-primary [&_svg]:size-4"
                       >
-                        <span
-                          aria-hidden
-                          className="flex flex-none text-muted-foreground group-data-current/row:text-primary [&_svg]:size-4"
-                        >
-                          {item.icon}
-                        </span>
-                        <span className="min-w-0 truncate">{item.label}</span>
-                      </Row>
-                    );
-                  })}
-                </div>
+                        {item.icon}
+                      </span>
+                      <span className="min-w-0 truncate">{item.label}</span>
+                    </Row>
+                  );
+                })}
               </div>
-            ))}
-          </nav>
+            </div>
+          ))}
+        </nav>
 
-          <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6 @3xl:flex-1">
-            {current === "account" && (
-              <>
-                <AccountSection />
-                <PasswordSection />
-              </>
-            )}
-            {current === "devices" && <DevicesSection />}
-            {current === "apps" && (
-              <>
-                <AppsSection />
-                <RedirectsSection />
-              </>
-            )}
-            {current === "tokens" && <TokensSection />}
-            {current === "files" && <FilesSection />}
-            {current === "backups" && (
-              <>
-                <DataSection />
-                <BackupsSection />
-              </>
-            )}
-            {current === "members" && canReadUsers && (
-              <>
-                <MembersSection />
-                <RemovedSection />
-              </>
-            )}
-            {current === "invites" && canManageInvites && <InvitesSection me={me} />}
-            {current === "roles" && canManageInvites && (
-              <RolesSection roles={rolesQuery.data ?? []} />
-            )}
-          </div>
+        <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6 @3xl:flex-1">
+          {current === "account" && (
+            <>
+              <AccountSection />
+              <PasswordSection />
+            </>
+          )}
+          {current === "devices" && <DevicesSection />}
+          {current === "apps" && (
+            <>
+              <AppsSection />
+              <RedirectsSection />
+            </>
+          )}
+          {current === "tokens" && <TokensSection />}
+          {current === "files" && <FilesSection />}
+          {current === "backups" && (
+            <>
+              <DataSection />
+              <BackupsSection />
+            </>
+          )}
+          {current === "members" && canReadUsers && (
+            <>
+              <MembersSection />
+              <RemovedSection />
+            </>
+          )}
+          {current === "invites" && canManageInvites && <InvitesSection me={me} />}
+          {current === "roles" && canManageInvites && (
+            <RolesSection roles={rolesQuery.data ?? []} />
+          )}
         </div>
       </div>
     </Page>
