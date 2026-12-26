@@ -37,84 +37,86 @@ export function AccountPageView({ active }: { active: AccountPage }) {
 
   return (
     <Page width="wide" header={<PageHeader title={t.accountNav.title} leading={<PageNav />} />}>
-      <div className="flex min-w-0 flex-col gap-6 wide:flex-row wide:items-start wide:gap-8">
-        <nav
-          aria-label={t.accountNav.nav}
-          className="flex min-w-0 flex-none flex-col gap-4 wide:sticky wide:top-0 wide:w-52"
-        >
-          {groups.map((group) => (
-            <div key={group.id} className="flex flex-col gap-1">
-              <span className="px-2 text-label font-semibold uppercase tracking-wide text-muted-foreground max-wide:px-0">
-                {group.label}
-              </span>
-              <div className="flex flex-col gap-0.5 max-wide:flex-row max-wide:flex-wrap max-wide:gap-1.5">
-                {group.items.map((item) => {
-                  const isCurrent = item.page === current;
-                  const link = {
-                    href: PAGES[item.page],
-                    "aria-current": isCurrent ? ("page" as const) : undefined,
-                    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
-                      if (opensElsewhere(event)) return;
-                      event.preventDefault();
-                      go(item.page);
-                    },
-                  };
-                  return (
-                    <Row
-                      key={item.page}
-                      current={isCurrent}
-                      render={<a {...link} />}
-                      className={cn(
-                        "focus-ring flex min-h-8 items-center gap-2 px-2.5 text-sm data-current:font-semibold max-wide:min-h-8 max-wide:border max-wide:border-border max-wide:bg-card max-wide:data-current:border-input",
-                      )}
-                    >
-                      <span
-                        aria-hidden
-                        className="flex flex-none text-muted-foreground group-data-current/row:text-primary [&_svg]:size-4"
+      <div className="@container min-w-0">
+        <div className="flex min-w-0 flex-col gap-6 @3xl:flex-row @3xl:items-start @3xl:gap-8">
+          <nav
+            aria-label={t.accountNav.nav}
+            className="flex min-w-0 flex-none flex-col gap-4 @3xl:sticky @3xl:top-0 @3xl:w-52"
+          >
+            {groups.map((group) => (
+              <div key={group.id} className="flex flex-col gap-1">
+                <span className="px-0 text-label font-semibold uppercase tracking-wide text-muted-foreground @3xl:px-2">
+                  {group.label}
+                </span>
+                <div className="flex flex-row flex-wrap gap-1.5 @3xl:flex-col @3xl:gap-0.5">
+                  {group.items.map((item) => {
+                    const isCurrent = item.page === current;
+                    const link = {
+                      href: PAGES[item.page],
+                      "aria-current": isCurrent ? ("page" as const) : undefined,
+                      onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+                        if (opensElsewhere(event)) return;
+                        event.preventDefault();
+                        go(item.page);
+                      },
+                    };
+                    return (
+                      <Row
+                        key={item.page}
+                        current={isCurrent}
+                        render={<a {...link} />}
+                        className={cn(
+                          "focus-ring flex min-h-8 items-center gap-2 border border-border bg-card px-2.5 text-sm data-current:border-input data-current:font-semibold @3xl:border-transparent @3xl:bg-transparent @3xl:hover:border-border @3xl:hover:bg-card @3xl:data-current:border-input @3xl:data-current:bg-card",
+                        )}
                       >
-                        {item.icon}
-                      </span>
-                      <span className="min-w-0 truncate">{item.label}</span>
-                    </Row>
-                  );
-                })}
+                        <span
+                          aria-hidden
+                          className="flex flex-none text-muted-foreground group-data-current/row:text-primary [&_svg]:size-4"
+                        >
+                          {item.icon}
+                        </span>
+                        <span className="min-w-0 truncate">{item.label}</span>
+                      </Row>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
-        </nav>
+            ))}
+          </nav>
 
-        <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6">
-          {current === "account" && (
-            <>
-              <AccountSection />
-              <PasswordSection />
-            </>
-          )}
-          {current === "devices" && <DevicesSection />}
-          {current === "apps" && (
-            <>
-              <AppsSection />
-              <RedirectsSection />
-            </>
-          )}
-          {current === "tokens" && <TokensSection />}
-          {current === "files" && <FilesSection />}
-          {current === "backups" && (
-            <>
-              <DataSection />
-              <BackupsSection />
-            </>
-          )}
-          {current === "members" && canReadUsers && (
-            <>
-              <MembersSection />
-              <RemovedSection />
-            </>
-          )}
-          {current === "invites" && canManageInvites && <InvitesSection me={me} />}
-          {current === "roles" && canManageInvites && (
-            <RolesSection roles={rolesQuery.data ?? []} />
-          )}
+          <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6 @3xl:flex-1">
+            {current === "account" && (
+              <>
+                <AccountSection />
+                <PasswordSection />
+              </>
+            )}
+            {current === "devices" && <DevicesSection />}
+            {current === "apps" && (
+              <>
+                <AppsSection />
+                <RedirectsSection />
+              </>
+            )}
+            {current === "tokens" && <TokensSection />}
+            {current === "files" && <FilesSection />}
+            {current === "backups" && (
+              <>
+                <DataSection />
+                <BackupsSection />
+              </>
+            )}
+            {current === "members" && canReadUsers && (
+              <>
+                <MembersSection />
+                <RemovedSection />
+              </>
+            )}
+            {current === "invites" && canManageInvites && <InvitesSection me={me} />}
+            {current === "roles" && canManageInvites && (
+              <RolesSection roles={rolesQuery.data ?? []} />
+            )}
+          </div>
         </div>
       </div>
     </Page>

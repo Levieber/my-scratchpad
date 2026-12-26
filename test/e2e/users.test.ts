@@ -271,6 +271,47 @@ describeE2E("account and access", () => {
     expect(await violations(page)).toEqual([]);
   });
 
+  test("access tokens create form fits inside its card across 320–1280px", async () => {
+    const page = await app.open(721, "/account/tokens");
+    await signIn(page, TEST_OWNER.password);
+    await signInScreen(page).waitFor({ state: "detached" });
+    const region = page.getByRole("region", { name: "Access tokens" });
+    await region.waitFor();
+    await region.locator("form").waitFor();
+    const widths = [320, 720, 721, 800, 900, 1024, 1055, 1056, 1080, 1280];
+    const overflows: string[] = [];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(100);
+      const found = await region.locator("form").evaluate((form) => {
+        const problems: string[] = [];
+        const doc = document.documentElement;
+        if (doc.scrollWidth > doc.clientWidth + 1) {
+          problems.push(`page scrollWidth ${doc.scrollWidth} > clientWidth ${doc.clientWidth}`);
+        }
+        const box = form.getBoundingClientRect();
+        for (const el of form.querySelectorAll(
+          "input, button, select, fieldset, label, [role=combobox]",
+        )) {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          if (r.right > box.right + 1) {
+            const label =
+              el.getAttribute("aria-label") ||
+              el.textContent?.trim().slice(0, 40) ||
+              el.tagName.toLowerCase();
+            problems.push(
+              `${el.tagName.toLowerCase()}(${label}) right ${r.right.toFixed(1)} > form.right ${box.right.toFixed(1)} (form.width ${box.width.toFixed(1)})`,
+            );
+          }
+        }
+        return problems;
+      });
+      if (found.length) overflows.push(`${width}px: ${found.slice(0, 5).join("; ")}`);
+    }
+    expect(overflows).toEqual([]);
+  });
+
   test("invite form shows username and password rules and localized errors", async () => {
     const adminPage = await app.open(1280, "/account/invites");
     await signIn(adminPage, TEST_OWNER.password);
