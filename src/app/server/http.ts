@@ -14,7 +14,7 @@ import * as Schema from "effect/Schema";
 
 import { Limit } from "@/app/storage/limit";
 import { UserStore } from "@/app/storage/store";
-import type { TokenLimit } from "@/modules/access/domain/limit";
+import type { TokenLimit } from "@/modules/access/domain/schemas";
 import type { ActivityQuery } from "@/modules/activity/storage/activity";
 import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import { isDocsLang } from "@/modules/docs/domain/docs";

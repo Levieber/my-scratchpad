@@ -9,6 +9,7 @@ import { answered, asked, noContent, refuse, routeId } from "@/app/server/http";
 import { CurrentCredential, type resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
+import { limitRefusal } from "@/modules/access/domain/limit";
 import { TokenId, type TokenSummary } from "@/modules/access/domain/schemas";
 import { intersectScopes, type Scope } from "@/modules/access/domain/scopes";
 import { expiryIso, tokenRefusal } from "@/modules/access/domain/tokens";
@@ -47,7 +48,9 @@ export const tokenRoutes = (resource: ReturnType<typeof resourceWith>, store: St
       POST: Effect.gen(function* () {
         const credential = yield* CurrentCredential;
         const held = yield* heldScopes;
-        const { name, scopes, expires_in, author, client, caller } = yield* newToken;
+        const { name, scopes, expires_in, author, client, caller, limit } = yield* newToken;
+        const beyond = limit && limitRefusal(scopes);
+        if (beyond) return yield* refuse("invalidBody", 400, beyond);
         const expires_at = expiryIso(expires_in, yield* Clock.currentTimeMillis);
         const maker = {
           scopes:
@@ -68,6 +71,7 @@ export const tokenRoutes = (resource: ReturnType<typeof resourceWith>, store: St
           caller: normalizeName(caller ?? undefined),
           allowed_clients: boundClient ? [boundClient] : [],
           expires_at,
+          limit: limit ?? null,
         });
         return answered(
           createToken,

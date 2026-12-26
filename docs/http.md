@@ -40,7 +40,7 @@ A misspelled parameter or field, or a search with a condition or an operator tha
 
 All routes except `/api/health`, public shares, invites, password reset links, first-run setup, and sign-in require one of:
 
-- **Personal access token (`Authorization: Bearer padpat_…`):** scripts/webhooks/headless (`pad token create` or **Account & access › Access tokens**); scoped (capped by role), optional bound `(author, client, caller)` and expiry.
+- **Personal access token (`Authorization: Bearer padpat_…`):** scripts/webhooks/headless (`pad token create` or **Account & access › Access tokens**); scoped (capped by role), optional bound `(author, client, caller)`, expiry and [limit](#limited-to-a-tag).
 - **OAuth access token (`Authorization: Bearer padat_…`):** OAuth-approved app/agent; scoped (capped by role), bound author, 1 h lifetime with rotating refresh token.
 - **Session cookie (`pad_session`):** PWA (`POST /api/session` → `204`, host-only `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` off loopback). Idle expiry 30 days (`GET /api/session`), cleared on `DELETE /api/session` or **Account & access › Devices** (`DELETE /api/sessions/{id}`). Paired with non-`HttpOnly` `pad_signed_in` (`<hash>.<account id>`) so the PWA detects auth state, stale `401`s and a change of account without probing.
 
@@ -62,17 +62,17 @@ Headers normalize like author names (lowercase, non-alnum → `-`, max 40). **`m
 
 ## Signing apps in with OAuth
 
-| Endpoint                                            | Purpose                                                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `GET /.well-known/oauth-authorization-server`       | RFC 8414 metadata (`S256` PKCE only, `iss`)                                                            |
-| `POST /oauth/register`                              | RFC 7591 dynamic registration (`client_name`, `redirect_uris`, `token_endpoint_auth_method`)           |
-| `GET /oauth/authorize`                              | PWA consent screen (redirects to sign-in if needed)                                                    |
-| `POST /oauth/token`                                 | `authorization_code` + PKCE verifier, `refresh_token`; returns `{ error, error_description }`          |
-| `POST /oauth/revoke`                                | RFC 7009: revokes grant                                                                                |
-| `GET`, `POST /api/oauth/authorization`              | Consent screen read/submit (`oauth:approve:self`); returns `redirect_to`                               |
-| `GET /api/oauth/grant`                              | Remote MCP token check (OAuth access tokens only; `id`, `name`, `scopes`, attribution, or `401`)       |
-| `GET /api/oauth/grants`, `DELETE …/{id}`            | Connected apps & revocation (`grants:manage:self`)                                                     |
-| `GET`, `POST /api/oauth/redirects`, `DELETE …/{id}` | `env` (`PAD_OAUTH_REDIRECTS`) and `user` (`user_oauth_redirects`) redirect URIs (`grants:manage:self`) |
+| Endpoint                                            | Purpose                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/oauth-authorization-server`       | RFC 8414 metadata (`S256` PKCE only, `iss`)                                                                   |
+| `POST /oauth/register`                              | RFC 7591 dynamic registration (`client_name`, `redirect_uris`, `token_endpoint_auth_method`)                  |
+| `GET /oauth/authorize`                              | PWA consent screen (redirects to sign-in if needed)                                                           |
+| `POST /oauth/token`                                 | `authorization_code` + PKCE verifier, `refresh_token`; returns `{ error, error_description }`                 |
+| `POST /oauth/revoke`                                | RFC 7009: revokes grant                                                                                       |
+| `GET`, `POST /api/oauth/authorization`              | Consent screen read/submit (`oauth:approve:self`; `limit_tag` limits the app to a tag); returns `redirect_to` |
+| `GET /api/oauth/grant`                              | Remote MCP token check (OAuth access tokens only; `id`, `name`, `scopes`, `limit`, attribution, or `401`)     |
+| `GET /api/oauth/grants`, `DELETE …/{id}`            | Connected apps & revocation (`grants:manage:self`)                                                            |
+| `GET`, `POST /api/oauth/redirects`, `DELETE …/{id}` | `env` (`PAD_OAUTH_REDIRECTS`) and `user` (`user_oauth_redirects`) redirect URIs (`grants:manage:self`)        |
 
 Rules:
 
@@ -91,6 +91,17 @@ Format: `<resource>:<action>:<modifier>` (`src/modules/access/domain/scopes.ts` 
 - Session cookies and full PATs hold all non-public scopes; anonymous holds only `PUBLIC_SCOPES`. Missing/bad credential → `401`; missing scope → `403` naming it. Constant-time token comparison.
 
 OAuth lifetimes (`CODE_TTL_MS`, `ACCESS_TTL_S`, `REFRESH_TTL_S`) and `AGENT_SCOPES` live in `src/modules/access/domain/oauth.ts`.
+
+### Limited to a tag
+
+A scope says what kind of data a credential uses; a limit (`{ "tag": "status:published" }`) says which notes. A personal access token takes `limit` (`POST /api/tokens`, `pad token create --tag`), and an app's grant takes `limit_tag` in the answer to `/api/oauth/authorization`.
+
+- **Reads only:** `notes:read:self` and `files:read:self`. Any other scope is refused when it is made (`400`) and ignored on a request.
+- **Notes** without the tag, or in the trash, answer as if they didn't exist (`404`), in every list, count, link and total too. The tags a note has now decide.
+- **Files** open and are listed only while the current text of a note it reads mentions them.
+- **`403`, whatever note is named:** history, diffs, formulas that read history, and `GET /api/onboarding` (so `pad onboarding` and `scratchpad_onboarding` show it).
+- **The text of a note is whole:** a link in it still shows the title of a note it can't open.
+- **Stored** as JSON, the secret's hash marked `limited:`, so a version of the server that doesn't know of limits finds no such credential. A limit this version can't read reaches nothing.
 
 ## Conditional requests (RFC 9110 §13)
 

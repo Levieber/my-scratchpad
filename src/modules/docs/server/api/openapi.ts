@@ -89,6 +89,14 @@ const attribution = {
   },
 };
 
+const tokenLimit = {
+  type: ["object", "null"],
+  required: ["tag"],
+  properties: { tag: { type: "string" } },
+  description:
+    "The only notes it reads: those with this tag, and the files they mention. Null when it reaches the whole account",
+};
+
 const Problem = {
   type: "object",
   description: "Something wrong in what was accepted all the same",
@@ -1886,6 +1894,11 @@ export const openapi = {
               code_challenge_method: { type: "string", enum: ["S256"] },
               scope: { type: "string" },
               state: { type: "string" },
+              limit_tag: {
+                type: "string",
+                description:
+                  "Let the app read only the notes with this tag, and the files they mention. Refused with a scope other than `notes:read:self` and `files:read:self`",
+              },
             },
           }),
         },
@@ -1917,13 +1930,23 @@ export const openapi = {
             description: "A live access token",
             ...json({
               type: "object",
-              required: ["id", "name", "scopes", "as_human", "author", "caller", "allowed_clients"],
+              required: [
+                "id",
+                "name",
+                "scopes",
+                "as_human",
+                "author",
+                "caller",
+                "allowed_clients",
+                "limit",
+              ],
               properties: {
                 id: { type: "string" },
                 name: { type: "string" },
                 scopes: { type: "array", items: { type: "string" } },
                 as_human: { type: "boolean" },
                 ...attribution,
+                limit: tokenLimit,
               },
             }),
           },
@@ -1953,6 +1976,7 @@ export const openapi = {
                   "allowed_clients",
                   "created_at",
                   "last_used_at",
+                  "limit",
                 ],
                 properties: {
                   id: { type: "string" },
@@ -1960,6 +1984,7 @@ export const openapi = {
                   scopes: { type: "array", items: { type: "string" } },
                   as_human: { type: "boolean" },
                   ...attribution,
+                  limit: tokenLimit,
                   created_at: { type: "string", format: "date-time" },
                   last_used_at: { type: "string", format: "date-time" },
                 },

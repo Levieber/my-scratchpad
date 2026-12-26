@@ -7,18 +7,20 @@ import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { normalizeAuthor } from "@/modules/access/domain/author";
-import type { TokenLimit } from "@/modules/access/domain/limit";
 import {
   type Attribution,
   type AuthMethod,
   REFRESH_TTL_S,
   type UserRedirect,
 } from "@/modules/access/domain/oauth";
+import type { TokenLimit } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
 import { newId } from "@/shared/domain/ids";
 import { GrantNotFound, RedirectNotFound } from "@/shared/storage/errors";
 import { freeId } from "@/shared/storage/free-id";
 import { nowIso, run } from "@/shared/storage/sql";
+
+import { hashForms, rawLimit, reachOf, storedHash } from "./limits";
 
 // Every write moves the store's version, which every poll's ETag is made of, so a use is written
 // down at most this often.
@@ -43,7 +45,7 @@ export type Approval = Attribution & {
   /** Whether `author` is the person. */
   as_human: boolean;
   owner_id: string;
-  limit?: TokenLimit | null;
+  limit: TokenLimit | null;
 };
 
 export type CodeRow = Approval & {
@@ -64,6 +66,7 @@ type RawApproval = {
   author: string | null;
   caller: string | null;
   allowed_clients: string | null;
+  limit: string | null;
 };
 type RawGrant = RawApproval & {
   id: string;
@@ -79,7 +82,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 /** `name` is the app's: what an approval from before attribution was stored is written as. */
 const approvalOf = (row: RawApproval, name: string): Approval => ({
-  scopes: JSON.parse(row.scopes) as Scope[],
+  ...reachOf(row),
   as_human: row.as_human === 1,
   owner_id: row.owner_id,
   author: row.author ?? (row.as_human === 1 ? "human" : normalizeAuthor(name)),
@@ -94,10 +97,11 @@ const rawApproval = (approval: Approval): RawApproval => ({
   author: approval.author,
   caller: approval.caller,
   allowed_clients: JSON.stringify(approval.allowed_clients),
+  limit: rawLimit(approval.limit),
 });
 
 const GRANT_COLUMNS = `g.id, c.name, g.scopes, g.as_human, g.owner_id, g.author, g.caller, g.allowed_clients,
-  g.created_at, g.last_used_at`;
+  g."limit", g.created_at, g.last_used_at`;
 
 const grantOf = (row: RawGrant): GrantRow => ({
   id: row.id,
@@ -119,18 +123,19 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
     grantId: string,
     access: { hash: string; ttlS: number },
     refresh: string,
+    limited: boolean,
     now: number,
   ) =>
     Effect.gen(function* () {
       yield* sql`INSERT INTO oauth_tokens ${sql.insert({
-        token_hash: access.hash,
+        token_hash: storedHash(access.hash, limited),
         grant_id: grantId,
         kind: "access",
         expires_at: iso(now + access.ttlS * 1000),
         used_at: null,
       })}`;
       yield* sql`INSERT INTO oauth_tokens ${sql.insert({
-        token_hash: refresh,
+        token_hash: storedHash(refresh, limited),
         grant_id: grantId,
         kind: "refresh",
         expires_at: iso(now + REFRESH_TTL_S * 1000),
@@ -196,7 +201,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
           const now = yield* Clock.currentTimeMillis;
           yield* sql`DELETE FROM oauth_codes WHERE expires_at <= ${iso(now)}`;
           yield* sql`INSERT INTO oauth_codes ${sql.insert({
-            code_hash: codeHash,
+            code_hash: storedHash(codeHash, code.limit !== null),
             client_id: code.client_id,
             redirect_uri: code.redirect_uri,
             challenge: code.challenge,
@@ -217,7 +222,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
               challenge: string;
               expires_at: string;
             }
-          >`DELETE FROM oauth_codes WHERE code_hash = ${codeHash} RETURNING *`;
+          >`DELETE FROM oauth_codes WHERE ${sql.in("code_hash", hashForms(codeHash))} RETURNING *`;
           if (!row || row.expires_at <= (yield* nowIso)) return Option.none<CodeRow>();
           const [client] = yield* sql<{ name: string }>`
             SELECT name FROM oauth_clients WHERE id = ${row.client_id}`;
@@ -252,7 +257,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             created_at: iso(now),
             last_used_at: iso(now),
           })}`;
-          yield* insertTokens(id, access, refreshHash, now);
+          yield* insertTokens(id, access, refreshHash, approval.limit !== null, now);
           return id;
         }).pipe(sql.withTransaction),
       ),
@@ -272,26 +277,30 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
         Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
           const [token] = yield* sql<{
+            token_hash: string;
             grant_id: string;
             expires_at: string;
             used_at: string | null;
             owner_id: string;
             scopes: string;
+            limit: string | null;
           }>`
-            SELECT t.grant_id, t.expires_at, t.used_at, g.owner_id, g.scopes FROM oauth_tokens t
+            SELECT t.token_hash, t.grant_id, t.expires_at, t.used_at, g.owner_id, g.scopes, g."limit"
+            FROM oauth_tokens t
             JOIN oauth_grants g ON g.id = t.grant_id
-            WHERE t.token_hash = ${refreshHash} AND t.kind = 'refresh' AND g.client_id = ${clientId}`;
+            WHERE ${sql.in("t.token_hash", hashForms(refreshHash))} AND t.kind = 'refresh' AND g.client_id = ${clientId}`;
           if (!token || token.expires_at <= iso(now)) return "unknown" as const;
           if (token.used_at !== null) {
             yield* deleteGrant(token.grant_id);
             return "reused" as const;
           }
-          yield* sql`UPDATE oauth_tokens SET used_at = ${iso(now)} WHERE token_hash = ${refreshHash}`;
+          yield* sql`UPDATE oauth_tokens SET used_at = ${iso(now)} WHERE token_hash = ${token.token_hash}`;
           yield* sql`DELETE FROM oauth_tokens WHERE grant_id = ${token.grant_id} AND kind = 'access'`;
           yield* sql`DELETE FROM oauth_tokens WHERE grant_id = ${token.grant_id}
             AND kind = 'refresh' AND expires_at <= ${iso(now)}`;
-          yield* insertTokens(token.grant_id, access, newRefreshHash, now);
-          return { owner_id: token.owner_id, scopes: JSON.parse(token.scopes) as Scope[] };
+          // By what is stored, not what can be read of it: an unknown limit is still one.
+          yield* insertTokens(token.grant_id, access, newRefreshHash, token.limit !== null, now);
+          return { owner_id: token.owner_id, scopes: reachOf(token).scopes };
         }).pipe(sql.withTransaction),
       ),
 
@@ -304,7 +313,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
             SELECT ${sql.literal(GRANT_COLUMNS)} FROM oauth_tokens t
             JOIN oauth_grants g ON g.id = t.grant_id
             JOIN oauth_clients c ON c.id = g.client_id
-            WHERE t.token_hash = ${tokenHash} AND t.kind = 'access' AND t.expires_at > ${iso(now)}`;
+            WHERE ${sql.in("t.token_hash", hashForms(tokenHash))} AND t.kind = 'access' AND t.expires_at > ${iso(now)}`;
           if (!row) return Option.none<AccessGrant>();
           if (row.last_used_at <= iso(now - TOUCH_AFTER))
             yield* sql`UPDATE oauth_grants SET last_used_at = ${iso(now)} WHERE id = ${row.id}`;
@@ -349,7 +358,7 @@ export const makeOAuth = (sql: SqlClient.SqlClient) => {
         Effect.gen(function* () {
           const [row] = yield* sql<{ grant_id: string }>`
             SELECT t.grant_id FROM oauth_tokens t JOIN oauth_grants g ON g.id = t.grant_id
-            WHERE t.token_hash = ${tokenHash} AND g.client_id = ${clientId}`;
+            WHERE ${sql.in("t.token_hash", hashForms(tokenHash))} AND g.client_id = ${clientId}`;
           if (row) yield* deleteGrant(row.grant_id);
         }).pipe(sql.withTransaction),
       ),

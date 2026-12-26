@@ -518,6 +518,15 @@ export const MIGRATIONS: Migration[] = [
        )`,
     ],
   },
+  {
+    // JSON, so another kind of limit needs no migration; null reaches the whole account.
+    id: "0032.credential_limits",
+    statements: [
+      'ALTER TABLE personal_tokens ADD COLUMN "limit" TEXT',
+      'ALTER TABLE oauth_codes ADD COLUMN "limit" TEXT',
+      'ALTER TABLE oauth_grants ADD COLUMN "limit" TEXT',
+    ],
+  },
 ];
 
 /**

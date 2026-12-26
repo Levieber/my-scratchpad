@@ -60,6 +60,7 @@ const tokenFor = (name: string, scopes: readonly Scope[], owner?: string) =>
           caller: null,
           allowed_clients: [],
           expires_at: null,
+          limit: null,
         });
         return name;
       }),

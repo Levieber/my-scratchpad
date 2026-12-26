@@ -42,6 +42,7 @@ async function boot(options: Parameters<typeof testServer>[0] = {}) {
             caller: null,
             allowed_clients: [],
             expires_at: null,
+            limit: null,
           });
           return name;
         }),

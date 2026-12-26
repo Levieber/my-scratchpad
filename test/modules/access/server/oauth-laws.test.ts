@@ -245,6 +245,8 @@ law<Op[], void, State>("oauth: refresh rotation and replay", {
                 author: "human",
                 caller: null,
                 allowed_clients: [],
+                // One app's grants are limited, whose tokens are stored in a form of their own.
+                limit: step.app === 1 ? { tag: "blog" } : null,
               },
               { hash: next.access.hash, ttlS: ACCESS_TTL_S },
               next.refresh.hash,

@@ -205,6 +205,7 @@ test("every other id the server makes is made again when a row has it", async ()
             caller: null,
             allowed_clients: [],
             expires_at: null,
+            limit: null,
           }),
         ),
       };

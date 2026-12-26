@@ -4,10 +4,9 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 
 import { memoryBucket, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import { Store } from "@/app/storage/store";
-import type { TokenLimit } from "@/modules/access/domain/limit";
+import type { TokenLimit } from "@/modules/access/domain/schemas";
 import { MEMBER_SCOPES } from "@/modules/access/domain/scopes";
 import { hashOpaqueToken } from "@/modules/access/server/auth";
 import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
@@ -25,7 +24,7 @@ beforeAll(async () => {
   await server.run(
     Effect.gen(function* () {
       const store = yield* Store;
-      for (const name of Object.keys(LIMITS))
+      for (const [name, limit] of Object.entries(LIMITS))
         yield* store.createToken({
           owner_id: DEFAULT_OWNER_ID,
           name,
@@ -35,13 +34,8 @@ beforeAll(async () => {
           caller: null,
           allowed_clients: [],
           expires_at: null,
+          limit,
         });
-      const use = store.usePersonalToken;
-      store.usePersonalToken = (hash) =>
-        Effect.map(
-          use(hash),
-          Option.map((row) => ({ ...row, limit: LIMITS[row.name] ?? null })),
-        );
     }),
   );
 });

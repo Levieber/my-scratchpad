@@ -13,11 +13,13 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { json, noContent, readJson, refuse, routeId } from "@/app/server/http";
 import type { resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
+import { limitRefusal } from "@/modules/access/domain/limit";
 import {
   ACCESS_TTL_S,
   attributionOf,
@@ -33,6 +35,7 @@ import {
   readScopes,
   redirectProblem,
 } from "@/modules/access/domain/oauth";
+import { GivenLimit } from "@/modules/access/domain/schemas";
 import { intersectScopes } from "@/modules/access/domain/scopes";
 import { isObject } from "@/modules/views/domain/layouts";
 import { type RuleName, ruled } from "@/shared/domain/rules";
@@ -104,6 +107,8 @@ const guarded = <E, R>(
 
 const bad = (rule: RuleName, ...params: string[]) =>
   refuse("invalidAuthorization", 400, ruled(rule, ...params));
+
+const readLimit = Schema.decodeUnknownOption(GivenLimit);
 
 const readFields = (body: unknown) => {
   const q = new URLSearchParams();
@@ -444,6 +449,11 @@ export const oauthRoutes = (
           const userStore = yield* UserStore;
           const code = randomToken("padac_");
           const { scopes, caller, allowed_clients } = checked.shown;
+          const tag = fields.get("limit_tag");
+          const limit = tag === null ? null : Option.getOrUndefined(readLimit({ tag }));
+          if (limit === undefined) return yield* bad("limitTag");
+          const beyond = limit && limitRefusal(scopes);
+          if (beyond) return yield* refuse("invalidAuthorization", 400, beyond);
           const author = chosenAuthor(fields, checked.shown.author);
           yield* store.createCode(
             hashed(code),
@@ -457,6 +467,7 @@ export const oauthRoutes = (
               author,
               caller,
               allowed_clients,
+              limit,
             },
             CODE_TTL_MS,
           );

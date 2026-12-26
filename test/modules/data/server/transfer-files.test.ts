@@ -63,6 +63,7 @@ async function boot(
             caller: null,
             allowed_clients: [],
             expires_at: null,
+            limit: null,
           });
           return { id, token: name };
         }),

@@ -439,6 +439,34 @@ describe("migrations", () => {
     ]);
   });
 
+  test("every account's tokens and apps from before limits still reach all of it", async () => {
+    const rows = await onFreshDb((sql) =>
+      Effect.gen(function* () {
+        yield* before("0032");
+        yield* sql`INSERT INTO users (id, username, name, password_hash, role_id, created_at)
+                   VALUES ('a', 'a', 'a', 'x', 'member', '2026-01-01')`;
+        yield* sql`INSERT INTO oauth_clients (id, name, redirect_uris, auth_method, created_at)
+                   VALUES ('c', 'App', '[]', 'none', '2026-01-01')`;
+        for (const owner of ["a", "owner"]) {
+          yield* sql`INSERT INTO personal_tokens (id, owner_id, name, token_hash, scopes, allowed_clients, created_at)
+                     VALUES (${`t-${owner}`}, ${owner}, 'T', ${`h-${owner}`}, '["notes:read:self"]', '[]', '2026-01-01')`;
+          yield* sql`INSERT INTO oauth_grants (id, client_id, owner_id, scopes, as_human, created_at, last_used_at)
+                     VALUES (${`g-${owner}`}, 'c', ${owner}, '["notes:read:self"]', 1, '2026-01-01', '2026-01-01')`;
+        }
+        yield* migrate;
+        return yield* sql`SELECT id, token_hash AS hash, scopes, "limit" FROM personal_tokens
+          UNION ALL SELECT id, '', scopes, "limit" FROM oauth_grants ORDER BY id`;
+      }),
+    );
+    const kept = { scopes: '["notes:read:self"]', limit: null };
+    expect(rows).toEqual([
+      { id: "g-a", hash: "", ...kept },
+      { id: "g-owner", hash: "", ...kept },
+      { id: "t-a", hash: "h-a", ...kept },
+      { id: "t-owner", hash: "h-owner", ...kept },
+    ]);
+  });
+
   test("a failing migration rolls back the whole batch", async () => {
     const broken = [
       ...MIGRATIONS,

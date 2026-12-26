@@ -241,6 +241,7 @@ describe("an account removed", () => {
             caller: null,
             allowed_clients: [],
             expires_at: null,
+            limit: null,
           });
           yield* Effect.promise(() => upload("file-0001", "theirs", name));
           return id;

@@ -21,7 +21,7 @@ const list = Command.make(
         : rows
             .map(
               (r) =>
-                `${r.id}  ${r.name}  [${r.scopes.length} scopes]  expires ${r.expires_at ?? "never"}${r.last_used_at ? `  last used ${r.last_used_at}` : ""}`,
+                `${r.id}  ${r.name}  [${r.scopes.length} scopes]  expires ${r.expires_at ?? "never"}${r.limit ? `  only #${r.limit.tag}` : ""}${r.last_used_at ? `  last used ${r.last_used_at}` : ""}`,
             )
             .join("\n"),
     );
@@ -52,6 +52,12 @@ const create = Command.make(
       Flag.withDescription(`Expiry: ${TOKEN_EXPIRIES.join(" | ")}`),
       Flag.withDefault("30d"),
     ),
+    tag: Flag.String("tag").pipe(
+      Flag.withDescription(
+        "Let it read only the notes with this tag, and their files (notes:read:self, files:read:self)",
+      ),
+      Flag.optional,
+    ),
   },
   Effect.fn(function* (a) {
     yield* notAnAgents("pad token create");
@@ -66,11 +72,12 @@ const create = Command.make(
       ...(a.client._tag === "Some" && { client: a.client.value }),
       ...(a.caller._tag === "Some" && { caller: a.caller.value }),
       expires_in: a.expires,
+      ...(a.tag._tag === "Some" && { limit: { tag: a.tag.value } }),
     });
     yield* out(
       created,
       () =>
-        `${created.token}\n\nId: ${created.id}\nExpires: ${created.expires_at ?? "never"}\nCopy this token now — it is shown only once.`,
+        `${created.token}\n\nId: ${created.id}\nExpires: ${created.expires_at ?? "never"}${created.limit ? `\nReads only: #${created.limit.tag}` : ""}\nCopy this token now — it is shown only once.`,
     );
     return undefined;
   }, reported),
