@@ -14,7 +14,7 @@ import {
   settledSaveState,
   toDraft,
 } from "@/modules/editor/ui/helpers/draft";
-import { baseOf } from "@/modules/offline/ui/helpers/outbox";
+import { baseOf, type Pending } from "@/modules/offline/ui/helpers/outbox";
 import { localNote } from "@/modules/offline/ui/helpers/pending";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 
@@ -236,6 +236,25 @@ export class EditorSession {
     this.latest.draft = toDraft(fresh);
     this.ui.external++;
     this.emit();
+  };
+
+  /**
+   * Whether `edit`, left by a closed tab, can't be taken over yet: it is to the open note, and
+   * would replace what was typed there, or delete it while it is shown.
+   */
+  keeps = (edit: Pending) =>
+    this.ui.open &&
+    edit.id === this.latest.current?.id &&
+    (this.latest.dirty || edit.op === "delete");
+
+  /** Shows the edit taken over for the open note, as opening the note would. */
+  showWaiting = () => {
+    const { current, dirty } = this.latest;
+    const waiting = current && this.deps.outbox.get(current.id);
+    if (!this.ui.open || dirty || waiting?.op !== "save") return;
+    this.latest.draft = toDraft(waiting.fields);
+    this.ui.external++;
+    this.set({ saveState: "local" });
   };
 
   private set(patch: Partial<typeof this.ui>) {

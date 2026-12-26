@@ -4,7 +4,7 @@ import { queryClient, refetchNotes, settle } from "@/app/ui/helpers/queries";
 import { authState } from "@/modules/access/ui/helpers/session-gate";
 import { editorModes } from "@/modules/editor/ui/helpers/editor-prefs";
 import { EditorSession } from "@/modules/editor/ui/helpers/editor-session";
-import { adoptEdits, outbox, syncer } from "@/modules/offline/ui/helpers/storage";
+import { outbox, syncer } from "@/modules/offline/ui/helpers/storage";
 // The app's one editor session, on the outbox and syncer of this browser (storage.ts), and how
 // what it sends settles into the read cache (queries.ts).
 import { newId } from "@/shared/domain/ids";
@@ -21,9 +21,6 @@ export const session = new EditorSession({
     if (result.status === "done" || result.status === "error") void refetchNotes();
   },
 });
-
-/** Takes over what this account's closed tabs left unsent, but not over the open note's form. */
-export const adoptLeftEdits = () => adoptEdits(() => session.getSnapshot().current?.id ?? null);
 
 /**
  * Hands the editor what a field saves only on being left (a `pad-input` block), which unmounting

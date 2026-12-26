@@ -4,7 +4,7 @@ import { fakeServer, fields, memoryStorage } from "@test/modules/offline/ui/fake
 
 import { EditorSession } from "@/modules/editor/ui/helpers/editor-session";
 import { retag } from "@/modules/notes/ui/helpers/retag";
-import { baseOf, fieldsOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { baseOf, fieldsOf, Outbox, type Pending } from "@/modules/offline/ui/helpers/outbox";
 import { type SyncResult, Syncer } from "@/modules/offline/ui/helpers/sync";
 import type { FullRevision, Note } from "@/shared/domain/domain";
 
@@ -156,6 +156,56 @@ describe("EditorSession", () => {
     server.state.offline = true;
     await session.open(async () => note);
     expect(state()).toMatchObject({ open: true, saveState: "local", draft: { body: "waiting" } });
+  });
+
+  describe("an edit a closed tab left to the open note", () => {
+    const left = (note: Note, body: string): Pending => ({
+      op: "save",
+      id: note.id,
+      seq: 1,
+      fields: { ...fieldsOf(note), body },
+      base: baseOf(note),
+    });
+
+    test("is shown and sent, and typing goes on from it", async () => {
+      const { server, outbox, session, seed, state } = setup();
+      const note = await seed("one\ntwo");
+      await session.open(async () => note);
+      const edit = left(note, "one\ntwo\nleft");
+      expect(session.keeps(edit)).toBe(false);
+      outbox.adopt([edit], session.keeps);
+      session.showWaiting();
+      expect(state()).toMatchObject({ draft: { body: "one\ntwo\nleft" }, saveState: "local" });
+      session.edit({ body: `${state().draft.body}\ntyped` });
+      await settle();
+      expect(server.notes.get(note.id)?.body).toBe("one\ntwo\nleft\ntyped");
+    });
+
+    test("is merged with what was saved here since", async () => {
+      const { server, outbox, session, seed, state } = setup();
+      const note = await seed("one\ntwo\nthree");
+      await session.open(async () => note);
+      session.edit({ body: "ONE\ntwo\nthree" });
+      await settle();
+      outbox.adopt([left(note, "one\ntwo\nTHREE")], session.keeps);
+      session.showWaiting();
+      await session.sync();
+      expect(server.notes.get(note.id)?.body).toBe("ONE\ntwo\nTHREE");
+      expect(state().draft.body).toBe("ONE\ntwo\nTHREE");
+    });
+
+    test("waits while something typed isn't queued yet, and a deletion until the note closes", async () => {
+      const { session, seed } = setup();
+      const note = await seed("a");
+      await session.open(async () => note);
+      const deletion: Pending = { op: "delete", id: note.id, seq: 1 };
+      expect(session.keeps(deletion)).toBe(true);
+      session.edit({ body: "ab" });
+      expect(session.keeps(left(note, "left"))).toBe(true);
+      session.close();
+      expect(session.keeps(left(note, "left"))).toBe(false);
+      expect(session.keeps(deletion)).toBe(false);
+    });
   });
 
   test("removing the open note closes the editor and deletes it", async () => {

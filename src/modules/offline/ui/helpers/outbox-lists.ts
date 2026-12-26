@@ -28,15 +28,26 @@ export const holdList = (locks: Locks | undefined, tab: string) =>
 
 /**
  * Moves into `outbox` what closed tabs of `account` left unsent, and what no account's name is on.
- * An edit to a note that waits here already, or that `busy` names (the open one, whose form
- * doesn't show it), stays for a later call. Without locks (a page served over plain http) an open
+ * An edit to a note that has one waiting here already, or that is `busy`, stays for a later call.
+ * `taken` hears of the others in the same step, so the open note's form shows its edit before
+ * anything typed there can replace it. Without locks (a page served over plain http) an open
  * tab can't be told from a closed one: an edit may then be sent twice, never lost.
  */
 export async function adoptLeft(
   outbox: Outbox,
   storage: Lists,
   locks: Locks | undefined,
-  { account, tab, busy }: { account: string | undefined; tab: string; busy: () => string | null },
+  {
+    account,
+    tab,
+    busy,
+    taken,
+  }: {
+    account: string | undefined;
+    tab: string;
+    busy: (edit: Pending) => boolean;
+    taken: () => void;
+  },
 ) {
   const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? "");
   for (const key of keys) {
@@ -50,7 +61,9 @@ export async function adoptLeft(
       } catch {
         return;
       }
-      const kept = outbox.adopt(left, busy());
+      const before = outbox.all();
+      const kept = outbox.adopt(left, busy);
+      if (outbox.all() !== before) taken();
       if (!kept.length) storage.removeItem(key);
       else if (kept.length < left.length) storage.setItem(key, JSON.stringify(kept));
     };

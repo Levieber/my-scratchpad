@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { CancelledError, skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { api, isApiError, type Note, Unauthorized, unlessGone } from "@/app/ui/helpers/api";
@@ -11,16 +11,46 @@ import {
   navigateToNote,
   setOpeningNote,
 } from "@/app/ui/hooks/route.hook";
-import { adoptLeftEdits, session } from "@/modules/editor/ui/helpers/session";
+import { session } from "@/modules/editor/ui/helpers/session";
 import { missingNote } from "@/modules/notes/ui/helpers/missing-note";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { localNote } from "@/modules/offline/ui/helpers/pending";
-import { outbox } from "@/modules/offline/ui/helpers/storage";
+import { adoptEdits, outbox } from "@/modules/offline/ui/helpers/storage";
 import { useOnServer } from "@/modules/offline/ui/hooks/pending.hook";
 import { Store } from "@/shared/ui/helpers/store";
 
 /** The open note and its form, as the editor session has them (editor/ui/helpers/editor-session.ts). */
 export const useEditor = () => useSyncExternalStore(session.subscribe, session.getSnapshot);
+
+/** Whether the cursor is in the open note's body, where new text would change under it. */
+const inBody = () => bodyRef.current !== null && document.activeElement === bodyRef.current;
+
+/**
+ * Takes over what this account's closed tabs left unsent. The open note shows its own at once,
+ * unless the person is writing there: that one waits.
+ */
+export const adoptLeftEdits = () =>
+  adoptEdits(
+    (edit) => session.keeps(edit) || (inBody() && edit.id === session.getSnapshot().current?.id),
+    session.showWaiting,
+  );
+
+/**
+ * The note as the server has it. An edit the server accepts meanwhile cancels every read of notes
+ * (`settle`, app/ui/helpers/queries.ts), this one too: it is asked again, not failed.
+ */
+const readNote = async (id: string): Promise<Note> => {
+  try {
+    return await queryClient.query({
+      queryKey: keys.note(id),
+      queryFn: () => api.get(id),
+      retry: false,
+    });
+  } catch (e) {
+    if (e instanceof CancelledError) return readNote(id);
+    throw e;
+  }
+};
 
 /** Loads a note from the server (or local cache offline) without pushing a history entry. */
 export const loadNote = (id: string) => {
@@ -30,11 +60,7 @@ export const loadNote = (id: string) => {
       // An edit a closed tab left to this note is what it opens on.
       await adoptLeftEdits();
       try {
-        return await queryClient.query({
-          queryKey: keys.note(id),
-          queryFn: () => api.get(id),
-          retry: false,
-        });
+        return await readNote(id);
       } catch (e) {
         const p = outbox.get(id);
         const known = listedNote(id) ?? (p?.op === "save" ? localNote(id, p.fields) : undefined);
@@ -94,7 +120,6 @@ export function useLiveOpenNote() {
   });
   // Every answer, not only a changed one: one skipped while the person typed applies after.
   useEffect(() => {
-    if (dataUpdatedAt > 0 && data && document.activeElement !== bodyRef.current)
-      session.receive(data);
+    if (dataUpdatedAt > 0 && data && !inBody()) session.receive(data);
   }, [data, dataUpdatedAt]);
 }
