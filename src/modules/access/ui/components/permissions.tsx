@@ -27,27 +27,29 @@ export function PermissionsList({
     return <p className="text-caption text-muted-foreground">{t.permissions.none}</p>;
   }
   return (
-    <div className={columns === 2 ? "grid gap-4 wide:grid-cols-2" : "flex flex-col gap-3"}>
-      {groups.map((group) => (
-        <div key={group.id} className="flex flex-col gap-1">
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t.permissions.groups[group.id]}
-          </span>
-          <ul className="flex flex-col gap-1 text-sm">
-            {group.scopes.map((scope) => (
-              <li key={scope} className="flex items-start gap-2">
-                <span aria-hidden className="text-muted-foreground">
-                  •
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span>{t.oauth.scopes[scope] ?? scope}</span>
-                  <span className="ml-1.5 font-mono text-xs text-muted-foreground">{scope}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+    <div className="@container min-w-0">
+      <div className={columns === 2 ? "grid gap-4 @lg:grid-cols-2" : "flex flex-col gap-3"}>
+        {groups.map((group) => (
+          <div key={group.id} className="flex min-w-0 flex-col gap-1">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t.permissions.groups[group.id]}
+            </span>
+            <ul className="flex flex-col gap-1 text-sm">
+              {group.scopes.map((scope) => (
+                <li key={scope} className="flex items-start gap-2">
+                  <span aria-hidden className="text-muted-foreground">
+                    •
+                  </span>
+                  <span className="min-w-0 flex-1 wrap-break-word">
+                    <span>{t.oauth.scopes[scope] ?? scope}</span>
+                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">{scope}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -108,29 +110,33 @@ export function PermissionsPicker({
   };
 
   return (
-    <div className="grid gap-4 wide:grid-cols-2">
-      {groups.map((group) => (
-        <fieldset key={group.id} className="flex flex-col gap-1.5">
-          <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {t.permissions.groups[group.id]}
-          </legend>
-          {group.scopes.map((scope) => (
-            <Checkbox
-              key={scope}
-              className="size-6 shrink-0"
-              disabled={disabled}
-              value={chosen.has(scope)}
-              onValueChange={(checked) => toggle(scope, checked)}
-              label={
-                <span className="min-w-0 text-sm font-normal">
-                  <span>{t.oauth.scopes[scope] ?? scope}</span>
-                  <span className="ml-1.5 font-mono text-xs text-muted-foreground">{scope}</span>
-                </span>
-              }
-            />
-          ))}
-        </fieldset>
-      ))}
+    <div className="@container min-w-0">
+      <div className="grid gap-4 @lg:grid-cols-2">
+        {groups.map((group) => (
+          <fieldset key={group.id} className="flex min-w-0 flex-col gap-1.5">
+            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t.permissions.groups[group.id]}
+            </legend>
+            {group.scopes.map((scope) => (
+              <Checkbox
+                key={scope}
+                className="size-6 shrink-0"
+                fieldClassName="min-w-0"
+                labelClassName="min-w-0"
+                disabled={disabled}
+                value={chosen.has(scope)}
+                onValueChange={(checked) => toggle(scope, checked)}
+                label={
+                  <span className="min-w-0 flex-1 wrap-break-word text-sm font-normal">
+                    <span>{t.oauth.scopes[scope] ?? scope}</span>
+                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">{scope}</span>
+                  </span>
+                }
+              />
+            ))}
+          </fieldset>
+        ))}
+      </div>
     </div>
   );
 }

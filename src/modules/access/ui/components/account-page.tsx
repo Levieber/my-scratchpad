@@ -24,8 +24,8 @@ import { t } from "@/shared/ui/helpers/lang";
 import { cn } from "@/shared/ui/helpers/utils";
 
 /**
- * Unified Account & access hub (`/account` and sub-pages): pairs an in-page sub-sidebar on wide
- * screens (wrapping links on phones) with personal auth settings and admin access management.
+ * Unified Account & access hub (`/account` and sub-pages): personal auth settings and admin access
+ * management, with their links beside them, or wrapping above where the rail leaves too little room.
  */
 export function AccountPageView({ active }: { active: AccountPage }) {
   const groups = useAccountNavGroups();
@@ -36,18 +36,22 @@ export function AccountPageView({ active }: { active: AccountPage }) {
   const current: AccountPage = allowed ? active : "account";
 
   return (
-    <Page width="wide" header={<PageHeader title={t.accountNav.title} leading={<PageNav />} />}>
-      <div className="flex min-w-0 flex-col gap-6 wide:flex-row wide:items-start wide:gap-8">
+    <Page
+      width="wide"
+      header={<PageHeader title={t.accountNav.title} leading={<PageNav />} />}
+      className="@container"
+    >
+      <div className="flex min-w-0 flex-col gap-6 @3xl:flex-row @3xl:items-start @3xl:gap-8">
         <nav
           aria-label={t.accountNav.nav}
-          className="flex min-w-0 flex-none flex-col gap-4 wide:sticky wide:top-0 wide:w-52"
+          className="flex min-w-0 flex-none flex-col gap-4 @3xl:sticky @3xl:top-0 @3xl:w-52"
         >
           {groups.map((group) => (
             <div key={group.id} className="flex flex-col gap-1">
-              <span className="px-2 text-label font-semibold uppercase tracking-wide text-muted-foreground max-wide:px-0">
+              <span className="px-2 text-label font-semibold uppercase tracking-wide text-muted-foreground @max-3xl:px-0">
                 {group.label}
               </span>
-              <div className="flex flex-col gap-0.5 max-wide:flex-row max-wide:flex-wrap max-wide:gap-1.5">
+              <div className="flex flex-col gap-0.5 @max-3xl:flex-row @max-3xl:flex-wrap @max-3xl:gap-1.5">
                 {group.items.map((item) => {
                   const isCurrent = item.page === current;
                   const link = {
@@ -65,7 +69,7 @@ export function AccountPageView({ active }: { active: AccountPage }) {
                       current={isCurrent}
                       render={<a {...link} />}
                       className={cn(
-                        "focus-ring flex min-h-8 items-center gap-2 px-2.5 text-sm data-current:font-semibold max-wide:min-h-8 max-wide:border max-wide:border-border max-wide:bg-card max-wide:data-current:border-input",
+                        "focus-ring flex min-h-8 items-center gap-2 px-2.5 text-sm data-current:font-semibold @max-3xl:border-border @max-3xl:bg-card @max-3xl:data-current:border-input",
                       )}
                     >
                       <span
@@ -83,7 +87,7 @@ export function AccountPageView({ active }: { active: AccountPage }) {
           ))}
         </nav>
 
-        <div className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6">
+        <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6 @3xl:flex-1">
           {current === "account" && (
             <>
               <AccountSection />

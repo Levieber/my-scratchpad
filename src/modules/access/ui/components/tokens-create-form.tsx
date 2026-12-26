@@ -60,9 +60,9 @@ export function TokensCreateForm({
         e.preventDefault();
         void submit();
       }}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 max-wide:p-3"
+      className="@container flex flex-col gap-4 rounded-lg border border-border bg-card p-4 max-wide:p-3"
     >
-      <div className="grid gap-3 wide:grid-cols-2">
+      <div className="grid gap-3 @lg:grid-cols-2">
         <FormField label={t.settings.tokenName}>
           <Input
             value={name}
@@ -71,7 +71,7 @@ export function TokensCreateForm({
             disabled={disabled || creating}
           />
         </FormField>
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-wrap items-end gap-3">
           <FormField label={t.settings.tokenExpiry}>
             <Select
               label={t.settings.tokenExpiry}
