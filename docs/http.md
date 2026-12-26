@@ -94,7 +94,7 @@ OAuth lifetimes (`CODE_TTL_MS`, `ACCESS_TTL_S`, `REFRESH_TTL_S`) and `AGENT_SCOP
 
 ### Limited to a tag
 
-A scope says what kind of data a credential uses; a limit (`{ "tag": "status:published" }`) says which notes. A personal access token takes `limit` (`POST /api/tokens`, `pad token create --tag`), and an app's grant takes `limit_tag` in the answer to `/api/oauth/authorization`.
+A scope says what kind of data a credential uses; a limit (`{ "tag": "status:published" }`) says which notes. A personal access token takes `limit` (`POST /api/tokens`, `pad token create --tag`), and an app's grant takes `limit_tag` in the answer to `/api/oauth/authorization`. The consent screen offers it for an app that asks only to read, and starts from a `limit_tag` in the app's own request.
 
 - **Reads only:** `notes:read:self` and `files:read:self`. Any other scope is refused when it is made (`400`) and ignored on a request.
 - **Notes** without the tag, or in the trash, answer as if they didn't exist (`404`), in every list, count, link and total too. The tags a note has now decide.

@@ -120,8 +120,12 @@ export function usePins() {
   );
 }
 
-export const useTags = () =>
-  useQuery({ queryKey: keys.tags, queryFn: api.tags, refetchInterval: POLL_MS }).data ?? EMPTY;
+/** The tags in use, most used first; undefined until the server says. */
+export const useTagsData = () =>
+  useQuery({ queryKey: keys.tags, queryFn: api.tags, refetchInterval: POLL_MS }).data;
+
+/** The same, empty until then: for what only suggests them. */
+export const useTags = () => useTagsData() ?? EMPTY;
 
 /** The properties in use, their names, types and values; undefined until the server says. */
 export const usePropertiesData = () =>

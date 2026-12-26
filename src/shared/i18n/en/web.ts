@@ -141,6 +141,14 @@ export const web = {
       admin: "Administration",
     },
   },
+  limit: {
+    label: "Only notes with this tag (optional)",
+    none: "Leave it empty to let it read every note.",
+    some: (n: number) =>
+      `It reads only the ${n === 1 ? "note" : `${n} notes`} with this tag, and the files they show.`,
+    unused: "No note has this tag, so it reads nothing until one does.",
+    only: (tag: string) => `Reads only #${tag}`,
+  },
   settings: {
     devices: "Signed-in devices",
     devicesDescription:

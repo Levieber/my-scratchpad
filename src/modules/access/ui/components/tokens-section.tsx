@@ -98,8 +98,9 @@ export function TokensSection() {
                   label={t.settings.appScopes(tok.scopes.length)}
                 />
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground wrap-break-word">
                 {[
+                  tok.limit ? t.limit.only(tok.limit.tag) : undefined,
                   tok.author === "human"
                     ? t.settings.appWritesAsYou
                     : tok.author

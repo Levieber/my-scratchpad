@@ -1,7 +1,7 @@
 ---
 title: Conecte um agente de IA
 summary: Deixe o Claude, o ChatGPT, um agente de programação ou qualquer programa que fale MCP ler e escrever suas notas.
-english: feee7e03ddd9
+english: 4bc8b621ea41
 ---
 
 **Claude ou ChatGPT:** nas configurações dele na web, adicione um conector personalizado com o endereço do seu servidor seguido de `/mcp`, como `https://notes.example.com/mcp`. Deixe vazios o id e o segredo do cliente. Seu navegador então pergunta o que permitir.
@@ -47,6 +47,12 @@ Ou rodando o `pad` no seu computador, depois de `pad login`:
 ```
 
 Esta usa o seu próprio acesso, então o programa pode fazer tudo que o seu `pad` pode. Deixe que ele pergunte antes de apagar ou compartilhar.
+
+## Um app que lê só algumas notas
+
+Um site ou um app que só lê pode ser limitado a uma tag, como `status:published`. Digite a tag ao permitir o app, ou ao criar um token de acesso para ele em <<ui:accountNav.title>> › <<ui:accountNav.tokens>>. Ele passa a ver as notas com essa tag e os arquivos que elas mostram. Tire a tag de uma nota e ela some para o app na hora.
+
+Ele não lê o histórico de uma nota. O texto que ele lê é inteiro: um link nele ainda mostra o título de uma nota que o app não abre.
 
 ## Uma regra para começar
 

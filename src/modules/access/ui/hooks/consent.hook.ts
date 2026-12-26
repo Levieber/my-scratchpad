@@ -5,6 +5,7 @@ import { api, explain, isRefusal } from "@/app/ui/helpers/api";
 import type { ConsentAnswer } from "@/app/ui/helpers/api-access";
 import { handle } from "@/app/ui/helpers/failures";
 import { keys } from "@/app/ui/helpers/queries";
+import { canBeLimited, typedTag } from "@/modules/access/ui/helpers/limit";
 
 /**
  * An app's own scheme (`raycast://…`), not a web address: the browser hands the answer to the app
@@ -35,20 +36,31 @@ export function useConsent() {
   });
   // What the app asked to be recorded as, until the person says otherwise.
   const [chosen, choose] = useState<Partial<Pick<ConsentAnswer, "as" | "author">>>({});
+  // The address may ask for a limit itself, which is shown for the person to keep or change.
+  const [limitedTo, setLimitedTo] = useState(new URLSearchParams(query).get("limit_tag") ?? "");
   const [finished, setFinished] = useState<ConsentAnswer["decision"]>();
   const writer = {
     as: chosen.as ?? (data?.as_human ? "human" : "app"),
     author: chosen.author ?? data?.author ?? "",
   };
+  const limitable = data !== undefined && canBeLimited(data.scopes);
   return {
     request: data,
+    /** The tag it is limited to as typed; undefined when it asks for more than reading. */
+    limitedTo: limitable ? limitedTo : undefined,
+    setLimitedTo,
     /** Who its changes will be recorded as. */
     writer,
     setWriter: (next: typeof chosen) => choose((before) => ({ ...before, ...next })),
     /** Why the server won't take the request, when it won't. */
     refusal: isRefusal(error) ? explain(error) : undefined,
     answer: (decision: ConsentAnswer["decision"]) => {
-      if (!answer.isPending && !answer.isSuccess) answer.mutate({ decision, ...writer });
+      if (!answer.isPending && !answer.isSuccess)
+        answer.mutate({
+          decision,
+          ...writer,
+          ...(limitable && { limit_tag: typedTag(limitedTo) }),
+        });
     },
     /** The answer being sent, or the redirect after it, so neither button can be pressed twice. */
     answering: answer.isPending || answer.isSuccess ? answer.variables?.decision : undefined,
