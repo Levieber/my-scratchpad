@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { typedTag } from "@/modules/access/ui/helpers/limit";
+import { limitTag } from "@/modules/access/domain/limit";
 import { matchTags } from "@/modules/notes/ui/helpers/listing";
 import { useTagsData } from "@/modules/notes/ui/hooks/notes.hook";
 import {
@@ -31,7 +31,7 @@ export function LimitField({
   const anchor = useRef<HTMLDivElement>(null);
   const known = useTagsData();
   const tags = known ?? [];
-  const tag = typedTag(value);
+  const tag = limitTag(value);
   const count = tags.find((x) => x.tag === tag)?.count ?? 0;
   // Until the tags are here, nothing says whether this one is in use.
   const reach = count > 0 ? t.limit.some(count) : known && t.limit.unused;
