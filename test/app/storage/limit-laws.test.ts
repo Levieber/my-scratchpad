@@ -238,7 +238,8 @@ test("a page is looked up by its id, never by reading every note of the account"
   await dispose();
   const steps = plans.flatMap((plan) => plan.map((step) => step.detail));
   expect(steps).toContain("RECURSIVE STEP");
-  expect(steps.filter((step) => step.includes("notes_owner"))).toEqual([]);
+  expect(steps.filter((step) => /^SEARCH t .*\(id=\?\)/.test(step))).not.toEqual([]);
+  expect(steps.filter((step) => /^SCAN t\b|notes_owner/.test(step))).toEqual([]);
 });
 
 test("a write by a limited credential fails, even one its scopes should have stopped", async () => {
