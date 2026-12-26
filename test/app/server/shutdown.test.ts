@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { pickFreePort } from "@scripts/free-port";
 import { ROOT, spawnEnv } from "@test/support";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -39,13 +40,6 @@ const jobsIn = (output: string) =>
     .map((line) => JSON.parse(line) as { message: string; annotations: Record<string, unknown> })
     .filter(({ message }) => message === "job")
     .map(({ annotations: { job, ok } }) => ({ job, ok }));
-
-const pickFreePort = async () => {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-  const port = probe.port;
-  await probe.stop(true);
-  return port;
-};
 
 /** Wait until this child process logs its own bound address, so we never probe another test's port. */
 async function startServer(signal: "SIGTERM" | "SIGINT") {

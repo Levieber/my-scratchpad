@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { gitHead } from "@scripts/builds";
+import { pickFreePort } from "@scripts/free-port";
 import { buildTarget, finished } from "@test/cli/support";
 import {
   memoryBucket,
@@ -969,7 +970,7 @@ describe("compiled pad", () => {
   });
 
   test("serves the PWA and its root files from inside the executable", async () => {
-    const port = "7796";
+    const port = String(await pickFreePort());
     const proc = Bun.spawn([pad, "serve"], {
       env: spawnEnv({
         PAD_PORT: port,
@@ -1287,7 +1288,7 @@ describe("the servers as executables", () => {
   });
 
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
-    const port = "7797";
+    const port = String(await pickFreePort());
     const proc = Bun.spawn([join(dir, "pad-server")], {
       env: spawnEnv({
         PAD_PORT: port,
@@ -1327,7 +1328,7 @@ describe("the servers as executables", () => {
   // What Railway runs: the API with the remote MCP server on its origin. The platform's PORT is the
   // one port, and the MCP tools call the API beside them on loopback, whatever PAD_URL says.
   test("the services executable: /mcp on the API's port, its tools calling the API", async () => {
-    const apiPort = "7799";
+    const apiPort = String(await pickFreePort("0.0.0.0"));
     const mcpBase = `http://127.0.0.1:${apiPort}`;
     const proc = Bun.spawn([join(dir, "pad-services")], {
       env: spawnEnv({

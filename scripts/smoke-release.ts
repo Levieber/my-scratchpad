@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
+import { pickFreePort } from "./free-port";
+
 const [pad, version] = process.argv.slice(2);
 if (!pad || !version) {
   console.error("usage: bun scripts/smoke-release.ts <pad> <version>");
@@ -31,13 +33,6 @@ for (const name of ["PAD_TOKEN", "PAD_TOKEN_FILE", "PAD_AGENT"]) delete env[name
 
 const STARTUP_TIMEOUT_MS = 25_000;
 const START_ATTEMPTS = 5;
-
-const pickFreePort = async () => {
-  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-  const port = probe.port!;
-  await probe.stop(true);
-  return port;
-};
 
 const run = (args: string[]) => {
   const done = Bun.spawnSync([pad, ...args], { env, stderr: "pipe" });
