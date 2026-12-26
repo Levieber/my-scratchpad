@@ -120,7 +120,7 @@ export function TokensCreateForm({
       <PermissionsPicker
         available={offered}
         selected={held}
-        onChange={setScopes}
+        onChange={(next) => setScopes([...scopes.filter((s) => !offered.includes(s)), ...next])}
         disabled={disabled || creating}
       />
 

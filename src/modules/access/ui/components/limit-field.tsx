@@ -2,7 +2,7 @@ import { useRef } from "react";
 
 import { typedTag } from "@/modules/access/ui/helpers/limit";
 import { matchTags } from "@/modules/notes/ui/helpers/listing";
-import { useTags } from "@/modules/notes/ui/hooks/notes.hook";
+import { useTagsData } from "@/modules/notes/ui/hooks/notes.hook";
 import {
   Combobox,
   ComboboxContent,
@@ -29,11 +29,12 @@ export function LimitField({
   disabled?: boolean;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
-  const tags = useTags();
+  const known = useTagsData();
+  const tags = known ?? [];
   const tag = typedTag(value);
   const count = tags.find((x) => x.tag === tag)?.count ?? 0;
   // Until the tags are here, nothing says whether this one is in use.
-  const reach = count > 0 ? t.limit.some(count) : tags.length > 0 && t.limit.unused;
+  const reach = count > 0 ? t.limit.some(count) : known && t.limit.unused;
   return (
     <Combobox
       items={matchTags(tags, value).slice(0, SUGGESTED)}

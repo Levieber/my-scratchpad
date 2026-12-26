@@ -199,6 +199,7 @@ describeE2E("signing an app in", () => {
     await field.fill("#publi");
     await page.getByText("No note has this tag, so it reads nothing until one does.").waitFor();
     await page.getByRole("option", { name: "#status:published" }).click();
+    await page.getByRole("listbox").waitFor({ state: "detached" });
     await page
       .getByText("It reads only the note with this tag, and the files they show.")
       .waitFor();
@@ -233,6 +234,21 @@ describeE2E("signing an app in", () => {
     expect((await grant.json()).limit).toBeNull();
   });
 
+  test("a tag is said to reach nothing in an account without tags too, once that is known", async () => {
+    const page = await app.open(1280, "/account/tokens");
+    const known = Promise.withResolvers<void>();
+    await page.route("**/api/tags", async (route) => {
+      await known.promise;
+      await route.fulfill({ json: [] });
+    });
+    await signIn(page, TEST_OWNER.password);
+    await page.getByRole("combobox", { name: "Only notes with this tag (optional)" }).fill("blog");
+    const unused = page.getByText("No note has this tag, so it reads nothing until one does.");
+    expect(await unused.count()).toBe(0);
+    known.resolve();
+    await unused.waitFor();
+  });
+
   test("an app that asks to write is offered no limit", async () => {
     const { page } = await consentOf("Writer");
     await page.getByRole("button", { name: "Allow" }).waitFor();
@@ -246,12 +262,24 @@ describeE2E("signing an app in", () => {
     await section.getByRole("textbox", { name: "Token name" }).fill("Blog reader");
     const writes = section.getByRole("checkbox", { name: /Create and edit notes/ });
     await writes.click();
-    await section
-      .getByRole("combobox", { name: "Only notes with this tag (optional)" })
-      .fill("Diary");
+    const tag = section.getByRole("combobox", { name: "Only notes with this tag (optional)" });
+    // The page behind the suggestions is hidden from roles until they close.
+    const typeTag = async (text: string) => {
+      await tag.fill(text);
+      await page.keyboard.press("Tab");
+      await page.getByRole("listbox").waitFor({ state: "detached" });
+    };
+    await typeTag("Diary");
     await writes.waitFor({ state: "detached" });
-    await page.keyboard.press("Tab");
-    await page.getByRole("listbox").waitFor({ state: "detached" });
+    // What the tag hides is kept for when it is cleared, whatever is picked meanwhile.
+    const files = section.getByRole("checkbox", { name: /Read and download your files/ });
+    await files.click();
+    await files.click();
+    await typeTag("");
+    await writes.waitFor();
+    expect(await writes.isChecked()).toBe(true);
+    await typeTag("Diary");
+    await writes.waitFor({ state: "detached" });
     expect(await violations(page)).toEqual([]);
     await section.getByRole("button", { name: "Create token" }).click();
     await section.getByText(/Reads only #diary/).waitFor();
