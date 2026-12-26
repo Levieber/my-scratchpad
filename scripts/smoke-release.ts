@@ -10,6 +10,8 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
+import { pickFreePort } from "./free-port";
+
 const [pad, version] = process.argv.slice(2);
 if (!pad || !version) {
   console.error("usage: bun scripts/smoke-release.ts <pad> <version>");
@@ -17,13 +19,9 @@ if (!pad || !version) {
 }
 
 const dir = mkdtempSync(join(tmpdir(), "pad-smoke-"));
-const port = 20000 + Math.floor(Math.random() * 20000);
-const url = `http://127.0.0.1:${port}`;
 const setupToken = crypto.randomUUID();
 const env: Record<string, string | undefined> = {
   ...process.env,
-  PAD_URL: url,
-  PAD_PORT: String(port),
   PAD_DB: join(dir, "pad.db"),
   PAD_SETUP_TOKEN: setupToken,
   PAD_NO_UPDATE_CHECK: "1",
@@ -32,6 +30,9 @@ const env: Record<string, string | undefined> = {
 };
 // The sign-ins of the shell this runs in, an agent's included.
 for (const name of ["PAD_TOKEN", "PAD_TOKEN_FILE", "PAD_AGENT"]) delete env[name];
+
+const STARTUP_TIMEOUT_MS = 25_000;
+const START_ATTEMPTS = 5;
 
 const run = (args: string[]) => {
   const done = Bun.spawnSync([pad, ...args], { env, stderr: "pipe" });
@@ -43,19 +44,100 @@ const check = (what: string, ok: boolean, got: unknown) => {
   console.log(`ok  ${what}`);
 };
 
-const server = Bun.spawn([pad, "serve"], { env, stdout: "ignore", stderr: "inherit" });
+/** Start `pad serve` on a free port, waiting for its own listen line (or failing fast with its log). */
+const startServer = async () => {
+  for (let attempt = 1; attempt <= START_ATTEMPTS; attempt++) {
+    const port = await pickFreePort();
+    const url = `http://127.0.0.1:${port}`;
+    env["PAD_URL"] = url;
+    env["PAD_PORT"] = String(port);
+
+    const server = Bun.spawn([pad, "serve"], { env, stdout: "pipe", stderr: "pipe" });
+    let output = "";
+    let markReady: (() => void) | undefined;
+    let isReady = false;
+    const ready = new Promise<void>((resolve) => {
+      markReady = resolve;
+    });
+    const drain = (stream: ReadableStream<Uint8Array>) =>
+      (async () => {
+        const reader = stream.getReader();
+        const decoder = new TextDecoder();
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            output += decoder.decode(value, { stream: true });
+            if (!isReady && output.includes("scratchpad listening on")) {
+              isReady = true;
+              markReady?.();
+            }
+          }
+        } catch {
+          // Process exited or stream closed.
+        }
+      })();
+    // Keep draining both streams after startup so a full pipe never stalls `pad serve`.
+    const outDone = drain(server.stdout);
+    const errDone = drain(server.stderr);
+
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<"timeout">((resolve) => {
+      timerId = setTimeout(() => resolve("timeout"), STARTUP_TIMEOUT_MS);
+    });
+    const outcome = await Promise.race([
+      ready.then(() => "ready" as const),
+      server.exited.then((code) => ({ kind: "exited" as const, code })),
+      timeout,
+    ]);
+    clearTimeout(timerId);
+
+    if (outcome === "ready") {
+      return { server, url, output: () => output };
+    }
+    if (outcome === "timeout") {
+      server.kill();
+      await server.exited;
+      await Promise.all([outDone, errDone]);
+      throw new Error(`pad serve didn't come up in time:\n${output.trim() || "(no output)"}`);
+    }
+    await Promise.all([outDone, errDone]);
+    // Retry only the narrow race where another process claimed the port after probe.stop().
+    if (attempt < START_ATTEMPTS && /in use|EADDRINUSE/i.test(output)) continue;
+    throw new Error(
+      `pad serve exited with code ${outcome.code}:\n${output.trim() || "(no output)"}`,
+    );
+  }
+  throw new Error("pad serve couldn't bind a free port");
+};
+
+let server: Bun.Subprocess | undefined;
 try {
   const said = run(["--version"]);
   check(`--version says ${version}`, said === `pad v${version}`, said);
 
-  for (let i = 0; i < 300; i++) {
-    const up = await fetch(`${url}/api/health`).then(
+  const started = await startServer();
+  server = started.server;
+  const { url } = started;
+
+  const healthDeadline = Date.now() + 5_000;
+  while (true) {
+    if (server.exitCode !== null) {
+      throw new Error(
+        `pad serve exited with code ${server.exitCode}:\n${started.output().trim() || "(no output)"}`,
+      );
+    }
+    const up = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) }).then(
       (r) => r.ok,
       () => false,
     );
     if (up) break;
-    if (i === 299) throw new Error("pad serve didn't come up");
-    await Bun.sleep(100);
+    if (Date.now() >= healthDeadline) {
+      throw new Error(
+        `pad serve didn't answer /api/health:\n${started.output().trim() || "(no output)"}`,
+      );
+    }
+    await Bun.sleep(50);
   }
 
   const setup = await fetch(`${url}/api/auth/setup`, {
@@ -100,7 +182,9 @@ try {
   check("mcp lists its tools", tools.includes("scratchpad_search"), tools);
   check("mcp writes only the protocol on stdout", strays.length === 0, strays);
 } finally {
-  server.kill();
-  await server.exited;
+  if (server) {
+    server.kill();
+    await server.exited;
+  }
   rmSync(dir, { recursive: true, force: true });
 }

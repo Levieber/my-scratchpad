@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { gitHead } from "@scripts/builds";
+import { pickFreePort } from "@scripts/free-port";
 import { buildTarget, finished } from "@test/cli/support";
 import {
   memoryBucket,
@@ -969,7 +970,7 @@ describe("compiled pad", () => {
   });
 
   test("serves the PWA and its root files from inside the executable", async () => {
-    const port = "7796";
+    const port = String(await pickFreePort());
     const proc = Bun.spawn([pad, "serve"], {
       env: spawnEnv({
         PAD_PORT: port,
@@ -1084,19 +1085,57 @@ describe("compiled pad: backups", () => {
 describe("compiled pad: the release check", () => {
   // What the release workflow runs on each system's binary (scripts/smoke-release.ts).
   test("passes the release smoke test, and fails it for another version", async () => {
-    const smoke = (version: string) =>
-      Bun.spawn(["bun", "scripts/smoke-release.ts", pad, version], {
+    const smoke = async (target: string, version: string) => {
+      const proc = Bun.spawn(["bun", "scripts/smoke-release.ts", target, version], {
         cwd: ROOT,
         env: spawnEnv(),
         stdout: "pipe",
         stderr: "pipe",
       });
-    const good = smoke(VERSION);
-    expect(await good.exited).toBe(0);
-    const bad = smoke("0.0.0-wrong");
-    expect(await bad.exited).not.toBe(0);
-    expect(await new Response(bad.stderr).text()).toContain("--version says 0.0.0-wrong");
+      const [code, out, err] = await Promise.all([
+        proc.exited,
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+      ]);
+      return { code, out, err };
+    };
+    const good = await smoke(pad, VERSION);
+    expect([good.code, good.err, good.out]).toEqual([
+      0,
+      "",
+      expect.stringContaining("ok  mcp lists its tools"),
+    ]);
+    const bad = await smoke(pad, "0.0.0-wrong");
+    expect(bad.code).not.toBe(0);
+    expect(bad.err).toContain("--version says 0.0.0-wrong");
   }, 30_000);
+
+  test("fails right away with pad serve's output when the server exits early", async () => {
+    const fake = join(dir, "pad-failing-serve");
+    writeFileSync(
+      fake,
+      [
+        "#!/usr/bin/env bun",
+        'if (process.argv[2] === "--version") { console.log("pad v1.0.0"); process.exit(0); }',
+        // Effect logs fatal startup errors (like a port already in use) to stdout.
+        'console.log("ERROR: server failed: boom on startup");',
+        "process.exit(1);",
+      ].join("\n"),
+    );
+    chmodSync(fake, 0o755);
+    const started = Date.now();
+    const proc = Bun.spawn(["bun", "scripts/smoke-release.ts", fake, "1.0.0"], {
+      cwd: ROOT,
+      env: spawnEnv(),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [code, err] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(code).not.toBe(0);
+    expect(err).toContain("pad serve exited with code 1");
+    expect(err).toContain("boom on startup");
+  }, 15_000);
 });
 
 describe("compiled pad: updates", () => {
@@ -1249,7 +1288,7 @@ describe("the servers as executables", () => {
   });
 
   test("the API serves the PWA it carries, its lazy chunks prefetched and served", async () => {
-    const port = "7797";
+    const port = String(await pickFreePort());
     const proc = Bun.spawn([join(dir, "pad-server")], {
       env: spawnEnv({
         PAD_PORT: port,
@@ -1289,7 +1328,7 @@ describe("the servers as executables", () => {
   // What Railway runs: the API with the remote MCP server on its origin. The platform's PORT is the
   // one port, and the MCP tools call the API beside them on loopback, whatever PAD_URL says.
   test("the services executable: /mcp on the API's port, its tools calling the API", async () => {
-    const apiPort = "7799";
+    const apiPort = String(await pickFreePort("0.0.0.0"));
     const mcpBase = `http://127.0.0.1:${apiPort}`;
     const proc = Bun.spawn([join(dir, "pad-services")], {
       env: spawnEnv({
