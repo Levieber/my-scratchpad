@@ -1084,19 +1084,57 @@ describe("compiled pad: backups", () => {
 describe("compiled pad: the release check", () => {
   // What the release workflow runs on each system's binary (scripts/smoke-release.ts).
   test("passes the release smoke test, and fails it for another version", async () => {
-    const smoke = (version: string) =>
-      Bun.spawn(["bun", "scripts/smoke-release.ts", pad, version], {
+    const smoke = async (target: string, version: string) => {
+      const proc = Bun.spawn(["bun", "scripts/smoke-release.ts", target, version], {
         cwd: ROOT,
         env: spawnEnv(),
         stdout: "pipe",
         stderr: "pipe",
       });
-    const good = smoke(VERSION);
-    expect(await good.exited).toBe(0);
-    const bad = smoke("0.0.0-wrong");
-    expect(await bad.exited).not.toBe(0);
-    expect(await new Response(bad.stderr).text()).toContain("--version says 0.0.0-wrong");
+      const [code, out, err] = await Promise.all([
+        proc.exited,
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+      ]);
+      return { code, out, err };
+    };
+    const good = await smoke(pad, VERSION);
+    expect([good.code, good.err, good.out]).toEqual([
+      0,
+      "",
+      expect.stringContaining("ok  mcp lists its tools"),
+    ]);
+    const bad = await smoke(pad, "0.0.0-wrong");
+    expect(bad.code).not.toBe(0);
+    expect(bad.err).toContain("--version says 0.0.0-wrong");
   }, 30_000);
+
+  test("fails right away with pad serve's output when the server exits early", async () => {
+    const fake = join(dir, "pad-failing-serve");
+    writeFileSync(
+      fake,
+      [
+        "#!/usr/bin/env bun",
+        'if (process.argv[2] === "--version") { console.log("pad v1.0.0"); process.exit(0); }',
+        // Effect logs fatal startup errors (like a port already in use) to stdout.
+        'console.log("ERROR: server failed: boom on startup");',
+        "process.exit(1);",
+      ].join("\n"),
+    );
+    chmodSync(fake, 0o755);
+    const started = Date.now();
+    const proc = Bun.spawn(["bun", "scripts/smoke-release.ts", fake, "1.0.0"], {
+      cwd: ROOT,
+      env: spawnEnv(),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [code, err] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(code).not.toBe(0);
+    expect(err).toContain("pad serve exited with code 1");
+    expect(err).toContain("boom on startup");
+  }, 15_000);
 });
 
 describe("compiled pad: updates", () => {
