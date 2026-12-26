@@ -71,3 +71,11 @@ export function parseToml(input: string): TomlResult {
     };
   }
 }
+
+/** A TOML file that has to be right: throws, naming the line, when it can't be read. */
+export function readToml(input: string): Record<string, unknown> {
+  const parsed = parseToml(input);
+  if (parsed.ok) return parsed.value;
+  const { message, line } = parsed.error;
+  throw new Error(line === undefined ? message : `${message} (line ${line})`);
+}

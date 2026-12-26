@@ -1,7 +1,7 @@
 ---
 title: Escrevendo notas
 summary: Escreva, formate e ligue notas, marque tarefas e volte a uma versão anterior.
-english: 65b767ed3801
+english: "65b767ed3801"
 ---
 
 <<ui:shell.newNote>> abre uma nota vazia, que é salva enquanto você digita, mesmo sem conexão. <<ui:editor.write>> é onde você digita, e <<ui:editor.read>> mostra o resultado.

@@ -9,6 +9,8 @@ import { ownEnv, planOf } from "@scripts/pad";
 import { finished, snapshot } from "@test/cli/support";
 import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
 
+import { readToml } from "@/shared/domain/toml";
+
 const dir = mkdtempSync(join(tmpdir(), "pad-dev-"));
 const real = join(dir, "real");
 const path = join(dir, "path");
@@ -105,7 +107,7 @@ describe("bun run pad", () => {
   test("agents are set up, listed and removed in that home alone, run from the source", async () => {
     const own = join(dir, "agents");
     expect((await run(own, ["agent", "add", "codex", "opencode"])).code).toBe(0);
-    const config = Bun.TOML.parse(await Bun.file(join(own, ".codex", "config.toml")).text());
+    const config = readToml(await Bun.file(join(own, ".codex", "config.toml")).text());
     expect(config).toMatchObject({
       mcp_servers: {
         scratchpad: {

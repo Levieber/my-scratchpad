@@ -1,7 +1,7 @@
 ---
 title: Páginas e Spaces
 summary: Guarde notas sob outras notas e agrupe áreas inteiras da vida ou do trabalho em Spaces.
-english: 90a13db1bfb2
+english: "90a13db1bfb2"
 ---
 
 Qualquer nota pode conter outras, e então é uma página. Abra-a e escolha <<ui:editor.subpage>> para adicionar uma nota sob ela. Elas aparecem ali em <<ui:editor.subpages>>, e em <<ui:shell.pages>> na barra lateral.

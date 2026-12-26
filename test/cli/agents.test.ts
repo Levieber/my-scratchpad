@@ -28,6 +28,8 @@ import { builtInSkill, instructionsFor } from "@integrations/agents/setup/wiring
 import { snapshot } from "@test/cli/support";
 import { ROOT } from "@test/support";
 
+import { readToml } from "@/shared/domain/toml";
+
 // Each adapter, installed into a temporary HOME and removed again: the files it edits keep what the
 // person wrote, a second install changes nothing, and an uninstall leaves them as they were.
 let home: string;
@@ -181,7 +183,7 @@ describe("what each adapter writes", () => {
 
   test("codex: a TOML table for the server, PAD_AGENT for its shell, AGENTS.md, ~/.agents/skills", () => {
     install("codex");
-    const config = Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as {
+    const config = readToml(read(join(home, ".codex", "config.toml"))) as {
       mcp_servers: { scratchpad: unknown };
       shell_environment_policy: { set: Record<string, string> };
     };
@@ -197,7 +199,7 @@ describe("what each adapter writes", () => {
     const mine = '[shell_environment_policy.set]\nEDITOR = "vim"\n\n[profiles.fast]\nmodel = "x"\n';
     writeFileSync(path, mine);
     const adapter = install("codex");
-    const config = Bun.TOML.parse(read(path)) as {
+    const config = readToml(read(path)) as {
       shell_environment_policy: { set: Record<string, string> };
     };
     expect(config.shell_environment_policy.set).toEqual({ EDITOR: "vim", PAD_AGENT: "codex" });
@@ -281,9 +283,8 @@ describe("what each adapter writes", () => {
     const entries = [
       JSON.parse(read(join(home, ".config", "opencode", "opencode.json"))).mcp.servers.scratchpad,
       JSON.parse(read(join(home, ".gemini", "config", "mcp_config.json"))).mcpServers.scratchpad,
-      (Bun.TOML.parse(read(join(home, ".codex", "config.toml"))) as Record<string, any>)[
-        "mcp_servers"
-      ].scratchpad,
+      (readToml(read(join(home, ".codex", "config.toml"))) as Record<string, any>)["mcp_servers"]
+        .scratchpad,
     ];
     for (const entry of entries) expect(JSON.stringify(entry)).not.toContain("PAD_AUTHOR");
     for (const argv of calls) expect(argv.join(" ")).not.toContain("PAD_AUTHOR");
@@ -485,7 +486,7 @@ EDITOR = "vim"
 # scratchpad:end
 `,
   );
-  const parsed = () => Bun.TOML.parse(read(path));
+  const parsed = () => readToml(read(path));
   const theirs = { command: "echo", args: ["hi"] };
   const approved = { tools: { scratchpad_search: { approval_mode: "approve" } } };
   for (const _ of ["once", "again"]) {

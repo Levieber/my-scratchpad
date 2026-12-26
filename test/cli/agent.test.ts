@@ -24,6 +24,7 @@ import { buildTarget, decideAs, sessionCookie, snapshot } from "@test/cli/suppor
 import { ROOT, testServer, type TestServer } from "@test/support";
 
 import { Notes } from "@/mcp/tools";
+import { readToml } from "@/shared/domain/toml";
 
 const TOKEN = "s3cret-token-for-tests";
 // Resolved: what a program says its path is has no symlink in it (macOS's /tmp is one).
@@ -114,7 +115,7 @@ const listed = async (at: string, name: string) => (await list(at)).find((a) => 
 const read = (...parts: string[]) => readFileSync(join(...parts), "utf8");
 const codexServer = (at: string) =>
   (
-    Bun.TOML.parse(read(at, ".codex", "config.toml")) as {
+    readToml(read(at, ".codex", "config.toml")) as {
       mcp_servers: { scratchpad: unknown };
     }
   ).mcp_servers.scratchpad;

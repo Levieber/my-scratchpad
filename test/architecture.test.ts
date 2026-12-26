@@ -57,6 +57,9 @@ const CLIENTS = [
 const SHARED_BECAUSE =
   "shared/ and a module's domain/ are what the server, the clients and the PWA all use: they know no process, so nothing in them may reach into one";
 
+const ONE_PARSER =
+  "TOML is read through src/shared/domain/toml.ts and YAML through src/shared/server/yaml.ts, so every file is read by the same rules and swapping a parser changes one file";
+
 /**
  * Shared files that name what every module has: the API's schemas, its errors and what they say.
  * No others, and one that stops needing a module leaves the list.
@@ -203,13 +206,13 @@ const RULES: Rule[] = [
     ],
   },
   {
-    files: ["src/**/*.{ts,tsx}", "integrations/**/*.{ts,tsx}"],
+    files: ["{src,integrations,scripts,test}/**/*.{ts,tsx}"],
+    withTests: true,
     mayNotImport: [
       {
-        specifier: /^smol-toml(\/|$)/,
-        because:
-          "TOML parsing sits behind src/modules/blocks/domain/toml.ts so swapping the library changes that one file only",
-        except: ["src/modules/blocks/domain/toml.ts"],
+        specifier: /^(smol-toml|@iarna\/toml|yaml|js-yaml)(\/|$)/,
+        because: ONE_PARSER,
+        except: ["src/shared/domain/toml.ts"],
       },
     ],
   },
@@ -375,6 +378,19 @@ describe("architecture", () => {
         ),
     );
     expect(needless).toEqual([]);
+  });
+
+  test("TOML and YAML are read through one helper each", () => {
+    // Bun's own parsers need no import, so the rules above don't see them.
+    const BUILT_IN = /\bBun\.(TOML|YAML)\b|\b(TOML|YAML)\b[^;]*\bfrom "bun"/;
+    for (const use of ["Bun.YAML.parse(text)", 'import { Glob, TOML } from "bun"'])
+      expect([use, BUILT_IN.test(use)]).toEqual([use, true]);
+    const reading = filesFor(["{src,integrations,scripts,test}/**/*.{ts,tsx}"], true).filter(
+      (file) =>
+        file !== "test/architecture.test.ts" &&
+        BUILT_IN.test(readFileSync(join(ROOT, file), "utf8")),
+    );
+    expect([ONE_PARSER, reading]).toEqual([ONE_PARSER, ["src/shared/server/yaml.ts"]]);
   });
 
   test("shared/, app/ and modules/ hold folders, so a file is placed by what it is about", () => {

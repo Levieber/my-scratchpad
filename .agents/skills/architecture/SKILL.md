@@ -11,8 +11,8 @@ Enforced by `test/architecture.test.ts`; rationale in `docs/architecture.md`; Ef
 
 - **API-first:** clients (`ui/`, `cli/`, `mcp/`, `client/`, `integrations/`) never import a `server/` or `storage/` folder or `bun:sqlite` at runtime.
 - `src/modules/<subject>/server/`: its API routes; `src/modules/<subject>/storage/`: its queries, SQLite only; no HTTP, `shared/domain/errors.ts`, or clients.
-- `src/modules/<subject>/domain/`: a subject's pure rules and types, for the server and every client (no `node:`/`bun`; only `src/modules/blocks/domain/toml.ts` imports `smol-toml`).
-- `src/shared/`: as pure, for what no one subject owns. It never imports a module, except the files in `NAMES_MODULES` (`test/architecture.test.ts`). No file sits loose in `shared/`, `app/` or `modules/`.
+- `src/modules/<subject>/domain/`: a subject's pure rules and types, for the server and every client (no `node:`/`bun`).
+- `src/shared/`: as pure, for what no one subject owns. TOML is read only through `src/shared/domain/toml.ts`, and YAML and a markdown file's `---` fields through `src/shared/server/yaml.ts`, in scripts and tests too. It never imports a module, except the files in `NAMES_MODULES` (`test/architecture.test.ts`). No file sits loose in `shared/`, `app/` or `modules/`.
 - `src/app/`: what joins the modules: the server and how a path becomes a route (`app/server/`), the store and the migrations (`app/storage/`), and the page itself, its addresses, Home, the rail and the API calls (`app/ui/`).
 - A `ui/` folder (a module's, `app/`'s, `shared/`'s) is the PWA: no `node:`/`bun`, `config/`, `client/`, or Effect runtime values. It has `components/`, `hooks/` and `helpers/` (browser code outside React). `src/shared/ui/primitives/` wraps shadcn, and alone imports `@base-ui/react`; only the design layer, `src/shared/ui/components/`, imports it. `src/shared/ui/styles/` has the one stylesheet.
 - **Imports:** no `../` (use `@/`, `@integrations/`, `@test/`, `./`); no Effect barrels (use `effect/Effect`, `effect/Schema`, etc.).

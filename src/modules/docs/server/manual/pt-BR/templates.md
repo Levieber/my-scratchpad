@@ -1,7 +1,7 @@
 ---
 title: Modelos e notas recorrentes
 summary: Comece novas notas a partir de uma que você preparou, à mão ou em datas marcadas.
-english: fb6c1785b81d
+english: "fb6c1785b81d"
 ---
 
 Escreva a nota que você quer reutilizar e escolha <<ui:notes.makeTemplate>> no menu dela. A partir daí, ela aparece em <<ui:shell.newFromTemplate>>.

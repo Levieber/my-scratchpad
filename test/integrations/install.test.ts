@@ -17,6 +17,8 @@ import { ADAPTERS } from "@integrations/agents/adapters/all";
 import { finished, snapshot } from "@test/cli/support";
 import { ROOT, spawnEnv, testServer, type TestServer } from "@test/support";
 
+import { readToml } from "@/shared/domain/toml";
+
 // The setup of someone developing pad, in a home of its own, against a server that asks for no
 // token (so there is nothing to approve).
 const dir = mkdtempSync(join(tmpdir(), "pad-setup-"));
@@ -102,7 +104,7 @@ describe("bun run setup", () => {
     const { code, err: stderr } = await setup(at, ["--agent", "codex"]);
     expect([code, stderr]).toEqual([0, ""]);
 
-    const config = Bun.TOML.parse(readFileSync(join(at, ".codex", "config.toml"), "utf8"));
+    const config = readToml(readFileSync(join(at, ".codex", "config.toml"), "utf8"));
     const { command, args } = (
       config as { mcp_servers: { scratchpad: { command: string; args: string[] } } }
     ).mcp_servers.scratchpad;

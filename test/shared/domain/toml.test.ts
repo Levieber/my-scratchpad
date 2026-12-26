@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { parseToml } from "@/modules/blocks/domain/toml";
+import { parseToml, readToml } from "@/shared/domain/toml";
 
 describe("parseToml", () => {
   test("parses tables, arrays of tables, primitives and comments", () => {
@@ -65,4 +65,9 @@ describe("parseToml", () => {
     const unsafe = parseToml('__proto__ = "bad"');
     expect(unsafe.ok).toBe(false);
   });
+});
+
+test("readToml gives the document, and says where one that can't be read is wrong", () => {
+  expect(readToml('name = "a"')).toEqual({ name: "a" });
+  expect(() => readToml('name = "a"\nlimit =')).toThrow(/line 2/);
 });

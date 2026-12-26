@@ -4,7 +4,7 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { COMPONENT_NAMES, parseComponentBlock } from "@/modules/blocks/domain/components";
-import { parseToml } from "@/modules/blocks/domain/toml";
+import { parseToml } from "@/shared/domain/toml";
 
 const safeText = fc.stringMatching(/^[a-zA-Z0-9 #:/_.-]{1,40}$/).filter((s) => s.trim().length > 0);
 const tomlQuote = (s: string) => JSON.stringify(s);
@@ -12,7 +12,7 @@ const tomlQuote = (s: string) => JSON.stringify(s);
 law("parseToml is total and flags unquoted # values", {
   statement:
     "parseToml never throws for any string, and flags unquoted # after = when parsing fails",
-  authority: "src/modules/blocks/domain/toml.ts contract",
+  authority: "src/shared/domain/toml.ts contract",
   limits:
     "Tests arbitrary strings plus constructed unquoted-# lines; does not test every TOML 1.0 grammar edge",
   inputs: fc.string({ maxLength: 200 }),

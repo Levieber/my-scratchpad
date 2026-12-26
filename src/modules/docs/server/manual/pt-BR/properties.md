@@ -1,7 +1,7 @@
 ---
 title: Propriedades
 summary: Dê a uma nota uma data, um número, um valor em dinheiro ou qualquer outro valor que você possa buscar, ordenar e somar.
-english: 63efb421bbb9
+english: "63efb421bbb9"
 ---
 
 Abra uma nota e escolha <<ui:properties.title>>. Em <<ui:properties.add>>, dê um nome à propriedade e escolha o tipo: <<ui:properties.text>>, <<ui:properties.number>>, <<ui:properties.money>> ou <<ui:properties.date>>.

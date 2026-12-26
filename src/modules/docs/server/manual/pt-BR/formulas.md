@@ -1,7 +1,7 @@
 ---
 title: Fórmulas e totais
 summary: Some, conte e compare suas notas, como quanto você gastou no mês ou quantos dias faltam para um prazo.
-english: b8c2d5af1e28
+english: "b8c2d5af1e28"
 ---
 
 Uma lista de notas pode mostrar totais e valores calculados para cada nota.

@@ -1,7 +1,7 @@
 ---
 title: Uma lista de leitura
 summary: Acompanhe o que você quer ler, está lendo e já leu, com notas e páginas.
-english: 060e48141255
+english: "060e48141255"
 ---
 
 1. Crie uma página chamada Books. Adicione cada livro sob ela com <<ui:editor.subpage>>.

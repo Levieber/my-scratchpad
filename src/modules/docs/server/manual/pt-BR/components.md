@@ -1,7 +1,7 @@
 ---
 title: Componentes
 summary: Blocos vivos dentro de uma nota, como uma lista de outras notas, um total, um gráfico ou um formulário.
-english: ac51322de309
+english: "ac51322de309"
 ---
 
 Um componente aparece no modo <<ui:editor.read>> da nota. Em <<ui:editor.write>>, ele é um bloco de texto.

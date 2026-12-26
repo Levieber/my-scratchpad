@@ -1,7 +1,7 @@
 ---
 title: Trazendo seus dados
 summary: Transforme dados de qualquer aplicativo, arquivo ou serviço em notas, e traga mais depois sem repetir nenhum.
-english: 910e6637ff95
+english: "910e6637ff95"
 ---
 
 Para levar notas de um servidor deste aplicativo a outro, use <<ui:settings.exportAll>> em um e <<ui:settings.import>> no outro, em <<ui:accountNav.backups>>. Quando suas notas têm arquivos, a exportação é um `.tar` que também os contém.

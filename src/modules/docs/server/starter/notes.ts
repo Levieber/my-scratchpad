@@ -1,8 +1,9 @@
 import type { StarterName, StarterText } from "@/modules/docs/domain/onboarding";
 // The "Getting Started" notes a new account begins with. Each is one markdown file per language,
 // imported as text so a compiled server carries them, its controls named as the documentation's are.
-import { fill, readSource } from "@/modules/docs/server/manual/render";
+import { fill } from "@/modules/docs/server/manual/render";
 import type { Lang } from "@/shared/i18n";
+import { readFrontmatter } from "@/shared/server/yaml";
 
 import boardEn from "./en/board.md" with { type: "text" };
 import linksEn from "./en/links.md" with { type: "text" };
@@ -28,7 +29,7 @@ const SOURCES: Record<StarterName, Source> = {
 
 export const starterNotes = (lang: Lang): StarterText[] =>
   (Object.entries(SOURCES) as [StarterName, Source][]).map(([name, { under, ...text }]) => {
-    const { fields, body } = readSource(text[lang]);
+    const { fields, body } = readFrontmatter(text[lang]);
     return {
       name,
       title: fields["title"] ?? "",

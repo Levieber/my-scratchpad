@@ -23,12 +23,12 @@ import { parseArchive } from "@/modules/data/domain/archive";
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";
 import { docsPages, searchDocs } from "@/modules/docs/server/manual/pages";
 import * as ptBR from "@/modules/docs/server/manual/pt-BR/registries";
-import { readSource } from "@/modules/docs/server/manual/render";
 import { FUNCTION_DOCS } from "@/modules/formulas/domain/formula-functions";
 import { renderTemplate } from "@/modules/notes/domain/templates";
 import { SPECIAL_TAGS } from "@/modules/properties/domain/special-tags";
 import { parseQuery } from "@/modules/search/domain/query";
 import { SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
+import { readFrontmatter } from "@/shared/server/yaml";
 
 const MANUAL = join(ROOT, "src/modules/docs/server/manual");
 const fileOf = (lang: string, name: string) => join(MANUAL, lang, `${name}.md`);
@@ -63,8 +63,8 @@ describe("the documentation pages", () => {
   });
 
   test.each(NAMES)("%s: its Portuguese was reviewed against the English there is", (name) => {
-    const reviewed = readSource(read("pt-BR", name)).fields["english"];
-    // Read src/modules/docs/server/manual/pt-BR/<name>.md against the English, then set `english:` to this.
+    const reviewed = readFrontmatter(read("pt-BR", name)).fields["english"];
+    // Read src/modules/docs/server/manual/pt-BR/<name>.md against the English, then set `english:` to this, in quotes.
     expect(reviewed).toBe(hash(read("en", name)));
   });
 
