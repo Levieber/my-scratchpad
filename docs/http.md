@@ -34,7 +34,7 @@ A `400` lists every field or parameter that is wrong in `problems`; `message` is
 
 ## What is accepted all the same
 
-A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/modules/docs/server/api/openapi.ts` (`src/app/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked.
+A misspelled parameter or field, or a search with a condition or an operator that can't be read, is answered as usual with `X-Pad-Problems`: a JSON list of `Problem`, in ASCII, cut to fit a proxy's header limit. A header, since the lists are arrays with no place for it, and since a `304` carries it too. A saved note or view has them in its body as well. The names an endpoint knows are those of its operation in `src/modules/docs/server/api/openapi.ts` (`src/app/server/request-problems.ts`), so one missing from there is told as unknown; only the first level of a body is checked. An app's approval (`POST /api/oauth/authorization`) is refused instead.
 
 ## Authentication
 
