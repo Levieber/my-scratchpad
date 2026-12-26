@@ -5,12 +5,13 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
-import type { TokenLimit } from "@/modules/access/domain/limit";
 import { TokenId, type TokenSummary } from "@/modules/access/domain/schemas";
 import type { Scope } from "@/modules/access/domain/scopes";
 import { TokenNotFound } from "@/shared/storage/errors";
 import { freeId } from "@/shared/storage/free-id";
 import { run } from "@/shared/storage/sql";
+
+import { hashForms, rawLimit, reachOf, storedHash } from "./limits";
 
 const TOUCH_AFTER = 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -19,20 +20,20 @@ const iso = (ms: number) => new Date(ms).toISOString();
 export type PersonalTokenRow = Omit<TokenSummary, "client"> & {
   owner_id: string;
   allowed_clients: string[];
-  limit?: TokenLimit | null;
 };
 
 type RawPersonalToken = Omit<PersonalTokenRow, "scopes" | "allowed_clients" | "limit"> & {
   scopes: string;
   allowed_clients: string;
+  limit: string | null;
 };
 
 const COLUMNS =
-  "id, owner_id, name, scopes, author, caller, allowed_clients, expires_at, created_at, last_used_at";
+  'id, owner_id, name, scopes, author, caller, allowed_clients, expires_at, created_at, last_used_at, "limit"';
 
 const decode = (row: RawPersonalToken): PersonalTokenRow => ({
   ...row,
-  scopes: JSON.parse(row.scopes) as Scope[],
+  ...reachOf(row),
   allowed_clients: JSON.parse(row.allowed_clients) as string[],
 });
 
@@ -55,7 +56,8 @@ export const makeTokens = (sql: SqlClient.SqlClient) => ({
         };
         yield* sql`INSERT INTO personal_tokens ${sql.insert({
           ...row,
-          token_hash,
+          token_hash: storedHash(token_hash, row.limit !== null),
+          limit: rawLimit(row.limit),
           scopes: JSON.stringify(row.scopes),
           allowed_clients: JSON.stringify(row.allowed_clients),
         })}`;
@@ -70,7 +72,7 @@ export const makeTokens = (sql: SqlClient.SqlClient) => ({
         const now = yield* Clock.currentTimeMillis;
         const [row] = yield* sql<RawPersonalToken>`
           SELECT ${sql.literal(COLUMNS)} FROM personal_tokens
-          WHERE token_hash = ${tokenHash}
+          WHERE ${sql.in("token_hash", hashForms(tokenHash))}
             AND (expires_at IS NULL OR expires_at > ${iso(now)})`;
         if (!row) return Option.none<PersonalTokenRow>();
         if (row.last_used_at === null || row.last_used_at <= iso(now - TOUCH_AFTER))

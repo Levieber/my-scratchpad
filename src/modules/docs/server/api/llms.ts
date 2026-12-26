@@ -36,7 +36,7 @@ With MCP the first three are \`scratchpad_docs\`, \`scratchpad_components\` and 
 
 ## Signing in
 
-Send \`Authorization: Bearer <token>\`: an OAuth access token (\`padat_…\`, discovered at ${base}/.well-known/oauth-authorization-server) or a personal access token (\`padpat_…\`). A \`403 forbidden\` names the scope the token lacks: tell the user rather than work around it.
+Send \`Authorization: Bearer <token>\`: an OAuth access token (\`padat_…\`, discovered at ${base}/.well-known/oauth-authorization-server) or a personal access token (\`padpat_…\`). A \`403 forbidden\` names the scope the token lacks: tell the user rather than work around it. A token limited to a tag reads only the notes with that tag and the files they mention: any other note is a \`404\`, and history and onboarding are a \`403\`.
 
 ## Writing safely
 

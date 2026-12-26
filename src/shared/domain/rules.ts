@@ -170,6 +170,10 @@ const DETAIL_RULES = {
   crossSite: () => "Refused: cross-site request",
   scopeLacking: (scope: string) => `This credential lacks the scope ${scope}`,
   limitedCredential: () => "A credential limited to a tag reads its notes only, not this",
+  limitedScope: (scope: string) =>
+    `A credential limited to a tag only reads notes and files: it can't hold ${scope}`,
+  tokenLimit: () => 'limit must be {"tag": "<tag>"} or null',
+  limitTag: () => "limit_tag must be a tag",
   noSession: () => "This request carries no session",
   tokenScopes: () => "scopes must be a non-empty array of valid non-public scopes",
   tokenScopeNotHeld: (scope: string) =>

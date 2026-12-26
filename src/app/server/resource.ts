@@ -12,8 +12,9 @@ import * as Option from "effect/Option";
 import { Limit } from "@/app/storage/limit";
 import { type Store, UserStore, type UserStoreShape } from "@/app/storage/store";
 import { normalizeModel, normalizeName, type Origin } from "@/modules/access/domain/author";
-import { LIMITED_SCOPES, type TokenLimit } from "@/modules/access/domain/limit";
+import { LIMITED_SCOPES } from "@/modules/access/domain/limit";
 import { clientOf } from "@/modules/access/domain/oauth";
+import type { TokenLimit } from "@/modules/access/domain/schemas";
 import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/modules/access/domain/scopes";
 import { hashOpaqueToken } from "@/modules/access/server/auth";
 import {
@@ -224,7 +225,7 @@ export const resourceWith = (
             scopes: new Set(intersectScopes(scopes, role.value.scopes)),
             userId: owner_id,
             writes,
-            limit: limit ?? null,
+            limit,
           },
           needed,
           handler,
@@ -252,7 +253,7 @@ export const resourceWith = (
           userId: owner_id,
           writes,
           expiresAt: expires_at,
-          limit: limit ?? null,
+          limit,
         },
         needed,
         handler,

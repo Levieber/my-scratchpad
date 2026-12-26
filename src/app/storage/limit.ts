@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { CurrentTransformer, type Transformer } from "effect/sql/Statement";
 
-import type { TokenLimit } from "@/modules/access/domain/limit";
+import type { TokenLimit } from "@/modules/access/domain/schemas";
 
 /** The limit of the credential being answered; null for one that reaches the whole account. */
 export const Limit = Context.Reference<TokenLimit | null>("pad/storage/Limit", {

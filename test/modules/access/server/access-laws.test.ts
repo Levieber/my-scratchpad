@@ -422,6 +422,7 @@ law<Op[], void, AccessState>("access: invite lifecycle, rank, last-admin, and sc
               caller: null,
               allowed_clients: [],
               expires_at: null,
+              limit: null,
             }),
           );
           const effective = intersectScopes(ADMIN_SCOPES, role.value.scopes);

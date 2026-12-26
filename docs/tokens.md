@@ -9,6 +9,8 @@ Request only what the client uses (`<resource>:<action>:<modifier>`, exact match
 - **Interactive clients (browser available):** OAuth 2.1 public client + PKCE `S256` ([http.md](http.md#signing-apps-in-with-oauth)) — narrow, visible in **Connected apps**, rotatable, revocable alone.
 - **Headless scripts/webhooks:** personal access token (`padpat_…`, `pad token create` or **Account & access › Access tokens**).
 
+A site or app that only needs some of the notes takes a limit to one tag as well ([http.md](http.md#limited-to-a-tag)): `pad token create --name blog --scope notes:read:self --scope files:read:self --tag status:published`.
+
 Example (read-only launcher): register publicly (`POST /oauth/register`, `token_endpoint_auth_method: "none"`) and authorize:
 
 ```

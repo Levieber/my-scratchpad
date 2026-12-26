@@ -13,11 +13,13 @@ import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { json, noContent, readJson, refuse, routeId } from "@/app/server/http";
 import type { resourceWith } from "@/app/server/resource";
 import { type Store, UserStore } from "@/app/storage/store";
 import { normalizeAuthor, normalizeName } from "@/modules/access/domain/author";
+import { limitRefusal } from "@/modules/access/domain/limit";
 import {
   ACCESS_TTL_S,
   attributionOf,
@@ -33,6 +35,7 @@ import {
   readScopes,
   redirectProblem,
 } from "@/modules/access/domain/oauth";
+import { GivenLimit } from "@/modules/access/domain/schemas";
 import { intersectScopes } from "@/modules/access/domain/scopes";
 import { isObject } from "@/modules/views/domain/layouts";
 import { type RuleName, ruled } from "@/shared/domain/rules";
@@ -104,6 +107,8 @@ const guarded = <E, R>(
 
 const bad = (rule: RuleName, ...params: string[]) =>
   refuse("invalidAuthorization", 400, ruled(rule, ...params));
+
+const readLimit = Schema.decodeUnknownOption(GivenLimit);
 
 const readFields = (body: unknown) => {
   const q = new URLSearchParams();
@@ -421,7 +426,8 @@ export const oauthRoutes = (
         }),
         POST: Effect.gen(function* () {
           const req = yield* request;
-          const fields = readFields(yield* readJson(req));
+          const body = yield* readJson(req);
+          const fields = readFields(body);
           const checked = yield* checkAuthorization(fields);
           const origin = yield* issuer;
           const state = fields.get("state") ?? undefined;
@@ -444,6 +450,12 @@ export const oauthRoutes = (
           const userStore = yield* UserStore;
           const code = randomToken("padac_");
           const { scopes, caller, allowed_clients } = checked.shown;
+          // Not from `fields`, which leaves out what isn't text: that would approve without a limit.
+          const tag = (isObject(body) ? body["limit_tag"] : undefined) ?? null;
+          const limit = tag === null ? null : Option.getOrUndefined(readLimit({ tag }));
+          if (limit === undefined) return yield* bad("limitTag");
+          const beyond = limit && limitRefusal(scopes);
+          if (beyond) return yield* refuse("invalidAuthorization", 400, beyond);
           const author = chosenAuthor(fields, checked.shown.author);
           yield* store.createCode(
             hashed(code),
@@ -457,6 +469,7 @@ export const oauthRoutes = (
               author,
               caller,
               allowed_clients,
+              limit,
             },
             CODE_TTL_MS,
           );

@@ -265,6 +265,7 @@ export async function testServer({
             caller: null,
             allowed_clients: [],
             expires_at: null,
+            limit: null,
           });
         }),
       ),

@@ -8,6 +8,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { GRANTABLE_SCOPES } from "@/modules/access/domain/oauth";
+import { hashOpaqueToken } from "@/modules/access/server/auth";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "s3cret-token-for-tests";
@@ -745,5 +746,111 @@ describe("role-scoped OAuth grants", () => {
       method: "DELETE",
     });
     expect([missing.status, (await missing.json()).error]).toEqual([404, "redirectNotFound"]);
+  });
+});
+
+describe("an app limited to a tag", () => {
+  const READ = { scope: "notes:read:self", limit_tag: "Blog" };
+  const refresh = (client_id: string, refresh_token: string) =>
+    form("/oauth/token", { grant_type: "refresh_token", client_id, refresh_token });
+  const plainHashes = (secrets: string[]) =>
+    server.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const hashes = secrets.map(hashOpaqueToken);
+        const codes = yield* sql`SELECT 1 FROM oauth_codes WHERE ${sql.in("code_hash", hashes)}`;
+        const tokens = yield* sql`SELECT 1 FROM oauth_tokens WHERE ${sql.in("token_hash", hashes)}`;
+        return codes.length + tokens.length;
+      }),
+    );
+
+  test("stays limited through its code and each refresh, none of which code without limits finds", async () => {
+    const post = (title: string, tags: string[]) =>
+      asPerson("/api/notes", { method: "POST", body: { title, tags } });
+    await post("In the blog", ["blog"]);
+    await post("Not in the blog", ["diary"]);
+    const { client_id } = await register();
+    const code = await approve(client_id, LOOPBACK, READ);
+    expect(await plainHashes([code])).toBe(0);
+    let tokens = (await (await exchange(client_id, code)).json()) as Tokens;
+    for (const _ of [1, 2, 3]) {
+      expect(await plainHashes([tokens.access_token, tokens.refresh_token])).toBe(0);
+      const found = await (await withBearer(tokens.access_token, "/api/notes")).json();
+      expect(found.map((n: { title: string }) => n.title)).toEqual(["In the blog"]);
+      const grant = await (await withBearer(tokens.access_token, "/api/oauth/grant")).json();
+      expect(grant.limit).toEqual({ tag: "blog" });
+      const listed = await (await asPerson("/api/oauth/grants")).json();
+      expect(listed.find((g: { id: string }) => g.id === grant.id).limit).toEqual({ tag: "blog" });
+      tokens = (await (await refresh(client_id, tokens.refresh_token)).json()) as Tokens;
+    }
+  });
+
+  test("ends when a refresh token is used twice, and when the app revokes it", async () => {
+    const replayed = await signIn(READ);
+    const next = await refresh(replayed.client_id, replayed.tokens.refresh_token);
+    const { access_token } = (await next.json()) as Tokens;
+    expect((await refresh(replayed.client_id, replayed.tokens.refresh_token)).status).toBe(400);
+    expect((await withBearer(access_token, "/api/notes")).status).toBe(401);
+
+    const { client_id, tokens } = await signIn(READ);
+    await form("/oauth/revoke", { client_id, token: tokens.refresh_token });
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(401);
+  });
+
+  test("is refused a scope a limit can't hold, and a blank tag", async () => {
+    const { client_id } = await register();
+    const answer = (extra: Record<string, string>) =>
+      asPerson("/api/oauth/authorization", {
+        method: "POST",
+        body: { ...authParams(client_id, LOOPBACK, extra), decision: "allow" },
+      });
+    for (const extra of [
+      { scope: "notes:read:self notes:write:self", limit_tag: "blog" },
+      { limit_tag: "blog" },
+      { scope: "notes:read:self", limit_tag: " " },
+    ]) {
+      const res = await answer(extra);
+      expect([res.status, (await res.json()).error]).toEqual([400, "invalidAuthorization"]);
+    }
+  });
+
+  test("is never approved without the limit that was sent, however wrong its type", async () => {
+    const { client_id } = await register();
+    for (const limit_tag of [123, true, {}, [], ["blog"], { tag: "blog" }]) {
+      const res = await asPerson("/api/oauth/authorization", {
+        method: "POST",
+        body: { ...authParams(client_id, LOOPBACK), decision: "allow", limit_tag },
+      });
+      expect([limit_tag, res.status]).toEqual([limit_tag, 400]);
+    }
+  });
+
+  test("can't trade a code whose limit can't be read", async () => {
+    const { client_id } = await register();
+    const code = await approve(client_id, LOOPBACK, READ);
+    await server.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) =>
+          sql`UPDATE oauth_codes SET "limit" = '{"space":"x"}' WHERE client_id = ${client_id}`,
+      ),
+    );
+    expect((await exchange(client_id, code)).status).toBe(400);
+  });
+
+  test("reaches nothing when its limit can't be read, and its next tokens stay marked", async () => {
+    const { client_id, tokens } = await signIn(READ);
+    const { id } = await (await withBearer(tokens.access_token, "/api/oauth/grant")).json();
+    await server.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE oauth_grants SET "limit" = '{"space":"x"}' WHERE id = ${id}`,
+      ),
+    );
+    expect((await withBearer(tokens.access_token, "/api/notes")).status).toBe(403);
+    const next = (await (await refresh(client_id, tokens.refresh_token)).json()) as Tokens;
+    expect(next.scope).toBe("");
+    expect(await plainHashes([next.access_token, next.refresh_token])).toBe(0);
+    expect((await withBearer(next.access_token, "/api/notes")).status).toBe(403);
   });
 });

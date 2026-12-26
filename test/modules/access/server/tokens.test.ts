@@ -6,6 +6,7 @@ import { ownerSessionCookies, testServer, type TestServer } from "@test/support"
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { hashOpaqueToken } from "@/modules/access/server/auth";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
 const TOKEN = "bootstrap-test-token";
@@ -231,5 +232,63 @@ describe("personal access tokens", () => {
       (await asCookie(ownerCookie, `/api/users/${editor.userId}`, { method: "DELETE" })).status,
     ).toBe(204);
     expect((await asToken(made.token, "/api/notes")).status).toBe(401);
+  });
+});
+
+describe("a token limited to a tag", () => {
+  const create = (body: Record<string, unknown>) =>
+    asCookie(ownerCookie, "/api/tokens", {
+      method: "POST",
+      body: { name: "Blog", scopes: ["notes:read:self"], ...body },
+    });
+
+  test("reads the notes with the tag, and the lists say which", async () => {
+    const made = await create({
+      scopes: ["notes:read:self", "files:read:self"],
+      limit: { tag: " Status:Published " },
+    });
+    const { token, id, limit } = await made.json();
+    expect([made.status, limit]).toEqual([201, { tag: "status:published" }]);
+    const listed = await (await asCookie(ownerCookie, "/api/tokens")).json();
+    expect(listed.find((t: { id: string }) => t.id === id).limit).toEqual(limit);
+
+    const note = async (title: string, tags: string[]) => {
+      const res = await asCookie(ownerCookie, "/api/notes", {
+        method: "POST",
+        body: { title, tags },
+      });
+      return (await res.json()).id as string;
+    };
+    const shown = await note("Shown", ["status:published"]);
+    const hidden = await note("Hidden", ["status:draft"]);
+    expect((await asToken(token, `/api/notes/${shown}`)).status).toBe(200);
+    expect((await asToken(token, `/api/notes/${hidden}`)).status).toBe(404);
+  });
+
+  test("is refused with a scope it could never use, or a limit that isn't understood", async () => {
+    const scopes = ["notes:read:self", "notes:write:self"];
+    const other = await create({ scopes, limit: { tag: "blog" } });
+    expect(other.status).toBe(400);
+    expect((await other.json()).message).toContain("notes:write:self");
+    for (const limit of [{}, { tag: " " }, { tag: 1 }, "blog", { tag: "blog", space: "x" }])
+      expect([limit, (await create({ limit })).status]).toEqual([limit, 400]);
+    expect((await (await create({ limit: null })).json()).limit).toBeNull();
+  });
+
+  test("isn't found by code that looks for the plain hash, nor used when its limit can't be read", async () => {
+    const { token, id } = await (await create({ limit: { tag: "blog" } })).json();
+    const kept = await server.run(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const plain =
+          yield* sql`SELECT 1 FROM personal_tokens WHERE token_hash = ${hashOpaqueToken(token)}`;
+        yield* sql`UPDATE personal_tokens SET "limit" = '{"tag":"blog","space":"x"}' WHERE id = ${id}`;
+        return plain.length;
+      }),
+    );
+    expect(kept).toBe(0);
+    expect((await asToken(token, "/api/notes")).status).toBe(403);
+    const listed = await (await asCookie(ownerCookie, "/api/tokens")).json();
+    expect(listed.find((t: { id: string }) => t.id === id).scopes).toEqual([]);
   });
 });

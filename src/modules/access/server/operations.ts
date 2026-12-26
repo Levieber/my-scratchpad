@@ -46,6 +46,7 @@ export const createToken = operation({
     scopes: ruled("tokenScopes"),
     expires_in: ruled("tokenExpiry"),
     author: ruled("tokenAuthor"),
+    limit: ruled("tokenLimit"),
   },
   gives: {
     status: 201,

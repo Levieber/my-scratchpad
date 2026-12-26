@@ -4,7 +4,7 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 
-import type { TokenLimit } from "@/modules/access/domain/limit";
+import type { TokenLimit } from "@/modules/access/domain/schemas";
 import type { TokenId } from "@/modules/access/domain/schemas";
 import type { UserSummary } from "@/modules/access/domain/users";
 import { makeInvites } from "@/modules/access/storage/invites";

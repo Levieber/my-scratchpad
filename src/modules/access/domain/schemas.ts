@@ -6,6 +6,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 
+import { normTags } from "@/modules/properties/domain/tags";
+
 import { SCOPES } from "./scopes";
 import { TOKEN_EXPIRIES } from "./tokens";
 
@@ -17,6 +19,23 @@ export type InviteId = typeof InviteId.Type;
 
 const Text = Schema.NullOr(Schema.String);
 
+/** Which notes a limited credential reaches: those with this tag, a property's too (`status:published`). */
+export const TokenLimit = Schema.Struct({ tag: Schema.NonEmptyString });
+export type TokenLimit = typeof TokenLimit.Type;
+
+/**
+ * A limit as it is asked for or stored. One with a part this code doesn't know is refused: a struct
+ * would drop that part, and read a narrow limit as a wider one.
+ */
+export const GivenLimit = Schema.Record(Schema.String, Schema.String).pipe(
+  Schema.annotate({ description: 'The only notes it reads: {"tag": "status:published"}' }),
+  Schema.check(Schema.makeFilter((limit) => Object.keys(limit).every((part) => part === "tag"))),
+  Schema.decodeTo(TokenLimit, {
+    decode: SchemaGetter.transform((limit) => ({ tag: normTags([limit["tag"] ?? ""])[0] ?? "" })),
+    encode: SchemaGetter.transform(({ tag }) => ({ tag })),
+  }),
+);
+
 export const TokenSummary = Schema.Struct({
   id: TokenId,
   name: Schema.String,
@@ -27,6 +46,7 @@ export const TokenSummary = Schema.Struct({
   expires_at: Text,
   created_at: Schema.String,
   last_used_at: Text,
+  limit: Schema.NullOr(TokenLimit),
 });
 /** A personal access token as `GET /api/tokens` lists it (never carries the secret). */
 export type TokenSummary = typeof TokenSummary.Type;
@@ -68,6 +88,7 @@ export const NewToken = Schema.Struct({
   author: or(Schema.Literals(["human", "token"]), "token"),
   client: Said,
   caller: Said,
+  limit: Schema.optionalKey(Schema.NullOr(GivenLimit)),
 });
 export type CreateTokenInput = typeof NewToken.Encoded;
 

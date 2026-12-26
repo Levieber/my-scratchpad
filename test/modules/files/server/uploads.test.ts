@@ -326,6 +326,7 @@ test("another account neither sees, adds to nor completes an upload, and erased,
           caller: null,
           allowed_clients: [],
           expires_at: null,
+          limit: null,
         });
         return user.id;
       }),

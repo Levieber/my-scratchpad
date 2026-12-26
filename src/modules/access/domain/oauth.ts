@@ -3,6 +3,7 @@ import { type Ruled, ruled } from "@/shared/domain/rules";
 // How apps sign in: which redirect addresses may receive a code, which scopes an app may ask for,
 // and how long what it is given lasts. Pure, so the server, the config and the PWA read one rule.
 import { normalizeAuthor, normalizeName } from "./author";
+import type { TokenLimit } from "./schemas";
 import { SCOPES, type Scope } from "./scopes";
 
 export const CODE_TTL_MS = 5 * 60 * 1000;
@@ -201,6 +202,8 @@ export type ConnectedApp = Attribution & {
   as_human: boolean;
   created_at: string;
   last_used_at: string;
+  /** The notes it is held to; null when it reaches the whole account. */
+  limit: TokenLimit | null;
 };
 
 /** What the consent screen shows about a request, once the server has checked it. */
