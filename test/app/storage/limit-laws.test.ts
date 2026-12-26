@@ -5,6 +5,7 @@ import { law } from "@test/laws";
 import { ownerStore, testStore } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
+import { CurrentTransformer, type Transformer } from "effect/sql/Statement";
 import * as fc from "fast-check";
 
 import { EMPTIED, READ_AS_THEY_ARE, STOOD_IN } from "@/app/storage/limit";
@@ -203,6 +204,41 @@ test("every table is placed, so a new one is never read by a limited credential 
   expect(tables.map((t) => t.name).toSorted()).toEqual(
     [...STOOD_IN, ...READ_AS_THEY_ARE, ...EMPTIED].toSorted(),
   );
+});
+
+test("a page is looked up by its id, never by reading every note of the account", async () => {
+  const { run, dispose } = await testStore();
+  const plans = await run(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const store = yield* Store;
+      const sent: (readonly [string, readonly unknown[]])[] = [];
+      yield* store.within(
+        LIMIT,
+        DEFAULT_OWNER_ID,
+      )(
+        Effect.gen(function* () {
+          const limited = (yield* CurrentTransformer)!;
+          const recorded: Transformer = (...given) =>
+            Effect.tap(limited(...given), (statement) =>
+              Effect.sync(() => sent.push(statement.compile())),
+            );
+          yield* Effect.provideService(
+            store.forUser(DEFAULT_OWNER_ID).list({ q: "word" }),
+            CurrentTransformer,
+            recorded,
+          );
+        }),
+      );
+      return yield* Effect.forEach(sent, ([text, params]) =>
+        sql.unsafe<{ detail: string }>(`EXPLAIN QUERY PLAN ${text}`, params),
+      );
+    }),
+  );
+  await dispose();
+  const steps = plans.flatMap((plan) => plan.map((step) => step.detail));
+  expect(steps).toContain("RECURSIVE STEP");
+  expect(steps.filter((step) => step.includes("notes_owner"))).toEqual([]);
 });
 
 test("a write by a limited credential fails, even one its scopes should have stopped", async () => {

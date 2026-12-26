@@ -50,20 +50,25 @@ const READS = /^\s*(SELECT|WITH)\b/i;
 const WRITES = /\b(INSERT|UPDATE|DELETE)\b/i;
 const WITH = /^\s*WITH\s+(RECURSIVE\s+)?/i;
 
-// NOT MATERIALIZED: SQLite reads through a stand-in to the table's own indexes, rather than
-// copying what it holds. `main.` is the table itself, which its stand-in would otherwise name. GLOB
-// ends a file's id where its address does, so one id that starts another isn't opened by it.
+// NOT MATERIALIZED reads through a stand-in to the table's own indexes. The checks on a note are in
+// a CASE, which leaves choosing an index to the query's own conditions: were these repeated beside
+// them, SQLite would read every note of the account for each it looks up by id. `mentions` is read
+// once, not once for each file. GLOB ends a file's id where its address does, so one id that starts
+// another isn't opened by it. `main.` is the table itself, which its stand-in would otherwise name.
 const standIns = (sql: SqlClient.SqlClient, { tag }: TokenLimit, userId: string) => sql`
   notes AS NOT MATERIALIZED (
     SELECT t.rowid AS rowid, t.* FROM main.notes t
-    WHERE t.owner_id = ${userId} AND t.deleted_at IS NULL
-      AND EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ${tag.toLowerCase()})),
+    WHERE CASE WHEN t.owner_id = ${userId} AND t.deleted_at IS NULL
+      THEN EXISTS (SELECT 1 FROM json_each(t.tags) WHERE value = ${tag.toLowerCase()}) END),
+  mentions AS MATERIALIZED (
+    SELECT title || ' ' || body || ' ' AS text FROM notes
+    WHERE owner_id = ${userId} AND instr(title || ' ' || body, '/api/files/') > 0),
   files AS NOT MATERIALIZED (
     SELECT f.* FROM main.files f
     WHERE f.owner_id = ${userId} AND f.stored_at IS NOT NULL AND f.removed_at IS NULL
-      AND EXISTS (SELECT 1 FROM notes n
-        WHERE instr(n.title || ' ' || n.body, '/api/files/' || f.id) > 0
-          AND n.title || ' ' || n.body || ' ' GLOB '*/api/files/' || f.id || '[^A-Za-z0-9_-]*')),
+      AND EXISTS (SELECT 1 FROM mentions
+        WHERE instr(text, '/api/files/' || f.id) > 0
+          AND text GLOB '*/api/files/' || f.id || '[^A-Za-z0-9_-]*')),
   ${sql.literal(EMPTIED.map((table) => `${table} AS (SELECT * FROM main.${table} WHERE 0)`).join(", "))}`;
 
 const throughStandIns = (
