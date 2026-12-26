@@ -169,6 +169,7 @@ const DETAIL_RULES = {
     `layout must be one of: ${layouts}, or null for the device's own`,
   crossSite: () => "Refused: cross-site request",
   scopeLacking: (scope: string) => `This credential lacks the scope ${scope}`,
+  limitedCredential: () => "A credential limited to a tag reads its notes only, not this",
   noSession: () => "This request carries no session",
   tokenScopes: () => "scopes must be a non-empty array of valid non-public scopes",
   tokenScopeNotHeld: (scope: string) =>

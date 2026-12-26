@@ -2,6 +2,8 @@
 // them, so formulas/domain/formula.ts stays pure: every note's revisions in one query, never one per row.
 import * as Effect from "effect/Effect";
 
+import { refuse } from "@/app/server/http";
+import { Limit } from "@/app/storage/limit";
 import type { UserStoreShape } from "@/app/storage/store";
 import { pageFor } from "@/modules/blocks/domain/forms";
 import {
@@ -62,6 +64,8 @@ export const historyLoader = (
   const load = (ids: Iterable<string | number>) =>
     Effect.gen(function* () {
       if (!requests.length) return undefined;
+      // Before a named note is looked up, so the answer never says whether it is there.
+      if (yield* Limit) return yield* refuse("forbidden", 403, ruled("limitedCredential"));
       for (const { from } of named)
         if (!targets.has(from!)) targets.set(from!, yield* resolveNote(store, from!, options));
       const wanted = new Set([

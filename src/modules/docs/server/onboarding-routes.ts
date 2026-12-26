@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 import { json, readDocsLang, readJson, refuse, searchParams } from "@/app/server/http";
-import { polledUser, type Resource } from "@/app/server/resource";
+import { polledUser, type Resource, wholeAccount } from "@/app/server/resource";
 import { UserStore } from "@/app/storage/store";
 import {
   type OnboardingPatch,
@@ -37,7 +37,7 @@ export const onboardingRoutes = (resource: Resource) => [
     "/api/onboarding",
     { GET: "notes:read:self", PATCH: "notes:write:self" },
     {
-      GET: polledUser((store) => store.onboarding),
+      GET: wholeAccount(polledUser((store) => store.onboarding)),
       PATCH: Effect.gen(function* () {
         const store = yield* UserStore;
         return json(yield* store.updateOnboarding(yield* readPatch));

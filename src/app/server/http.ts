@@ -12,7 +12,9 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Schema from "effect/Schema";
 
+import { Limit } from "@/app/storage/limit";
 import { UserStore } from "@/app/storage/store";
+import type { TokenLimit } from "@/modules/access/domain/limit";
 import type { ActivityQuery } from "@/modules/activity/storage/activity";
 import { componentProblems } from "@/modules/blocks/domain/component-problems";
 import { isDocsLang } from "@/modules/docs/domain/docs";
@@ -208,22 +210,31 @@ const pickError = ({ code, status, said, headers, position, formula }: HttpError
 
 export const json = (data: unknown, status = 200, headers?: Record<string, string>) =>
   HttpServerResponse.jsonUnsafe(data, { status, headers });
+
+const digest = (held: unknown) =>
+  createHash("sha256").update(JSON.stringify(held)).digest("base64url");
+
 /**
  * A note's version is its updated_at: what If-Match compares. Its ETag adds what an answer holds
  * that changes without the note, such as the page it is under going to the trash, so a client that
  * asks with If-None-Match is never told that an old answer still stands.
  */
-const noteTag = ({ updated_at, parent_id, space_id, subpages, problems }: AnsweredNote) =>
-  `${updated_at}~${createHash("sha256")
-    .update(JSON.stringify([parent_id, space_id, subpages, problems]))
-    .digest("base64url")
-    .slice(0, 12)}`;
+const noteTag = (
+  { updated_at, parent_id, space_id, subpages, problems }: AnsweredNote,
+  limit: TokenLimit | null,
+) =>
+  `${updated_at}~${digest([parent_id, space_id, subpages, problems, ...(limit ? [limit] : [])]).slice(0, 12)}`;
 const versionIn = (tag: string) => tag.split("~", 1)[0]!;
 
-const noteJson = (note: AnsweredNote, status: number, headers?: Record<string, string>) =>
+const noteJson = (
+  note: AnsweredNote,
+  limit: TokenLimit | null,
+  status: number,
+  headers?: Record<string, string>,
+) =>
   HttpServerResponse.jsonUnsafe(note, {
     status,
-    headers: { etag: `"${noteTag(note)}"`, ...headers },
+    headers: { etag: `"${noteTag(note, limit)}"`, ...headers },
   });
 
 /**
@@ -238,7 +249,7 @@ export const answerNote = (note: Note, status = 200, headers?: Record<string, st
       ...componentProblems(note.body),
       ...(yield* store.scheduleProblems(note)),
     ];
-    return noteJson({ ...note, problems }, status, headers);
+    return noteJson({ ...note, problems }, yield* Limit, status, headers);
   });
 export const errorJson = (
   code: ErrorCode,
@@ -566,6 +577,16 @@ const revalidate = (version: string) => ({
 export const polled = <E, R>(version: Effect.Effect<string>, read: Effect.Effect<unknown, E, R>) =>
   Effect.gen(function* () {
     const req = yield* HttpServerRequest.HttpServerRequest;
+    const limit = yield* Limit;
+    if (limit) {
+      // The account's version moves with notes this credential can't see, so its answers are told
+      // apart by what they hold. Read first: a refusal is never hidden by a 304.
+      const answer = yield* read;
+      const held = digest([limit, answer]);
+      return ifNoneMatches(req, held)
+        ? HttpServerResponse.empty({ status: 304, headers: revalidate(held) })
+        : HttpServerResponse.jsonUnsafe(answer, { headers: revalidate(held) });
+    }
     // The version is read before the data: a write in between leaves the data newer than its
     // version, and the next poll just asks again. The other order could pin old data to a new one.
     const current = yield* version;

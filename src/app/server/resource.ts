@@ -2,14 +2,17 @@
 // every refusal and store failure into an error response.
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import { identity } from "effect/Function";
 import * as Headers from "effect/http/Headers";
 import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Option from "effect/Option";
 
+import { Limit } from "@/app/storage/limit";
 import { type Store, UserStore, type UserStoreShape } from "@/app/storage/store";
 import { normalizeModel, normalizeName, type Origin } from "@/modules/access/domain/author";
+import { LIMITED_SCOPES, type TokenLimit } from "@/modules/access/domain/limit";
 import { clientOf } from "@/modules/access/domain/oauth";
 import { intersectScopes, PUBLIC_SCOPES, type Scope } from "@/modules/access/domain/scopes";
 import { hashOpaqueToken } from "@/modules/access/server/auth";
@@ -52,6 +55,8 @@ export type Credential = {
   writes?: Origin & { author: string };
   /** Expiry of the presenting bearer token, if bounded (used to cap tokens minted by a PAT). */
   expiresAt?: string | null;
+  /** The notes it is held to; without one, it reaches every note of the account. */
+  limit?: TokenLimit | null;
 };
 
 /** The authenticated credential for the current request. */
@@ -108,20 +113,43 @@ const claimed = (req: HttpServerRequest.HttpServerRequest) => ({
   model: modelOf(req),
 });
 
+/** A limited credential without the scopes no limit is built for, however it came to have them. */
+const heldToLimit = (credential: Credential): Credential =>
+  credential.limit
+    ? {
+        ...credential,
+        scopes: new Set(LIMITED_SCOPES.filter((scope) => !missingScope(credential, scope))),
+      }
+    : credential;
+
+/**
+ * For data that isn't a note or a file, though the scope of one opens it (a note's history):
+ * refused to a limited credential before anything is looked up, so the answer never says whether
+ * the note is there.
+ */
+export const wholeAccount = (handler: Handler): Handler =>
+  Effect.flatMap(Limit, (limit) =>
+    limit ? Effect.fail(refuse("forbidden", 403, ruled("limitedCredential"))) : handler,
+  );
+
 // Runs the handler for a credential that holds the scope, bound to its user's store, its writes by
 // and from whom it says.
 export const runAs = (
-  credential: Credential,
+  holder: Credential,
   needed: Scope,
   handler: Handler,
   req: HttpServerRequest.HttpServerRequest,
   store?: Store["Service"],
 ) => {
+  const credential = heldToLimit(holder);
   const lacks = missingScope(credential, needed);
   if (lacks) return Effect.fail(refuse("forbidden", 403, ruled("scopeLacking", lacks)));
+  const { limit, userId } = credential;
   const scoped = (
-    store && credential.userId !== undefined
-      ? Effect.provideService(handler, UserStore, store.forUser(credential.userId))
+    store && userId !== undefined
+      ? Effect.provideService(handler, UserStore, store.forUser(userId)).pipe(
+          limit ? store.within(limit, userId) : identity,
+        )
       : handler
   ).pipe(Effect.provideService(CurrentCredential, credential));
   if (!credential.writes) return scoped;
@@ -186,7 +214,7 @@ export const resourceWith = (
       const hashed = hashOpaqueToken(bearer);
       const grant = yield* store.useAccessToken(hashed);
       if (Option.isSome(grant)) {
-        const { scopes, author, caller, allowed_clients, owner_id } = grant.value;
+        const { scopes, author, caller, allowed_clients, owner_id, limit } = grant.value;
         const role = yield* store.roleOf(owner_id);
         if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
         const client = clientOf(allowed_clients, named(req, "x-pad-client"));
@@ -196,6 +224,7 @@ export const resourceWith = (
             scopes: new Set(intersectScopes(scopes, role.value.scopes)),
             userId: owner_id,
             writes,
+            limit: limit ?? null,
           },
           needed,
           handler,
@@ -205,7 +234,7 @@ export const resourceWith = (
       }
       const pat = yield* store.usePersonalToken(hashed);
       if (Option.isNone(pat)) return yield* refuse("unauthorized", 401);
-      const { scopes, author, caller, allowed_clients, owner_id, expires_at } = pat.value;
+      const { scopes, author, caller, allowed_clients, owner_id, expires_at, limit } = pat.value;
       const role = yield* store.roleOf(owner_id);
       if (Option.isNone(role)) return yield* refuse("unauthorized", 401);
       const writes =
@@ -223,6 +252,7 @@ export const resourceWith = (
           userId: owner_id,
           writes,
           expiresAt: expires_at,
+          limit: limit ?? null,
         },
         needed,
         handler,

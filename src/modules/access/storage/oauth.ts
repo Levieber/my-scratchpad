@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { normalizeAuthor } from "@/modules/access/domain/author";
+import type { TokenLimit } from "@/modules/access/domain/limit";
 import {
   type Attribution,
   type AuthMethod,
@@ -42,6 +43,7 @@ export type Approval = Attribution & {
   /** Whether `author` is the person. */
   as_human: boolean;
   owner_id: string;
+  limit?: TokenLimit | null;
 };
 
 export type CodeRow = Approval & {

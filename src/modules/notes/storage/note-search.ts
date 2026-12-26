@@ -346,7 +346,8 @@ export const makeNoteSearch = (
         parent === "none"
           ? sql`(n.parent_id IS NULL OR NOT EXISTS (
                   SELECT 1 FROM notes p WHERE p.id = n.parent_id AND p.owner_id = ${userId} AND p.deleted_at IS NULL))`
-          : sql`n.parent_id = ${parent}`,
+          : // Looked up, so a page a limited credential can't see isn't confirmed by what is under it.
+            sql`n.parent_id = (SELECT p.id FROM notes p WHERE p.id = ${parent})`,
       );
     if (pages)
       where.push(
