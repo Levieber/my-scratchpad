@@ -79,36 +79,13 @@ In the pull request: the command, before and after, how much two runs of the sam
 
 ## In a browser
 
-Save this as `test/e2e/slow.test.ts`, change what it does, and run `bun test test/e2e/slow.test.ts`. It uses the app as it ships, on a busy workspace, with the processor slowed 4 times to stand for a phone. **Delete the file when you finish.** <!-- docs-ignore -->
+`bun run test:quick` runs `test/e2e/quick.test.ts`: the app as it ships, on a busy workspace, with the processor slowed 4 times to stand for a phone. It types in the search and prints how long each event took to show its result.
 
-```ts
-import { seedBusy } from "@test/e2e/busy-seed";
-import { describeE2E, test, useApp } from "@test/e2e/support";
+1. **Change the part marked "Change this"** to the action you are looking at, and run it twice.
+2. **To see what renders,** put a `console.count("<component>")` in each suspect: it is printed too. Take them out after.
+3. **Take your change to that file back** before you commit: `git restore test/e2e/quick.test.ts`. It measures and checks nothing, so what you fixed is held by a test of its own (step 5 above).
 
-describeE2E("slow", () => {
-  const app = useApp();
-  test("typing in the search", async () => {
-    await seedBusy(app.call);
-    const page = await app.open(390);
-    const browser = await page.context().newCDPSession(page);
-    await browser.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-    await page.evaluate(() => {
-      const seen = (list: PerformanceObserverEntryList) => {
-        for (const { name, duration } of list.getEntries()) console.log(`${name} ${duration} ms`);
-      };
-      const every = { type: "event", durationThreshold: 16 };
-      new PerformanceObserver(seen).observe(every);
-    });
-    page.on("console", (line) => console.log(line.text()));
-    await page
-      .getByRole("combobox", { name: "Search" })
-      .pressSequentially("storage", { delay: 100 });
-    await page.waitForTimeout(500);
-  }, 60_000);
-});
-```
-
-Each line is one event and how long it took to show its result; those under 16 ms aren't listed. To see what renders, put a `console.count("<component>")` in each suspect, and take them out after. Don't time the development build: it is slower, and renders twice on purpose.
+Don't time the development build: it is slower, and renders twice on purpose.
 
 ## Read a query's plan
 

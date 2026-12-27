@@ -14,6 +14,8 @@ bun run test:e2e     # browser e2e tests in parallel with a shared PWA build (ne
                      # files (`bun test test/e2e/<file>`): CI runs the whole suite; E2E_BROWSER=firefox or webkit
                      # runs the tests where browsers differ (docs/architecture.md)
 bun run test:changed # only tests affected by git changes (fast check between edits)
+bun run test:quick   # time the app in use in a slowed browser: change test/e2e/quick.test.ts to what you look at, and
+                     # don't commit that
 bun test <file>      # single test file directly (self-contained, no wrapper needed)
 bun run lint         # bun lint (rules and types) + bun fmt + knip   (bun run lint:fix to fix)
 bun run lint:iac     # .infra/, the Dockerfile and shell scripts      (tools from mise.toml)
