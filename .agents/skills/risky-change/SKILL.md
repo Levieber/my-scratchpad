@@ -148,11 +148,12 @@ env -i PATH="$(dirname "$(bun -e 'console.log(process.execPath)')"):/usr/bin:/bi
 
 - What holds data is protected from being deleted or replaced. Never take that off to make a plan pass.
 - `bun install --cwd .infra && bun run lint:iac` checks it.
-- `bun --cwd .infra run plan` changes nothing. Show it to the user. A line that creates, replaces or deletes a disk, a bucket or a project that already exists is a reason to stop.
+- `bun --cwd .infra run plan` changes nothing. Ask the user to run it and show you the result. It needs their `SCRATCHPAD_…` settings (`.infra/alchemy.run.ts` reads them at its top) and the tokens of both providers. It also needs the checkout they deploy from: what was already made is remembered in `.infra/.alchemy/`, which isn't in Git, so a new worktree doesn't know of it.
+- A line of the plan that creates, replaces or deletes a disk, a bucket or a project that already exists is a reason to stop.
 - Run `deploy` only after the user has read that plan and said yes. What exists and it doesn't know yet is taken over with `--adopt`, tried on a throwaway project first.
 
 **What is only true of today's hosting,** which is Railway:
 
 - A push to `main` deploys it, and migrations run as the server starts. One that fails keeps the server from starting.
 - The database is one file on one disk, so one server runs at a time. A second one on the same bucket refuses to start.
-- `railway logs --json --lines 500 | jq -c 'select(.level == "error")'` reads the log. Without `--lines` it never ends.
+- `railway logs --json --lines 500 | jq -c 'select(.level == "error")'` reads the errors in the log.
