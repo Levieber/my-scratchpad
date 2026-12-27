@@ -1,36 +1,43 @@
 ---
 name: writing-docs
-description: Write, update, or prune comments, docs/, AGENTS.md, skills, and test names — where a fact goes, what earns a comment, and how to check nothing went stale. Use when a change alters behavior something describes, when adding a comment or doc, or when a doc is long, wrong, or repeated.
+description: Write, change or prune what people and agents read here, such as a comment, a page of the app's documentation, docs/, AGENTS.md, a skill, a checklist item or a test's name. Use when a change makes any of them wrong, when adding one, or when one is long, wrong or repeated.
 ---
 
-# Comments and docs
+# Writing for whoever comes next
 
-The reader is a person or an agent who has the code open and doesn't know why it is so. Write what the code can't say; delete the rest.
+The reader doesn't know why something is so, and wasn't here when it changed. Write what they can't find out alone, once, where they will look. Delete the rest.
 
-## Where a fact goes
+## 1. Choose the place
 
-First match wins, and it goes there only. Everywhere else links to it.
+**By reader.** One text never serves two of them.
 
-| The fact                                                       | Its home                                                                                |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Can be checked by a machine                                    | A test, a type or a lint rule; its message says what to do                              |
-| Explains one line, function or file                            | A comment there                                                                         |
-| Is a rule for every change                                     | One line in `AGENTS.md`, which every session loads                                      |
-| Tells a user how to do something                               | A page in `src/modules/docs/server/manual/`, in both languages (`docs/architecture.md`) |
-| Is a step someone carries out                                  | A skill in `.agents/skills/`                                                            |
-| Needs judgement to check, when certain files change            | An item in `checklists/`, with its `when`                                               |
-| Is a promise the code keeps and a test compares                | `contracts/`: TOML for a list, Markdown for a format                                    |
-| Is a decision across files                                     | `docs/`                                                                                 |
-| Is a deliberate difference between clients                     | An entry in `contracts/clients.toml`                                                    |
-| Is a measurement, an option not taken, the story of the change | The PR, its artifact, or the issue                                                      |
-| Is a person's own preference or a secret's location            | Not this repository                                                                     |
+- **Someone who uses or runs Scratchpad** has the app's documentation, `src/modules/docs/server/manual/`, and the README as its front door. The app's own words are in `src/shared/i18n/`. They have no checkout: nothing the app, the API, `pad` or MCP shows them names a file in `docs/`.
+- **A developer** has `CONTRIBUTING.md` for how to work here, and `docs/` for how it is built and why.
+- **An agent** has `AGENTS.md` for the few rules of every change, and `.agents/skills/` for how to do each kind of work.
+- **All of them, and scripts,** share `contracts/` (promises a test compares with the code) and `checklists/` (what takes judgement to check when certain files change).
 
-## Comments
+**By fact,** the first that fits. It goes there only:
 
-- **Write one for:** a reason, an invariant, a trade-off, an outside limit (a browser, an RFC, a library's bug, with its link), an order that matters, or what breaks if someone "fixes" it.
-- **Don't write one for:** what the next line does, a name that could be better, a section heading in a short file, code kept for later.
-- **Start a file** with what it is for and what it relies on, when its name doesn't say. Exported functions get a line only for what the signature leaves out: units, `null`, who may call it.
-- **A lint disable** always carries its reason: `// oxlint-disable-next-line <rule> -- <reason>`.
+1. A machine can check it: a type, a lint rule or a test, whose message says what to do instead.
+2. It explains one line, function or file: a comment there.
+3. It takes judgement, when certain files change: an item in `checklists/`, with its `when`.
+4. It is a promise to a client, or a difference between clients on purpose: `contracts/`, in TOML for a list and Markdown for a format.
+5. It is how to do a kind of work well: the skill for that work.
+6. It is a decision across files that someone would otherwise "fix": `docs/`.
+7. It is a measurement, an option not taken or the story of the change: the pull request or the issue.
+8. It is one person's preference, or where a secret is: not in this repository.
+
+A line in `AGENTS.md` is the last resort, since every session pays to read it.
+
+## 2. Write it
+
+- **In the present, and true by itself:** no dates, issue or pull request numbers, "now", "new", "no longer" or "legacy". Git and the changelog have the history.
+- **What to do or what was decided first, then why.** One idea in a sentence, everyday words, and the name the code uses.
+- **Whole sentences.** Shorten by removing facts, not words: a line of fragments and symbols takes longer to read than two sentences.
+- **Point to a list that changes** instead of copying it, unless a test compares the two.
+- **Run every command you write,** as written, somewhere it can do no harm. A warning goes beside its step.
+
+**A comment** gives a reason, an invariant, an order that matters, a limit from outside (with its link), or what breaks if someone "fixes" the line. It never says what the next line does, stands in for a better name, or keeps old code. A file starts with what it is for when its name doesn't say. An exported function gets a line only for what its signature leaves out, such as a unit, what `null` means or who may call it. A lint disable carries its reason after `--`.
 
 ```ts
 // No: loop over the notes and skip the deleted ones
@@ -38,19 +45,34 @@ First match wins, and it goes there only. Everywhere else links to it.
 // Yes: deleted notes keep their pins, so restoring one brings its pin back.
 ```
 
-## Docs, skills and test names
+**A test's name** is a sentence that is true when it passes: "a deleted note keeps its pin", not "works with deleted notes".
 
-- **Present tense, true on its own:** no dates, issue or PR numbers, "now", "new", "no longer", "legacy". `docs/releases.md` and the changelog tell the history.
-- **Decision first, then why.** One idea per sentence, everyday words, and the name the code uses (`owner_id`, not "the owner field").
-- **Point to the source** instead of copying a list that changes: "scopes: `SCOPES` in `src/modules/access/domain/scopes.ts`". Copy it only when a test compares the two.
-- **Shorten by deleting facts that are elsewhere,** not by squeezing words out: a line of fragments and symbols costs the reader more than two sentences. Before deleting a passage, name the home of each fact in it, or say in the PR that it is gone.
-- **A skill** is steps with a way to tell each is done. Its `description` says what it does and when to load it, since that is all an agent sees first; its `name` is its folder's. Details only some runs need go in `references/`.
-- **Run every command you write down,** or copy it from a script. Put a warning beside the step it is about.
-- **A test's name** is a sentence that is true when it passes: "a deleted note keeps its pin", not "works with deleted notes".
+**A page of the app's documentation** is in both languages, changed together:
 
-## With every change
+- Start from what the person wants to do, and give the steps with the app's controls. What is written by hand comes after `<!-- advanced -->`.
+- Never type what the code knows, such as a control's name, a limit or a list of fields: another page shows the `<<…>>` that fills it in.
+- A page about running a server uses none of those, and links other pages by file: whoever has no server yet reads it on GitHub.
+- Follow its steps from the start before it ships. Its test compares the languages, runs the examples, and fails when the English changes until the Portuguese is reviewed: read the Portuguese, don't only make the test pass.
 
-1. **Find what describes it:** `git grep -n "<old name, route, flag or value>" -- docs .agents AGENTS.md README.md src test`, and read the comments around the lines you changed.
-2. **Update, move or delete it on the same branch.** A doc that is wrong is worse than none.
-3. **Read it back without the diff:** would it make sense to someone who never saw the code before the change?
-4. **Check:** `bun test test/docs.test.ts test/http.test.ts test/clients.test.ts && bun run lint` (links, paths, skill names, routes, client table). What a person sees in the app is `src/shared/i18n/`, in both languages.
+## 3. Write a skill
+
+It is enough by itself: an agent does the work without opening a doc or another skill to understand it.
+
+- **The description decides whether it is read.** What it does, then "Use when", in the words of someone asking. No two skills fit the same request.
+- **Steps, each with a way to tell it is done.** One that must not be skipped says so, and why.
+- **Practices, not the state of the code.** For each line, ask whether changing a value, moving a file or choosing another library would make it false. If so, remove it, or say how to find today's answer. No: "Pinned notes: 8". Yes: "Give every list a limit, as a named constant, and test one item past it."
+- **Each rule has a source besides "the code does it":** a published standard, the maintainer's decision, a bug that happened, or safety. The code can be wrong. Check it against the rule before using it as an example.
+- **No links to files here, and no `references/` folder.** A path, written whole, says where to look or what to edit. `docs/` is named only as something to update. Links to published guidance are fine.
+- **Another skill is a step with its condition:** "Changes a route: load `security` now". The rule that can't be missed is written there too.
+- **A rule of up to three lines may be repeated** in each skill that needs it. A longer procedure is in one, loaded at that step.
+
+Then try it: give an agent that hasn't seen this work a real task, without naming the skill. See whether it loads it, what it opens besides, and what it guesses. Fix the skill, not the prompt.
+
+## 4. With every change
+
+1. **Find what describes it:** `git grep -n "<old name, route, flag or value>" -- ':!repos' ':!CHANGELOG.md'`, and read the comments around the lines you changed.
+2. **Update, move or delete it on the same branch.** A wrong text is worse than none.
+3. **When you remove a passage,** give each fact in it a home, or say in the pull request that it is gone and why.
+4. **When the code and a guideline disagree,** follow the guideline in what you write, and report the difference. Don't copy the code beside it, and don't fix that code in the same change unless asked.
+5. **Read it back without the diff,** as someone who never saw what was there before.
+6. **Check it:** `bun test test/docs.test.ts test/http.test.ts test/clients.test.ts test/modules/docs && bun run lint`.
