@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Publishes a Markdown report or an HTML page as an artifact of a pull request (its Artifacts tab;
-// .agents/skills/ship-change/references/pr-artifacts.md):
+// .agents/skills/ship-change/SKILL.md):
 //
 //   bun run pr:artifact <pull request> <report.md | page.html>
 //
