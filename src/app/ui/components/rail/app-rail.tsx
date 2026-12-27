@@ -24,7 +24,7 @@ import { startNote } from "@/modules/notes/ui/hooks/show-notes.hook";
 import { useTrashCount } from "@/modules/notes/ui/hooks/trash.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { SearchBox } from "@/modules/search/ui/components/search-box";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { useShareCount } from "@/modules/sharing/ui/hooks/shares.hook";
 import { isAccountPage, PAGES } from "@/shared/domain/pages";
 import { Button } from "@/shared/ui/components/controls/button";
@@ -99,7 +99,7 @@ export function AppRail() {
 function Utilities() {
   const page = usePage();
   const online = useOnline();
-  const { asked } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
   const { exporting, exportNotes } = useExport();
   const canExport = useImportLimits() !== null;
   const unreviewed = useUnreviewedCount();

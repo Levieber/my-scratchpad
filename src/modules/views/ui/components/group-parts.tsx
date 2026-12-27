@@ -2,7 +2,7 @@ import { TriangleAlertIcon } from "lucide-react";
 
 import { hrefOf, opensElsewhere } from "@/app/ui/helpers/routes";
 import { useOpenAs } from "@/modules/notes/ui/hooks/show-notes.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import type { GroupBy } from "@/modules/views/domain/layouts";
 import { useLayoutSettings } from "@/modules/views/ui/components/layout-settings";
 import { GroupTotals } from "@/modules/views/ui/components/totals-line";
@@ -80,7 +80,7 @@ export function GroupMore({
 }) {
   const { query } = useLayoutSettings();
   const openAs = useOpenAs();
-  const { space } = useSearch();
+  const space = useSearchValue((s) => s.space);
   const all = group.notes.length;
   const more = all - group.shown.length;
   if (more === 0) return null;

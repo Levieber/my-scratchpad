@@ -13,7 +13,7 @@ import { handle } from "@/app/ui/helpers/failures";
 import { keys, queryClient } from "@/app/ui/helpers/queries";
 import { useViews } from "@/modules/notes/ui/hooks/notes.hook";
 import { offerUndo } from "@/modules/notes/ui/hooks/trash.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { currentSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { t } from "@/shared/ui/helpers/lang";
 import { Store } from "@/shared/ui/helpers/store";
@@ -55,8 +55,16 @@ export const viewOf = (views: readonly View[], q: string) =>
 /** The view whose search is in force, if any. */
 export function useActiveView() {
   const { views } = useViews();
-  const { q } = useSearch();
-  return viewOf(views, q);
+  return useSearchValue((s) => viewOf(views, s.q));
+}
+
+/**
+ * The view whose notes are on the screen. While someone types over it, it is still this one until
+ * the new search is asked: its board doesn't turn into a list under the first key.
+ */
+export function useShownView() {
+  const { views } = useViews();
+  return useSearchValue((s) => viewOf(views, s.asked));
 }
 
 /** `view` as `patch` leaves it: the server merges options the same way (views/domain/layouts.ts). */
@@ -82,7 +90,6 @@ const refetch = () => queryClient.invalidateQueries({ queryKey: keys.views });
 
 /** Saving the search in force as a view, changing one and deleting one; all show at once. */
 export function useViewMutations() {
-  const { q } = useSearch();
   const create = useMutation({
     mutationFn: (view: NewView) => api.createView(view),
     onMutate: (view) =>
@@ -152,7 +159,7 @@ export function useViewMutations() {
   };
   return {
     save: (name: string, how: Pick<NewView, "layout" | "options"> = {}) =>
-      saveAs({ name, query: q.trim(), ...how }),
+      saveAs({ name, query: currentSearch().q.trim(), ...how }),
     /** The view as it is, under the first free "… copy" name, which the server picks. */
     duplicate: (view: View) => copy.mutate(view),
     /** Send only what changed, so what another client set survives. */

@@ -1,7 +1,7 @@
 import type { NewView, View } from "@/app/ui/helpers/api";
 import type { Route } from "@/app/ui/helpers/routes";
 import { currentRoute } from "@/app/ui/hooks/route.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { currentSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { isLayout, type Layout, shownLayout } from "@/modules/views/domain/layouts";
 import {
   chosenLayout,
@@ -14,6 +14,7 @@ import {
   isNamed,
   sameQuery,
   useActiveView,
+  useShownView,
   useViewMutations,
   viewOf,
 } from "@/modules/views/ui/hooks/views.hook";
@@ -74,13 +75,13 @@ export function layoutFor(q: string, views: readonly View[]): string {
  * `unknown` is a layout from a newer app, shown as the list.
  */
 export function useLayout() {
-  const { q } = useSearch();
-  const view = useActiveView();
+  const asked = useSearchValue((s) => s.asked);
+  const view = useShownView();
   const preference = useStore(preferredLayout);
   const mine = useStore(viewLayouts);
   const pick = useStore(picked);
   const own = isLayout(view?.layout) ? view.layout : null;
-  return { ...shownFor(q, view, pick, mine, preference), own };
+  return { ...shownFor(asked, view, pick, mine, preference), own };
 }
 
 /**
@@ -88,14 +89,13 @@ export function useLayout() {
  * view (the view's own layout goes back to it); otherwise it is this device's preference.
  */
 export function useChooseLayout() {
-  const { q } = useSearch();
   const view = useActiveView();
   return (layout: Layout) => {
     if (view) {
       picked.set(null);
       keepViewLayout(view.id, layout === view.layout ? null : layout);
     } else {
-      picked.set({ q, view: null, layout });
+      picked.set({ q: currentSearch().q, view: null, layout });
       preferredLayout.set(layout);
     }
   };
@@ -120,7 +120,7 @@ export function useSetViewLayout() {
  * options set for it. What nobody chose is left out, to stay each device's own.
  */
 export function usePickedFor(): Pick<NewView, "layout" | "options"> {
-  const { q } = useSearch();
+  const q = useSearchValue((s) => s.q);
   const pick = useStore(picked);
   const layout = useLayout().layout;
   const options = usePickedOptions();

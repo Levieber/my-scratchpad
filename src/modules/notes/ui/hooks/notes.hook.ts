@@ -48,13 +48,14 @@ export function useNotes(
   // Everything that makes the answer another one, but its length: the last search that was answered.
   const asked = JSON.stringify([q, space, zone, sort, records, computing]);
   const [answeredFor, setAnsweredFor] = useState(asked);
-  const { data, isPlaceholderData, isFetching } = useQuery({
+  const query = useQuery({
     queryKey: keys.list(q, limit, space, zone, sort, records, computing),
     queryFn: () => api.list(args),
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
     select,
   });
+  const { data, isPlaceholderData } = query;
   const cachedList = useCached<Note[]>(data === undefined ? path : null, EMPTY);
   const cached = useMemo(
     () => (cachedList.length > 0 ? select(cachedList) : undefined),
@@ -68,7 +69,7 @@ export function useNotes(
     stale:
       data !== undefined
         ? isPlaceholderData && answeredFor !== asked
-        : cached !== undefined && isFetching,
+        : cached !== undefined && query.isFetching,
     // An empty list kept from the last search, or from the cache, while this one loads is no answer.
     answered:
       (data !== undefined && !(isPlaceholderData && data.notes.length === 0)) ||
@@ -139,13 +140,14 @@ export const useViewsQuery = () =>
 
 /** The saved views; an empty list says nothing until the server has answered. */
 export function useViews() {
-  const { data, isFetching } = useViewsQuery();
+  const query = useViewsQuery();
+  const { data } = query;
   const cached = useCached<View[]>(data === undefined ? "/api/views" : null, EMPTY);
   const provisional = data === undefined && cached.length > 0;
   return {
     views: data ?? (provisional ? cached : EMPTY),
     answered: data !== undefined,
-    stale: provisional && isFetching,
+    stale: provisional && query.isFetching,
   };
 }
 

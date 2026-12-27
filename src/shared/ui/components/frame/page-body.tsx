@@ -17,7 +17,7 @@ export function PageBody({
   children,
 }: {
   /** What the scroll is kept for (`Page`'s `keepPlace`). */
-  keepPlace?: string | undefined;
+  keepPlace?: string | (() => string) | undefined;
   className?: string | undefined;
   children: ReactNode;
 }) {

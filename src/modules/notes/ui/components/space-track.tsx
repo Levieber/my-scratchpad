@@ -1,6 +1,6 @@
 import { useNotes } from "@/modules/notes/ui/hooks/notes.hook";
 import { useSpaceNames } from "@/modules/notes/ui/hooks/spaces.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { setSpace, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { NO_SPACE, spaceChoices } from "@/modules/views/ui/helpers/groups";
 import { Segmented, SegmentedItem } from "@/shared/ui/components/controls/choice";
 import { FilterSelect } from "@/shared/ui/components/controls/select";
@@ -15,7 +15,9 @@ import { useWide } from "@/shared/ui/hooks/wide.hook";
  * would run off the toolbar: past that they are a list to search.
  */
 export function SpaceTrack() {
-  const { asked, reached, space, setSpace } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
+  const reached = useSearchValue((s) => s.reached);
+  const space = useSearchValue((s) => s.space);
   const { notes } = useNotes(asked, reached);
   const choices = spaceChoices(notes, useSpaceNames(), space, asked.trim() === "");
   const most = useWide() ? 4 : 2;

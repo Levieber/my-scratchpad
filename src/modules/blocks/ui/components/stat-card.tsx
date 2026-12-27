@@ -3,7 +3,7 @@ import type { PadStatData } from "@/modules/blocks/domain/components";
 import { CARD_SURFACE } from "@/modules/blocks/ui/components/card-surface";
 import { closeNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { useCount } from "@/modules/notes/ui/hooks/notes.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { filterSearch } from "@/modules/search/ui/hooks/search.hook";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { locale, t } from "@/shared/ui/helpers/lang";
 import { cn } from "@/shared/ui/helpers/utils";
@@ -47,14 +47,13 @@ function StatBody({
 /** A live `pad-stat` card in the Read view: counts matching notes and opens its search on click. */
 export function StatCard({ stat, nested = false }: { stat: PadStatData; nested?: boolean }) {
   const count = useCount(stat.query);
-  const { filter } = useSearch();
   const wide = useWide();
   return (
     <button
       type="button"
       data-slot="pad-stat"
       onClick={() => {
-        filter(stat.query);
+        filterSearch(stat.query);
         if (!wide) closeNote();
       }}
       className={cn(

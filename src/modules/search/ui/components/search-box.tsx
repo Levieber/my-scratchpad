@@ -6,7 +6,7 @@ import { type Suggestion, suggest, tokenAt } from "@/modules/editor/ui/helpers/s
 import { useTags } from "@/modules/notes/ui/hooks/notes.hook";
 import { usePageChoices } from "@/modules/notes/ui/hooks/pages.hook";
 import { toNotesList } from "@/modules/notes/ui/hooks/show-notes.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { filterSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import {
   Combobox,
   ComboboxContent,
@@ -30,14 +30,14 @@ const pageText = (word: string) => (/^in:/i.test(word) ? word.slice(3).replace(/
  * is highlighted (the drawer's box closes the drawer, so the results show).
  */
 export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
-  const { q, filter: narrow } = useSearch();
+  const q = useSearchValue((s) => s.q);
   // The results are the list: a note on the canvas, or another page, gives way to it (once, so
   // typing never pushes per keystroke). Clearing the box (Escape clears it too) asks for no
   // results, so it leaves the page where it is.
   const filter = (next: string) => {
     if (next === q) return;
     if (next.trim()) toNotesList();
-    narrow(next);
+    filterSearch(next);
   };
   const [caret, setCaret] = useState(q.length);
   const [open, setOpen] = useState(false);

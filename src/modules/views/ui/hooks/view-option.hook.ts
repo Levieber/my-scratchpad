@@ -1,11 +1,17 @@
 import { useState } from "react";
 
 import type { NewView, View } from "@/app/ui/helpers/api";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useViews } from "@/modules/notes/ui/hooks/notes.hook";
+import { currentSearch, setSort, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import type { LayoutOptions } from "@/modules/views/ui/components/layout-settings";
-import { sameQuery, useActiveView, useViewMutations } from "@/modules/views/ui/hooks/views.hook";
+import {
+  sameQuery,
+  useShownView,
+  useViewMutations,
+  viewOf,
+} from "@/modules/views/ui/hooks/views.hook";
 import { Store } from "@/shared/ui/helpers/store";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
@@ -18,7 +24,8 @@ const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(
  * otherwise saving it would forget the board's columns or the table's order just chosen.
  */
 export function usePickedOptions(): Pick<NewView, "options"> {
-  const { q, sort } = useSearch();
+  const q = useSearchValue((s) => s.q);
+  const sort = useSearchValue((s) => s.sort);
   const pick = useStore(picked);
   const set = Object.entries({
     ...(pick && sameQuery(pick.q, q) ? pick.values : {}),
@@ -39,11 +46,14 @@ const optionPatch = (name: string, next: unknown) => ({ options: { [name]: next 
  * the option set is sent, so the view's others, known here or not, stay as they are.
  */
 export function useListOptions(): LayoutOptions {
-  const { q, sort, setSort } = useSearch();
-  const view = useActiveView();
+  const asked = useSearchValue((s) => s.asked);
+  const sort = useSearchValue((s) => s.sort);
+  const view = useShownView();
+  const { views } = useViews();
   const { update } = useViewMutations();
   const pick = useStore(picked);
-  const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
+  const mine =
+    pick && (sameQuery(pick.q, asked) || sameQuery(pick.q, currentSearch().q)) ? pick.values : {};
   // Without a view the order is the search's: kept in the address, so a reload or a link has it.
   const plain = sort ? readNoteSort(sort) : null;
   return {
@@ -54,7 +64,10 @@ export function useListOptions(): LayoutOptions {
           ? mine[name]
           : view?.options[name],
     set: (name, next) => {
-      if (name === "sort" && !view) {
+      // For the search in the box, which may have left the view shown: that one isn't to change.
+      const q = currentSearch().q;
+      const active = viewOf(views, q);
+      if (name === "sort" && !active) {
         const read = sortOfOption(next);
         setSort(read ? sortText(read) : null);
         return;
@@ -63,7 +76,7 @@ export function useListOptions(): LayoutOptions {
       const latest = picked.get();
       const values = latest && sameQuery(latest.q, q) ? latest.values : {};
       picked.set({ q, values: { ...values, [name]: next } });
-      if (view) update(view, optionPatch(name, next));
+      if (active) update(active, optionPatch(name, next));
     },
   };
 }

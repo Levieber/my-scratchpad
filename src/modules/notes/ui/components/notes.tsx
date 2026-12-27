@@ -1,5 +1,5 @@
 import { useListed } from "@/app/ui/hooks/listed.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { TABLE_COLUMNS } from "@/modules/views/domain/layouts";
 import { NoteLayout, useShownLayout } from "@/modules/views/ui/components/note-layout";
 import { useLayout } from "@/modules/views/ui/hooks/layout.hook";
@@ -14,7 +14,8 @@ export function Notes() {
   const { layout, unknown } = useLayout();
   const options = useListOptions();
   const shown = useShownLayout(layout, options.get("tableNarrow"));
-  const { asked, space } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
+  const space = useSearchValue((s) => s.space);
   const wide = useWide();
   const fills = shown === "board" && wide;
   return (

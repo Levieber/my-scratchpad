@@ -8,6 +8,18 @@ import { describeE2E, eventually, openNote, test, useApp } from "@test/e2e/suppo
 describeE2E("the PWA in chunks", () => {
   const app = useApp();
 
+  // With the page's clock stopped, whatever holds the code back for a time holds it for good.
+  test("a page whose code loads when opened shows as soon as it arrives", async () => {
+    const page = await app.open(1280, "/notes");
+    await page.clock.install();
+    // React keeps the timers it finds when it loads, so the clock is there first.
+    await page.reload();
+    await page.getByRole("navigation", { name: "Notes" }).waitFor();
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.getByRole("link", { name: "Trash" }).click();
+    await page.getByRole("heading", { name: "Trash", level: 1 }).waitFor();
+  });
+
   test("the Read view, History and Settings open offline, though never opened online", async () => {
     await app.api.create({ body: "Chunked\n\n- [ ] a box" });
     // Service workers allowed, unlike the other tests' contexts.
