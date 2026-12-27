@@ -18,12 +18,22 @@ Don't know which part is slow? In production, `bun run logs:summary --since=7d` 
 
 ## 2. Measure before you change anything
 
-Make one command that shows the problem, and keep what it prints. Building something new? Measure `main` now, and the change once it works.
+Make one command that shows the problem, and keep what it prints. Building something new? Measure `main` now, and the change once it works. Choose by what is short, not by what is easy to measure:
 
-- **The API and the app's size:** `bun run measure`, or `bun run measure "/api/notes?q=%23task"` for the paths you touch.
-- **What grows with the notes:** `bun run measure --grow <path>` reads it with few notes and with ten times as many, and prints each query, how many times it ran and its plan. A made-up workspace is small, so a query in a loop looks fast until you do this. When the cost comes from something its notes don't have, such as files or history, add that to them in `scripts/measure.ts` while you measure.
-- **The app in use:** time it in a browser, as "In a browser" below shows.
-- **`pad`, an agent's tools, jobs and tests:** `bun run checklist performance --all` says what to measure for each.
+| What is short                        | How to measure it                                                                                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time to answer, on the server        | `bun run measure "/api/notes?q=%23task"`: time and bytes. With `--grow`, on more and more notes too                                         |
+| Time to show, in the app             | `bun run test:quick`: see "In a browser"                                                                                                    |
+| Processor                            | `bun --cpu-prof-md --cpu-prof-dir=dist/profiles <script>`: the functions that used it, largest first                                        |
+| Memory                               | `bun --heap-prof-md --heap-prof-dir=dist/profiles <script>`: what is still held at the end. In production, the container's `memory.current` |
+| What the app downloads               | `bun run measure`: the size at first and in all, and the heaviest files at first                                                            |
+| `pad`, an agent's tools, jobs, tests | `bun run checklist performance --all` says what to do for each                                                                              |
+
+A slow answer can be any of them: a fast query, and then half a second of processor making the answer. When the time isn't where you looked, look at the next one.
+
+**Use enough data.** Made-up workspaces are small, and what is slow grows. `bun run measure --grow <path>` reads with 200 notes, with 2,000, and with 2,000 beside another account with as many. `--notes=20000` and `--accounts=5` change that. When the cost comes from something these notes don't have, such as files or history, add it to them in `scripts/note-shape.ts` while you measure.
+
+**Is it slow only for the person?** Ask them to run `pad export - | bun run measure --describe` in a terminal of their own. It prints only numbers: how many notes, how long, and how many tags, links and tasks each has. Pass them on with `--grow --like='<what it printed>'`, and the made-up notes have that shape. Don't run the export yourself, and don't ask for the notes.
 
 **Compare like with like.** Measure `main` in a worktree of its own (`git worktree add --detach .worktrees/measure-main origin/main`, then `bun install` there) and your branch in yours: the same command, one after the other. Run each twice. A difference smaller than the one between two runs of the same code is noise.
 
@@ -37,23 +47,14 @@ Make one command that shows the problem, and keep what it prints. Building somet
 
 `bun run checklist performance` (`--base=<branch>` in a stack) asks what fits the files you changed: what to try, and what usually fixes it. It is where to start, not the end. List the likely causes, say what number each would change, and test one at a time.
 
-**A query inside a loop is the first suspect.** Each is quick alone, and there is one for every note:
+Look where the measurement points:
 
-```ts
-// Wrong: 2,000 cards, 2,001 queries
-const cards = yield * store.cards(ownerId);
-for (const card of cards) card.folder = yield * store.folder(ownerId, card.folder_id);
-
-// Right: two, however many cards
-const cards = yield * store.cards(ownerId);
-const ids = cards.map((card) => card.folder_id);
-const folders = yield * store.foldersById(ownerId, ids);
-for (const card of cards) card.folder = folders.get(card.folder_id);
-```
-
-**Then a query that reads far more rows than it answers with.** Its plan says so ("Read a query's plan" below).
-
-**Then work that nobody sees:** fields the reader doesn't use, rows past the screen, an answer made again when nothing changed, code loaded for a screen that isn't open.
+- **Time to answer:** a query for each row, or one that reads far more rows than it answers with ("In the database" below). Waiting for one thing after another when they could go together.
+- **Processor:** the same work for every row, key press or poll, such as parsing the same text again, sorting inside a loop, or making an answer that didn't change.
+- **Memory:** a whole file or every note held at once instead of a part at a time. Something that is added to and never cleared: a cache with no limit, a listener, an object URL. Run it 20 times: memory that keeps growing is held by something.
+- **What the app shows:** state kept high up, so that one key redraws the page. Rows drawn past the screen. A placeholder that stays up longer than its wait.
+- **What the app downloads:** a library for one function, or code for a screen that isn't open.
+- **Anywhere:** work that nobody sees, such as fields the reader doesn't use.
 
 ## 4. Make it cheaper
 
@@ -62,8 +63,10 @@ Take the largest cost first, and only that one. Prefer the first of these that i
 1. **Don't do it,** or do it once instead of once per row.
 2. **Do less:** a limit, fewer fields, only what changed.
 3. **Do it later,** when someone opens it.
-4. **Find it faster,** with an index. Each one slows every write, and it is a migration: load `risky-change` now.
+4. **Do it a better way:** a `Map` instead of a search in a loop, a part at a time instead of all in memory, a built-in instead of a library, an index in the database. An index slows every write, and it is a migration: load `risky-change` now.
 5. **Keep the result.** A cache is the last choice, because it can be wrong: it needs whose data it is in its key, a limit, and what clears it.
+
+**Watch what you pay with.** Less time often costs memory, and a smaller download costs a wait later. Measure that one too.
 
 **What it answers stays the same.** Before you rewrite a query, have a test with the cases that are easy to lose: none, two that tie, upper and lower case, one in the trash, and another account's. **Never drop the account's filter to save time.**
 
@@ -72,7 +75,7 @@ In the app, move state down to the component that uses it before memoizing. Memo
 ## 5. Keep it that way
 
 1. **Measure again** with the command from step 2, twice.
-2. **Hold the cause with a test that doesn't read the clock,** since a time limit fails on a busy machine. Count the queries for 10 rows and for 100, expect a `304`, or look at which file a module ends up in.
+2. **Hold the cause with a test that doesn't read the clock,** since a time limit fails on a busy machine. Count the queries for 10 rows and for 100, count how often the costly function runs, expect a `304`, check that a row isn't drawn again, or look at which file a module ends up in.
 3. **Put the slow code back and see that test fail.** Don't skip this: a test of the answer alone passes with the slow code too.
 
 ## 6. Report
@@ -89,9 +92,23 @@ In the pull request: the command, before and after, how much two runs of the sam
 
 Don't time the development build: it is slower, and renders twice on purpose.
 
-## Read a query's plan
+## In the database
 
-`bun run measure --grow <path>` prints the plan of each query a route runs. For one that no route runs yet, this uses the real tables, empty, and reads nobody's data:
+**A query inside a loop is the first suspect.** Each is quick alone, and there is one for every note:
+
+```ts
+// Wrong: 2,000 cards, 2,001 queries
+const cards = yield * store.cards(ownerId);
+for (const card of cards) card.folder = yield * store.folder(ownerId, card.folder_id);
+
+// Right: two, however many cards
+const cards = yield * store.cards(ownerId);
+const ids = cards.map((card) => card.folder_id);
+const folders = yield * store.foldersById(ownerId, ids);
+for (const card of cards) card.folder = folders.get(card.folder_id);
+```
+
+**Then a query that reads too many rows.** Its plan says so. `bun run measure --grow <path>` prints the plan of each query a route runs, and how many times it ran. For one that no route runs yet, this uses the real tables, empty, and reads nobody's data:
 
 ```sh
 bun -e '
