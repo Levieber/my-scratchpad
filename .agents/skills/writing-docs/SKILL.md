@@ -61,10 +61,35 @@ It is enough by itself: an agent does the work without opening a doc or another 
 - **The description decides whether it is read.** What it does, then "Use when", in the words of someone asking. No two skills fit the same request.
 - **Steps, each with a way to tell it is done.** One that must not be skipped says so, and why.
 - **Practices, not the state of the code.** For each line, ask whether changing a value, moving a file or choosing another library would make it false. If so, remove it, or say how to find today's answer. No: "Pinned notes: 8". Yes: "Give every list a limit, as a named constant, and test one item past it."
+- **Nothing that planned work will make false.** Would finishing work that an open issue already plans make the line false? Then it belongs in that issue, or beside the code it is about. When the work can't be done without it, such as how today's database is used, give the practice first, and keep what is only true of today's tool together in one part.
 - **Each rule has a source besides "the code does it":** a published standard, the maintainer's decision, a bug that happened, or safety. The code can be wrong. Check it against the rule before using it as an example.
-- **No links to files here, and no `references/` folder.** A path, written whole, says where to look or what to edit. `docs/` is named only as something to update. Links to published guidance are fine.
+- **No links to files here.** A path, written whole, says where to look or what to edit. `docs/` is named only as something to update. Links to published guidance are fine.
 - **Another skill is a step with its condition:** "Changes a route: load `security` now". The rule that can't be missed is written there too.
 - **A rule of up to three lines may be repeated** in each skill that needs it. A longer procedure is in one, loaded at that step.
+- **Costliest mistake first,** in a list of rules. Each says what to do in its first words, so that a reader who stops there still does it right.
+- **Show a rule about code as a pair,** when agents get it wrong or words alone leave doubt: why it matters in a sentence, the wrong code, then the right code, each a few lines. Name what is wrong in the first. Use made-up names, so that it stays true when the code changes. A rule that is clear without one has none, and neither does a step of a workflow.
+
+````md
+**Work out what follows from other values while rendering.** An effect shows the old value first, and the two can disagree.
+
+```tsx
+// Wrong: a second copy, kept up to date by an effect
+const [total, setTotal] = useState(0);
+useEffect(() => setTotal(items.length), [items]);
+
+// Right: worked out from the one copy
+const total = items.length;
+```
+````
+
+**Everything is in `SKILL.md`,** since an agent may never open a second file. A file in the skill's `references/` folder is an exception, for when all of these hold:
+
+- Only some runs need it, and the step that opens it says which: "Making an image: read `references/images.md` now".
+- It is long enough to be in the way of the others, such as a format or a set of examples.
+- The work isn't wrong without it: the rule that can't be missed is in the step too.
+- It sends the reader to no further file, and repeats nothing in `SKILL.md`.
+
+Add it to `REFERENCES` in `test/docs.test.ts`, with the reason.
 
 Then try it: give an agent that hasn't seen this work a real task, without naming the skill. See whether it loads it, what it opens besides, and what it guesses. Fix the skill, not the prompt.
 
