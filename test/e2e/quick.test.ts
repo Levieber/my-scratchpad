@@ -23,7 +23,7 @@ const use = async (page: Page) => {
 (process.env["QUICK"] ? describeE2E : describe.skip)("a quick look", () => {
   const app = useApp();
   test("how long each event takes to show", async () => {
-    warnIfBusy();
+    await warnIfBusy();
     await seedBusy(app.call);
     const page = await app.open(WIDTH);
     const browser = await page.context().newCDPSession(page);

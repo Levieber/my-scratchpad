@@ -27,9 +27,9 @@ Make one command that shows the problem, and keep what it prints. Building somet
 
 **Compare like with like.** Measure `main` in a worktree of its own (`git worktree add --detach .worktrees/measure-main origin/main`, then `bun install` there) and your branch in yours: the same command, one after the other. Run each twice. A difference smaller than the one between two runs of the same code is noise.
 
-**A busy computer spoils every time you measure,** and the same key press can take 30 ms or 1,000. `bun run measure` and `bun run test:quick` warn when it is busy. For anything else, look at `uptime` first: the first load figure is near 0 on a quiet one.
+**A busy computer spoils every time you measure,** and the same key press can take 30 ms or 1,000. `bun run measure` and `bun run test:quick` warn when it is busy. For anything else, look at `top` first. In a virtual machine, such as WSL, none of them sees what runs outside it, so no warning isn't proof: two runs that disagree are a busy computer too.
 
-- **Start nothing beside a measurement:** no tests, build, server, second agent or measurement of the other branch. Wait for what you started before, and then a minute more.
+- **Start nothing beside a measurement:** no tests, build, server, second agent or measurement of the other branch. Wait for what you started before.
 - **Busy with something that isn't yours?** Don't stop it. Ask the user, or go on with what a busy computer doesn't change: how many queries, their plans, bytes, and what renders.
 - **Can't get it quiet?** Take turns, `main`, yours, `main`, yours, at least three times each, and compare the medians. Say in the report that it was busy. If the ranges overlap, you don't know which is faster: say that.
 

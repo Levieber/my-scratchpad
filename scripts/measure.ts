@@ -70,7 +70,7 @@ async function queriesOf(url: URL, path: string) {
   return ran;
 }
 
-warnIfBusy();
+await warnIfBusy();
 if (grow) {
   for (const size of [FEW, FEW * 10]) {
     const server = await testServer();
