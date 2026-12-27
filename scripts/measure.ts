@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 import { web } from "@scripts/builds";
+import { warnIfBusy } from "@scripts/busy-machine";
 import { seedBusy } from "@test/e2e/busy-seed";
 import { apiOn, testServer } from "@test/support";
 
@@ -69,6 +70,7 @@ async function queriesOf(url: URL, path: string) {
   return ran;
 }
 
+warnIfBusy();
 if (grow) {
   for (const size of [FEW, FEW * 10]) {
     const server = await testServer();
