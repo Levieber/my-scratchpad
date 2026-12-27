@@ -36,9 +36,11 @@ Applies on top of [ship-change](../ship-change/SKILL.md) **before** coding and o
 1. **Back up all accounts:**
    - Server snapshot (admin `backups:write:all`): `pad backups run` — record `taken_at`, `count`, `bytes`, `pruned` and confirm `count` matches active accounts (**Account & access › Members** or `GET /api/users` with `users:read:all`). Self-hosted without bucket: consistent SQLite copy of `pad.db` (with `-wal` or stopped).
    - Own export outside repo (never commit): `pad export --deleted /tmp/pad-<date>-before-<issue>.json` (signed-in account only; set `PAD_URL`/`PAD_TOKEN` if `pad status` isn't prod). Check `jq '[.notes[] | select(.deleted_at == null)] | length'` vs `pad ls --records --count`; record first line of `pad backups` (never download others' backups).
-2. **Rehearse multi-account** on throwaway server (never put prod data in tests/fixtures/screenshots/PR), with a bucket of its own or none: never production's `PAD_BACKUP_*`/`PAD_FILE_*`, nor `PAD_REPLACES_SERVER`, which would take its bucket:
-   `PAD_DB=$(mktemp -d)/pad.db PAD_PORT=7790 bun src/server.ts` and `PAD_URL=http://127.0.0.1:7790 pad import /tmp/pad-<date>-before-<issue>.json`.
-   Add a synthetic invited account with its own notes, history, views, pins, trash, activity, and a colliding note id. Confirm everything survives for every account, re-export matches with no server errors, and no account (even admin) leaks/writes another's data.
+2. **Rehearse multi-account** with `bun run rehearse`, and never on a server you start by hand: yours would read the terminal's `PAD_*` settings, production's bucket included. Never put prod data in tests/fixtures/screenshots/PR.
+   - `bun run rehearse --from main`, run in the background: a server on `main`'s version with an `admin` and a `member`, each with notes, history, a view, a pin, a file, trash and a note imported under the same id. Wait for it to print its address.
+   - `bun run rehearse pad import /tmp/pad-<date>-before-<issue>.json` for real data, and `bun run rehearse pad [--as member] …` for whatever else the change touches (shares, forms, recurring notes). Export each account: `… pad --as <account> export --deleted <file>`.
+   - `bun run rehearse on branch`, then `on main`, then `on branch`: after each, no error in the server's log, each account's export matches, and neither account (even the admin) reads or writes the other's.
+   - `bun run rehearse stop` deletes the server and the imported notes. Delete the exports you made.
 3. **`## Risk` in PR:** what could go wrong & who notices; backup aggregate + operator export/newest backup name; multi-account rehearsal result; revert plan (what `git revert` undoes/keeps — confirm prior code runs on applied migrations for all accounts); restore pointer to `src/modules/docs/server/manual/en/backups.md`.
 4. **Auto-merge OFF** — maintainer reviews and merges manually.
 

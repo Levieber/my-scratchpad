@@ -2,6 +2,7 @@ node_modules
 dist
 coverage
 .dev-home
+.rehearsal
 *.db*
 .env*
 .worktrees/
