@@ -31,7 +31,14 @@ The region is `auto` unless you set it. `path` is for servers that don't give ea
 
 ## One server for each bucket
 
-Never point a second server at the same bucket, not even to test. It would take the first one's files for leftovers and delete them, and it would delete its backups too.
+The first server to use a bucket marks it as its own. Another one stops as it starts, and its log says the bucket belongs to another server. Otherwise it would take the first one's files for leftovers and delete them, and its backups too. To try things out, use another bucket, or none.
+
+When a server replaces another, on a new machine or after its disk was lost, give it the bucket:
+
+1. Stop the old server, if it still runs.
+2. Start the new one. It stops, and its log gives a setting such as `PAD_REPLACES_SERVER=4f0c…`. Add it to the server's settings, and start it again.
+
+Once it has started you can take the setting out.
 
 ## Files in a bucket of their own
 

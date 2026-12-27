@@ -1,7 +1,7 @@
 ---
 title: Um bucket para arquivos e backups
 summary: Dê ao seu servidor um bucket S3, onde ele guarda fotos, arquivos e um backup automático a cada 6 horas.
-english: "21798f641c7f"
+english: "e3aec505443b"
 ---
 
 As notas ficam no banco de dados do servidor. Fotos e outros arquivos vão para um bucket, um armazenamento que fala S3, como o Cloudflare R2, o do Railway ou o [VersityGW](https://github.com/versity/versitygw) em um servidor seu. O servidor também salva ali um backup de cada conta a cada 6 horas. Sem um bucket, as notas não podem ter arquivos e nada tem backup sozinho.
@@ -32,7 +32,14 @@ A região é `auto` se você não a definir. `path` é para servidores que não 
 
 ## Um servidor para cada bucket
 
-Nunca aponte um segundo servidor para o mesmo bucket, nem para testar. Ele tomaria os arquivos do primeiro por sobras e os excluiria, e excluiria os backups dele também.
+O primeiro servidor a usar um bucket o marca como seu. Outro para ao iniciar, e o log dele diz que o bucket é de outro servidor. Sem isso, ele tomaria os arquivos do primeiro por sobras e os excluiria, e os backups também. Para fazer testes, use outro bucket, ou nenhum.
+
+Quando um servidor substitui outro, em uma máquina nova ou depois de perder o disco, dê o bucket a ele:
+
+1. Pare o servidor antigo, se ele ainda estiver rodando.
+2. Inicie o novo. Ele para, e o log dele dá uma configuração como `PAD_REPLACES_SERVER=4f0c…`. Adicione-a às configurações do servidor, e inicie-o de novo.
+
+Depois que ele iniciar, você pode tirar a configuração.
 
 ## Arquivos em um bucket próprio
 

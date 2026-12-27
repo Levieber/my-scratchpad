@@ -91,5 +91,7 @@ export const ServerConfig = Config.all({
     return raw === "1" || raw === "true";
   }),
   buckets,
+  // The server this one replaces, whose bucket it takes over (shared/server/bucket-owner.ts).
+  replacesServer: optional("PAD_REPLACES_SERVER"),
   production,
 });

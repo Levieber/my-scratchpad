@@ -1,7 +1,7 @@
 ---
 title: Fazer backup e restaurar
 summary: Guarde uma cópia das suas notas, traga de volta o que se perdeu e reconstrua um servidor com as notas de todos.
-english: "eca6ee1ec31b"
+english: "72332257447c"
 ---
 
 Há três tipos de cópia:
@@ -36,8 +36,11 @@ Sem um bucket, este é o seu backup. Pare o servidor antes, para a cópia sair c
 ```sh
 docker compose stop scratchpad
 docker compose cp scratchpad:/data ./scratchpad-copy
+rm -f scratchpad-copy/server-id.pad.db
 docker compose start scratchpad
 ```
+
+O arquivo que fica de fora diz qual servidor é este, para que uma cópia iniciada em outro lugar não possa alterar [o bucket do verdadeiro](files-and-backups-bucket.md).
 
 Sem Docker, pare o servidor e copie `pad.db`, em `.local/share/scratchpad`. Mantenha a cópia privada, e em outra máquina.
 
@@ -69,7 +72,7 @@ mkdir -m 700 restore
 aws s3 cp --recursive s3://notes/backups/ restore
 ```
 
-2. Inicie um servidor vazio com as mesmas configurações e o mesmo bucket. Abra-o com o token de configuração e crie a primeira conta, que recebe de novo o id da primeira: `owner`.
+2. Inicie um servidor vazio com as mesmas configurações e o mesmo bucket. Ele para, porque o bucket ainda é do servidor perdido: adicione a configuração `PAD_REPLACES_SERVER` que o log dele dá, e inicie-o de novo. Abra-o com o token de configuração e crie a primeira conta, que recebe de novo o id da primeira: `owner`.
 3. Em **Conta e acesso › Convites**, convide cada uma das outras pessoas, e espere até que tenham entrado. Deixe de fora quem já tinha saído.
 4. Dê a cada pessoa convidada os arquivos dela. A conta tem um id novo, que está no nome do backup que **Fazer backup agora** cria para ela:
 
@@ -84,6 +87,6 @@ Os arquivos esperam 30 dias no bucket até suas notas voltarem, e mais tempo enq
 
 ## Pratique antes de precisar
 
-Importe um backup em um servidor no seu computador, o que não muda nada no verdadeiro. Não dê a ele as configurações do bucket: dois servidores não podem dividir um bucket.
+Importe um backup em um servidor no seu computador, o que não muda nada no verdadeiro. Não dê a ele as configurações do bucket: um servidor para praticar não precisa de nenhum.
 
 Em um terminal, confira antes para onde o `pad` aponta, com `pad status`. No terminal de um agente de programação é o servidor do agente, e o `pad` se recusa a rodar quando `PAD_URL` informa outro.
