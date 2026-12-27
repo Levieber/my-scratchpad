@@ -1,6 +1,6 @@
 ---
 name: performance
-description: Find what makes something slow, large or heavy on memory here, and make it cheaper with numbers to show it. Use when a screen, a search, a command, an agent's tool, a job, the server or the tests are slow; when asked to make something faster or smaller; and when a change adds a query, something polled, a long list, a background job, or code the app loads at first.
+description: Make any part of this project faster or lighter, with numbers to show it, such as a screen, typing, a search, a command, an agent's tool, a job, the server, the tests, what the app downloads or the memory it takes. Use when any of these is slow, large or heavy, or when asked to improve one; and also when a change adds a query, something polled, a long list, a background job or code the app loads at first, even if nothing is slow yet.
 ---
 
 # Performance
