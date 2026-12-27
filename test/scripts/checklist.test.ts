@@ -14,7 +14,7 @@ import {
   readChecklist,
   THEMES,
 } from "@scripts/checklist";
-import { ROOT } from "@test/support";
+import { ROOT, spawnEnv } from "@test/support";
 import { Glob } from "bun";
 
 const tracked = Bun.spawnSync(["git", "ls-files", "-z"], { cwd: ROOT })
@@ -112,7 +112,10 @@ describe("bun run checklist", () => {
   });
 
   const run = (...args: string[]) => {
-    const ran = Bun.spawnSync(["bun", join(ROOT, "scripts/checklist.ts"), ...args], { cwd: ROOT });
+    const ran = Bun.spawnSync(["bun", join(ROOT, "scripts/checklist.ts"), ...args], {
+      cwd: ROOT,
+      env: spawnEnv(),
+    });
     return { code: ran.exitCode, out: ran.stdout.toString(), err: ran.stderr.toString() };
   };
 
