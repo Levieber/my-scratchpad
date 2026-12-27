@@ -4,7 +4,7 @@
 import { expect } from "bun:test";
 
 import { openRail, signIn, signInScreen } from "@test/e2e/steps";
-import { describeE2E, test, useApp, violations } from "@test/e2e/support";
+import { describeE2E, settled, test, useApp, violations } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
 
 const TOKEN = "users-e2e-token";
@@ -282,6 +282,8 @@ describeE2E("account and access", () => {
     const overflows: string[] = [];
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
+      // The rail folds away on the next frame, and until then takes its room from the form.
+      await settled(page);
       const found = await region.locator("form").evaluate((form) => {
         const problems: string[] = [];
         const doc = document.documentElement;
