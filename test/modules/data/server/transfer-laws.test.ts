@@ -149,7 +149,7 @@ const contentOf = ({ notes, views, pins, activity }: ExportArchive) => ({
 law<Op[], void, State>("archives: an account exported and imported", {
   statement:
     "Everything exported with its history and trash, imported into an empty account, exports the same again: notes with their text, dates, authors, pages and revisions, views, pins, the trash and the activity log. Importing it once more adds and changes nothing.",
-  authority: "docs/export-format.md; docs/backups.md",
+  authority: "contracts/export-format.md; docs/backups.md",
   limits:
     "Share links aren't exported. Ids another account has, older formats and damaged archives are test/modules/access/server/users.test.ts and transfer.test.ts.",
   inputs: fc.array(op, { minLength: 4, maxLength: 20 }).map((ops) => [note(0), note(1), ...ops]),

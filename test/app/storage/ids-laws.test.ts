@@ -47,7 +47,7 @@ type State = "made-again" | "imported-past-a-taken-id" | "refused-own" | "taken-
 law<{ made: string[]; ops: Op[] }, void, State>("ids: whatever repeats, no note is lost", {
   statement:
     "However often the ids the server makes and the ones clients choose repeat, within an account or between two, a note is either refused as taken or kept as it was written, in its own account only; an import never skips a note that came without an id.",
-  authority: "docs/architecture.md; docs/export-format.md",
+  authority: "docs/architecture.md; contracts/export-format.md",
   limits:
     "Two accounts on one database, one write at a time. An imported note whose id its own account has is skipped, as the format says. What the PWA does when refused is test/modules/offline/ui/outbox-laws.test.ts.",
   inputs: fc.record({

@@ -30,7 +30,7 @@ Skip this when the user only wanted to think aloud. Otherwise ask where the deci
 | A choice across files that a reader would try to "fix" | `docs/`, with its reason, on the branch that builds it ([writing-docs](../writing-docs/SKILL.md)) |
 | A name people see                                      | The user's documentation and `src/shared/i18n/`, in both languages, on the same branch            |
 | A name only the code has                               | The type or module itself                                                                         |
-| A difference between clients                           | A row in `docs/clients.md`                                                                        |
+| A difference between clients                           | An entry in `contracts/clients.toml`                                                              |
 | An option not taken                                    | The issue or the pull request                                                                     |
 | What nobody could answer yet                           | The issue, labelled `needs-decision`                                                              |
 

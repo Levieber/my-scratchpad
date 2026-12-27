@@ -100,9 +100,9 @@ How to use the app is in the app itself, under **Docs**. These are for whoever r
 
 - [Self-hosting](docs/self-hosting.md): run it on your computer, a server, or Railway and Cloudflare.
 - [Coding agents](docs/agents.md) and [remote MCP](docs/remote-mcp.md): connect agents, and what each may do.
-- [Storage](docs/storage.md), [backups](docs/backups.md) and [the export format](docs/export-format.md): where your data is, and how to get it back.
+- [Storage](docs/storage.md), [backups](docs/backups.md) and [the export format](contracts/export-format.md): where your data is, and how to get it back.
 - [Releases](docs/releases.md): install `pad`, update, and move between versions.
-- [Clients](docs/clients.md): what the app, `pad`, MCP and Raycast can each do.
+- [Clients](contracts/clients.toml): what the app, `pad`, MCP and Raycast can each do.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
-// docs/clients.md is the contract that every client can do the same across the API: each endpoint
-// in openapi.json reaches the PWA, `pad`, MCP and Raycast, and each view option a `pad-view` block,
-// or the doc says why not. This test keeps the doc and the code from drifting apart.
+// contracts/clients.toml and contracts/view-options.toml promise that every client can do the same
+// across the API: each endpoint in openapi.json reaches the PWA, `pad`, MCP and Raycast, and each
+// view option a `pad-view` block, or they say why not. This test keeps them and the code together.
 import { afterAll, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import {
   createApi,
   describeError,
 } from "@integrations/apps/raycast/src/helpers/client";
+import { type Cell, clients, viewOptions } from "@test/contracts";
 import { isPadCommand, subcommands } from "@test/pad-commands";
 import { pwaFiles } from "@test/pwa-files";
 import { ROOT } from "@test/support";
@@ -40,7 +41,6 @@ import {
 import { isAppAddress } from "@/shared/domain/pages";
 import { answerOf, explain } from "@/shared/ui/helpers/api-error";
 
-const doc = readFileSync(join(ROOT, "docs/clients.md"), "utf8");
 const raycastApiSource = readFileSync(
   join(ROOT, "integrations/apps/raycast/src/helpers/api.ts"),
   "utf8",
@@ -114,7 +114,7 @@ function pwaEndpoints(): Set<string> {
 const isRouteToken = (token: string) =>
   token === "/" || /^\/(?:[a-z]+(?:\/[a-z]+)*|s#<token>|invite#<token>)$/.test(token);
 
-/** Checks `pad-view` block keys mentioned in `## Views` parse cleanly in v1 and TOML blocks. */
+/** Checks `pad-view` block keys mentioned by the views' features parse cleanly in v1 and TOML blocks. */
 const VIEW_BLOCK_SAMPLES: Record<string, { v1: string; toml: string }> = {
   "view:": { v1: "view: Inbox", toml: 'view = "Inbox"' },
   "query:": { v1: "query: x", toml: 'query = "x"' },
@@ -183,36 +183,11 @@ async function raycastEndpoints(): Promise<Map<string, string>> {
   return endpoints;
 }
 
-/** The rows of the table under `## heading`, each cell trimmed. */
-function table(heading: string): string[][] {
-  const section = doc.split(/^## /m).find((s) => s.startsWith(`${heading}\n`));
-  if (!section) throw new Error(`docs/clients.md has no "## ${heading}"`);
-  return section
-    .split("\n")
-    .filter((line) => line.startsWith("|"))
-    .slice(2)
-    .map((line) =>
-      line
-        .slice(1, -1)
-        .split("|")
-        .map((cell) => cell.trim()),
-    );
-}
+const quoted = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
 
-const quoted = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-
-/** A cell names what does it, or says why the client can't: "**No**: <reason>". */
-const refusal = (cell: string) => /^\*\*No\*\*: \S/.test(cell);
-
-const ENDPOINT_TABLES = [
-  "Notes",
-  "History",
-  "Signing in",
-  "Trash",
-  "Shares",
-  "Views",
-  "Data and the server",
-] as const;
+/** The names in backticks of what does it in a client: none when it can't. */
+const namesIn = (cell: Cell) => (typeof cell === "string" ? quoted(cell) : []);
+const refused = (cell: Cell) => typeof cell !== "string";
 
 const allOpenApiEndpoints = () =>
   Object.entries(openapi.paths)
@@ -223,110 +198,70 @@ const allOpenApiEndpoints = () =>
     )
     .toSorted((a, b) => a.localeCompare(b));
 
-describe("docs/clients.md: API parity", () => {
-  const rows = ENDPOINT_TABLES.flatMap((heading) =>
-    table(heading).map((row) => ({ heading, row })),
-  );
+describe("contracts/clients.toml: API parity", () => {
+  const { feature: features, program } = clients();
 
-  test("every endpoint in openapi.json has a row, and every row names real endpoints", () => {
-    const documented = new Set<string>();
-    const singleEndpointRows: string[] = [];
-    for (const { heading, row } of rows) {
-      const [feature, api] = row;
-      const named = quoted(api!);
-      expect([heading, feature, named.length > 0]).toEqual([heading, feature, true]);
-      for (const endpoint of named) documented.add(endpoint);
-      if (named.length === 1) singleEndpointRows.push(named[0]!);
-    }
+  test("every endpoint in openapi.json has a feature, and every feature names real endpoints", () => {
+    const documented = new Set(features.flatMap(({ api }) => api));
+    const alone = features.filter(({ api }) => api.length === 1).map(({ api }) => api[0]);
     expect([...documented].toSorted((a, b) => a.localeCompare(b))).toEqual(allOpenApiEndpoints());
-    expect(singleEndpointRows.length).toBe(new Set(singleEndpointRows).size);
+    expect(alone.length).toBe(new Set(alone).size);
   });
 
-  test("each row names a PWA place, a pad command, an MCP tool and a Raycast method that exist, or says why not", async () => {
+  test("each feature names a pad command, an MCP tool and a Raycast method that exist, or says why not", async () => {
     const tools = new Set(Object.keys(Notes.tools));
     const raycast = await raycastEndpoints();
-    for (const { heading, row } of rows) {
-      const [feature, api, pwa, pad, mcp, raycastCell] = row;
-      const rowEndpoints = new Set(quoted(api!));
-      expect([heading, feature, pwa]).toEqual([heading, feature, expect.stringMatching(/\S/)]);
-      if (pwa!.startsWith("**No**"))
-        expect([heading, feature, "PWA", refusal(pwa!)]).toEqual([heading, feature, "PWA", true]);
-      for (const [client, cell, exists] of [
-        ["pad", pad!, isPadCommand],
-        ["MCP", mcp!, (name: string) => tools.has(name)],
-        [
-          "Raycast",
-          raycastCell!,
-          (name: string) => raycast.has(name) || raycastUsesOAuthHelper(name),
-        ],
+    for (const { area, name: feature, api, ...cells } of features) {
+      const endpoints = new Set<string>(api);
+      for (const [client, exists] of [
+        ["pad", isPadCommand],
+        ["mcp", (name: string) => tools.has(name)],
+        ["raycast", (name: string) => raycast.has(name) || raycastUsesOAuthHelper(name)],
       ] as const) {
-        const named = quoted(cell);
-        expect([heading, feature, client, named.length > 0 || refusal(cell)]).toEqual([
-          heading,
-          feature,
-          client,
-          true,
-        ]);
-        if (!refusal(cell))
-          for (const name of named) {
-            expect([heading, feature, name, exists(name)]).toEqual([heading, feature, name, true]);
-            if (client === "Raycast" && raycast.has(name))
-              expect([heading, feature, name, rowEndpoints.has(raycast.get(name)!)]).toEqual([
-                heading,
-                feature,
-                name,
-                true,
-              ]);
-          }
+        const cell = cells[client];
+        const names = namesIn(cell);
+        const told = [area, feature, client];
+        expect([...told, names.length > 0 || refused(cell)]).toEqual([...told, true]);
+        for (const name of names) {
+          expect([...told, name, exists(name)]).toEqual([...told, name, true]);
+          if (client === "raycast" && raycast.has(name))
+            expect([...told, name, endpoints.has(raycast.get(name)!)]).toEqual([
+              ...told,
+              name,
+              true,
+            ]);
+        }
       }
     }
   });
 
-  test("every Raycast API method is documented in the tables", async () => {
+  test("every Raycast API method is in a feature", async () => {
     const raycast = await raycastEndpoints();
     const documented = new Set(
-      rows
-        .filter(({ row }) => !refusal(row[5]!))
-        .flatMap(({ row }) => quoted(row[5]!))
+      features
+        .flatMap((feature) => namesIn(feature.raycast))
         .filter((name) => !RAYCAST_OAUTH_HELPERS.has(name)),
     );
     expect([...documented].toSorted()).toEqual([...raycast.keys()].toSorted());
   });
 
-  test("PWA cells match real app routes and API calls", () => {
+  test("what the PWA does matches its real routes and API calls", () => {
     const live = pwaEndpoints();
     expect(live.size).toBeGreaterThan(0);
-    for (const { heading, row } of rows) {
-      const [feature, api, pwa] = row;
-      const endpoints = quoted(api!);
-      if (refusal(pwa!)) {
-        for (const ep of endpoints)
-          expect([heading, feature, "PWA marked No but called", ep, live.has(ep)]).toEqual([
-            heading,
-            feature,
-            "PWA marked No but called",
-            ep,
-            false,
-          ]);
-        continue;
-      }
-      for (const ep of endpoints)
-        expect([heading, feature, "PWA missing call", ep, live.has(ep)]).toEqual([
-          heading,
+    for (const { area, name: feature, api, pwa } of features) {
+      const calls = !refused(pwa);
+      for (const endpoint of api)
+        expect([area, feature, "PWA calls it", endpoint, live.has(endpoint)]).toEqual([
+          area,
           feature,
-          "PWA missing call",
-          ep,
-          true,
+          "PWA calls it",
+          endpoint,
+          calls,
         ]);
-      for (const token of quoted(pwa!)) {
+      for (const token of namesIn(pwa)) {
         if (!isRouteToken(token)) continue;
         const [sample] = token.replace("<token>", "tok").split("#");
-        expect([heading, feature, token, isAppAddress(sample!)]).toEqual([
-          heading,
-          feature,
-          token,
-          true,
-        ]);
+        expect([area, feature, token, isAppAddress(sample!)]).toEqual([area, feature, token, true]);
       }
     }
   });
@@ -347,12 +282,12 @@ describe("docs/clients.md: API parity", () => {
     expect(unused).toEqual([]);
   });
 
-  test("Views pad-view block column is documented and every named key parses", () => {
-    const views = table("Views");
-    expect(views.length).toBeGreaterThan(0);
-    for (const [feature, , , , , , block] of views) {
+  test("a feature of the views, and no other, says what a pad-view block does, with keys that parse", () => {
+    for (const { area, name: feature, block } of features) {
+      expect([feature, block !== undefined]).toEqual([feature, area === "Views"]);
+      if (block === undefined) continue;
       expect([feature, block]).toEqual([feature, expect.stringMatching(/^n\/a\b/)]);
-      for (const key of quoted(block!)) {
+      for (const key of quoted(block)) {
         const sample = VIEW_BLOCK_SAMPLES[key];
         expect([feature, key, Boolean(sample)]).toEqual([feature, key, true]);
         if (!sample) continue;
@@ -367,22 +302,17 @@ describe("docs/clients.md: API parity", () => {
   });
 
   test("the program's own commands exist, and say why no other client has them", () => {
-    const own = table("The program itself");
-    expect(own.length).toBeGreaterThan(0);
-    for (const [feature, pwa, pad, mcp, raycastCell] of own) {
-      for (const cell of [pwa, mcp, raycastCell])
-        expect([feature, refusal(cell!)]).toEqual([feature, true]);
-      const named = quoted(pad!);
-      expect([feature, named.length > 0]).toEqual([feature, true]);
-      for (const name of named)
+    for (const { name: feature, pwa, pad, mcp, raycast } of program) {
+      expect([feature, [pwa, mcp, raycast].every(refused)]).toEqual([feature, true]);
+      const names = namesIn(pad);
+      expect([feature, names.length > 0]).toEqual([feature, true]);
+      for (const name of names)
         expect([feature, name, isPadCommand(name)]).toEqual([feature, name, true]);
     }
   });
 
-  test("every MCP tool is documented in the tables", () => {
-    const documentedTools = new Set(
-      rows.filter(({ row }) => !refusal(row[4]!)).flatMap(({ row }) => quoted(row[4]!)),
-    );
+  test("every MCP tool is in a feature", () => {
+    const documentedTools = new Set(features.flatMap(({ mcp }) => namesIn(mcp)));
     expect([...documentedTools].toSorted()).toEqual(Object.keys(Notes.tools).toSorted());
   });
 });
@@ -404,7 +334,7 @@ function optionFields() {
   });
 }
 
-/** A block that sets each option field; its last line's key is the one the doc must name. */
+/** A block that sets each option field; its last line's key is the one the contract names. */
 const BLOCKS: Record<string, string> = {
   "sort.by": "sort: title",
   "sort.desc": "sort: title desc",
@@ -451,22 +381,21 @@ const TOML_BLOCKS: Record<string, string> = {
   highlight: '[[highlight]]\nwhen = "due<today"\ntone = "danger"\nlabel = "overdue"',
 };
 
-describe("docs/clients.md: view options", () => {
-  const rows = table("View options");
+describe("contracts/view-options.toml", () => {
+  const options = viewOptions();
 
-  test("every view option has a row", () => {
-    expect(
-      rows.map(([option]) => quoted(option!)[0]).toSorted((a, b) => a!.localeCompare(b!)),
-    ).toEqual(optionFields().toSorted((a, b) => a.localeCompare(b)));
+  test("every view option has an entry", () => {
+    expect(options.map(({ name }) => name).toSorted((a, b) => a.localeCompare(b))).toEqual(
+      optionFields().toSorted((a, b) => a.localeCompare(b)),
+    );
   });
 
-  test("a pad-view block sets each one with the key its row names", () => {
-    for (const [option, , cell] of rows) {
-      const field = quoted(option!)[0]!;
-      if (refusal(cell!) || TOML_ONLY.has(field)) continue;
+  test("a pad-view block sets each one with the key its entry names", () => {
+    for (const { name: field, block: told } of options) {
+      if (refused(told) || TOML_ONLY.has(field)) continue;
       const block = BLOCKS[field] ?? "";
       const blockKey = `${block.split("\n").at(-1)?.split(":")[0]}:`;
-      expect([field, blockKey]).toEqual([field, quoted(cell!)[0] ?? "no key"]);
+      expect([field, blockKey]).toEqual([field, told]);
       const embed = readEmbed(`query: x\n${block}`)!;
       const [name, key] = field.split(".") as [string, string | undefined];
       const set = embedOptions(embed)[name];
@@ -480,9 +409,8 @@ describe("docs/clients.md: view options", () => {
   });
 
   test("a TOML pad-view block (unversioned default) sets every view option", () => {
-    for (const [option, , cell] of rows) {
-      const field = quoted(option!)[0]!;
-      if (refusal(cell!)) continue;
+    for (const { name: field, block: told } of options) {
+      if (refused(told)) continue;
       const toml = TOML_BLOCKS[field] ?? "";
       const parsed = parseComponentBlock("pad-view", undefined, `query = "x"\n${toml}`);
       expect([field, parsed.status]).toEqual([field, "ok"]);

@@ -221,7 +221,7 @@ function data({ form, notes, views, pins, activity: acts, files, parts }: Input)
 law("parseArchive: a good archive reads back whole, and a bad item costs only itself", {
   statement:
     "Every archive form this code knows (a version 1 array, a version 1 or 2 object) reads back with each good item as written, minus fields it doesn't know, in order; each bad item is rejected alone, named by its part and position; a newer version is refused as unsupported, anything not an archive as invalid.",
-  authority: "src/modules/data/domain/archive.ts parseArchive, docs/export-format.md",
+  authority: "src/modules/data/domain/archive.ts parseArchive, contracts/export-format.md",
   limits:
     "Items from generators of every field's shape, and a fixed set of bad items; messages aren't compared, only which items were rejected.",
   inputs: fc.record<Input>({

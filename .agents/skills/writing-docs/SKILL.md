@@ -18,8 +18,9 @@ First match wins, and it goes there only. Everywhere else links to it.
 | Is a rule for every change                                     | One line in `AGENTS.md`, which every session loads                                      |
 | Tells a user how to do something                               | A page in `src/modules/docs/server/manual/`, in both languages (`docs/architecture.md`) |
 | Is a step someone carries out                                  | A skill in `.agents/skills/`                                                            |
-| Is a contract, a format, or a decision across files            | `docs/`                                                                                 |
-| Is a deliberate difference between clients                     | A row in `docs/clients.md`                                                              |
+| Is a promise the code keeps and a test compares                | `contracts/`: TOML for a list, Markdown for a format                                    |
+| Is a decision across files                                     | `docs/`                                                                                 |
+| Is a deliberate difference between clients                     | An entry in `contracts/clients.toml`                                                    |
 | Is a measurement, an option not taken, the story of the change | The PR, its artifact, or the issue                                                      |
 | Is a person's own preference or a secret's location            | Not this repository                                                                     |
 

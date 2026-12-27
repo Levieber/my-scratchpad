@@ -1,6 +1,6 @@
 // An export with the files of its notes: a tar holding the JSON archive and each file's bytes, put
 // together and taken apart by the client, so the server never holds a whole scratchpad at once
-// (docs/export-format.md).
+// (contracts/export-format.md).
 import type { FileList, StoredFile } from "@/modules/files/domain/schemas";
 import { ERROR_MESSAGES, type ErrorCode } from "@/shared/domain/errors";
 import type { Said } from "@/shared/domain/rules";

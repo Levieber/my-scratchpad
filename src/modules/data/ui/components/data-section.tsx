@@ -16,7 +16,7 @@ import { dictionary, t } from "@/shared/ui/helpers/lang";
 type Outcome = { result: ImportResult } | { error: string } | null;
 
 /**
- * Taking the notes out and putting them back: the archive of docs/export-format.md. Absent from a
+ * Taking the notes out and putting them back: the archive of contracts/export-format.md. Absent from a
  * server that can't import, since an older one has no export either.
  */
 export function DataSection() {

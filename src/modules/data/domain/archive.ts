@@ -1,6 +1,6 @@
 // The export archive: the file `pad export` and the PWA write and every deployment reads, so a
 // user can leave one deployment for another, or restore a backup years later. Its shape is
-// specified in docs/export-format.md; the version moves only when an older reader would misread it.
+// specified in contracts/export-format.md; the version moves only when an older reader would misread it.
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";

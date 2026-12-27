@@ -1,6 +1,6 @@
 # Remote MCP clients
 
-Hosted clients (Claude web/desktop/mobile, ChatGPT, HTTP editors) connect to `src/mcp/http.ts` over Streamable HTTP instead of spawning `pad mcp` ([agents.md](agents.md)). It runs in the API process (`src/services.ts`), holds no secrets, and forwards each connector's OAuth bearer token to the API ([http.md](http.md#signing-apps-in-with-oauth)). Tool list: [clients.md](clients.md).
+Hosted clients (Claude web/desktop/mobile, ChatGPT, HTTP editors) connect to `src/mcp/http.ts` over Streamable HTTP instead of spawning `pad mcp` ([agents.md](agents.md)). It runs in the API process (`src/services.ts`), holds no secrets, and forwards each connector's OAuth bearer token to the API ([http.md](http.md#signing-apps-in-with-oauth)). Tool list: `mcp` in [contracts/clients.toml](../contracts/clients.toml).
 
 ```
 MCP client ──OAuth──▶ API (consent, OAuth server) ──▶ SQLite

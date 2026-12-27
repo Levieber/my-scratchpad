@@ -1,0 +1,106 @@
+# Where the HTTP API departs from a standard on purpose.
+#
+# The promise: the API follows the standards in `docs/http.md`, except for what is written here.
+# Who relies on it: generic clients, caches, proxies and agents, which behave by the standard.
+# Held by: `test/http.test.ts`, against `openapi.json`.
+#
+# `endpoints` is "all" or a list. `exempts` is the rule of that test they needn't follow: "Location"
+# on a `201`, "If-Match" on a write to a note, or "415" on a body.
+
+[[exception]]
+name = "`{ error, message }` instead of Problem Details"
+standard = "RFC 9457"
+endpoints = "all"
+reason = "Clients branch on `error` (`src/shared/domain/errors.ts`) and read `message`. `problems` lists each mistake, also on a request that succeeds, which the RFC leaves out."
+
+[[exception]]
+name = "Bare `updated_at` accepted in `If-Match`"
+standard = "RFC 9110 §13.1.1"
+endpoints = [
+  "PATCH /api/notes/{id}",
+  "DELETE /api/notes/{id}",
+  "POST /api/notes/{id}/append",
+  "POST /api/notes/{id}/replace",
+  "POST /api/notes/{id}/links/rename",
+]
+reason = "Scripts/agents pass `updated_at` unquoted; quoted/weak/`*` also work."
+
+[[exception]]
+name = "`text/plain`/form/untyped stored as raw note body"
+standard = "RFC 9110 §8.3, §15.5.16"
+endpoints = ["POST /api/notes", "PATCH /api/notes/{id}", "POST /api/notes/{id}/append"]
+reason = "`curl -d` sends form-encoded and pipes send `text/plain`/none; stored byte-for-byte."
+
+[[exception]]
+name = "JSON endpoints accept `text/plain`/form/untyped"
+standard = "RFC 9110 §15.5.16"
+endpoints = [
+  "POST /api/notes/{id}/replace",
+  "POST /api/notes/{id}/links/rename",
+  "POST /api/notes/{id}/share",
+  "POST /api/views",
+  "PATCH /api/views/{id}",
+  "POST /api/views/{id}/copy",
+  "POST /api/import",
+  "POST /api/activity/reviewed",
+  "POST /api/activity/revert",
+]
+reason = "Tolerates `curl -d '{…}'`/untyped clients; `415` rejects `multipart/form-data`, `xml`, `octet-stream`, etc."
+
+[[exception]]
+name = "Actions are `POST` sub-resources"
+standard = "RFC 9110 §9.3"
+endpoints = [
+  "POST /api/recurring/run",
+  "POST /api/recurring/{id}/skip",
+  "POST /api/notes/{id}/append",
+  "POST /api/notes/{id}/replace",
+  "POST /api/notes/{id}/links/rename",
+  "POST /api/notes/{id}/share/renew",
+  "POST /api/notes/{id}/restore",
+  "POST /api/notes/{id}/share",
+  "POST /api/views/{id}/copy",
+  "POST /api/views/{id}/restore",
+  "POST /api/activity/reviewed",
+  "POST /api/activity/revert",
+]
+reason = "Atomic server ops (append, exact edit, bulk link rewrite, restore, idempotent share, copy, batch review/revert)."
+
+[[exception]]
+name = "`groupBy` replaces wholesale when `by` is present (`retainKeys`)"
+standard = "RFC 7396"
+endpoints = ["PATCH /api/views/{id}"]
+reason = "Prevents stale grouping keys when switching `prefix`/`tags`/`checklist`."
+
+[[exception]]
+name = "Views carry no version (`ETag`/`If-Match`)"
+standard = "RFC 9110 §13"
+endpoints = ["PATCH /api/views/{id}", "DELETE /api/views/{id}"]
+reason = "Per-key `options` merge rarely conflicts; conditional writes apply to notes only."
+
+[[exception]]
+name = "View `Location` has no `GET /api/views/{id}`"
+standard = "RFC 9110 §10.2.2"
+endpoints = ["POST /api/views", "POST /api/views/{id}/copy"]
+reason = "`Location` names `/api/views/{id}` (`PATCH`/`DELETE`); reads fetch `GET /api/views`."
+
+[[exception]]
+name = "No Location on registering an OAuth client"
+standard = "RFC 7591"
+endpoints = ["POST /oauth/register"]
+exempts = "Location"
+reason = "RFC 7591 returns client metadata + `client_id` with no fetchable resource."
+
+[[exception]]
+name = "No If-Match on restoring a trashed note"
+standard = "RFC 9110 §13.1.1"
+endpoints = ["POST /api/notes/{id}/restore"]
+exempts = "If-Match"
+reason = "Trashed notes are immutable until restored."
+
+[[exception]]
+name = "No 415 on a part of a file"
+standard = "RFC 9110 §15.5.16"
+endpoints = ["PUT /api/files/uploads/{id}/parts/{part}"]
+exempts = "415"
+reason = "Its type was refused or taken with its name, when the upload started."
