@@ -38,7 +38,6 @@ const STILL_LINKING = [
   "mockup-first",
   "prototype",
   "screenshots",
-  "security",
   "videos",
 ];
 
