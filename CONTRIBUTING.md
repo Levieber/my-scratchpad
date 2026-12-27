@@ -33,11 +33,12 @@ It is written with Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP, SQL, c
 | To change              | Read                                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------------------ |
 | Anything on the server | [architecture](docs/architecture.md): where code goes, routes, errors, migrations          |
-| The API                | [HTTP standards](docs/http.md), and what [each client](docs/clients.md) can do             |
+| The API                | [HTTP standards](docs/http.md), and what [each client](contracts/clients.toml) can do      |
 | Effect code            | [why Effect, and how](docs/effect.md)                                                      |
 | A screen               | [the design system](docs/design-system.md) and [its components](docs/design-components.md) |
 | Sign-in or tokens      | [credentials](docs/tokens.md)                                                              |
 | Deploys or settings    | [deployment](docs/deployment.md)                                                           |
+| Clients                | [how they work](docs/clients.md)                                                           |
 | What a release holds   | [releases](docs/releases.md)                                                               |
 
 Step-by-step guides for common work are in [.agents/skills/](.agents/skills/), for people and agents alike.

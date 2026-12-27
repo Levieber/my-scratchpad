@@ -24,7 +24,7 @@ const unpack = async (tar: Blob) =>
 
 law("a tar", {
   statement: "Every file put in one is read back with its name and bytes, in order.",
-  authority: "docs/export-format.md; POSIX.1-1988 ustar",
+  authority: "contracts/export-format.md; POSIX.1-1988 ustar",
   limits: "Names of an export's own form; sizes around the format's 512-byte blocks.",
   inputs: fc.uniqueArray(
     fc.tuple(

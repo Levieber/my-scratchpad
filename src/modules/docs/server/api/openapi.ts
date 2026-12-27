@@ -707,7 +707,7 @@ const ExportedNote = {
 const ExportArchive = {
   type: "object",
   description:
-    "The portable archive: how a user moves between deployments, and their backup. Specified in docs/export-format.md. Importers read version 1 (a bare array of notes) and 2, ignore fields they don't know, and refuse a version newer than they read.",
+    "The portable archive: how a user moves between deployments, and their backup. Specified in contracts/export-format.md. Importers read version 1 (a bare array of notes) and 2, ignore fields they don't know, and refuse a version newer than they read.",
   required: ["format", "version", "exported_at", "notes", "views", "pins"],
   properties: {
     format: { const: ARCHIVE_FORMAT },

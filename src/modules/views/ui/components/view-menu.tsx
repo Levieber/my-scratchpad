@@ -116,7 +116,7 @@ function ViewMenuItems({ view: v, openInNewTab = false }: { view: View; openInNe
 
 /**
  * A view's menu: rename, change its search, how it is shown, duplicate, delete: what `pad` and MCP
- * can do too (docs/clients.md). Delete asks first (view-dialogs.tsx): the rail has no one-click
+ * can do too (contracts/clients.toml). Delete asks first (view-dialogs.tsx): the rail has no one-click
  * delete.
  */
 export function ViewMenu({ view: v }: { view: View }) {

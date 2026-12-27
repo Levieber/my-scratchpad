@@ -1,5 +1,5 @@
 // Moving notes in and out as an archive: JSON, or a tar that holds their files too
-// (docs/export-format.md).
+// (contracts/export-format.md).
 import { renameSync, rmSync } from "node:fs";
 
 import * as Argument from "effect/cli/Argument";

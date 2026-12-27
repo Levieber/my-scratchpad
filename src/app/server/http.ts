@@ -306,7 +306,7 @@ const isJsonType = (type: string | undefined) =>
  * Refuses unknown media types (multipart, XML, binary, …) with `415 unsupportedMediaType` naming
  * `accepted`, plus `Accept-Patch` on a PATCH (RFC 5789 §3.1). JSON (`application/json` and any
  * `+json`), `text/plain`, `application/x-www-form-urlencoded` and untyped bodies keep working for
- * `curl -d` and shell pipes (docs/http.md).
+ * `curl -d` and shell pipes (contracts/http-exceptions.toml).
  */
 export const requireKnownType = (req: Request, accepted: readonly string[]) => {
   const type = mediaType(req);

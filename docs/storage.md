@@ -61,7 +61,7 @@ An app of someone else's that uploads, or the draft becoming a standard, is a re
 A file is used while a note, a note in the trash or a saved version of either mentions its address. One author's quick edits make one saved version, so a file added and taken out again within one is in none. Every hour:
 
 1. **30 days** after the last mention is gone, a file is hidden: it doesn't open, isn't listed or exported, and takes no room. A note that mentions it again, the same file sent again, or an import of a backup that lists it brings it back.
-2. **13 months** later its bytes are deleted, and only once none of the account's backups is from before it was hidden. An export kept elsewhere can outlive them: the `.tar` holds its files itself ([export-format.md](export-format.md#with-its-files-a-tar)).
+2. **13 months** later its bytes are deleted, and only once none of the account's backups is from before it was hidden. An export kept elsewhere can outlive them: the `.tar` holds its files itself ([export-format.md](../contracts/export-format.md#with-its-files-a-tar)).
 
 `GET /api/files` says which notes use each file and when an unused one is hidden, and lists the hidden ones still in the bucket under `removed`. What nothing uses goes by itself; `DELETE /api/files/{id}` is for what mustn't wait, such as something private added by mistake:
 

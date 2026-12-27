@@ -1,0 +1,95 @@
+# Every option of a view, and what sets it in each place a person can.
+#
+# The promise: an option can be set in the PWA and in a `pad-view` block, or says here why it can't.
+# `pad` (`--options`) and MCP (`options`) take them all, as the API does.
+# Who relies on it: whoever adds an option, and the PWA's pickers and blocks, which must not differ.
+# Held by: `test/clients.test.ts`, against `KnownViewOptions` (`src/shared/domain/domain.ts`) and what
+# a block reads.
+#
+# `block` is the key that sets it: `key:` when both formats of a block have it, a bare key when
+# only TOML does.
+
+[[option]]
+name = "sort.by"
+pwa = "Sort control, table headers"
+block = "sort:"
+
+[[option]]
+name = "sort.desc"
+pwa = "Sort direction, header toggle"
+block = "sort:"
+
+[[option]]
+name = "groupBy.by"
+pwa = "Columns picker"
+block = "group:"
+
+[[option]]
+name = "groupBy.prefix"
+pwa = "Columns picker"
+block = "group:"
+
+[[option]]
+name = "groupBy.property"
+pwa = "Columns & Sections pickers (Month)"
+block = "group:"
+
+[[option]]
+name = "groupBy.columns"
+pwa = "Columns picker"
+block = "columns:"
+
+[[option]]
+name = "groupBy.tags"
+pwa = "Columns picker"
+block = "columns:"
+
+[[option]]
+name = "groupBy.hideNone"
+pwa = 'Columns picker: Show "No status"'
+block = "none:"
+
+[[option]]
+name = "groups.limit"
+pwa = "Columns picker: At most"
+block = "limit:"
+
+[[option]]
+name = "groups.latest"
+pwa = "Columns picker: Show latest"
+block = "latest:"
+
+[[option]]
+name = "rowsBy"
+pwa = "Columns picker: Board rows"
+block = "rows:"
+
+[[option]]
+name = "tableColumns"
+pwa = "Properties picker: Table columns"
+block = "table_columns"
+
+[[option]]
+name = "tableNarrow"
+pwa = "Properties picker: On a phone"
+block = "table_narrow"
+
+[[option]]
+name = "properties"
+pwa = "Properties picker"
+block = "properties"
+
+[[option]]
+name = "highlight"
+pwa = "Properties picker: Highlights"
+block = "highlight"
+
+[[option]]
+name = "totals"
+pwa = "Properties picker: Totals"
+block = "totals"
+
+[[option]]
+name = "formulas"
+pwa = "Properties picker: Formulas"
+block = "formulas"

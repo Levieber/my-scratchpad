@@ -1,4 +1,4 @@
-// Export and import of an archive of notes with its files (docs/export-format.md), on top of the
+// Export and import of an archive of notes with its files (contracts/export-format.md), on top of the
 // public API.
 import * as Effect from "effect/Effect";
 

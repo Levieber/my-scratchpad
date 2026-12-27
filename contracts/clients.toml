@@ -1,0 +1,990 @@
+# What each client can do with the API, feature by feature.
+#
+# The promise: every endpoint reaches the PWA, `pad`, MCP and Raycast, or says here why it doesn't.
+# A difference that isn't written here is a bug.
+# Who relies on it: whoever adds an endpoint or changes a client, and people choosing a client.
+# Held by: `test/clients.test.ts`, against `openapi.json`, the `pad` commands, the MCP tools, the
+# calls of the PWA and of Raycast, and what a `pad-view` block reads.
+#
+# A client's text names what does it, in backticks when code has that name. `<client>.no` says why
+# it can't. How the clients behave beyond this list: `docs/clients.md`.
+
+# Notes
+
+[[feature]]
+area = "Notes"
+name = "List/search notes"
+api = ["GET /api/notes"]
+pwa = "list, search, saved views, subpages, `pages=true`, `space=`, `sort=`, Include records"
+pad = "`pad ls`, `pad ls --space`, `pad ls --sort`"
+mcp = "`scratchpad_search` (space, sort, offset, records)"
+raycast = "`listNotes`"
+
+[[feature]]
+area = "Notes"
+name = "Totals of a search (formulas)"
+api = ["GET /api/totals"]
+pwa = "table footer, board/section headers, `pad-total`, `pad-progress`, `pad-chart`, `pad-view`"
+pad = "`pad totals`"
+mcp = "`scratchpad_totals`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = 'Formula `history("this", …)` (`this=`)'
+api = ["GET /api/totals", "GET /api/notes"]
+pwa = "note blocks, shared page"
+pad.no = "reads no note blocks; pass id/title"
+mcp.no = "reads no note blocks; pass id/title"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Find note by id or exact title"
+api = ["GET /api/notes/named"]
+pwa = "`pad-form` `into`, `pad-history`/`pad-chart` `from`"
+pad = "`pad form`"
+mcp = "`scratchpad_submit_form`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Count search results"
+api = ["GET /api/notes/count"]
+pwa = "saved view counts in rail"
+pad = "`pad ls --count`"
+mcp = "`scratchpad_count`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Create a note"
+api = ["POST /api/notes"]
+pwa = "New note/subpage, missing `[[link]]`, `pad-form` (outbox), New from template (local clock)"
+pad = "`pad add`, `pad form`, `pad add --template`"
+mcp = "`scratchpad_create` (client id, template), `scratchpad_submit_form`"
+raycast = "`createNote`"
+
+[[feature]]
+area = "Notes"
+name = "Read a note"
+api = ["GET /api/notes/{id}"]
+pwa = "Read/Write views"
+pad = "`pad show`"
+mcp = "`scratchpad_get`"
+raycast = "`getNote`"
+
+[[feature]]
+area = "Notes"
+name = "Update title, body, tags, or page"
+api = ["PATCH /api/notes/{id}"]
+pwa = "editor saves, checkboxes, Move under page"
+pad = "`pad set`, `pad edit`"
+mcp = "`scratchpad_update`"
+raycast = "`updateNote`"
+
+[[feature]]
+area = "Notes"
+name = "Append text"
+api = ["POST /api/notes/{id}/append"]
+pwa.no = "person edits body directly"
+pad = "`pad append`"
+mcp = "`scratchpad_append`"
+raycast = "`appendNote`"
+
+[[feature]]
+area = "Notes"
+name = "Replace exact text"
+api = ["POST /api/notes/{id}/replace"]
+pwa.no = "person edits directly; editor merge (`src/shared/diff/merge.ts`) keeps other edits"
+pad = "`pad replace`"
+mcp = "`scratchpad_replace`"
+raycast.no = "edits body directly"
+
+[[feature]]
+area = "Notes"
+name = "Delete to the trash"
+api = ["DELETE /api/notes/{id}"]
+pwa = "editor menu: Delete"
+pad = "`pad rm`"
+mcp = "`scratchpad_delete`"
+raycast = "`deleteNote`"
+
+[[feature]]
+area = "Notes"
+name = "Backlinks"
+api = ["GET /api/notes/{id}/backlinks"]
+pwa = '"Linked from" below note'
+pad = "`pad links`"
+mcp = "`scratchpad_links`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Outgoing `[[links]]`"
+api = ["GET /api/notes/{id}/links"]
+pwa = "missing links in Read view"
+pad = "`pad links`"
+mcp = "`scratchpad_links`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Preview rename link updates"
+api = ["GET /api/notes/{id}/links/rename"]
+pwa = '"Update links" prompt after rename'
+pad.no = "`--update-links` rewrites on save; `pad links`"
+mcp.no = "`update_links` rewrites on save; `scratchpad_links`"
+raycast = "`previewLinkRename`"
+
+[[feature]]
+area = "Notes"
+name = "Update `[[links]]` on rename"
+api = ["POST /api/notes/{id}/links/rename"]
+pwa = '"Update links" prompt after rename'
+pad = "`pad edit --update-links`, `pad set --update-links`"
+mcp = "`scratchpad_update`"
+raycast = "`renameLinks`"
+
+[[feature]]
+area = "Notes"
+name = "List tags with counts"
+api = ["GET /api/tags"]
+pwa = "tag chips/picker, search suggestions"
+pad = "`pad tags`"
+mcp = "`scratchpad_tags`"
+raycast = "`listTags`"
+
+[[feature]]
+area = "Notes"
+name = "List properties (names, types, values)"
+api = ["GET /api/properties"]
+pwa = "property rows & value suggestions"
+pad = "`pad properties`"
+mcp = "`scratchpad_properties`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "List note components (TOML fields/samples)"
+api = ["GET /api/components"]
+pwa.no = "reads `src/modules/blocks/domain/components.ts` directly"
+pad = "`pad components`"
+mcp = "`scratchpad_components`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Read one component"
+api = ["GET /api/components/{name}"]
+pwa.no = "reads `src/modules/blocks/domain/components.ts` directly"
+pad = "`pad components`"
+mcp = "`scratchpad_components`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "See a component's examples live"
+api = ["GET /api/components/{name}/previews"]
+pwa = "Docs: a component's page"
+pad.no = "a terminal can't draw them; `pad components` lists the sample notes"
+mcp.no = "agents read the example and its sample notes"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Try blocks and searches on sample notes"
+api = ["POST /api/playground"]
+pwa = "Docs: Playground (a sample's title and tags only), Try it on an example"
+pad = "`pad try`"
+mcp = "`scratchpad_try`"
+raycast.no = "an app for quick capture and search"
+
+[[feature]]
+area = "Notes"
+name = "Find documentation pages"
+api = ["GET /api/docs"]
+pwa = "Docs: search"
+pad = "`pad docs`, `pad docs search`"
+mcp = "`scratchpad_docs`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Read a documentation page"
+api = ["GET /api/docs/{name}"]
+pwa = "Docs: a page"
+pad = "`pad docs show`"
+mcp = "`scratchpad_docs`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "List Spaces (`kind:space`)"
+api = ["GET /api/spaces"]
+pwa = "Home (`/`) Spaces section"
+pad = "`pad spaces`"
+mcp = "`scratchpad_spaces`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "List templates (`kind:template`)"
+api = ["GET /api/templates"]
+pwa = "New menu template picker"
+pad = "`pad templates`"
+mcp = "`scratchpad_templates`"
+raycast = "`listTemplates`"
+
+[[feature]]
+area = "Notes"
+name = "List recurring notes (`every:` + `next:`)"
+api = ["GET /api/recurring"]
+pwa = "schedule line under tags (also shows ended after `until:`; API/others list the ones that make notes and those that can't, with why)"
+pad = "`pad recurring`"
+mcp = "`scratchpad_recurring`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Create due recurring notes now"
+api = ["POST /api/recurring/run"]
+pwa.no = "server runs at boot & hourly; use Create now per note"
+pad = "`pad recurring run`"
+mcp.no = "server runs automatically; agents don't force schedules"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Create one recurring note now"
+api = ["POST /api/recurring/{id}/run"]
+pwa = "schedule line: Create now"
+pad = "`pad recurring now`"
+mcp.no = "use `scratchpad_create`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Skip next recurring date"
+api = ["POST /api/recurring/{id}/skip"]
+pwa = "schedule line: Skip next"
+pad = "`pad recurring skip`"
+mcp.no = "edit `next:` via `scratchpad_update`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Read the first-steps checklist"
+api = ["GET /api/onboarding"]
+pwa = "**Get started** on Home, Settings › Getting started"
+pad = "`pad onboarding status`"
+mcp = "`scratchpad_onboarding`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Close or reopen it, report a step"
+api = ["PATCH /api/onboarding"]
+pwa = "Dismiss, Settings › Getting started; reports a link followed and a search"
+pad = "`pad onboarding dismiss`, `pad onboarding reopen` (reports no step)"
+mcp.no = "only the person's own use counts"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "Add the starter notes"
+api = ["POST /api/onboarding/starter"]
+pwa = "Settings › Getting started; a new account has them from the start"
+pad = "`pad onboarding starter`"
+mcp = "`scratchpad_starter_notes`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Notes"
+name = "List pins"
+api = ["GET /api/pins"]
+pwa = "Pinned in All notes (`/notes`), pinned Spaces first on Home (`/`)"
+pad = "`pad pins`"
+mcp = "`scratchpad_pins`"
+raycast = "`listPins`"
+
+[[feature]]
+area = "Notes"
+name = "Pin a note"
+api = ["PUT /api/pins/{id}"]
+pwa = "Pin button in editor"
+pad = "`pad pin`"
+mcp = "`scratchpad_pin`"
+raycast = "`pinNote`"
+
+[[feature]]
+area = "Notes"
+name = "Unpin a note"
+api = ["DELETE /api/pins/{id}"]
+pwa = "Unpin button in editor/Pinned"
+pad = "`pad unpin`"
+mcp = "`scratchpad_unpin`"
+raycast = "`unpinNote`"
+
+# History
+
+[[feature]]
+area = "History"
+name = "List revisions"
+api = ["GET /api/notes/{id}/revisions"]
+pwa = "History panel"
+pad = "`pad history`"
+mcp = "`scratchpad_history`"
+raycast = "`listRevisions`"
+
+[[feature]]
+area = "History"
+name = "Property history"
+api = ["GET /api/notes/{id}/properties/{name}/history"]
+pwa = "`pad-history` / `pad-chart` blocks"
+pad = "`pad history --property`"
+mcp = "`scratchpad_property_history`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "Read revision"
+api = ["GET /api/notes/{id}/revisions/{rev}"]
+pwa = "History: Read, Changes"
+pad = "`pad show --rev`"
+mcp = "`scratchpad_revision`"
+raycast = "`getRevision`"
+
+[[feature]]
+area = "History"
+name = "Diff two revisions"
+api = ["GET /api/notes/{id}/diff"]
+pwa = "History: Diff, Changes"
+pad = "`pad diff`"
+mcp = "`scratchpad_diff`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "Restore revision"
+api = ["GET /api/notes/{id}/revisions/{rev}", "PATCH /api/notes/{id}"]
+pwa = "History: Restore this version"
+pad = "`pad revert`"
+mcp = "`scratchpad_restore_revision`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "List writes (activity)"
+api = ["GET /api/activity"]
+pwa = "Agents (`/agents`, agent writes only)"
+pad = "`pad activity`"
+mcp = "`scratchpad_activity`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "Count writes"
+api = ["GET /api/activity/count"]
+pwa = "rail badge beside Agents"
+pad = "`pad activity --count`"
+mcp.no = "agents list via `scratchpad_activity`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "Inspect one write"
+api = ["GET /api/activity/{id}"]
+pwa = "Agents: opened change"
+pad = "`pad activity show`"
+mcp.no = "use `scratchpad_diff` or `scratchpad_activity`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "Mark reviewed"
+api = ["POST /api/activity/reviewed"]
+pwa = "Agents: Mark reviewed"
+pad = "`pad activity review`"
+mcp.no = "reviewing agent edits is for the person"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "History"
+name = "Revert writes"
+api = ["POST /api/activity/revert"]
+pwa = "Agents: Revert"
+pad = "`pad activity revert`"
+mcp.no = "agents undo own writes with restore/delete tools, not as person"
+raycast.no = "opens in PWA"
+
+# Signing in
+
+[[feature]]
+area = "Signing in"
+name = "Sign in"
+api = ["POST /api/session"]
+pwa = "sign-in screen"
+pad = "`pad login`, `pad login --token-stdin`"
+mcp.no = "shares `pad` sign-in or configured token"
+raycast.no = "uses OAuth"
+
+[[feature]]
+area = "Signing in"
+name = "Current session & user"
+api = ["GET /api/session"]
+pwa = "`useSessionUser` (role/account; `401` prompts sign-in)"
+pad.no = "no session"
+mcp.no = "no session"
+raycast.no = "no session"
+
+[[feature]]
+area = "Signing in"
+name = "Sign out"
+api = ["DELETE /api/session"]
+pwa = "Account & access › Devices (`/account/devices`)"
+pad.no = "no session"
+mcp.no = "no session"
+raycast.no = "no session"
+
+[[feature]]
+area = "Signing in"
+name = "List devices"
+api = ["GET /api/sessions"]
+pwa = "Account & access › Devices (`/account/devices`)"
+pad.no = "managed from signed-in device"
+mcp.no = "person manages sessions"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Sign device out"
+api = ["DELETE /api/sessions/{id}"]
+pwa = "Account & access › Devices (`/account/devices`)"
+pad.no = "managed from signed-in device"
+mcp.no = "person manages sessions"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "OAuth app sign-in"
+api = [
+  "GET /.well-known/oauth-authorization-server",
+  "POST /oauth/register",
+  "POST /oauth/token",
+  "POST /oauth/revoke",
+]
+pwa.no = "client-side protocol"
+pad = "`pad login` (loopback, PKCE)"
+mcp.no = "remote MCP only forwards tokens"
+raycast = "`discover`, `register`, `exchangeCode`, `revoke`"
+
+[[feature]]
+area = "Signing in"
+name = "Verify OAuth token"
+api = ["GET /api/oauth/grant"]
+pwa.no = "for token-forwarding servers"
+pad.no = "remote MCP only"
+mcp.no = "internal remote MCP check, not a tool"
+raycast.no = "remote MCP only"
+
+[[feature]]
+area = "Signing in"
+name = "Approve OAuth sign-in"
+api = ["GET /api/oauth/authorization", "POST /api/oauth/authorization"]
+pwa = "consent screen"
+pad.no = "apps cannot approve apps"
+mcp.no = "apps cannot approve apps"
+raycast.no = "opens consent in browser"
+
+[[feature]]
+area = "Signing in"
+name = "List connected apps"
+api = ["GET /api/oauth/grants"]
+pwa = "Account & access › Connected apps (`/account/apps`)"
+pad.no = "managed from signed-in device"
+mcp.no = "person manages connected apps"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Revoke connected app"
+api = ["DELETE /api/oauth/grants/{id}"]
+pwa = "Account & access › Connected apps (`/account/apps`)"
+pad.no = "managed from signed-in device"
+mcp.no = "person manages connected apps"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Manage trusted redirects"
+api = ["GET /api/oauth/redirects", "POST /api/oauth/redirects", "DELETE /api/oauth/redirects/{id}"]
+pwa = "Account & access › Connected apps (`/account/apps`)"
+pad.no = "managed from signed-in device"
+mcp.no = "person manages trusted redirects"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "First-run status"
+api = ["GET /api/auth/status"]
+pwa = "sign-in screen"
+pad.no = "browser setup flow"
+mcp.no = "browser setup flow"
+raycast.no = "browser setup flow"
+
+[[feature]]
+area = "Signing in"
+name = "Claim initial owner"
+api = ["POST /api/auth/setup"]
+pwa = "first-run setup screen"
+pad.no = "browser setup flow"
+mcp.no = "browser setup flow"
+raycast.no = "browser setup flow"
+
+[[feature]]
+area = "Signing in"
+name = "List users & roles"
+api = ["GET /api/users", "GET /api/roles"]
+pwa = "Account & access › Members / Roles"
+pad.no = "admin UI only"
+mcp.no = "person manages users"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Manage invites"
+api = ["GET /api/invites", "POST /api/invites", "DELETE /api/invites/{id}"]
+pwa = "Account & access › Invites"
+pad.no = "admin UI only"
+mcp.no = "agents never create credentials"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Preview/accept invite"
+api = ["GET /api/invites/preview", "POST /api/invites/accept"]
+pwa = "`/invite#<token>`"
+pad.no = "browser onboarding flow"
+mcp.no = "browser onboarding flow"
+raycast.no = "browser onboarding flow"
+
+[[feature]]
+area = "Signing in"
+name = "Change your password"
+api = ["PUT /api/account/password"]
+pwa = "Account & access › Account (`/account`)"
+pad.no = "managed from signed-in device"
+mcp.no = "agents never manage credentials"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Leave instance (self-exit)"
+api = ["DELETE /api/account"]
+pwa = "Account & access › Account (`/account`)"
+pad.no = "managed from signed-in device"
+mcp.no = "agents never delete accounts"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Remove lower-ranked user"
+api = ["DELETE /api/users/{id}"]
+pwa = "Account & access › Members (`/account/members`)"
+pad.no = "admin UI only"
+mcp.no = "agents never remove users"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Restore removed account"
+api = ["GET /api/users/removed", "POST /api/users/{id}/restore"]
+pwa = "Account & access › Members (`/account/members`)"
+pad.no = "admin UI only"
+mcp.no = "agents never manage accounts"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Manage password reset links"
+api = [
+  "POST /api/users/{id}/password-reset",
+  "DELETE /api/users/{id}/password-reset",
+  "GET /api/password-resets",
+]
+pwa = "Account & access › Members (`/account/members`)"
+pad.no = "admin UI only"
+mcp.no = "agents never create credentials"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Preview/accept password reset"
+api = ["GET /api/password-resets/preview", "POST /api/password-resets/accept"]
+pwa = "`/reset#<token>`"
+pad.no = "browser sign-in flow"
+mcp.no = "browser sign-in flow"
+raycast.no = "browser sign-in flow"
+
+[[feature]]
+area = "Signing in"
+name = "List personal access tokens"
+api = ["GET /api/tokens"]
+pwa = "Account & access › Access tokens (`/account/tokens`)"
+pad = "`pad token list`"
+mcp.no = "agents never manage credentials"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Create personal token"
+api = ["POST /api/tokens"]
+pwa = "Account & access › Access tokens (`/account/tokens`)"
+pad = "`pad token create`"
+mcp.no = "agents never create credentials"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Signing in"
+name = "Revoke personal token"
+api = ["DELETE /api/tokens/{id}"]
+pwa = "Account & access › Access tokens (`/account/tokens`)"
+pad = "`pad token revoke`"
+mcp.no = "agents never manage credentials"
+raycast.no = "opens in PWA"
+
+# Trash
+
+[[feature]]
+area = "Trash"
+name = "List the trash"
+api = ["GET /api/trash"]
+pwa = "Trash (`/trash`)"
+pad = "`pad trash`"
+mcp = "`scratchpad_trash`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Trash"
+name = "Restore deleted note"
+api = ["POST /api/notes/{id}/restore"]
+pwa = "Undo; Trash (`/trash`)"
+pad = "`pad trash restore`"
+mcp = "`scratchpad_restore`"
+raycast = "`restoreNote`"
+
+[[feature]]
+area = "Trash"
+name = "Purge deleted note"
+api = ["DELETE /api/trash/notes/{id}"]
+pwa = "Trash (`/trash`)"
+pad = "`pad trash purge`"
+mcp.no = "permanent delete is person-only"
+raycast.no = "opens in PWA"
+
+# Shares
+
+[[feature]]
+area = "Shares"
+name = "List shared notes"
+api = ["GET /api/shares"]
+pwa = "Shared (`/shared`)"
+pad = "`pad shares`"
+mcp = "`scratchpad_shares`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Shares"
+name = "Preview share exposure"
+api = ["GET /api/notes/{id}/share"]
+pwa = "Share dialog"
+pad = "`pad share --preview`"
+mcp = "`scratchpad_share_preview`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Shares"
+name = "Share by read-only link"
+api = ["POST /api/notes/{id}/share"]
+pwa = "Share dialog: Create link / Share too / Link previews"
+pad = "`pad share`"
+mcp = "`scratchpad_share`"
+raycast = "`shareNote`"
+
+[[feature]]
+area = "Shares"
+name = "Renew share link"
+api = ["POST /api/notes/{id}/share/renew"]
+pwa = "Shared: Renew, on older links; Share dialog: Link previews, off"
+pad = "`pad share --renew`"
+mcp = "`scratchpad_renew_share`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Shares"
+name = "Revoke share link"
+api = ["DELETE /api/notes/{id}/share"]
+pwa = "Share dialog / Shared: Revoke"
+pad = "`pad unshare`"
+mcp = "`scratchpad_unshare`"
+raycast = "`unshareNote`"
+
+[[feature]]
+area = "Shares"
+name = "Read as visitor"
+api = ["GET /api/shared/note"]
+pwa = "public `/s#<token>` or `/s/<token>`"
+pad.no = "visitor link"
+mcp.no = "visitor link; use `scratchpad_get`"
+raycast.no = "visitor link"
+
+[[feature]]
+area = "Shares"
+name = "Read a file as visitor"
+api = ["GET /api/shared/files/{id}"]
+pwa = "public `/s#<token>` or `/s/<token>`"
+pad.no = "visitor link"
+mcp.no = "visitor link; use `scratchpad_files`"
+raycast.no = "visitor link"
+
+# Views
+
+[[feature]]
+area = "Views"
+name = "List saved views"
+api = ["GET /api/views"]
+pwa = "rail Views, Home strip"
+pad = "`pad views`"
+mcp = "`scratchpad_views`"
+raycast = "`listViews`"
+block = "n/a: selects one by `view:`"
+
+[[feature]]
+area = "Views"
+name = "Save search as view"
+api = ["POST /api/views"]
+pwa = "Save this search"
+pad = "`pad views add`"
+mcp = "`scratchpad_save_view`"
+raycast.no = "opens in PWA"
+block = "n/a: `query:` is local"
+
+[[feature]]
+area = "Views"
+name = "Rename / edit search or layout"
+api = ["PATCH /api/views/{id}"]
+pwa = "view menu, Columns & Sort pickers"
+pad = "`pad views rename`, `pad views set`"
+mcp = "`scratchpad_update_view`"
+raycast.no = "opens in PWA"
+block = "n/a: `layout:`/options affect block only"
+
+[[feature]]
+area = "Views"
+name = "Duplicate view"
+api = ["POST /api/views/{id}/copy"]
+pwa = "view menu: Duplicate"
+pad = "`pad views copy`"
+mcp = "`scratchpad_duplicate_view`"
+raycast.no = "opens in PWA"
+block = "n/a"
+
+[[feature]]
+area = "Views"
+name = "Delete to the trash"
+api = ["DELETE /api/views/{id}"]
+pwa = "view menu: Delete view…"
+pad = "`pad views rm`"
+mcp = "`scratchpad_delete_view`"
+raycast.no = "opens in PWA"
+block = "n/a"
+
+[[feature]]
+area = "Views"
+name = "Restore view"
+api = ["POST /api/views/{id}/restore"]
+pwa = "Undo; Trash (`/trash`)"
+pad = "`pad trash restore`"
+mcp = "`scratchpad_restore_view`"
+raycast.no = "opens in PWA"
+block = "n/a"
+
+[[feature]]
+area = "Views"
+name = "Purge view"
+api = ["DELETE /api/trash/views/{id}"]
+pwa = "Trash (`/trash`)"
+pad = "`pad trash purge`"
+mcp.no = "permanent delete is person-only"
+raycast.no = "opens in PWA"
+block = "n/a"
+
+# Data and the server
+
+[[feature]]
+area = "Data and the server"
+name = "List files"
+api = ["GET /api/files"]
+pwa = "Account & access › Files; the note's Read view; Data & backups, with an import"
+pad = "`pad files`, `pad import`"
+mcp = "`scratchpad_files`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Upload a file"
+api = ["POST /api/files"]
+pwa = "The note's Write view; Data & backups, with an import"
+pad = "`pad files add`, `pad import`"
+mcp.no = "agents upload with `pad`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Send a file in parts"
+api = ["POST /api/files/uploads"]
+pwa = "The note's Write view; Data & backups, with an import"
+pad = "`pad files add`, `pad import`"
+mcp.no = "agents upload with `pad`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "See what is left to send"
+api = ["GET /api/files/uploads/{id}"]
+pwa.no = "starting it again says so"
+pad.no = "starting it again says so"
+mcp.no = "agents upload with `pad`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Send one part"
+api = ["PUT /api/files/uploads/{id}/parts/{part}"]
+pwa = "The note's Write view; Data & backups, with an import"
+pad = "`pad files add`, `pad import`"
+mcp.no = "agents upload with `pad`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Complete the file"
+api = ["POST /api/files/uploads/{id}/complete"]
+pwa = "The note's Write view; Data & backups, with an import"
+pad = "`pad files add`, `pad import`"
+mcp.no = "agents upload with `pad`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Give up an upload"
+api = ["DELETE /api/files/uploads/{id}"]
+pwa.no = "it is given up after a day"
+pad.no = "it is given up after a day"
+mcp.no = "agents upload with `pad`"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Download a file"
+api = ["GET /api/files/{id}"]
+pwa = "The note's Read view; Data & backups, with an export"
+pad = "`pad files get`, `pad export`"
+mcp.no = "agents read what a file is, not its bytes"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Delete a file for good"
+api = ["DELETE /api/files/{id}"]
+pwa = "Account & access › Files (`/account/files`)"
+pad = "`pad files rm`"
+mcp.no = "agents never delete for good"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Export JSON archive"
+api = ["GET /api/export"]
+pwa = "Account & access › Data & backups; rail, for a search"
+pad = "`pad export`"
+mcp.no = "bulk archive is for person/script"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Check import limit"
+api = ["GET /api/import"]
+pwa = "Data & backups (pre-upload check)"
+pad.no = "`POST /api/import` returns `413 payloadTooLarge`"
+mcp.no = "bulk archive is for person/script"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Import JSON archive"
+api = ["POST /api/import"]
+pwa = "Account & access › Data & backups"
+pad = "`pad import`"
+mcp.no = "bulk archive is for person/script"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "List backups"
+api = ["GET /api/backups"]
+pwa = "Account & access › Data & backups"
+pad = "`pad backups`"
+mcp.no = "agents never access backups"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Download backup"
+api = ["GET /api/backups/{name}"]
+pwa = "Data & backups: Download"
+pad.no = "download via PWA, `curl`, or `aws s3` (`docs/backups.md`)"
+mcp.no = "agents never download backups"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Trigger backup snapshot"
+api = ["POST /api/backups"]
+pwa = "Data & backups: Back up now (admin)"
+pad = "`pad backups run`"
+mcp.no = "operator/admin action"
+raycast.no = "opens in PWA"
+
+[[feature]]
+area = "Data and the server"
+name = "Health & version"
+api = ["GET /api/health"]
+pwa = "Settings › About; rail"
+pad = "`pad status`"
+mcp.no = "use `pad status` or HTTP"
+raycast.no = "opens in PWA"
+
+# What a program does on its own machine, with no endpoint: only `pad` has these.
+
+[[program]]
+name = "Connect coding agent"
+pwa.no = "browser cannot edit local home files"
+pad = "`pad agent add`, `pad agent remove`, `pad agent list`"
+mcp.no = "agents never configure or widen themselves"
+raycast.no = "local CLI only"
+
+[[program]]
+name = "Run stdio MCP server"
+pwa.no = "spawned process"
+pad = "`pad mcp`"
+mcp.no = "it is the MCP server"
+raycast.no = "spawned process"
+
+[[program]]
+name = "Update program"
+pwa.no = "deploy updates PWA (toast on mismatch)"
+pad = "`pad update` (GitHub Releases, cached notice; [releases.md](../docs/releases.md))"
+mcp.no = "stdio updates with `pad`; HTTP via deploy"
+raycast.no = "updated separately in app"

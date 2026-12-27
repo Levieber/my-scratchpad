@@ -35,7 +35,7 @@ Browser consent approves one OAuth grant per agent (`~/.config/scratchpad/agents
 
 ## Manual wiring contract
 
-- **MCP server (stdio):** named `scratchpad`, full path to `pad mcp --agent <name>`, no secrets in env/args. Tools: see [clients.md](clients.md) (every non-`No` MCP row).
+- **MCP server (stdio):** named `scratchpad`, full path to `pad mcp --agent <name>`, no secrets in env/args. Tools: every `mcp` in [contracts/clients.toml](../contracts/clients.toml) that isn't an `mcp.no`.
 - **Skill:** copy `integrations/agents/skill/SKILL.md` to `<skills>/scratchpad/SKILL.md` (marker line protects user-owned skills).
 - **What the skill holds:** how to reach the scratchpad, conventions and safety. What a feature does is a documentation page the agent looks up (`src/modules/docs/server/manual/`).
 - **Instructions:** `integrations/agents/instructions.md` between `<!-- scratchpad:start/end -->` markers.

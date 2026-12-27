@@ -1,11 +1,9 @@
-// docs/http.md is the contract that the HTTP API follows HTTP standards, and where it doesn't,
-// the departure is written down with its endpoints and reason. This test keeps docs/http.md and
+// The HTTP API follows HTTP standards (docs/http.md), and where it doesn't, the departure is written
+// down with its endpoints and reason in contracts/http-exceptions.toml. This test keeps both and
 // /openapi.json in step: a new route that breaks a rule fails until it follows it or is written down.
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
-import { ROOT } from "@test/support";
+import { httpExceptions } from "@test/contracts";
 
 import { openapi } from "@/modules/docs/server/api/openapi";
 
@@ -48,54 +46,22 @@ const operations: Operation[] = Object.entries(openapi.paths).flatMap(([path, it
 });
 
 const allEndpoints = new Set(operations.map((o) => o.endpoint));
-const quoted = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
 
-/** The rows of the Exceptions table in docs/http.md, each cell trimmed. */
-function exceptions(): string[][] {
-  const doc = readFileSync(join(ROOT, "docs/http.md"), "utf8");
-  const section = doc.split(/^## /m).find((s) => s.startsWith("Exceptions\n"));
-  if (!section) throw new Error('docs/http.md has no "## Exceptions"');
-  return section
-    .split("\n")
-    .filter((line) => line.startsWith("|"))
-    .slice(2)
-    .map((line) =>
-      line
-        .slice(1, -1)
-        .split("|")
-        .map((cell) => cell.trim()),
-    );
-}
+/** Endpoints that needn't follow `rule`. */
+const exempted = (rule: "Location" | "If-Match" | "415") =>
+  new Set(httpExceptions().flatMap((e) => (e.exempts === rule ? e.endpoints : [])));
 
-/** Endpoints exempted by exception rows matching `rule`. */
-function exempted(rule: RegExp) {
-  return new Set(
-    exceptions()
-      .filter(([name]) => rule.test(name ?? ""))
-      .flatMap(([, , endpoints]) => quoted(endpoints ?? "")),
-  );
-}
-
-describe("docs/http.md and openapi.json", () => {
-  test("every exception row has a reason and every endpoint it names exists", () => {
-    const rows = exceptions();
-    expect(rows.length).toBeGreaterThan(0);
-    for (const [name, standard, endpoints, reason] of rows) {
-      expect([name, standard, reason]).toEqual([
-        expect.stringMatching(/\S/),
-        expect.stringMatching(/RFC \d+/),
-        expect.stringMatching(/\S/),
-      ]);
+describe("the HTTP standards and openapi.json", () => {
+  test("every exception names endpoints that exist", () => {
+    for (const { name, endpoints } of httpExceptions()) {
       if (endpoints === "all") continue;
-      const named = quoted(endpoints ?? "");
-      expect([name, named.length > 0]).toEqual([name, true]);
-      for (const endpoint of named)
+      for (const endpoint of endpoints)
         expect([name, endpoint, allEndpoints.has(endpoint)]).toEqual([name, endpoint, true]);
     }
   });
 
   test("every 201 response declares Location", () => {
-    const skip = exempted(/^No Location\b/i);
+    const skip = exempted("Location");
     const created = operations.filter((op) => "201" in op.responses);
     expect(created.length).toBeGreaterThan(0);
     for (const op of created) {
@@ -108,7 +74,7 @@ describe("docs/http.md and openapi.json", () => {
   });
 
   test("every operation that changes a note declares If-Match and 412", () => {
-    const skip = exempted(/^No If-Match\b/i);
+    const skip = exempted("If-Match");
     // Any non-GET on /api/notes/{id} or a sub-resource of it (other than /share, which changes
     // the share link rather than the note).
     const noteWrites = operations.filter(
@@ -130,7 +96,7 @@ describe("docs/http.md and openapi.json", () => {
   });
 
   test("every operation with a request body documents 415 (and Accept-Patch on PATCH)", () => {
-    const skip = exempted(/^No 415\b/i);
+    const skip = exempted("415");
     const withBody = operations.filter((op) => op.requestBody !== undefined);
     expect(withBody.length).toBeGreaterThan(0);
     for (const op of withBody) {
