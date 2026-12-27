@@ -1,6 +1,6 @@
 # Storage
 
-SQLite holds everything but bytes: the notes, and what each file is. Bytes are in an S3 bucket, so the database stays small enough to back up whole every few hours. Backups and files share one unless files are given their own. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works.
+SQLite holds everything but bytes: the notes, and what each file is. Bytes are in an S3 bucket, so the database stays small enough to back up whole every few hours. Backups and files share one unless files are given their own. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works (setting one up: `src/modules/docs/server/manual/en/files-and-backups-bucket.md`).
 
 | Under                                  | What                                              | Who deletes there                      |
 | -------------------------------------- | ------------------------------------------------- | -------------------------------------- |
@@ -16,14 +16,14 @@ None of them ever lists or deletes outside its own prefix. The bucket has no exp
 
 Without `PAD_BACKUP_BUCKET` there are no backups. With it, the rest is required, so a half-set bucket stops startup instead of failing at the first backup.
 
-| Var                            | Default   |                                                                         |
-| ------------------------------ | --------- | ----------------------------------------------------------------------- |
-| `PAD_BACKUP_BUCKET`            | –         | the bucket's S3 name (Railway's `BUCKET`, not its display name)         |
-| `PAD_BACKUP_ENDPOINT`          | –         | the S3 endpoint, e.g. `https://t3.storageapi.dev`                       |
-| `PAD_BACKUP_ACCESS_KEY_ID`     | –         |                                                                         |
-| `PAD_BACKUP_SECRET_ACCESS_KEY` | –         | redacted in logs                                                        |
-| `PAD_BACKUP_REGION`            | `auto`    |                                                                         |
-| `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (MinIO, older) |
+| Var                            | Default   |                                                                                     |
+| ------------------------------ | --------- | ----------------------------------------------------------------------------------- |
+| `PAD_BACKUP_BUCKET`            | –         | the bucket's S3 name (Railway's `BUCKET`, not its display name)                     |
+| `PAD_BACKUP_ENDPOINT`          | –         | the S3 endpoint, e.g. `https://t3.storageapi.dev`                                   |
+| `PAD_BACKUP_ACCESS_KEY_ID`     | –         |                                                                                     |
+| `PAD_BACKUP_SECRET_ACCESS_KEY` | –         | redacted in logs                                                                    |
+| `PAD_BACKUP_REGION`            | `auto`    |                                                                                     |
+| `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (most self-hosted servers) |
 
 **A bucket for files alone** (another provider, or keys that can't reach the backups): set `PAD_FILE_BUCKET` and the same settings under `PAD_FILE_`. It borrows none of the backups' settings, so a key is never sent to the wrong provider. Unset, files go in the backups' bucket; with neither, none can be uploaded. With files but no backups, no backup holds back a file whose time is up.
 
@@ -78,4 +78,4 @@ An account erased for good loses its files at once, and a removed one that can s
 
 An upload cut off half way can leave one, and after a lost database every file is one until its backup is imported. A stray is deleted **30 days** after the server first sees it, unless a backup of its account lists it; an import or an upload that gives it its row back ends the wait. So a restore can come late and still find its files.
 
-After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([backups.md](backups.md#restore-all-accounts)). With the backups gone, the files go too.
+After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([backups.md](backups.md#restore)). With the backups gone, the files go too.

@@ -36,7 +36,7 @@ export const activity = {
   reasons: {
     changedSince: "It was changed again since: undo this one by hand",
     deletedForGood:
-      "It was deleted for good, which can't be reverted: only a backup still has it (docs/backups.md)",
+      "It was deleted for good, which can't be reverted: only a backup still has it (“Back up and restore”, in Docs)",
     inTrash: "It is in the trash: restore it first",
     noEarlierVersion: "The scratchpad has no version from before this change",
     linkExposed: "Hosts may have logged the link since: renew it to make it private",

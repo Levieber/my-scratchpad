@@ -31,7 +31,7 @@ export type BucketConfig = {
   accessKeyId: string;
   secretAccessKey: Redacted.Redacted;
   region: string;
-  /** `virtual` puts the bucket in the host name (Railway's buckets), `path` in the path (MinIO). */
+  /** `virtual` puts the bucket in the host name (Railway's buckets), `path` in the path (most self-hosted servers). */
   urlStyle: "virtual" | "path";
 };
 

@@ -807,6 +807,7 @@ export const web = {
     groups: {
       features: "Features",
       guides: "Guides",
+      server: "Your own server",
       reference: "Reference",
       components: "Components",
     },

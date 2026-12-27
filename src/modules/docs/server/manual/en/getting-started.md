@@ -15,7 +15,7 @@ The <<ui:shell.home>> page lists the first steps under <<ui:start.title>>. Each 
 
 The list goes away when every step is done, or when you choose <<ui:start.dismiss>>. In <<ui:settings.title>>, under <<ui:start.settings>>, you can show it again or bring back starter notes you deleted.
 
-Then read [Writing notes](/docs/notes), or [Pages and Spaces](/docs/pages) to keep them in order.
+Then read [Writing notes](notes.md), or [Pages and Spaces](pages.md) to keep them in order.
 
 <!-- advanced -->
 

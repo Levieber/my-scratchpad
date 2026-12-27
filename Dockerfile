@@ -4,7 +4,7 @@
 # (scripts/builds.ts), and nothing else: pad-server is the API alone, pad-services the API and the
 # MCP server over HTTP in one process, which pays for one runtime instead of two
 # (docs/deployment.md). Railway builds it and runs pad-services (.infra/alchemy.run.ts); anyone can
-# run it themselves (docs/self-hosting.md).
+# run it themselves (the page "Install your own server" in the app's documentation).
 #
 #   docker build -t scratchpad .
 #   docker run -p 7777:7777 -v scratchpad:/data scratchpad

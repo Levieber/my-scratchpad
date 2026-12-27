@@ -8,7 +8,7 @@ export const isDocsLang = (text: string): text is Lang =>
   (DOCS_LANGS as readonly string[]).includes(text);
 
 /** What a page is for, in the order they are listed. */
-export const DOCS_GROUPS = ["features", "guides", "reference", "components"] as const;
+export const DOCS_GROUPS = ["features", "guides", "server", "reference", "components"] as const;
 export type DocsGroup = (typeof DOCS_GROUPS)[number];
 
 export type DocsEntry = {
@@ -24,7 +24,7 @@ export type DocsPage = DocsEntry & {
   readonly advanced: string | null;
   /** Whether the app has a control for it; without one, `app` only says so. */
   readonly controls: boolean;
-  /** Markdown: how to do it with the app's controls, or a line saying there is no control yet. */
+  /** Markdown: how to do it with the app's controls, or a line saying there is no control yet. For `server`, the steps to run one. */
   readonly app: string;
 };
 
@@ -33,12 +33,15 @@ const HEADINGS: Record<Lang, { app: string; advanced: string }> = {
   "pt-BR": { app: "No aplicativo", advanced: "Avançado: escrevendo à mão" },
 };
 
-/** A page as one markdown text, the advanced part first: agents and terminals write by hand. */
-export const formatDocsPage = ({ title, summary, advanced, app, lang }: DocsPage) =>
+/**
+ * A page as one markdown text, the advanced part first: agents and terminals write by hand. A page
+ * about running a server is done outside the app, so it has no part to name.
+ */
+export const formatDocsPage = ({ title, summary, group, advanced, app, lang }: DocsPage) =>
   [
     `# ${title}`,
     summary,
     ...(advanced ? [`# ${HEADINGS[lang].advanced}`, advanced] : []),
-    `# ${HEADINGS[lang].app}`,
+    ...(group === "server" ? [] : [`# ${HEADINGS[lang].app}`]),
     app,
   ].join("\n\n");

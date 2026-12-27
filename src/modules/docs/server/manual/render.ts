@@ -58,6 +58,9 @@ export const fill = (text: string, lang: Lang, settings = DEFAULT_SETTINGS) =>
     return value;
   });
 
+/** Pages name each other by file, `[Notes](notes.md)`, so a link works on GitHub as in the app. */
+const linked = (text: string) => text.replace(/\]\(([a-z-]+)\.md\)/g, "](/docs/$1)");
+
 export const renderPage = (
   { name, group, lang }: Pick<DocsPage, "name" | "group" | "lang">,
   source: string,
@@ -66,7 +69,7 @@ export const renderPage = (
   const { fields, body } = readFrontmatter(source);
   const [app = "", advanced] = body
     .split(ADVANCED)
-    .map((part) => fill(part, lang, settings).trim());
+    .map((part) => linked(fill(part, lang, settings)).trim());
   return {
     name,
     group,

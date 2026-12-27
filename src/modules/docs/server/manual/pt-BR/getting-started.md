@@ -1,7 +1,7 @@
 ---
 title: Primeiros passos
 summary: Aprenda o aplicativo usando, com algumas notas para experimentar e uma lista curta de passos.
-english: "f5d5aa125a0c"
+english: "32d477be4ce4"
 ---
 
 Uma conta nova tem um Space chamado Primeiros passos. As notas dele são suas: mude, mova ou apague.
@@ -16,7 +16,7 @@ A página <<ui:shell.home>> lista os primeiros passos em <<ui:start.title>>. Cad
 
 A lista some quando todos os passos estão feitos, ou quando você escolhe <<ui:start.dismiss>>. Em <<ui:settings.title>>, na parte <<ui:start.settings>>, você pode mostrá-la de novo ou trazer de volta as notas iniciais que apagou.
 
-Depois leia [Escrevendo notas](/docs/notes), ou [Páginas e Spaces](/docs/pages) para mantê-las em ordem.
+Depois leia [Escrevendo notas](notes.md), ou [Páginas e Spaces](pages.md) para mantê-las em ordem.
 
 <!-- advanced -->
 

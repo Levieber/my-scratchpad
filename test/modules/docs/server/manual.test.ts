@@ -20,7 +20,7 @@ import {
   viewsIn,
 } from "@/modules/blocks/domain/components";
 import { parseArchive } from "@/modules/data/domain/archive";
-import { DOCS_LANGS } from "@/modules/docs/domain/docs";
+import { DOCS_LANGS, formatDocsPage } from "@/modules/docs/domain/docs";
 import { docsPages, searchDocs } from "@/modules/docs/server/manual/pages";
 import * as ptBR from "@/modules/docs/server/manual/pt-BR/registries";
 import { FUNCTION_DOCS } from "@/modules/formulas/domain/formula-functions";
@@ -28,6 +28,7 @@ import { renderTemplate } from "@/modules/notes/domain/templates";
 import { SPECIAL_TAGS } from "@/modules/properties/domain/special-tags";
 import { parseQuery } from "@/modules/search/domain/query";
 import { SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
+import { DICTIONARIES } from "@/shared/i18n";
 import { readFrontmatter } from "@/shared/server/yaml";
 
 const MANUAL = join(ROOT, "src/modules/docs/server/manual");
@@ -101,6 +102,64 @@ describe("the documentation pages", () => {
       // An operator written wrong is searched as words: `date:this-month` without its `#`.
       for (const query of queries) expect([query, parseQuery(query).text]).toEqual([query, ""]);
     }
+  });
+});
+
+describe("links between pages", () => {
+  test.each([...DOCS_LANGS])(
+    "each in %s is to a file that is a page, and opens it in the app",
+    (lang) => {
+      let links = 0;
+      for (const name of NAMES) {
+        const source = read(lang, name);
+        // By file, so it works on GitHub too.
+        expect([name, source.match(/\]\(\/docs/g)]).toEqual([name, null]);
+        for (const [, to = ""] of source.matchAll(/\]\(([^):/]+)\)/g)) {
+          expect([name, NAMES]).toEqual([name, expect.arrayContaining([to.replace(/\.md$/, "")])]);
+          links++;
+        }
+      }
+      expect(links).toBeGreaterThan(10);
+      const page = docsPages(lang).find(({ name }) => name === "install-a-server")!;
+      expect(page.app).toContain("](/docs/backups)");
+      expect(page.app).not.toContain(".md)");
+    },
+  );
+});
+
+// Someone whose server is down, or who has none yet, reads these on GitHub, where nothing is filled in.
+describe("the pages about running a server", () => {
+  const pages = (lang: (typeof DOCS_LANGS)[number]) =>
+    docsPages(lang).filter(({ group }) => group === "server");
+  const texts = (value: unknown): string[] =>
+    typeof value === "string"
+      ? [value]
+      : value && typeof value === "object"
+        ? Object.values(value).flatMap(texts)
+        : [];
+
+  test.each([...DOCS_LANGS])("in %s are plain Markdown, whole outside the app", (lang) => {
+    expect(pages(lang).length).toBeGreaterThan(0);
+    for (const { name } of pages(lang))
+      expect([name, outside(read(lang, name)).match(/<<|<!--/g)]).toEqual([name, null]);
+  });
+
+  test.each([...DOCS_LANGS])("in %s name the app's places as the app does", (lang) => {
+    const labels = new Set(texts(DICTIONARIES[lang].web));
+    const paths = pages(lang).flatMap(({ app }) =>
+      [...app.matchAll(/\*\*([^*]+ › [^*]+)\*\*/g)].map(([, path = ""]) => path),
+    );
+    expect(paths.length).toBeGreaterThan(5);
+    for (const path of paths)
+      expect([path, path.split(" › ").filter((label) => !labels.has(label))]).toEqual([path, []]);
+  });
+
+  test("as text have no part named after the app, where none of it is done", () => {
+    for (const page of pages("en"))
+      expect([page.name, formatDocsPage(page).includes("# In the app")]).toEqual([
+        page.name,
+        false,
+      ]);
   });
 });
 

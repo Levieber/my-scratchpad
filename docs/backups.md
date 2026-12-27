@@ -25,81 +25,17 @@ Each is `backups/pad-<user_id>-<when, UTC>.json.gz`, e.g. `backups/pad-owner-202
 
 ## Restore
 
-A restore is an import into a fresh deployment. `POST /api/import` always assigns imported data to the **signed-in account** and skips note ids that already belong to that account, which is also how to bring back a few deleted notes without touching the rest.
+The steps are the user's documentation: `src/modules/docs/server/manual/en/backups.md`, for one account, a copy of the database, and a whole server from its bucket. A restore is an import (`POST /api/import`), so:
 
-Because backups are isolated per account (`backups/pad-<user_id>-<when>.json.gz`), choose the flow that matches what was lost:
+- **It goes to the signed-in account** and skips the note ids that account has. Never import someone's archive into another account.
+- **Two accounts may share a note id** on a rebuilt server: the later one's is replaced, with its `[[id]]` links (`src/modules/data/storage/transfer.ts`), so neither overwrites the other.
+- **Files come back** where the bucket has them under the account's id. Elsewhere each is listed as failed and the notes import without it.
+- **An invited account has a new id** after a rebuild. Its next backups are under that one, and the group of the old id keeps its newest until someone removes it.
 
-- **One account** (your own, or restoring a few deleted notes into the live server)
-- **All accounts** (a lost volume, corrupted database, or full instance rebuild)
+To check a restore, compare what the backup holds with what the account exports after it. A rebuilt account also has the starter notes:
 
-Without a backup bucket (self-hosted), restore every account together by replacing the database file from your SQLite copy (`pad.db` with its `-wal` file, or a stopped-server snapshot), or have each user import their own archive.
-
-### Restore one account
-
-1. **Pick and download your backup** (using your own account's `pad login` or a personal access token holding `backups:read:self`):
-
-   ```sh
-   pad backups | head -5   # your own backups, newest first; `PAD_URL` and `PAD_TOKEN` override `pad login`
-   curl -sf -H "Authorization: Bearer $PAD_TOKEN" -o backup.json.gz https://<domain>/api/backups/<name>
-   ```
-
-2. **Test on a throwaway server** (optional, recommended before touching live data):
-
-   ```sh
-   PAD_DB=$(mktemp -d)/pad.db PAD_PORT=7790 bun src/server.ts
-   ```
-
-3. **Import into your account** and compare counts against the backup:
-
-   ```sh
-   PAD_URL=http://127.0.0.1:7790 pad import backup.json.gz
-   gunzip -c backup.json.gz | jq '{notes: (.notes | length), deleted: ([.notes[] | select(.deleted_at != null)] | length), views: (.views | length), pins: (.pins | length), files: ((.files // []) | length), activity: ((.activity // []) | length)}'
-   PAD_URL=http://127.0.0.1:7790 pad export --deleted - | jq '{notes: (.notes | length), deleted: ([.notes[] | select(.deleted_at != null)] | length), views: (.views | length), pins: (.pins | length), files: ((.files // []) | length), activity: ((.activity // []) | length)}'
-   ```
-
-   Notes come back with their ids, history, dates, authors, pages, and trash dates; views, pins, and activity come with them. So do files, on a server with the same bucket and the same `<user_id>`; anywhere else each is listed as failed and the notes import without it.
-
-### Restore all accounts
-
-Never import other users' archives into the admin account: every archive must be imported while signed in as its owning account.
-
-1. **List and download one backup per active account from the bucket** using the bucket credentials (in its Credentials tab on Railway):
-
-   ```sh
-   export AWS_ACCESS_KEY_ID=<ACCESS_KEY_ID> AWS_SECRET_ACCESS_KEY=<SECRET_ACCESS_KEY>
-   aws s3 ls s3://<BUCKET>/backups/ --endpoint-url https://t3.storageapi.dev
-   ```
-
-   Group the keys (`pad-<user_id>-<when>.json.gz`) by `<user_id>` and download the chosen snapshot (normally the newest before the incident) for each **active** account into a private directory outside the repo (`mkdir -m 700 /tmp/pad-restore`):
-
-   ```sh
-   aws s3 cp s3://<BUCKET>/backups/<name> /tmp/pad-restore/<name> --endpoint-url https://t3.storageapi.dev
-   ```
-
-   Skip any `<user_id>` that had already been removed so departed accounts are not resurrected unintentionally.
-
-2. **Start an empty server.** On Railway after a lost volume, attach a new empty volume at `/data` and deploy so the server initializes a fresh database. For a rehearsal, run a throwaway server:
-
-   ```sh
-   PAD_DB=$(mktemp -d)/pad.db PAD_PORT=7790 bun src/server.ts
-   ```
-
-3. **Recreate accounts before importing** (archives do not contain accounts, passwords, or roles):
-   - Claim the initial `admin` account via first-run setup using the one-time setup token logged at boot (or `PAD_SETUP_TOKEN`).
-   - For every other `<user_id>`, create an invite (**Account & access › Invites** or `POST /api/invites`) with the appropriate role so each person accepts it and sets their own password. Record which `<user_id>` maps to which recreated account.
-
-4. **Give each recreated account its files.** The first admin keeps the user id `owner`, and so its files. An invited account has a new one, so copy its files there before it imports (the old copies can go once it has):
-
-   ```sh
-   aws s3 cp --recursive s3://<BUCKET>/files/<old_user_id>/ s3://<BUCKET>/files/<new_user_id>/ --endpoint-url https://t3.storageapi.dev
-   ```
-
-5. **Import each archive into its own account.**
-   - Import the initial admin's archive while signed in as that admin (`pad import` or **Account & access › Data & backups**).
-   - Hand each other user only their own archive to import while signed in as themselves (or import via an authorized credential belonging strictly to that account).
-   - On a fresh database, if two accounts happen to share a note id, the importer deterministically remaps the later account's colliding id and rewrites its internal `[[id]]` links (`src/modules/data/storage/transfer.ts`), so counts survive without overwriting either user's note.
-
-6. **Verify per account and clean up.**
-   - For each account, compare the backup's `notes`, `deleted` (`deleted_at != null`), `views`, `pins`, `files`, and `activity` counts against that account's post-restore `pad export --deleted -` (using the `jq` check above), and delete `/tmp/pad-restore` once verified.
-   - Notify every user to reconnect clients (`pad login`, `pad agent add`, hosted MCP connectors, personal access tokens), re-add any custom per-user OAuth redirect URIs (**Account & access › Connected apps**), and recreate share links.
-   - Trigger a fresh snapshot (`pad backups run`) and confirm `count` matches the active accounts (**Account & access › Members** or `GET /api/users`). Because recreated invited accounts receive new `user_id` values, future scheduled backups write under the new ids while pre-restore `pad-<old_user_id>-...` groups stay in the bucket (each group keeps its newest archive) until you remove them manually.
+```sh
+count='{notes: (.notes | length), deleted: ([.notes[] | select(.deleted_at != null)] | length), views: (.views | length), pins: (.pins | length), files: ((.files // []) | length), activity: ((.activity // []) | length)}'
+gunzip -c backup.json.gz | jq "$count"
+pad export --deleted - | jq "$count"
+```

@@ -805,6 +805,7 @@ export const web: typeof en = {
     groups: {
       features: "Recursos",
       guides: "Guias",
+      server: "Seu próprio servidor",
       reference: "Referência",
       components: "Componentes",
     },

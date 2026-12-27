@@ -45,7 +45,7 @@ const steps: fc.Arbitrary<Step[]> = fc.array(
 law("a reset link works only as its account's newest, once, within its hour", {
   statement:
     "Whatever was made, used, revoked, removed, restored or waited for, a link sets its own account's password exactly when it is the newest of an active account that wasn't removed since, not revoked, unused and under an hour old; any other use changes no account.",
-  authority: "docs/self-hosting.md, A forgotten password",
+  authority: "src/modules/docs/server/manual/en/server-sign-in.md, Someone forgot their password",
   limits:
     "Who may make a link, and what their losing the right does, is in password-resets.test.ts.",
   inputs: steps,

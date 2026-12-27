@@ -1,4 +1,4 @@
-// `pad-server reset-password [username]` (docs/self-hosting.md): a reset link for an account nobody
+// `pad-server reset-password [username]` (the documentation page server-sign-in): a reset link for an account nobody
 // ranks above, so nobody can make it one in the app. Whoever can run it already holds the database.
 import { existsSync } from "node:fs";
 
