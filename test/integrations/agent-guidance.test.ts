@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { TOOLS } from "@integrations/agents/setup/allowed";
 import { AGENT_NAMES } from "@integrations/agents/setup/names";
-import { isPadCommand, padCommandsIn } from "@test/pad-commands";
+import { padCommandsIn, unknownPadCommands } from "@test/pad-commands";
 import { ROOT } from "@test/support";
 
 import { Notes } from "@/mcp/tools";
@@ -31,13 +31,7 @@ const texts: [string, string][] = [
 describe("what agents are told", () => {
   test.each(texts)("%s names only tools, commands, flags and scopes there are", (_, text) => {
     const tools = (text.match(/scratchpad_[a-z_]*[a-z]/g) ?? []).filter((t) => !(t in Notes.tools));
-    const commands = padCommandsIn(text).filter((line) => {
-      const [, command, , agent] = line.split(" ");
-      // An agent's name is an argument, checked against the names rather than the commands.
-      if (command === "agent" && agent && !agent.startsWith("--"))
-        return !(AGENT_NAMES as readonly string[]).includes(agent);
-      return !isPadCommand(line);
-    });
+    const commands = unknownPadCommands(padCommandsIn(text));
     const scopes = (text.match(/\b[a-z]+:[a-z]+:(?:self|all)\b/g) ?? []).filter(
       (scope) => !(GRANTABLE_SCOPES as readonly string[]).includes(scope),
     );

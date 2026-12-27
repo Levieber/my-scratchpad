@@ -1,4 +1,5 @@
 // Which `pad` commands and flags exist, for the tests that hold what is written about them to it.
+import { AGENT_NAMES } from "@integrations/agents/setup/names";
 import type * as Command from "effect/cli/Command";
 import type * as HelpDoc from "effect/cli/HelpDoc";
 
@@ -39,17 +40,36 @@ export function isPadCommand(line: string) {
   return flags.every((flag) => knownFlags.has(flag));
 }
 
-/**
- * The commands a text names in backticks, as `isPadCommand` takes them: without arguments, which
- * are `<placeholders>` or come after the command, or the flags every command has.
- */
-export const padCommandsIn = (text: string) =>
-  [...text.matchAll(/`(pad [^`]+)`/g)].flatMap(([, line]) => {
-    const tokens = line!.split(/\s+/);
-    const end = tokens.findIndex((token) => !/^[a-z]+$/.test(token));
-    const words = end === -1 ? tokens : tokens.slice(0, end);
-    const flags = tokens.filter((token) => /^--[a-z-]+$/.test(token) && !EVERYWHERE.has(token));
-    return words.length > 1 ? [[...words, ...flags].join(" ")] : [];
-  });
+/** What a line asks of `pad`, as `isPadCommand` takes it: without arguments, or the flags of every command. */
+function commandIn(line: string) {
+  // What comes after a pipe is another program's.
+  const tokens = line
+    .trim()
+    .split(/\s+[|;&]/)[0]!
+    .split(/\s+/);
+  const end = tokens.findIndex((token) => !/^[a-z]+$/.test(token));
+  const words = end === -1 ? tokens : tokens.slice(0, end);
+  const flags = tokens.filter((token) => /^--[a-z-]+$/.test(token) && !EVERYWHERE.has(token));
+  return words.length > 1 ? [[...words, ...flags].join(" ")] : [];
+}
 
-const EVERYWHERE = new Set(["--help", "--agent", "--model"]);
+const EVERYWHERE = new Set(["--help", "--agent", "--json", "--model"]);
+
+/** The commands a text names in backticks. */
+export const padCommandsIn = (text: string) =>
+  [...text.matchAll(/`(pad [^`]+)`/g)].flatMap(([, line]) => commandIn(line!));
+
+/** The commands a script runs: at the start of a line, after a setting, a pipe or another command. */
+export const padCommandsRun = (script: string) =>
+  [
+    ...script.matchAll(/(?:^|[|;&(])[ \t]*(?:[A-Z_]+=(?:"[^"]*"|\S*)[ \t]+)*(pad [^|;&)#\n]*)/gm),
+  ].flatMap(([, line]) => commandIn(line!));
+
+/** Those that aren't there. An agent's name is an argument, checked against the names there are. */
+export const unknownPadCommands = (lines: readonly string[]) =>
+  lines.filter((line) => {
+    const [, command, , agent] = line.split(" ");
+    if (command === "agent" && agent && !agent.startsWith("--"))
+      return !(AGENT_NAMES as readonly string[]).includes(agent);
+    return !isPadCommand(line);
+  });
