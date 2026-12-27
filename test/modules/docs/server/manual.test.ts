@@ -140,7 +140,12 @@ describe("the pages about running a server", () => {
 
   test.each([...DOCS_LANGS])("in %s are plain Markdown, whole outside the app", (lang) => {
     expect(pages(lang).length).toBeGreaterThan(0);
-    for (const { name } of pages(lang))
+    // With the ones they send the reader to.
+    const linked = pages(lang).flatMap(({ name }) =>
+      [...read(lang, name).matchAll(/\]\(([a-z-]+)\.md\)/g)].map(([, to = ""]) => to),
+    );
+    expect(linked).toContain("install-pad");
+    for (const name of new Set([...pages(lang).map((page) => page.name), ...linked]))
       expect([name, outside(read(lang, name)).match(/<<|<!--/g)]).toEqual([name, null]);
   });
 

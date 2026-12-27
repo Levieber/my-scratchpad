@@ -81,7 +81,7 @@ const planAll = (adapter: Adapter, ctx: Context, install: boolean) =>
       if (!(e instanceof Refused)) throw e;
       if (!install) return undefined;
       throw new Refused(
-        `${file.path} ${e.message}: add the scratchpad there by hand (docs/agents.md says what it needs)`,
+        `${file.path} ${e.message}: add the scratchpad there by hand (\`pad docs show connect-an-agent\` says what it needs)`,
       );
     }
   });

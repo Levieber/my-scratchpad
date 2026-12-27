@@ -11,7 +11,7 @@ Scratchpad is one program and one database file. Choose where it runs:
 
 ## On your computer
 
-1. Download `pad` for your system from the [latest release](https://github.com/Levieber/my-scratchpad/releases/latest) and [put it on your `PATH`](https://github.com/Levieber/my-scratchpad/blob/main/docs/releases.md#installing-pad).
+1. [Install `pad`](install-pad.md).
 2. Start the server, and leave the terminal open:
 
 ```sh
@@ -141,5 +141,5 @@ Set `PAD_TRUST_CF_PROXY=1` when all traffic comes through Cloudflare, so limits 
 - [Give it a bucket](files-and-backups-bucket.md), for photos, files and automatic backups.
 - [Learn how to back up and restore](backups.md) before you need it.
 - Invite people in **Account & access › Invites**.
-- Connect the terminal and coding agents: `pad login https://notes.example.com`.
+- [Install `pad`](install-pad.md) to use it from a terminal and with coding agents.
 - See [every setting](https://github.com/Levieber/my-scratchpad/blob/main/docs/deployment.md#configuration).

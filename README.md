@@ -73,9 +73,9 @@ To use it from your phone, or with Claude and ChatGPT on the web, [put it on a s
 
 ### Connect your agents
 
-**Claude or ChatGPT:** on a server that [answers remote agents](src/modules/docs/server/manual/en/install-a-server.md#on-a-server-with-https), add a custom connector with its address followed by `/mcp`, such as `https://notes.example.com/mcp`. ChatGPT needs [its address allowed first](docs/remote-mcp.md#client-setup).
+**Claude or ChatGPT:** on a server that [answers remote agents](src/modules/docs/server/manual/en/install-a-server.md#on-a-server-with-https), add a custom connector with its address followed by `/mcp`, such as `https://notes.example.com/mcp`. ChatGPT needs [its address trusted first](src/modules/docs/server/manual/en/connect-an-agent.md).
 
-**Claude Code, Codex, OpenCode or Antigravity:** [install `pad`](docs/releases.md#installing-pad), the command-line app, then:
+**Claude Code, Codex, OpenCode or Antigravity:** [install `pad`](src/modules/docs/server/manual/en/install-pad.md), the command-line app, then:
 
 ```sh
 pad login https://notes.example.com   # your server; approve it in the browser
@@ -100,9 +100,8 @@ How to use the app is in the app itself, under **Docs**. These are for whoever r
 
 - [Install your own server](src/modules/docs/server/manual/en/install-a-server.md): on your computer, a server, or Railway and Cloudflare. Then [update it](src/modules/docs/server/manual/en/update-a-server.md).
 - [Back up and restore](src/modules/docs/server/manual/en/backups.md), with [a bucket](src/modules/docs/server/manual/en/files-and-backups-bucket.md) for files and automatic backups.
-- [Coding agents](docs/agents.md) and [remote MCP](docs/remote-mcp.md): connect agents, and what each may do.
+- [Install and update `pad`](src/modules/docs/server/manual/en/install-pad.md), [connect an agent](src/modules/docs/server/manual/en/connect-an-agent.md) and [make a token for a script](src/modules/docs/server/manual/en/access-tokens.md).
 - [The export format](contracts/export-format.md): what is in a file of your notes.
-- [Releases](docs/releases.md): install `pad`, update, and move between versions.
 - [Clients](contracts/clients.toml): what the app, `pad`, MCP and Raycast can each do.
 
 ## Contributing
