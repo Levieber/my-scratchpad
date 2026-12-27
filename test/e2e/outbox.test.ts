@@ -20,6 +20,19 @@ const RATE = [
 ].join("\n");
 
 const rate = (page: Page) => page.getByRole("textbox", { name: "Rate" });
+/**
+ * Closes a tab that is offline, with what it holds unsent. `setOffline` stops at the closing, and
+ * the tab runs a moment longer: online by then, it would send the edits itself. So its own `fetch`
+ * fails too, for as long as it runs.
+ */
+const closeOffline = async (page: Page) => {
+  await page.evaluate(() => {
+    Object.assign(window, { fetch: () => Promise.reject(new TypeError("Failed to fetch")) });
+  });
+  const closed = page.waitForEvent("close");
+  await page.close({ runBeforeUnload: true });
+  await closed;
+};
 const stored = (page: Page) =>
   page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("pad-outbox")));
 const titles = (page: Page) =>
@@ -113,11 +126,7 @@ describeE2E("unsent edits", () => {
     for (const page of pages) await rate(page).waitFor();
     await context.setOffline(true);
     for (const [i, page] of pages.entries()) await rate(page).fill(String(30 + i));
-    for (const page of pages) await page.close({ runBeforeUnload: true });
-    await eventually(() => {
-      expect(context.pages()).toHaveLength(0);
-      return Promise.resolve();
-    });
+    for (const page of pages) await closeOffline(page);
     await context.setOffline(false);
     const next = await asOwner(context, "/notes");
     await inNote(notes[0]!.id, "30");
@@ -133,9 +142,7 @@ describeE2E("unsent edits", () => {
     await rate(page).waitFor();
     await context.setOffline(true);
     await rate(page).fill(value);
-    const closed = page.waitForEvent("close");
-    await page.close({ runBeforeUnload: true });
-    await closed;
+    await closeOffline(page);
     await context.setOffline(false);
     return { context, note };
   };
