@@ -5,6 +5,7 @@
 set -euo pipefail
 
 # The version is playwright-core's, which opens no other's browsers (test/dependencies.test.ts).
+# Its digest: `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<version>-resolute`.
 image=mcr.microsoft.com/playwright:v1.66.1-resolute@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7
 
 # Bun is this machine's, by the path it gives itself (`bun` may be a version manager's shim): the

@@ -25,7 +25,7 @@ ARG RAILWAY_GIT_COMMIT_SHA PAD_COMMIT
 RUN bun scripts/build.ts server && bun scripts/build.ts services
 
 # The same Debian the build stage is, so the executables find the C library they were linked
-# against. A shell stays, for a platform that runs the start command through one.
+# against: `docker run --rm --entrypoint cat oven/bun:<version> /etc/os-release` says which. A shell stays, for a platform that runs the start command through one.
 FROM debian:trixie-slim
 # Unpinned on purpose: the newest certificates are the ones to trust.
 # hadolint ignore=DL3008
