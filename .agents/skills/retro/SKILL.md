@@ -16,7 +16,7 @@ Improve what the next agent works with, not this session's code.
    - something that couldn't be seen: a log, a screen, production's state.
 3. **Pick the strongest fix that fits.** First look for one that exists and didn't run or wasn't found: repairing it comes before adding another.
    1. A test, a type, a lint rule or a CI job, for anything a machine can tell.
-   2. A line in the skill for that step, or in [code-review](../code-review/SKILL.md) when it takes judgement.
+   2. A line in the skill for that step, or an item in `checklists/` when it takes judgement and depends on which files changed.
    3. A page in `docs/`, or a link from where the agent looked first.
    4. A line in `AGENTS.md`, only for a rule every change needs, since every session pays to read it.
    5. The user's own instructions or scratchpad, when it is their preference.

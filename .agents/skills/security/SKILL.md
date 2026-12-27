@@ -1,6 +1,6 @@
 ---
 name: security
-description: Check a change to routes, scopes, sign-in, sessions, tokens, OAuth, share links, rendering of note content, headers, logs, or anything reading another account's rows. Attack steps and the test that holds each rule. Use while building such a change and again in code-review.
+description: Check a change to routes, scopes, sign-in, sessions, tokens, OAuth, share links, rendering of note content, headers, logs, or anything reading another account's rows. Attack steps and the test that holds each rule. Use while building such a change and again in check-change.
 ---
 
 # Security
