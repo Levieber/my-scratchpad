@@ -22,6 +22,7 @@ bun run pad <args>   # the CLI from source against `bun run dev`, in a home of i
 bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/agents.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
 bun run build:raycast # the Raycast extension as its Store takes it, in dist/raycast-store/ (docs/clients.md); needs Node
+bun run checklist [<theme>] # what to check by judgement in the files you changed: security, performance, screens
 bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`
 bun run logs:summary --since=<7d>  # slow and failing routes, tools and jobs in production's log (docs/deployment.md)
 bun run vendor:effect  # refresh repos/effect/, the copy of Effect's guides and source to read, after changing an Effect package
@@ -42,4 +43,5 @@ Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, 
 - The version in `package.json` is bumped only by the release pull request ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.
 - Comments, docs and test names say _why_, in the present tense, and stand alone: no issue or PR numbers, dates, or "legacy"/"previous" wording, and nothing that restates the code. Update what describes a change on the same branch ([writing-docs](.agents/skills/writing-docs/SKILL.md)).
 - Never push `main`: it deploys to Railway. Push a branch or open a PR only when the user asks, or when implementing an issue ([ship-change](.agents/skills/ship-change/SKILL.md)).
-- One home per fact, linked from elsewhere: steps and checklists in `.agents/skills/` (`.claude/skills` symlinks there), reference in `docs/`, promises a test compares with the code in `contracts/`, measurements and the story of a change in the PR, issue, or scratchpad.
+- Before a pull request, and in any review, run `bun run checklist` and answer each question: how it was checked, or why it doesn't apply.
+- One home per fact, linked from elsewhere: steps in `.agents/skills/` (`.claude/skills` symlinks there), what to check in `checklists/`, reference in `docs/`, promises a test compares with the code in `contracts/`, measurements and the story of a change in the PR, issue, or scratchpad.

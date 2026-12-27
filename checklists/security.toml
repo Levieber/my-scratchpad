@@ -1,0 +1,224 @@
+# What to attack in a change, by what it exposes. Every account's notes are private from every other
+# account, admins included.
+#
+# `bun run checklist security` prints the checks that a branch's files call for. Fields:
+# `scripts/checklist.ts`. Each folder of code in `src/` is in a check here or in `[[clear]]`.
+
+[[check]]
+area = "Storage and accounts"
+when = ["src/modules/*/storage/**", "src/app/storage/**", "src/shared/storage/**"]
+ask = "Can account B, or an admin, read or change account A's row, or learn that it exists?"
+try = "Ask for A's id as B and as an admin, then again with A's `If-None-Match`: `404`, as for an id that doesn't exist. Every query, cache and ETag has `owner_id`, and `ALIVE` where the trash doesn't belong"
+test = ["test/app/storage/isolation-laws.test.ts", "test/modules/access/server/users.test.ts"]
+
+[[check]]
+area = "Limited credentials"
+when = ["src/modules/*/storage/**", "src/app/storage/**", "src/modules/access/**"]
+ask = "Can a token limited to one tag see, count or guess anything about the other notes?"
+try = "Ask for the new answer with such a token: totals, counts, errors and ETags say nothing of a hidden note"
+test = ["test/app/storage/limit-laws.test.ts", "test/app/server/limit.test.ts"]
+
+[[check]]
+area = "SQL"
+when = ["src/modules/*/storage/**", "src/app/storage/**", "src/shared/storage/**"]
+ask = "Can a value change the query it is in?"
+try = "Send a quote, `%`, `_` and `*` in it: every value is a bound parameter, and a wildcard is only itself"
+
+[[check]]
+area = "Routes and scopes"
+when = ["src/modules/*/server/*.ts", "src/app/server/*.ts"]
+ask = "Who can call it, and with how little?"
+try = "Call it signed out (`401`), with a cookie and another site's `Origin` (`403`), and with a token lacking the scope (`403` naming it). `resource(path, scope, …)` asks for the narrowest scope"
+test = ["test/app/server/scopes.test.ts", "test/modules/access/server/sessions.test.ts"]
+
+[[check]]
+area = "What a request holds"
+when = ["src/modules/*/server/*.ts", "src/app/server/*.ts"]
+ask = "What happens with a body too large, too deep, or with fields its sender shouldn't set?"
+try = "Send one over the limit (`413`), one deeply nested (`400`), and one with `owner_id` and `author` (ignored)"
+test = ["test/modules/access/server/sessions.test.ts", "test/app/server/request-problems.test.ts"]
+
+[[check]]
+area = "Text from anyone"
+when = ["src/modules/*/domain/**", "src/shared/domain/**", "src/shared/diff/**"]
+ask = "Can a text make reading it slow, endless or wrong?"
+try = "Give the parser 1 MB of its worst case: one long line, brackets nested 10,000 deep, a pattern that almost matches. It answers in a moment, or refuses"
+
+[[check]]
+area = "Roles, invites and tokens"
+when = ["src/modules/access/**"]
+ask = "Can someone give themselves, or a token they create, more than they hold?"
+try = "Ask for a scope above your own; use the token after a demotion and after a removal: never above `scopes ∩ role.scopes`, and it ends at once"
+test = [
+  "test/modules/access/server/access-laws.test.ts",
+  "test/modules/access/server/tokens.test.ts",
+]
+
+[[check]]
+area = "Sign-in, or anything that can be guessed"
+when = ["src/modules/access/server/**", "src/modules/access/storage/**"]
+ask = "Can it be tried without end, or does its answer say which half was right?"
+try = "Repeat it past the limit, in turn and all at once, changing `X-Forwarded-For` and `CF-Connecting-IP`: still limited, and the same answer for a wrong username and a wrong password"
+test = "test/modules/access/server/auth.test.ts"
+
+[[check]]
+area = "OAuth"
+when = [
+  "src/modules/access/*/oauth*",
+  "src/client/oauth*",
+  "src/mcp/resource.ts",
+  "src/mcp/http.ts",
+]
+ask = "Can a code or a token reach, or be used by, anyone but the app it was made for?"
+try = "Change one character of the redirect, use a code twice, use a refresh token twice, leave out PKCE: refused, and a refresh token used twice ends the grant"
+test = ["test/modules/access/server/oauth.test.ts", "test/modules/access/server/oauth-laws.test.ts"]
+
+[[check]]
+area = "Share links"
+when = ["src/modules/sharing/**", "src/modules/blocks/domain/**", "src/modules/formulas/domain/**"]
+ask = "Does a visitor learn anything of a note that isn't shared?"
+try = "Read a shared note that embeds, links and totals private ones: placeholders only, with no query, formula or tag. Revoke it and read again: `404`. Its answers are `no-store` and `noindex`, and no service worker keeps them"
+test = [
+  "test/modules/sharing/server/shares.test.ts",
+  "test/modules/blocks/domain/shared-placeholders.test.ts",
+]
+
+[[check]]
+area = "The address of a shared note"
+when = ["src/modules/sharing/server/**"]
+ask = "Does the page say what a private link leads to, or put a title in it as markup?"
+try = "Ask for `/s/<token>` of a private link: the page names no note. Put `$'` and `\"><script>` in the title of one at a standard address: it is escaped"
+test = "test/modules/sharing/server/shares.test.ts"
+
+[[check]]
+area = "Shown content"
+when = [
+  "src/modules/*/ui/**",
+  "src/app/ui/*.{ts,tsx,html}",
+  "src/app/ui/components/{frame,home,messages,rail,settings}/**",
+  "src/shared/ui/components/content/**",
+]
+ask = "Can a note's text run, or fetch something, when it is shown?"
+try = "Put `<img onerror>`, a `javascript:` link and a remote image in a title, a tag, a property and the body: text and never markup, nothing is fetched, and the CSP is no looser"
+test = ["test/modules/editor/ui/note-markdown.test.tsx", "test/e2e/csp.test.ts"]
+
+[[check]]
+area = "What the browser keeps"
+when = ["src/modules/*/ui/{helpers,hooks}/**", "src/app/ui/{helpers,hooks}/**", "public/sw.js"]
+ask = "After signing out, or in as someone else, is anything of the first account left to read or send?"
+try = "Sign in as A, edit offline, sign out, sign in as B, and look at `localStorage`, IndexedDB and the caches: no token anywhere, and A's edits are never sent as B"
+test = [
+  "test/modules/access/ui/session-gate.test.ts",
+  "test/e2e/session.test.ts",
+  "test/app/ui/service-worker.test.ts",
+]
+
+[[check]]
+area = "Files"
+when = [
+  "src/modules/files/domain/**",
+  "src/modules/files/server/**",
+  "src/modules/files/storage/**",
+]
+ask = "Can a file's name, type or bytes do more than be kept and shown?"
+try = "Name one `../../x`, with a line break, and `.html` with a picture's type; send a huge image that is small as a file; ask for another account's: refused, or shown as what it is, and `404`"
+test = [
+  "test/modules/files/server/files.test.ts",
+  "test/modules/files/domain/files.test.ts",
+  "test/modules/files/server/images/image-process.test.ts",
+]
+
+[[check]]
+area = "Imports and backups"
+when = ["src/modules/data/**", "src/client/transfer.ts"]
+ask = "Can an archive write into another account, or bring a secret out of this one?"
+try = "Import one that uses another account's ids, and one with a share link and a token in it: ids of its own, and neither is taken. An export holds no session, token or link"
+test = ["test/modules/data/server/transfer.test.ts", "test/modules/access/server/users.test.ts"]
+
+[[check]]
+area = "Logs and errors"
+when = [
+  "src/shared/server/**",
+  "src/app/server/*.ts",
+  "src/modules/*/server/*.ts",
+  "src/services.ts",
+]
+ask = "Does a secret or a note's text reach a log line or an error?"
+try = "Send a token in the query, the path and a bad body, then search the log and the answer: the route's pattern and not its path, no query string, no `Authorization`"
+test = "test/shared/server/observability.test.ts"
+
+[[check]]
+area = "How a secret is kept"
+when = ["src/modules/access/**", "src/modules/sharing/{server,storage}/**"]
+ask = "Would someone with a copy of the database hold a working secret?"
+try = "Read the row it is in: only its hash, compared in constant time, and shown to its owner once"
+test = "test/modules/access/server/tokens.test.ts"
+
+[[check]]
+area = "`pad` and its files"
+when = ["src/cli/**", "src/cli.ts", "src/client/**", "integrations/agents/**"]
+ask = "Can another program or person on the machine read the sign-in, or can a value become a command or leave its folder?"
+try = "Look at the file's mode (`0600`) and at `ps` while it runs (no secret in an argument); give it a name starting with `-` and one with `../`: argument arrays, never a shell string"
+test = ["test/cli/grant.test.ts", "test/integrations/install.test.ts"]
+
+[[check]]
+area = "MCP tools"
+when = ["src/mcp/**", "src/mcp.ts"]
+ask = "What could an agent do with it after reading a note that tells it to?"
+try = "Read the tool's scopes and hints: nothing deletes for good, shares or manages access beyond what the person approved, and what destroys says so"
+test = ["test/mcp/http.test.ts", "test/mcp/mcp.test.ts"]
+
+[[check]]
+area = "Settings and what runs"
+when = ["src/config/**", "src/*.ts", "Dockerfile", "scripts/start.sh", ".infra/**"]
+ask = "Is a missing or wrong setting safe, and is anything new open to the network?"
+try = "Start it without the setting and with a malformed one: it stops or stays closed, never open. A secret is `Redacted`, with no value in the repository or the image"
+test = "test/config.test.ts"
+
+[[check]]
+area = "Dependencies"
+when = ["package.json", "bun.lock", "integrations/apps/*/package.json", ".infra/package.json"]
+ask = "Does it bring a known hole, or code that runs at install?"
+try = "Read what is new, and say whether the vulnerable code can be reached"
+run = ["bun audit --prod", "bun audit"]
+test = "test/dependencies.test.ts"
+
+[[check]]
+area = "Workflows"
+when = [".github/workflows/**"]
+ask = "Can a stranger's pull request run with a secret or a token that writes?"
+try = "Read each job's trigger and `permissions`: the least each needs, actions pinned to a commit, and no text of the pull request inside a `run`"
+run = "bun run lint:actions"
+
+[[check]]
+area = "Secrets and personal data"
+when = ["test/**", "docs/**", "public/**", ".env*", "contracts/**"]
+ask = "Is a token, an email, a home folder's path or a real note in what is committed?"
+try = "Search `git log -p origin/main..HEAD`, fixtures and screenshots included. A secret that was pushed is revoked first, then removed"
+
+# Folders with nothing of their own to attack, and why.
+
+[[clear]]
+folders = [
+  "src/shared/ui/components",
+  "src/shared/ui/components/{controls,frame,messages,overlays}",
+  "src/shared/ui/{helpers,hooks,primitives,styles}",
+]
+because = "They draw what a screen hands them, as text: the screen is where its content is checked"
+
+[[clear]]
+folders = [
+  "src/shared/i18n",
+  "src/shared/i18n/*",
+  "src/modules/docs/server/{manual,starter}",
+  "src/modules/docs/server/{manual,starter}/*",
+]
+because = "The app's own words, the same for everyone"
+
+[[clear]]
+folders = ["src/modules/docs/server/api"]
+because = "The API's description, public and without anyone's data"
+
+[[clear]]
+folders = ["src/app/ui/components/dev", "src/app/ui/components/dev/*"]
+because = "Left out of the production build (`test/app/ui/bundle.test.ts`)"

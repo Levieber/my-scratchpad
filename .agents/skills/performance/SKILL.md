@@ -8,19 +8,7 @@ description: Measure and fix the cost of a change — slow queries, missing inde
 Measure, change one thing, measure again. Without a number that got better, keep the simpler code.
 
 1. **Set the baseline:** run `bun run measure` (`scripts/measure.ts`: reads on a busy workspace, then the PWA's size) in a worktree of `origin/main` and in yours, one after the other, on an idle machine; pass the paths you touched (`bun run measure "/api/notes?q=%23task"`). Repeat both: a difference smaller than the one between two runs of the same code is noise.
-2. **Find the cause where the change is:**
-
-| Touched                | Check                                                                                                 | Fix                                                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A query                | Its plan (below): `SCAN notes` or `USE TEMP B-TREE` on a table that grows                             | An index that starts with `owner_id`, in a new migration ([risky-change](../risky-change/SKILL.md)); each index also slows every write                     |
-| A loop over rows       | A query inside it: count them for 10 notes and for 100                                                | One query for all the rows (`IN`, a join), or one pass over rows already read                                                                              |
-| A list or search route | Rows and bytes answered; bodies sent where a title is enough                                          | `limit`, fewer fields                                                                                                                                      |
-| A polled read          | The answer to the same request with its `ETag`: `304`, and no work before it                          | The per-user version check the other polled collections use; `refetchInterval: POLL_MS`, never a shorter one                                               |
-| The PWA's imports      | "at first" in `bun run measure`; `test/app/ui/bundle.test.ts`                                         | Load what opens later as its own chunk; take a value from a module without Effect ([docs/effect.md](../../../docs/effect.md)); a built-in before a library |
-| A screen               | It with the busy workspace (`bun run screenshots:busy`): typing, scrolling and opening stay immediate | Move state down to what uses it; show a page of rows, then more on scroll; memoize only what a measurement shows                                           |
-| Startup (`pad`)        | `time ./dist/pad --version` after `bun run build:pad`                                                 | Import by path, never a barrel; import what one command needs inside it                                                                                    |
-| Server memory          | The container's `memory.current`, not the process's RSS                                               | No second process; stream exports; nothing kept per request                                                                                                |
-| Tests or CI            | `bun test <file>`; the slowest in the times each run saves (`TIMINGS`, `scripts/run-tests.ts`)        | Wait for a condition, not a time; share the server. Never fewer checks                                                                                     |
+2. **Find the cause where the change is:** run `bun run checklist performance` (`checklists/performance.toml`), which prints what to measure for the files you changed, and what usually fixes it. A query's plan:
 
 ```sh
 # The plan, on an empty database with the real schema (start the server once with PAD_DB=<file> to make it).
