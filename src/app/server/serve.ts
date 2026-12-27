@@ -20,6 +20,7 @@ import { cleanUpFiles } from "@/modules/files/server/clean-up";
 import { linkPreview } from "@/modules/sharing/server/shares";
 import { COMPILED } from "@/shared/domain/build";
 import { type Buckets, s3Bucket } from "@/shared/server/bucket";
+import { claimBucket, ownedBucket, serverId } from "@/shared/server/bucket-owner";
 import { job } from "@/shared/server/jobs";
 import { logsLayer, requestLogging } from "@/shared/server/observability";
 
@@ -185,8 +186,21 @@ export const serve = (extraRoutes?: ServerOptions["extraRoutes"]) =>
         : prebuilt
           ? Effect.log("PWA built ahead of time")
           : Effect.logWarning("PWA not prebuilt: Bun will bundle it on the first request");
-    const [backupBucket, fileBucket] = [config.buckets.backups, config.buckets.files].map((b) =>
-      Option.getOrUndefined(Option.map(b, s3Bucket)),
+    // Before the database is opened, so a server that must not run on this bucket changes nothing.
+    const [backupBucket, fileBucket] = yield* Effect.forEach(
+      [config.buckets.backups, config.buckets.files],
+      Effect.fnUntraced(function* (settings) {
+        if (Option.isNone(settings)) return undefined;
+        const owned = ownedBucket(s3Bucket(settings.value), {
+          name: settings.value.bucket,
+          id: yield* Effect.sync(() => serverId(config.db)),
+          replaces: Option.getOrUndefined(config.replacesServer)?.trim(),
+        });
+        yield* claimBucket(owned);
+        return owned.bucket;
+      }),
+      // Together, so that one that is down delays the start once.
+      { concurrency: "unbounded" },
     );
     const buckets = { backups: backupBucket, files: fileBucket };
     // Beside the server for as long as it runs; it logs its own failures and never ends it.

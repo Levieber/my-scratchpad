@@ -10,7 +10,12 @@ SQLite holds everything but bytes: the notes, and what each file is. Bytes are i
 
 None of them ever lists or deletes outside its own prefix. The bucket has no expiry rule of its own: one knows only an object's age, and would delete old files still in use.
 
-**One server to a bucket.** Another one, a rehearsal or a copy for testing included, would take this one's files for strays and delete them, and prune its backups.
+**One server to a bucket.** Another one, a rehearsal or a copy for testing included, would take this one's files for strays and delete them, and prune its backups. So each bucket has the id of its server at `server-id` (`src/shared/server/bucket-owner.ts`):
+
+- **The server's id** is in `server-id.<database's name>`, beside the database and not in it, so a copy of the database is another server. A copy of the whole folder isn't, unless that file is left out.
+- **At start**, before the database opens: a bucket with no mark is taken, and one with another server's stops the server. A bucket that doesn't answer stops nothing.
+- **Before a write or a delete**, the mark is read again when 5 minutes have gone by, so a server whose bucket was taken over stops changing it. If the bucket can't say whose it is, the change fails and is tried again like any other.
+- **`PAD_REPLACES_SERVER=<id>`** takes the bucket over from that server and no other. Left set, it does nothing more.
 
 ## Configuration
 

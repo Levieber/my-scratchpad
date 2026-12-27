@@ -176,6 +176,18 @@ try = "Start it without the setting and with a malformed one: it stops or stays 
 test = "test/config.test.ts"
 
 [[check]]
+area = "The bucket"
+when = [
+  "src/shared/server/bucket*.ts",
+  "src/modules/files/server/**",
+  "src/modules/data/server/**",
+  "src/app/server/serve.ts",
+]
+ask = "Could a second server, or a copy of this one, change what belongs to the first?"
+try = "Start two on one bucket: the second stops, and the bucket is as it was. Every write and delete goes through `ownedBucket`"
+test = ["test/shared/server/bucket-owner.test.ts", "test/app/server/bucket-owner.test.ts"]
+
+[[check]]
 area = "Dependencies"
 when = ["package.json", "bun.lock", "integrations/apps/*/package.json", ".infra/package.json"]
 ask = "Does it bring a known hole, or code that runs at install?"
