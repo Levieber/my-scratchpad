@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { propertyReads } from "@test/property-reads";
 import { PWA_GLOBS } from "@test/pwa-files";
 import { Glob } from "bun";
 
@@ -18,6 +19,8 @@ type Rule = {
   /** Test files too; most rules are about what ships, so they skip them. */
   withTests?: boolean;
   mayNotImport: { specifier: RegExp; because: string; except?: (string | RegExp)[] }[];
+  /** Properties, spelled out from their root (`Bun.YAML`): a global needs no import. */
+  mayNotRead?: { property: RegExp; because: string; except?: string[] }[];
 };
 
 /**
@@ -111,6 +114,7 @@ const RULES: Rule[] = [
           "they read process.env and ~/.config, which a browser doesn't have; use app/ui/helpers/api.ts",
       },
     ],
+    mayNotRead: [{ property: /^Bun\b/, because: "the PWA runs in a browser" }],
   },
   {
     files: ["src/modules/*/ui/components/**/*.tsx", "src/{app,shared}/ui/components/**/*.tsx"],
@@ -204,6 +208,7 @@ const RULES: Rule[] = [
       { specifier: /^effect\/(sql|http)/, because: SHARED_BECAUSE },
       { specifier: /^(bun|bun:.*|node:.*)$/, because: SHARED_BECAUSE },
     ],
+    mayNotRead: [{ property: /^Bun\b/, because: SHARED_BECAUSE }],
   },
   {
     files: ["{src,integrations,scripts,test}/**/*.{ts,tsx}"],
@@ -213,6 +218,13 @@ const RULES: Rule[] = [
         specifier: /^(smol-toml|@iarna\/toml|yaml|js-yaml)(\/|$)/,
         because: ONE_PARSER,
         except: ["src/shared/domain/toml.ts"],
+      },
+    ],
+    mayNotRead: [
+      {
+        property: /^Bun\.(TOML|YAML)\b/,
+        because: ONE_PARSER,
+        except: ["src/shared/server/yaml.ts"],
       },
     ],
   },
@@ -334,7 +346,8 @@ describe("architecture", () => {
   for (const rule of RULES) {
     for (const file of filesFor(rule.files, rule.withTests)) {
       test(`${file} respects its import boundaries`, () => {
-        const violations = importsOf(readFileSync(join(ROOT, file), "utf8"))
+        const source = readFileSync(join(ROOT, file), "utf8");
+        const violations = importsOf(source)
           .filter((i) => !i.typeOnly)
           .flatMap(({ specifier }) =>
             rule.mayNotImport
@@ -345,6 +358,11 @@ describe("architecture", () => {
               )
               .map((r) => `${file} imports "${specifier}": ${r.because}`),
           );
+        const barred = rule.mayNotRead?.filter((r) => !r.except?.includes(file)) ?? [];
+        if (barred.length > 0)
+          for (const read of propertyReads(file, source))
+            for (const { property, because } of barred)
+              if (property.test(read)) violations.push(`${file} reads ${read}: ${because}`);
         expect(violations).toEqual([]);
       });
     }
@@ -380,19 +398,6 @@ describe("architecture", () => {
     expect(needless).toEqual([]);
   });
 
-  test("TOML and YAML are read through one helper each", () => {
-    // Bun's own parsers need no import, so the rules above don't see them.
-    const BUILT_IN = /\bBun\.(TOML|YAML)\b|\b(TOML|YAML)\b[^;]*\bfrom "bun"/;
-    for (const use of ["Bun.YAML.parse(text)", 'import { Glob, TOML } from "bun"'])
-      expect([use, BUILT_IN.test(use)]).toEqual([use, true]);
-    const reading = filesFor(["{src,integrations,scripts,test}/**/*.{ts,tsx}"], true).filter(
-      (file) =>
-        file !== "test/architecture.test.ts" &&
-        BUILT_IN.test(readFileSync(join(ROOT, file), "utf8")),
-    );
-    expect([ONE_PARSER, reading]).toEqual([ONE_PARSER, ["src/shared/server/yaml.ts"]]);
-  });
-
   test("shared/, app/ and modules/ hold folders, so a file is placed by what it is about", () => {
     const loose = filesFor(["src/{shared,modules,app}/*", "src/modules/*/*"], true);
     expect(loose).toEqual([]);
@@ -425,6 +430,30 @@ describe("architecture", () => {
       { specifier: "./server", typeOnly: false },
     ]);
   });
+});
+
+test("the property reader sees what the rules rely on", () => {
+  const read = (source: string) => propertyReads("x.ts", source);
+  for (const source of [
+    "Bun.YAML.parse(text)",
+    "Bun?.YAML!.parse(text)",
+    'Bun["YAML"].parse(text)',
+    "globalThis.Bun.YAML.parse(text)",
+    "(Bun as any).YAML.parse(text)",
+    'import { YAML } from "bun"; YAML.parse(text)',
+    'import { YAML as Y } from "bun"; Y.parse(text)',
+    'import * as B from "bun"; B.YAML.parse(text)',
+    "const { YAML: Y } = Bun; Y.parse(text)",
+    'const { YAML } = await import("bun");',
+  ])
+    expect([source, read(source).some((r) => /^Bun\.YAML\b/.test(r))]).toEqual([source, true]);
+  for (const source of [
+    "// Bun.YAML.parse(text)",
+    'const words = "Bun.YAML.parse(text)";',
+    'import type { YAML } from "bun";',
+    "mine.Bun.YAML.parse(text)",
+  ])
+    expect([source, read(source).some((r) => r.startsWith("Bun"))]).toEqual([source, false]);
 });
 
 // Whatever reads an error's body reads its id too, or the person has nothing to report it by.
