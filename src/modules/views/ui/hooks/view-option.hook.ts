@@ -1,11 +1,17 @@
 import { useState } from "react";
 
 import type { NewView, View } from "@/app/ui/helpers/api";
+import { useViews } from "@/modules/notes/ui/hooks/notes.hook";
 import { currentSearch, setSort, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import type { LayoutOptions } from "@/modules/views/ui/components/layout-settings";
-import { sameQuery, useActiveView, useViewMutations } from "@/modules/views/ui/hooks/views.hook";
+import {
+  sameQuery,
+  useShownView,
+  useViewMutations,
+  viewOf,
+} from "@/modules/views/ui/hooks/views.hook";
 import { Store } from "@/shared/ui/helpers/store";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
@@ -42,7 +48,8 @@ const optionPatch = (name: string, next: unknown) => ({ options: { [name]: next 
 export function useListOptions(): LayoutOptions {
   const asked = useSearchValue((s) => s.asked);
   const sort = useSearchValue((s) => s.sort);
-  const view = useActiveView();
+  const view = useShownView();
+  const { views } = useViews();
   const { update } = useViewMutations();
   const pick = useStore(picked);
   const mine =
@@ -57,17 +64,19 @@ export function useListOptions(): LayoutOptions {
           ? mine[name]
           : view?.options[name],
     set: (name, next) => {
-      if (name === "sort" && !view) {
+      // For the search in the box, which may have left the view shown: that one isn't to change.
+      const q = currentSearch().q;
+      const active = viewOf(views, q);
+      if (name === "sort" && !active) {
         const read = sortOfOption(next);
         setSort(read ? sortText(read) : null);
         return;
       }
       // From the store, not this render: one submit sets several options (groupBy, groups, rowsBy).
-      const q = currentSearch().q;
       const latest = picked.get();
       const values = latest && sameQuery(latest.q, q) ? latest.values : {};
       picked.set({ q, values: { ...values, [name]: next } });
-      if (view) update(view, optionPatch(name, next));
+      if (active) update(active, optionPatch(name, next));
     },
   };
 }

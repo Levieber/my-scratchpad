@@ -58,6 +58,15 @@ export function useActiveView() {
   return useSearchValue((s) => viewOf(views, s.q));
 }
 
+/**
+ * The view whose notes are on the screen. While someone types over it, it is still this one until
+ * the new search is asked: its board doesn't turn into a list under the first key.
+ */
+export function useShownView() {
+  const { views } = useViews();
+  return useSearchValue((s) => viewOf(views, s.asked));
+}
+
 /** `view` as `patch` leaves it: the server merges options the same way (views/domain/layouts.ts). */
 const patched = (view: View, { options, ...fields }: ViewPatch): View => ({
   ...view,

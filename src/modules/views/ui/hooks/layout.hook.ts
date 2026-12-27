@@ -14,6 +14,7 @@ import {
   isNamed,
   sameQuery,
   useActiveView,
+  useShownView,
   useViewMutations,
   viewOf,
 } from "@/modules/views/ui/hooks/views.hook";
@@ -75,7 +76,7 @@ export function layoutFor(q: string, views: readonly View[]): string {
  */
 export function useLayout() {
   const asked = useSearchValue((s) => s.asked);
-  const view = useActiveView();
+  const view = useShownView();
   const preference = useStore(preferredLayout);
   const mine = useStore(viewLayouts);
   const pick = useStore(picked);
