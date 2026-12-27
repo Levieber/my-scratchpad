@@ -281,7 +281,7 @@ export const web: typeof en = {
     import: "Importar…",
     importFile: "Importar arquivo",
     importHint: (mb) =>
-      `Um arquivo feito por Exportar (ou \`pad export\`), com até ${mb} MB de notas.`,
+      `Um arquivo feito por Exportar (ou \`pad export\`), ou um backup que você baixou, com até ${mb} MB de notas.`,
     importFailed: (n) =>
       n === 1
         ? "1 item não pôde ser importado:"
@@ -309,7 +309,7 @@ export const web: typeof en = {
   transfer: {
     tooLarge: (size, max) =>
       `Este arquivo tem ${size.replace(".", ",")} MB; o servidor aceita no máximo ${max.replace(".", ",")} MB.`,
-    damaged: "Este arquivo está danificado ou incompleto. Exporte de novo.",
+    damaged: "Este arquivo está danificado ou incompleto. Exporte ou baixe de novo.",
     notExport: "Este .tar não foi feito por Exportar.",
     notJson: "Este não é um arquivo JSON. Escolha um feito por Exportar.",
     nothing: "Nada para importar.",

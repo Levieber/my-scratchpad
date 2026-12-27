@@ -183,7 +183,21 @@ describe("an archive with its files", () => {
     const other = new Uint8Array(await tar.slice(tar.size - 1024).arrayBuffer());
     other.set(bytes("ustar"), 257);
     expect(await said(new Blob([other]))).toContain("damaged");
+    const gzipped = new Blob([Bun.gzipSync(await tar.arrayBuffer())]);
+    expect(await said(gzipped.slice(0, gzipped.size - 12))).toContain("damaged or incomplete");
     expect(into.objects.size).toBe(0);
+  });
+
+  test("a gzipped archive, as a backup is downloaded, imports with its files or without", async () => {
+    const { tar } = await (await seeded()).run(packed);
+    const into = await bucketed();
+    const gzipped = new Blob([Bun.gzipSync(await tar.arrayBuffer())]);
+    expect(await into.run(importFile(gzipped))).toMatchObject({
+      created: 1,
+      files: { created: 2 },
+    });
+    const backup = Bun.gzipSync(JSON.stringify([{ title: "From a backup" }]));
+    expect(await into.run(importFile(new Blob([backup])))).toMatchObject({ created: 1 });
   });
 
   /** A way to the server that `cut` breaks after so many bytes sent, `times` times, or stays silent. */

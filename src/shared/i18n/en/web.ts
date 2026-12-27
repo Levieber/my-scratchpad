@@ -282,7 +282,7 @@ export const web = {
     import: "Import…",
     importFile: "Import file",
     importHint: (mb: number) =>
-      `A file made by Export (or \`pad export\`), with up to ${mb} MB of notes.`,
+      `A file made by Export (or \`pad export\`), or a backup you downloaded, with up to ${mb} MB of notes.`,
     importFailed: (n: number) => `${count(n, "item", "items")} could not be imported:`,
     about: "About",
     aboutDescription:
@@ -307,7 +307,7 @@ export const web = {
   transfer: {
     tooLarge: (size: string, max: string) =>
       `This file is ${size} MB; the server takes at most ${max} MB.`,
-    damaged: "This file is damaged or incomplete. Export it again.",
+    damaged: "This file is damaged or incomplete. Export or download it again.",
     notExport: "This .tar wasn’t made by Export.",
     notJson: "This is not a JSON file. Choose one made by Export.",
     nothing: "Nothing to import.",

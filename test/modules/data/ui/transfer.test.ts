@@ -91,7 +91,18 @@ describe("what is imported", () => {
     expect(read.archive).toEqual(archive);
     expect([...read.files.keys()]).toEqual(["file-0001"]);
     expect(await readImportFile(tar.slice(0, 3000), 2000)).toEqual({
-      error: "This file is damaged or incomplete. Export it again.",
+      error: "This file is damaged or incomplete. Export or download it again.",
+    });
+  });
+
+  test("a backup is read as it was downloaded, its limit being what it holds unpacked", async () => {
+    const archive = archiveOf([]);
+    const text = JSON.stringify(archive);
+    const backup = new Blob([Bun.gzipSync(text)]);
+    expect(await readImportFile(backup, text.length)).toEqual({ archive, files: new Map() });
+    expect(await readImportFile(backup, text.length - 1)).toHaveProperty("error");
+    expect(await readImportFile(backup.slice(0, backup.size - 12), 2000)).toEqual({
+      error: "This file is damaged or incomplete. Export or download it again.",
     });
   });
 

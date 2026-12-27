@@ -6,7 +6,7 @@ import { ERROR_MESSAGES, type ErrorCode } from "@/shared/domain/errors";
 import type { Said } from "@/shared/domain/rules";
 
 import type { ExportArchive, ExportedFile, ImportFailure, ImportResult } from "./archive";
-import { isTar, readTar, type TarEntry, tarOf } from "./tar";
+import { DamagedFile, isTar, readTar, type TarEntry, tarOf } from "./tar";
 
 const ARCHIVE = "pad-export.json";
 
@@ -51,11 +51,21 @@ export function packArchive(
   return tarOf(entries(), new Date(archive.exported_at));
 }
 
-/** What an export's file holds: its JSON, and the bytes of files by id when it is a tar. */
+/** What an export's file holds: its JSON, and the bytes of files by id when it is a tar. Gzipped or not. */
 export type Unpacked = { json: Blob; files: ReadonlyMap<string, Blob> };
 
-/** Undefined for a tar that isn't an export. Rejects with `DamagedTar`. */
-export async function unpackArchive(file: Blob): Promise<Unpacked | undefined> {
+/** The server's backups are gzipped, and are imported as they were downloaded. */
+async function gunzipped(file: Blob): Promise<Blob> {
+  const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  if (first !== 0x1f || second !== 0x8b) return file;
+  return new Response(file.stream().pipeThrough(new DecompressionStream("gzip")))
+    .blob()
+    .catch(() => Promise.reject(new DamagedFile()));
+}
+
+/** Undefined for a tar that isn't an export. Rejects with `DamagedFile`. */
+export async function unpackArchive(chosen: Blob): Promise<Unpacked | undefined> {
+  const file = await gunzipped(chosen);
   if (!(await isTar(file))) return { json: file, files: new Map() };
   const entries = await readTar(file);
   const json = entries.get(ARCHIVE);

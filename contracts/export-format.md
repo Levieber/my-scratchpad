@@ -124,7 +124,8 @@ One JSON object:
 - **Importing** sends each file the account doesn't have under its own id, a large one in parts ([storage.md](../docs/storage.md#sending-in-parts)), then the archive to `POST /api/import`. A file sent this way is dated when it was sent. One the server refuses (too large, no room, a type it doesn't take) is in `failed` with that reason, and the notes import. A tar cut short is refused before anything is sent.
 - **A connection that fails** is tried again a few times, over about 15 seconds. When it doesn't come back the client says how many files were moved: an import run again goes on from there, and an export saves nothing until it is whole.
 - `pad` needs a sign-in that may read and write files (`files:read:self`, `files:write:self`); one approved without them is refused naming the scope, and `pad login` again gives them.
-- The import's limit is for the JSON alone; each file has the server's limit for one file.
+- **Gzipped,** as the server's backups are (`.json.gz`), either file imports as it is: the client unpacks it too.
+- The import's limit is for the JSON alone, unpacked; each file has the server's limit for one file.
 
 ## Version 1
 

@@ -52,7 +52,7 @@ Without a backup bucket (self-hosted), restore every account together by replaci
 3. **Import into your account** and compare counts against the backup:
 
    ```sh
-   gunzip -c backup.json.gz | PAD_URL=http://127.0.0.1:7790 pad import
+   PAD_URL=http://127.0.0.1:7790 pad import backup.json.gz
    gunzip -c backup.json.gz | jq '{notes: (.notes | length), deleted: ([.notes[] | select(.deleted_at != null)] | length), views: (.views | length), pins: (.pins | length), files: ((.files // []) | length), activity: ((.activity // []) | length)}'
    PAD_URL=http://127.0.0.1:7790 pad export --deleted - | jq '{notes: (.notes | length), deleted: ([.notes[] | select(.deleted_at != null)] | length), views: (.views | length), pins: (.pins | length), files: ((.files // []) | length), activity: ((.activity // []) | length)}'
    ```

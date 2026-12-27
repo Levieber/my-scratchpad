@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { law } from "@test/laws";
 import * as fc from "fast-check";
 
-import { DamagedTar, isTar, readTar, type TarEntry, tarOf } from "@/modules/data/domain/tar";
+import { DamagedFile, isTar, readTar, type TarEntry, tarOf } from "@/modules/data/domain/tar";
 
 const dir = mkdtempSync(join(tmpdir(), "pad-tar-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -69,10 +69,10 @@ describe("beside the system's tar", () => {
 test("one cut short anywhere, or changed, is damaged; other files aren't tars", async () => {
   const whole = await pack([["files/file-0001.txt", new Uint8Array(700).fill(65)]]);
   for (const size of [300, 512, 900, 1536])
-    await expect(readTar(whole.slice(0, size))).rejects.toBeInstanceOf(DamagedTar);
+    await expect(readTar(whole.slice(0, size))).rejects.toBeInstanceOf(DamagedFile);
   const changed = new Uint8Array(await whole.arrayBuffer());
   changed[3]! ^= 1;
-  await expect(readTar(new Blob([changed]))).rejects.toBeInstanceOf(DamagedTar);
+  await expect(readTar(new Blob([changed]))).rejects.toBeInstanceOf(DamagedFile);
   expect(await isTar(whole)).toBe(true);
   expect(await isTar(new Blob(['{"format":"pad-export"}']))).toBe(false);
 });

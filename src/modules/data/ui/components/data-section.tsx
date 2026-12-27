@@ -86,7 +86,7 @@ export function DataSection() {
           <input
             ref={fileInput}
             type="file"
-            accept=".json,.tar,application/json,application/x-tar"
+            accept=".json,.tar,.gz,application/json,application/x-tar,application/gzip,application/x-gzip"
             aria-label={t.settings.importFile}
             className="hidden"
             onChange={(e) => {

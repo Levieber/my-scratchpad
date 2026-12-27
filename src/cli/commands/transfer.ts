@@ -153,6 +153,6 @@ export const importCmd = Command.make(
   }, reported),
 ).pipe(
   Command.withDescription(
-    "Import a `pad export` archive (file or stdin); notes that exist are left as they are",
+    "Import a `pad export` archive or a downloaded backup (file or stdin); notes that exist are left as they are",
   ),
 );
