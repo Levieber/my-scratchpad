@@ -9,9 +9,11 @@ MCP client ──OAuth──▶ API (consent, OAuth server) ──▶ SQLite
 
 ## Client setup
 
+Connecting one, for a person: `src/modules/docs/server/manual/en/connect-an-agent.md`.
+
 - **Endpoint:** `https://<domain>/mcp` (same origin as API; MCP protocol `2024-11-05` to `2026-07-28`).
-- **OAuth:** leave client id/secret blank — dynamic registration (RFC 7591) discovers from the initial `401`. Approve in the browser; manage/revoke in **Account & access › Connected apps**.
-- **Redirects:** exact match against loopback `http://`, `PAD_OAUTH_REDIRECTS` (defaults to `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` when unset; overriding replaces them), or account-trusted `user_oauth_redirects` ([http.md](http.md#signing-apps-in-with-oauth)). Refused registrations log `oauth registration refused` with the URI.
+- **OAuth:** dynamic registration (RFC 7591), discovered from the initial `401`.
+- **Redirects:** exact match against loopback `http://`, `PAD_OAUTH_REDIRECTS` (defaults to `https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback` when unset; overriding replaces them), or account-trusted `user_oauth_redirects` ([http.md](http.md#signing-apps-in-with-oauth)). An app with any valid address may register; the consent screen refuses one that isn't trusted, naming it and where to trust it. An address that can't be valid is refused at registration and logged as `oauth registration refused`.
 - **Keep on prompt:** every tool that isn't marked read-only, except those that save a note (`integrations/agents/setup/allowed.ts`).
 - **Client docs:** [Claude](https://support.claude.com/en/articles/11175166-getting-started-with-custom-connectors-using-remote-mcp), [ChatGPT](https://developers.openai.com/api/docs/guides/developer-mode), [Claude Code HTTP MCP](https://code.claude.com/docs/en/mcp).
 

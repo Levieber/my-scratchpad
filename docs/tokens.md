@@ -1,13 +1,13 @@
 # Credentials for clients and apps
 
-Guide for writing or changing API clients (scripts, connected apps, agents). Routes & scopes: [http.md](http.md#scopes). Remote MCP: [remote-mcp.md](remote-mcp.md). Local agents: [agents.md](agents.md#each-agents-own-sign-in).
+Guide for writing or changing API clients (scripts, connected apps, agents). Making a token and using it in a script, for a person: `src/modules/docs/server/manual/en/access-tokens.md`. Routes & scopes: [http.md](http.md#scopes). Remote MCP: [remote-mcp.md](remote-mcp.md). Local agents: [agents.md](agents.md#each-agents-own-sign-in).
 
 ## Pick the narrowest scopes
 
 Request only what the client uses (`<resource>:<action>:<modifier>`, exact match, capped to owner's current role `scopes ∩ role.scopes`). Dangerous actions are separate scopes (`notes:delete:self`, `shares:write:self`, `trash:purge:self`, `activity:revert:self`, `export:read:self`, `import:write:self`, `backups:read:self`, `backups:write:all`). `sessions:manage:self`, `grants:manage:self`, and `oauth:approve:self` are never grantable to apps. See `scopes_supported` in `/.well-known/oauth-authorization-server` and `AGENT_SCOPES` (`src/modules/access/domain/oauth.ts`).
 
 - **Interactive clients (browser available):** OAuth 2.1 public client + PKCE `S256` ([http.md](http.md#signing-apps-in-with-oauth)) — narrow, visible in **Connected apps**, rotatable, revocable alone.
-- **Headless scripts/webhooks:** personal access token (`padpat_…`, `pad token create` or **Account & access › Access tokens**).
+- **Headless scripts/webhooks:** personal access token (`padpat_…`, from **Account & access › Access tokens**; `pad token create` needs a token that holds `tokens:manage:self`, which no OAuth sign-in may have, `pad`'s included).
 
 A site or app that only needs some of the notes takes a limit to one tag as well ([http.md](http.md#limited-to-a-tag)): `pad token create --name blog --scope notes:read:self --scope files:read:self --tag status:published`.
 

@@ -9,6 +9,7 @@ import {
 } from "@/modules/docs/domain/docs";
 import type { Lang } from "@/shared/i18n";
 
+import accessTokensEn from "./en/access-tokens.md" with { type: "text" };
 import backupsEn from "./en/backups.md" with { type: "text" };
 import componentsEn from "./en/components.md" with { type: "text" };
 import connectEn from "./en/connect-an-agent.md" with { type: "text" };
@@ -18,6 +19,7 @@ import formulasEn from "./en/formulas.md" with { type: "text" };
 import gettingStartedEn from "./en/getting-started.md" with { type: "text" };
 import importingEn from "./en/importing.md" with { type: "text" };
 import installAServerEn from "./en/install-a-server.md" with { type: "text" };
+import installPadEn from "./en/install-pad.md" with { type: "text" };
 import notesEn from "./en/notes.md" with { type: "text" };
 import padChartEn from "./en/pad-chart.md" with { type: "text" };
 import padFormEn from "./en/pad-form.md" with { type: "text" };
@@ -41,6 +43,7 @@ import templatesEn from "./en/templates.md" with { type: "text" };
 import updateAServerEn from "./en/update-a-server.md" with { type: "text" };
 import viewsEn from "./en/views.md" with { type: "text" };
 import workingWithAgentsEn from "./en/working-with-agents.md" with { type: "text" };
+import accessTokensPt from "./pt-BR/access-tokens.md" with { type: "text" };
 import backupsPt from "./pt-BR/backups.md" with { type: "text" };
 import componentsPt from "./pt-BR/components.md" with { type: "text" };
 import connectPt from "./pt-BR/connect-an-agent.md" with { type: "text" };
@@ -50,6 +53,7 @@ import formulasPt from "./pt-BR/formulas.md" with { type: "text" };
 import gettingStartedPt from "./pt-BR/getting-started.md" with { type: "text" };
 import importingPt from "./pt-BR/importing.md" with { type: "text" };
 import installAServerPt from "./pt-BR/install-a-server.md" with { type: "text" };
+import installPadPt from "./pt-BR/install-pad.md" with { type: "text" };
 import notesPt from "./pt-BR/notes.md" with { type: "text" };
 import padChartPt from "./pt-BR/pad-chart.md" with { type: "text" };
 import padFormPt from "./pt-BR/pad-form.md" with { type: "text" };
@@ -94,7 +98,9 @@ const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
     finances: { en: financesEn, "pt-BR": financesPt },
     "working-with-agents": { en: workingWithAgentsEn, "pt-BR": workingWithAgentsPt },
     importing: { en: importingEn, "pt-BR": importingPt },
+    "install-pad": { en: installPadEn, "pt-BR": installPadPt },
     "connect-an-agent": { en: connectEn, "pt-BR": connectPt },
+    "access-tokens": { en: accessTokensEn, "pt-BR": accessTokensPt },
   },
   server: {
     "install-a-server": { en: installAServerEn, "pt-BR": installAServerPt },

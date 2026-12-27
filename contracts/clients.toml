@@ -985,6 +985,6 @@ raycast.no = "spawned process"
 [[program]]
 name = "Update program"
 pwa.no = "deploy updates PWA (toast on mismatch)"
-pad = "`pad update` (GitHub Releases, cached notice; [releases.md](../docs/releases.md))"
+pad = "`pad update` (GitHub Releases, cached notice)"
 mcp.no = "stdio updates with `pad`; HTTP via deploy"
 raycast.no = "updated separately in app"

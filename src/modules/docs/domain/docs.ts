@@ -34,14 +34,13 @@ const HEADINGS: Record<Lang, { app: string; advanced: string }> = {
 };
 
 /**
- * A page as one markdown text, the advanced part first: agents and terminals write by hand. A page
- * about running a server is done outside the app, so it has no part to name.
+ * A page as one markdown text, the advanced part first: agents and terminals write by hand. With one
+ * part there is nothing to tell apart, and it may be done outside the app.
  */
-export const formatDocsPage = ({ title, summary, group, advanced, app, lang }: DocsPage) =>
+export const formatDocsPage = ({ title, summary, advanced, app, lang }: DocsPage) =>
   [
     `# ${title}`,
     summary,
-    ...(advanced ? [`# ${HEADINGS[lang].advanced}`, advanced] : []),
-    ...(group === "server" ? [] : [`# ${HEADINGS[lang].app}`]),
+    ...(advanced ? [`# ${HEADINGS[lang].advanced}`, advanced, `# ${HEADINGS[lang].app}`] : []),
     app,
   ].join("\n\n");

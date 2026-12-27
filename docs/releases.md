@@ -82,48 +82,9 @@ Nobody edits `version` in `package.json` or `.release-please-manifest.json` by h
 
 To force a version (the `1.0` the maintainer calls, say), put a `Release-As: 1.0.0` footer in the body of a commit that reaches `main`, for example an empty one in a pull request, or in the [commit override block](#release-notes-beyond-the-title) of a pull request's description; release-please then proposes exactly that version.
 
-## Installing `pad`
+## How `pad update` works
 
-Download the file for your system from the [latest release](https://github.com/Levieber/my-scratchpad/releases/latest), make it executable and put it on your `PATH`; [`pad update`](#updates) keeps it current after that.
-
-| System                | File                  |
-| --------------------- | --------------------- |
-| Linux (x64)           | `pad-linux-x64`       |
-| Linux (arm64)         | `pad-linux-arm64`     |
-| macOS (Apple silicon) | `pad-macos-arm64`     |
-| Windows (x64)         | `pad-windows-x64.exe` |
-
-```sh
-# Linux (x64) — replaces atomically even while pad mcp runs
-cp pad-linux-x64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad
-
-# Linux (arm64)
-cp pad-linux-arm64 ~/.local/bin/pad.new && chmod 755 ~/.local/bin/pad.new && mv ~/.local/bin/pad.new ~/.local/bin/pad
-
-# macOS (Apple silicon)
-install -m 755 pad-macos-arm64 ~/.local/bin/pad
-
-pad --version
-```
-
-On Windows, put `pad-windows-x64.exe` in a folder on your `PATH` and rename it `pad.exe`.
-
-The first run shows a warning, since the programs have no Windows or macOS certificate (those cost money every year):
-
-- **Windows** says "Windows protected your PC": choose More info → Run anyway.
-- **macOS** says it can't verify the developer: choose System Settings → Privacy & Security → Open Anyway, or run `xattr -d com.apple.quarantine pad-macos-arm64` before installing it.
-
-What proves where a file came from is the release's own signature, which `pad update` checks.
-
-To check a download by hand with the [GitHub CLI](https://cli.github.com):
-
-```sh
-gh attestation verify pad-linux-x64 --repo Levieber/my-scratchpad \
-  --signer-workflow Levieber/my-scratchpad/.github/workflows/release.yml
-sha256sum --check --ignore-missing SHA256SUMS
-```
-
-## Updates
+Installing and updating, for a person: `src/modules/docs/server/manual/en/install-pad.md`.
 
 `pad` checks GitHub every 4 hours (retrying after 15 minutes on failure), caches the latest tag, and prints one line on stderr with its version and release page whenever a newer release is known. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or `pad mcp`, and never fails a command.
 
@@ -137,20 +98,16 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 Any step failing stops the update with the reason and leaves `pad` as it was.
 
-Coding agents start `pad mcp`, so they get the new server when their sessions restart. `pad agent list` says whether the skill and instructions written for them earlier differ from what the new `pad` would write; `pad agent add <name>` refreshes them ([agents.md](agents.md)).
+## Between versions
 
-## Upgrading
-
-**`pad`.** Run `pad update`, or download the file from the release and replace the old one. `pad` and the server are separate: a `pad` newer than its server works with what the server's API has, and an unknown field is ignored; update the server by deploying (Railway does on every merge; a self-hosted one by pulling and restarting).
-
-**A server.** Deploy the newer commit. Its version is in `GET /api/health` (the commit) and Settings › About (the version).
+The steps for whoever runs a server: `src/modules/docs/server/manual/en/update-a-server.md`. `pad` and the server are separate: a `pad` newer than its server works with what the server's API has, and an unknown field is ignored. A server says its version in `GET /api/health` (the commit) and Settings › About.
 
 **What a `0.x` bump may break.** Any bump may change what a client or the API sends; a breaking one says so under **BREAKING CHANGES** in `CHANGELOG.md`. Read the entries between the version you run and the one you move to.
 
-**Which versions change stored data.** One that adds a migration (`src/app/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. Before moving a server to such a version, back up **all accounts** — run `pad backups run` when a backup bucket is configured, or copy `pad.db` (with its `-wal` file, or stopped) when self-hosted without one (`pad export --deleted <file>` backs up only the signed-in account; see [`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)). To see whether a range adds one:
+**Which versions change stored data.** One that adds a migration (`src/app/storage/migrations.ts`) writes the new schema when the server starts, and the old code can't always read it back. To see whether a range adds one:
 
 ```sh
 git diff <from-tag> <to-tag> -- src/app/storage/migrations.ts
 ```
 
-**Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore every affected account from backup (`src/modules/docs/server/manual/en/backups.md` covers one account and a whole server).
+**Going back.** A migration stays applied, so the older code must run on the newer schema. If a release added one and that fails, every affected account is restored from backup.

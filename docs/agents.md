@@ -1,17 +1,10 @@
 # Coding agents
 
-```sh
-pad agent add claude-code [codex …]           # set up agents
-pad agent add codex --scope notes:delete:self # add a scope to that agent
-pad agent list                                # status, author, and stale files
-pad agent remove codex                        # remove wiring and sign-in
-```
+How `pad agent add` connects an agent, for whoever changes it. Using it is the user's documentation: `src/modules/docs/server/manual/en/connect-an-agent.md`.
 
-Requires `pad` ([install](releases.md#installing-pad)) and `pad login` (no Bun or checkout). Adapters: `claude-code`, `codex`, `opencode`, `antigravity`. Each gets an OAuth sign-in, `pad mcp` entry, skill, instructions block, and (where supported) permissions. Restart agent sessions after changes.
+Adapters: `claude-code`, `codex`, `opencode`, `antigravity`. Each gets an OAuth sign-in, `pad mcp` entry, skill, instructions block, and (where supported) permissions. It works from an installed `pad`, with no Bun or checkout.
 
 Re-running is idempotent. Edited files are backed up first (`<file>.bak-scratchpad`); unsafe formats (JSONC, inline TOML tables) are skipped with manual instructions. Removing restores unchanged files. `pad agent add`/`remove` refuse when `PAD_AGENT` or `--agent` is set so agents cannot widen themselves.
-
-After `pad update`, running sessions keep the old MCP server until restarted. `pad agent list` flags outdated skills/instructions or server address changes; `pad agent add <name>` refreshes them.
 
 ## Each agent's own sign-in
 
@@ -22,14 +15,7 @@ Browser consent approves one OAuth grant per agent (`~/.config/scratchpad/agents
 - **Widening/narrowing:** `--scope <scope>` (repeatable) replaces the grant with defaults + listed scopes; re-running without `--scope` narrows back. Both revoke the old grant after approval. `pad agent remove` revokes and deletes the file.
 - **Isolation:** `--agent`/`PAD_AGENT` ignores `PAD_TOKEN`, `PAD_URL`, `PAD_TOKEN_FILE`, and `PAD_AUTHOR`; missing agent file fails instead of acting as you. `pad` refuses to run when `PAD_URL` names a server other than the sign-in's, so nothing meant for one reaches the other; `pad mcp` only inherits its shell's `PAD_URL`, and goes on ignoring it. `pad login`/`logout` refuse there. `--token-file <path>` (MCP) or `PAD_TOKEN_FILE` (`pad`/MCP) similarly isolates non-adapter clients (`--agent`/`PAD_AGENT` take precedence). Use bare `pad` for operator tasks (delete, export, backups). Credentials guide: [tokens.md](tokens.md).
 
-| Goal                          | Run                                                                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Allow deleting to trash       | `pad agent add claude-code --scope notes:delete:self`                                                               |
-| Allow publishing share links  | `pad agent add codex --scope shares:write:self`                                                                     |
-| Allow running recurring notes | `pad agent add codex --scope recurring:run:self`                                                                    |
-| Reset to defaults             | `pad agent add codex`                                                                                               |
-| Inspect/revoke                | **Account & access › Connected apps**                                                                               |
-| Agent without an adapter      | `XDG_CONFIG_HOME=<dir> pad login <url>`, then `--token-file <dir>/scratchpad/config.json` (holds all `pad` scopes!) |
+An agent without an adapter: `XDG_CONFIG_HOME=<dir> pad login <url>`, then `--token-file <dir>/scratchpad/config.json`, which holds every scope of `pad`.
 
 **Switching `bun run setup` ↔ installed `pad`:** `pad agent add <name>` keeps the sign-in (pass existing `--scope`s to preserve widened access; re-authorizes grants lacking attribution).
 
@@ -68,7 +54,6 @@ Each agent is a file in `integrations/agents/adapters/`; `integrations/agents/se
 Everything else merges. Permissions add/remove only matching rules; instruction blocks stay inside markers; user-owned `scratchpad` skills cause refusal.
 
 - Change author: disconnect in **Connected apps** and re-run `pad agent add <name>` (`PAD_AUTHOR` won't override).
-- Run your own `pad` inside an agent shell: `env -u PAD_AGENT pad …`.
 
 ## Who a note's author is
 

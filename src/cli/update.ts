@@ -1,5 +1,5 @@
 // Knowing about a newer `pad` and installing it. Nothing here runs unless asked (`pad update`) or
-// due (the once-a-day notice), and the notice never fails a command. Every outside effect is a
+// due (the notice, every few hours), and the notice never fails a command. Every outside effect is a
 // parameter, so test/cli/update.test.ts runs it all without a network.
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
