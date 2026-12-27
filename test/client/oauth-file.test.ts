@@ -1,7 +1,7 @@
 // Renewing a browser sign-in: told apart from a sign-in the server has ended, a refresh that merely
 // failed this time must not look like being signed out.
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -16,8 +16,11 @@ const oauth = {
   expires_at: 1,
 };
 
+const dir = mkdtempSync(join(tmpdir(), "pad-renew-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
 const configAt = (url: string, signedIn: typeof oauth | undefined) => {
-  const path = join(mkdtempSync(join(tmpdir(), "pad-renew-")), "config.json");
+  const path = join(mkdtempSync(join(dir, "home-")), "config.json");
   writeFileSync(path, JSON.stringify({ url, ...(signedIn && { oauth: signedIn }) }));
   return path;
 };

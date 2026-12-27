@@ -1,9 +1,10 @@
 // Runs `bun test` in parallel, slowest files first, as each run saves how long every file took for
 // the next one. The browser tests share one production build of the PWA.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { artifactsDir } from "@test/e2e/failure-context";
 import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
@@ -80,6 +81,41 @@ async function readyTimings(path: string) {
   await Bun.write(path, JSON.stringify({ version: 1, files: {} }));
 }
 
+const isRunning = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    // Someone else's may not be signalled, and is running all the same.
+    return (error as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+};
+
+/**
+ * Never the reason a run fails: what a process that is still ending writes back goes with the next
+ * run, and another person's folder, on a computer with several, is theirs to delete.
+ */
+function deleteFolder(path: string) {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch (error) {
+    console.error(`left ${path}: ${(error as Error).message}`);
+  }
+}
+
+/**
+ * The run's own temporary folder, named after its process. A test that is killed deletes nothing,
+ * and a folder shared by all the files has no last one to delete it, so the run deletes them all.
+ * A run that is killed itself leaves its folder to the next one, which deletes it here.
+ */
+function temporaryFolder() {
+  const parent = tmpdir();
+  for (const name of readdirSync(parent)) {
+    const pid = /^pad-tests-(\d+)-/.exec(name)?.[1];
+    if (pid && !isRunning(Number(pid))) deleteFolder(join(parent, name));
+  }
+  return mkdtempSync(join(parent, `pad-tests-${process.pid}-`));
+}
+
 async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
   const browser = mode === "unit" ? null : e2eBrowser();
   const plan = planTestRun({
@@ -90,14 +126,20 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
   });
   await readyTimings(TIMINGS);
 
-  let createdPrebuilt: string | null = null;
+  const temporary = temporaryFolder();
   let browserServer: BrowserServer | null = null;
-  const env: Record<string, string | undefined> = { ...process.env };
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    // Read after the run, so not in the folder that goes with it.
+    E2E_ARTIFACTS_DIR: artifactsDir(),
+    TMPDIR: temporary,
+    TEMP: temporary,
+    TMP: temporary,
+  };
 
   try {
     if (plan.needsPrebuilt && !env["E2E_PREBUILT_DIR"]) {
-      const dir = mkdtempSync(join(tmpdir(), "pad-e2e-web-"));
-      createdPrebuilt = dir;
+      const dir = join(temporary, "web");
       // Same production build `test/e2e/support.ts` builds on demand: checkout commit, not PAD_COMMIT.
       const build = await Bun.build(web(dir, buildInfo({})));
       if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
@@ -130,7 +172,7 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
     }
   } finally {
     await browserServer?.close().catch(() => {});
-    if (createdPrebuilt) rmSync(createdPrebuilt, { recursive: true, force: true });
+    deleteFolder(temporary);
   }
 }
 
