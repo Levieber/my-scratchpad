@@ -1,10 +1,12 @@
+import { useState } from "react";
+
 import type { Note } from "@/app/ui/helpers/api";
 import { type Computing, computingOf, NO_COMPUTING } from "@/modules/blocks/ui/helpers/computing";
 import { useEditor } from "@/modules/editor/ui/hooks/editor.hook";
 import { includeRecords } from "@/modules/notes/ui/helpers/records";
 import { useNotes, usePins } from "@/modules/notes/ui/hooks/notes.hook";
 import type { PropertySort } from "@/modules/properties/domain/properties";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { loadMoreSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import { useListOptions } from "@/modules/views/ui/hooks/view-option.hook";
 import { useStore } from "@/shared/ui/hooks/store.hook";
@@ -30,7 +32,9 @@ export type Listed = {
 
 /** What the main list shows: the search in force, page by page. */
 export function useListed(): Listed {
-  const { q, asked, limit, loadMore, space } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
+  const limit = useSearchValue((s) => s.limit);
+  const space = useSearchValue((s) => s.space);
   // A sort puts every note in its place, the pinned ones too: they are no longer first.
   const options = useListOptions();
   const sort = sortOfOption(options.get("sort"));
@@ -48,7 +52,11 @@ export function useListed(): Listed {
   const pinned = usePins();
   const currentId = useEditor().current?.id;
   // A Space narrows as a search does: what is pinned, and the whole tree, are in every Space.
-  const searching = q !== "" || space !== null;
+  // While the previous list stays on screen dimmed (`stale`), its pinned section stays with it
+  // instead of unmounting and remounting rows before the new results arrive.
+  const nextSearching = asked !== "" || space !== null;
+  const [searching, setSearching] = useState(nextSearching);
+  if (!stale && searching !== nextSearching) setSearching(nextSearching);
   const top = searching || sort ? [] : pinned;
   const isTop = new Set(top.map((n) => n.id));
   return {
@@ -56,7 +64,7 @@ export function useListed(): Listed {
     rest: notes.filter((n) => !isTop.has(n.id)),
     searching,
     canLoadMore,
-    loadMore,
+    loadMore: loadMoreSearch,
     answered,
     loading,
     stale,

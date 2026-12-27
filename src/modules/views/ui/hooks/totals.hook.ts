@@ -12,7 +12,7 @@ import {
 import { useNoteInputs } from "@/modules/blocks/ui/components/note-inputs";
 import { computingOf, hostFor } from "@/modules/blocks/ui/helpers/computing";
 import { inputParams } from "@/modules/formulas/domain/formula";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { readTotalLines } from "@/modules/views/domain/layouts";
 import { sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import { useLayoutSettings } from "@/modules/views/ui/components/layout-settings";
@@ -35,7 +35,7 @@ const totalsProblem = (error: Error): Worded =>
 export function useViewTotals(grouped: boolean) {
   const { query, options, totals, zone, unscoped } = useLayoutSettings();
   // An embedded view lists its notes in every Space, so its totals count them in every Space too.
-  const space = useSearch().space;
+  const space = useSearchValue((s) => s.space);
   const scope = unscoped ? null : space;
   const lines = readTotalLines(options.get("totals"));
   // A view in a note is that note's: its totals read the values typed there, and a

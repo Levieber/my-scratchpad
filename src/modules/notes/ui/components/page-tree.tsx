@@ -9,7 +9,7 @@ import { NoteOpen } from "@/modules/notes/ui/components/note-open";
 import { ago } from "@/modules/notes/ui/helpers/listing";
 import { useCount } from "@/modules/notes/ui/hooks/notes.hook";
 import { CUT_SHORT, cutShort, useSubpages } from "@/modules/notes/ui/hooks/pages.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { sortOfOption } from "@/modules/views/domain/sorting";
 import { useLayoutSettings } from "@/modules/views/ui/components/layout-settings";
 import { Row } from "@/shared/ui/components/content/row";
@@ -39,7 +39,8 @@ export function PageTree({ listed }: { listed: Listed }) {
  */
 function Counted({ listed }: { listed: Listed }) {
   const { searching } = listed;
-  const { asked, space } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
+  const space = useSearchValue((s) => s.space);
   const found = useCount(searching ? asked : null, space);
   const { notes: atTop } = useSubpages(null, { enabled: !searching });
   const count = searching ? found : atTop.length;

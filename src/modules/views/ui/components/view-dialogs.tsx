@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { View } from "@/app/ui/helpers/api";
 import { QueryProblems } from "@/modules/search/ui/components/query-problems";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { filterSearch } from "@/modules/search/ui/hooks/search.hook";
 import { isLayout } from "@/modules/views/domain/layouts";
 import {
   changingSearch,
@@ -100,7 +100,6 @@ export function ChangeSearchDialog() {
   const { view, shown } = useShown(changingSearch);
   const { update } = useViewMutations();
   const active = useActiveView();
-  const { filter } = useSearch();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<View | null>(null);
   if (view !== editing) {
@@ -119,7 +118,7 @@ export function ChangeSearchDialog() {
             if (next !== view.query) {
               update(view, { query: next });
               // The view on screen follows its new search; otherwise it would stop being in force.
-              if (active?.id === view.id) filter(next);
+              if (active?.id === view.id) filterSearch(next);
             }
             changingSearch.set(null);
           }}

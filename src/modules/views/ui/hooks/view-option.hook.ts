@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { NewView, View } from "@/app/ui/helpers/api";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { currentSearch, setSort, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/modules/views/domain/sorting";
 import type { LayoutOptions } from "@/modules/views/ui/components/layout-settings";
@@ -18,7 +18,8 @@ const picked = new Store<{ q: string; values: Record<string, unknown> } | null>(
  * otherwise saving it would forget the board's columns or the table's order just chosen.
  */
 export function usePickedOptions(): Pick<NewView, "options"> {
-  const { q, sort } = useSearch();
+  const q = useSearchValue((s) => s.q);
+  const sort = useSearchValue((s) => s.sort);
   const pick = useStore(picked);
   const set = Object.entries({
     ...(pick && sameQuery(pick.q, q) ? pick.values : {}),
@@ -39,11 +40,13 @@ const optionPatch = (name: string, next: unknown) => ({ options: { [name]: next 
  * the option set is sent, so the view's others, known here or not, stay as they are.
  */
 export function useListOptions(): LayoutOptions {
-  const { q, sort, setSort } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
+  const sort = useSearchValue((s) => s.sort);
   const view = useActiveView();
   const { update } = useViewMutations();
   const pick = useStore(picked);
-  const mine = pick && sameQuery(pick.q, q) ? pick.values : {};
+  const mine =
+    pick && (sameQuery(pick.q, asked) || sameQuery(pick.q, currentSearch().q)) ? pick.values : {};
   // Without a view the order is the search's: kept in the address, so a reload or a link has it.
   const plain = sort ? readNoteSort(sort) : null;
   return {
@@ -60,6 +63,7 @@ export function useListOptions(): LayoutOptions {
         return;
       }
       // From the store, not this render: one submit sets several options (groupBy, groups, rowsBy).
+      const q = currentSearch().q;
       const latest = picked.get();
       const values = latest && sameQuery(latest.q, q) ? latest.values : {};
       picked.set({ q, values: { ...values, [name]: next } });

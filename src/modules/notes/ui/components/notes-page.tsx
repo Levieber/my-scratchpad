@@ -4,28 +4,18 @@ import { MissingNoteNotice } from "@/modules/notes/ui/components/missing-note-no
 import { Notes } from "@/modules/notes/ui/components/notes";
 import { NotesToolbar } from "@/modules/notes/ui/components/notes-toolbar";
 import { startNote } from "@/modules/notes/ui/hooks/show-notes.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
-import { useShownLayout } from "@/modules/views/ui/components/note-layout";
-import { useLayout } from "@/modules/views/ui/hooks/layout.hook";
-import { useListOptions } from "@/modules/views/ui/hooks/view-option.hook";
+import { currentSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { namingView, useActiveView } from "@/modules/views/ui/hooks/views.hook";
 import { Page, PageHeader } from "@/shared/ui/components/frame/page";
 import type { PageAction } from "@/shared/ui/components/frame/page-actions";
 import { RailToggle, useWorkspace } from "@/shared/ui/components/frame/workspace-rail";
 import { t } from "@/shared/ui/helpers/lang";
 
-/**
- * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
- * them, then the notes. All three span the full canvas beside the rail (`wide`) in every layout:
- * switching never moves the title or the controls, and every layout stretches across large screens.
- */
-export function NotesPage() {
-  const { q } = useSearch();
+/** The notes page's header, kept apart so typing doesn't re-render the list beneath it. */
+function NotesHeader() {
+  const searching = useSearchValue((s) => s.q.trim() !== "");
   const view = useActiveView();
   const { railBeside } = useWorkspace();
-  const options = useListOptions();
-  const shown = useShownLayout(useLayout().layout, options.get("tableNarrow"));
-  const searching = q.trim() !== "";
 
   // New is the rail's while it is beside the page: one primary action on the screen either way.
   const actions: PageAction[] = [
@@ -45,22 +35,33 @@ export function NotesPage() {
         ]),
   ];
   return (
+    <PageHeader
+      title={view ? view.name : searching ? t.common.search : t.notes.allNotes}
+      leading={<RailToggle />}
+      actions={actions}
+      onAction={(action) => {
+        if (action === "save") namingView.set(true);
+        else if (action === "new") startNote();
+      }}
+    />
+  );
+}
+
+const notesPlace = () => `notes ${currentSearch().q}`;
+
+/**
+ * The notes on one page: its title (every note, a saved view's name, or a search), what shapes
+ * them, then the notes. All three span the full canvas beside the rail (`wide`) in every layout:
+ * switching never moves the title or the controls, and every layout stretches across large screens.
+ */
+export function NotesPage() {
+  return (
     <Page
       width="wide"
-      header={
-        <PageHeader
-          title={view ? view.name : searching ? t.common.search : t.notes.allNotes}
-          leading={<RailToggle />}
-          actions={actions}
-          onAction={(action) => {
-            if (action === "save") namingView.set(true);
-            else if (action === "new") startNote();
-          }}
-        />
-      }
-      toolbar={<NotesToolbar shown={shown} />}
+      header={<NotesHeader />}
+      toolbar={<NotesToolbar />}
       // Closing a note mounts the list again: it comes back where it was, for the same search.
-      keepPlace={`notes ${q}`}
+      keepPlace={notesPlace}
     >
       <MissingNoteNotice />
       <Notes />

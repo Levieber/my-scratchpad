@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { type HistoryPort, Router } from "@/app/ui/helpers/router";
+import { type HistoryPort, Router, type RouterState } from "@/app/ui/helpers/router";
 import { none, type Route } from "@/app/ui/helpers/routes";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { shownLayout } from "@/modules/views/domain/layouts";
@@ -23,9 +23,11 @@ export const currentRoute = router.currentRoute;
 /** The full router snapshot (route, pending opening note, pop counter). */
 export const currentRouterState = router.get;
 
-export const useRouterState = () => useSyncExternalStore(router.subscribe, router.get);
+/** One value from the router state, so in-place address updates don't re-render unrelated trees. */
+export const useRouterValue = <T>(select: (state: RouterState) => T): T =>
+  useSyncExternalStore(router.subscribe, () => select(router.get()));
 
-export const usePage = () => useSyncExternalStore(router.subscribe, () => router.get().route.page);
+export const usePage = () => useRouterValue((s) => s.route.page);
 
 /** Leaving the notes never waits for the network, as with leaving a note. */
 export function go(next: Page) {

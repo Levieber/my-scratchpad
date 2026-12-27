@@ -1,5 +1,5 @@
 import { operatorValue, setOperator } from "@/modules/search/domain/query";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { currentSearch, filterSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { Segmented, SegmentedItem } from "@/shared/ui/components/controls/choice";
 import { t } from "@/shared/ui/helpers/lang";
 
@@ -17,23 +17,26 @@ const FILTERS = [
   },
 ] as const;
 
-/**
- * The author filter: a segmented track (one author; one tab stop and arrow keys inside). Each edits the search box, so the query stays the one source.
- */
-export function Filters() {
-  const { q, filter } = useSearch();
-  return FILTERS.map(({ operator, name, values }) => (
+function FilterTrack({ operator, name, values }: (typeof FILTERS)[number]) {
+  const value = useSearchValue((s) => operatorValue(s.q, operator));
+  return (
     <Segmented
-      key={operator}
       aria-label={name}
-      value={operatorValue(q, operator)}
-      onValueChange={(value) => filter(setOperator(q, operator, value))}
+      value={value}
+      onValueChange={(next) => filterSearch(setOperator(currentSearch().q, operator, next))}
     >
-      {values.map(([value, label]) => (
-        <SegmentedItem key={value} value={value}>
+      {values.map(([option, label]) => (
+        <SegmentedItem key={option} value={option}>
           {label}
         </SegmentedItem>
       ))}
     </Segmented>
-  ));
+  );
+}
+
+/**
+ * The author filter: a segmented track (one author; one tab stop and arrow keys inside). Each edits the search box, so the query stays the one source.
+ */
+export function Filters() {
+  return FILTERS.map((filter) => <FilterTrack key={filter.operator} {...filter} />);
 }

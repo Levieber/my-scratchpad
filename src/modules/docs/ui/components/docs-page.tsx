@@ -2,7 +2,7 @@ import { ArrowLeftIcon, BracesIcon, FileTextIcon, FlaskConicalIcon } from "lucid
 import { type ReactNode, useDeferredValue, useState } from "react";
 
 import { PageNav } from "@/app/ui/components/rail/page-nav";
-import { openDoc, useRouterState } from "@/app/ui/hooks/route.hook";
+import { openDoc, useRouterValue } from "@/app/ui/hooks/route.hook";
 import { DOCS_GROUPS } from "@/modules/docs/domain/docs";
 import { DocsArticle } from "@/modules/docs/ui/components/docs-article";
 import { DocsEntries, DocsEntryCard } from "@/modules/docs/ui/components/docs-entries";
@@ -24,7 +24,7 @@ const API = "/openapi.json";
 
 /** The documentation: every page by what it is for, one page read, or what a search finds. */
 export function DocsPage() {
-  const { doc } = useRouterState().route;
+  const doc = useRouterValue((s) => s.route.doc);
   const [typed, setTyped] = useState("");
   const q = useDeferredValue(typed.trim());
   const found = useDocs(q);

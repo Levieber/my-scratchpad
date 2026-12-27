@@ -42,7 +42,7 @@ export function Page({
    * What the body's scroll is kept for: a page that unmounts (a note took the canvas) and comes
    * back with the same value returns where it was; another value starts at the top.
    */
-  keepPlace?: string;
+  keepPlace?: string | (() => string);
   className?: string;
   children: ReactNode;
 }) {

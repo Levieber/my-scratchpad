@@ -6,12 +6,12 @@ import {
   setOpeningNote,
   settleView,
   showInAddress,
-  useRouterState,
+  useRouterValue,
 } from "@/app/ui/hooks/route.hook";
 import { leaveField, session } from "@/modules/editor/ui/helpers/session";
 import { loadNote, useEditor } from "@/modules/editor/ui/hooks/editor.hook";
 import { useViewsQuery } from "@/modules/notes/ui/hooks/notes.hook";
-import { applySearch, setSpace, useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { applySearch, setSpace, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { pickLayout, useLayout } from "@/modules/views/ui/hooks/layout.hook";
 import { isNamed, viewOf } from "@/modules/views/ui/hooks/views.hook";
 
@@ -52,10 +52,14 @@ export function followAddress() {
  *   link follows the view when its search changes.
  */
 export function useAddress() {
-  const { asked, space, sort } = useSearch();
+  const asked = useSearchValue((s) => s.asked);
+  const space = useSearchValue((s) => s.space);
+  const sort = useSearchValue((s) => s.sort);
   const { layout, unknown } = useLayout();
   const { open, current } = useEditor();
-  const { opening, pendingView, popSeq } = useRouterState();
+  const opening = useRouterValue((s) => s.opening);
+  const pendingView = useRouterValue((s) => s.pendingView);
+  const popSeq = useRouterValue((s) => s.popSeq);
   const { data: views } = useViewsQuery();
   const lastPopSeq = useRef(popSeq);
 

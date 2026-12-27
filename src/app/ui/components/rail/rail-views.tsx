@@ -4,7 +4,7 @@ import type { View } from "@/app/ui/helpers/api";
 import { hrefOf } from "@/app/ui/helpers/routes";
 import { useCount, useViews } from "@/modules/notes/ui/hooks/notes.hook";
 import { useListShown, useShowNotes } from "@/modules/notes/ui/hooks/show-notes.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { isLayout } from "@/modules/views/domain/layouts";
 import { LayoutIcon } from "@/modules/views/ui/components/layout-icon";
 import { ViewContextMenu, ViewMenu } from "@/modules/views/ui/components/view-menu";
@@ -24,14 +24,14 @@ const addressOf = (q: string) => hrefOf({ page: "notes", q, layout: null, note: 
  */
 export function RailViews() {
   const { views, answered, stale } = useViews();
-  const { q } = useSearch();
+  const searching = useSearchValue((s) => s.q.trim() !== "");
   const active = useActiveView();
   const listShown = useListShown();
   const show = useShowNotes();
   const group = useRailGroup("views");
   return (
     <RailGroup label={t.shell.views} count={answered ? views.length : undefined} {...group}>
-      <AllNotes current={listShown && !q.trim()} onNavigate={() => show("")} />
+      <AllNotes current={listShown && !searching} onNavigate={() => show("")} />
       {views.map((v) => (
         <ViewItem
           key={v.id}

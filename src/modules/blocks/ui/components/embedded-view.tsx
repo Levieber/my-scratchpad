@@ -6,7 +6,7 @@ import { computingOf } from "@/modules/blocks/ui/helpers/computing";
 import { closeNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { sameTitle } from "@/modules/notes/domain/links";
 import { useViews } from "@/modules/notes/ui/hooks/notes.hook";
-import { useSearch } from "@/modules/search/ui/hooks/search.hook";
+import { filterSearch } from "@/modules/search/ui/hooks/search.hook";
 import { shownLayout, TABLE_COLUMNS } from "@/modules/views/domain/layouts";
 import { sortOfOption } from "@/modules/views/domain/sorting";
 import { NoteLayout } from "@/modules/views/ui/components/note-layout";
@@ -72,7 +72,6 @@ function Shown({
     sortOfOption(options.get("sort")),
     computingOf(options, noteInputs.inputs, noteInputs.host),
   );
-  const { filter } = useSearch();
   const wide = useWide();
   // Its waits are its own, not the page's: its bar runs along the line under its header.
   const { busy, report } = usePageBusyCounter();
@@ -91,7 +90,7 @@ function Shown({
           <SortPicker options={options} />
           <QuietButton
             onClick={() => {
-              filter(query);
+              filterSearch(query);
               // A phone shows the note or the list: the search is in the list.
               if (!wide) closeNote();
             }}
