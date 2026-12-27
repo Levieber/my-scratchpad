@@ -33,12 +33,10 @@ const REFERENCES: Record<string, string> = {};
 /** Skills that still send the agent to another file to be understood. */
 const STILL_LINKING = [
   "dependencies",
-  "deployment",
   "design-audit",
   "design-components",
   "mockup-first",
   "prototype",
-  "risky-change",
   "screenshots",
   "security",
   "videos",
