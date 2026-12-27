@@ -46,12 +46,8 @@ for (const card of cards) card.folder = yield * store.folder(ownerId, card.folde
 
 // Right: two, however many cards
 const cards = yield * store.cards(ownerId);
-const folders =
-  yield *
-  store.foldersById(
-    ownerId,
-    cards.map((card) => card.folder_id),
-  );
+const ids = cards.map((card) => card.folder_id);
+const folders = yield * store.foldersById(ownerId, ids);
 for (const card of cards) card.folder = folders.get(card.folder_id);
 ```
 
