@@ -1,5 +1,7 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ACROSS_BROWSERS, e2eBrowser } from "@scripts/e2e-browser";
@@ -137,4 +139,47 @@ test("a browser asked for and missing is an error, as skipping every test would 
   });
   expect(missing.stderr.toString()).toContain("bunx playwright-core install webkit");
   expect(missing.status).toBe(1);
+});
+
+describe("a run's temporary files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pad-run-tests-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** A real run whose only test leaves a file, and what is in the temporary folder after it. */
+  const leftBy = (name: string, outcome: string) => {
+    const file = join(dir, `${name}.test.ts`);
+    const parent = join(dir, name);
+    writeFileSync(
+      file,
+      `import { expect, test } from "bun:test";
+       import { mkdtempSync } from "node:fs";
+       import { tmpdir } from "node:os";
+       import { join } from "node:path";
+       test("leaves a folder", () => {
+         expect(mkdtempSync(join(tmpdir(), "left-"))).toStartWith(${JSON.stringify(parent)});
+         ${outcome}
+       });`,
+    );
+    mkdirSync(parent, { recursive: true });
+    // Of a run that was killed, and of one that is still going: this one.
+    const ended = Bun.spawnSync(["true"]).pid;
+    for (const pid of [ended, process.pid]) mkdirSync(join(parent, `pad-tests-${pid}-abcdef`));
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      ["scripts/run-tests.ts", "unit", file, "--timings=node_modules/.cache/none.json"],
+      { cwd: ROOT, env: spawnEnv({ TMPDIR: parent }), encoding: "utf8" },
+    );
+    return { status, stderr, left: readdirSync(parent) };
+  };
+
+  test.each([
+    ["passes", "", 0],
+    ["fails", "expect(1).toBe(2);", 1],
+  ])("are gone when it %s, with those of a run that was killed", (name, outcome, status) => {
+    expect(leftBy(name, outcome)).toMatchObject({
+      status,
+      stderr: expect.stringContaining("Ran 1 test"),
+      left: [`pad-tests-${process.pid}-abcdef`],
+    });
+  });
 });

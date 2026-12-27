@@ -1,7 +1,7 @@
 // `pad login`: signing in through the browser (a loopback redirect with PKCE), keeping the sign-in
 // alive from its refresh token, and the token that is still given on stdin.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -18,7 +18,10 @@ beforeAll(async () => {
   server = await testServer({ token: TOKEN });
   cookie = await sessionCookie(server, TOKEN);
 });
-afterAll(() => server.stop());
+afterAll(async () => {
+  await server.stop();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 /** A config folder of its own, so each test signs in from nothing. */
 const home = () => mkdtempSync(join(dir, `h${n++}-`));
