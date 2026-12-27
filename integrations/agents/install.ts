@@ -56,7 +56,7 @@ const { values } = (() => {
     });
   } catch (e) {
     return fail(
-      `${(e as Error).message}\nFlags: --agent <name> (repeatable), --scope <scope> (repeatable; see docs/agents.md for the list), --uninstall.`,
+      `${(e as Error).message}\nFlags: --agent <name> (repeatable), --scope <scope> (repeatable; an unknown one lists them all), --uninstall.`,
     );
   }
 })();
