@@ -1,6 +1,6 @@
 # Storage
 
-SQLite holds everything but bytes: the notes, and what each file is. Bytes are in an S3 bucket, so the database stays small enough to back up whole every few hours. Backups and files share one unless files are given their own. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works.
+SQLite holds everything but bytes: the notes, and what each file is. Bytes are in an S3 bucket, so the database stays small enough to back up whole every few hours. Backups and files share one unless files are given their own. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works (setting one up: `src/modules/docs/server/manual/en/files-and-backups-bucket.md`).
 
 | Under                                  | What                                              | Who deletes there                      |
 | -------------------------------------- | ------------------------------------------------- | -------------------------------------- |
@@ -78,4 +78,4 @@ An account erased for good loses its files at once, and a removed one that can s
 
 An upload cut off half way can leave one, and after a lost database every file is one until its backup is imported. A stray is deleted **30 days** after the server first sees it, unless a backup of its account lists it; an import or an upload that gives it its row back ends the wait. So a restore can come late and still find its files.
 
-After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([backups.md](backups.md#restore-all-accounts)). With the backups gone, the files go too.
+After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([backups.md](backups.md#restore)). With the backups gone, the files go too.

@@ -32,7 +32,7 @@ export const activity: typeof en = {
   reasons: {
     changedSince: "Foi alterada de novo desde então: desfaça esta manualmente",
     deletedForGood:
-      "Foi excluída permanentemente, o que não dá para reverter: só um backup ainda a tem (docs/backups.md)",
+      "Foi excluída permanentemente, o que não dá para reverter: só um backup ainda a tem (“Fazer backup e restaurar”, na Documentação)",
     inTrash: "Está na lixeira: restaure-a primeiro",
     noEarlierVersion: "O scratchpad não tem uma versão anterior a esta alteração",
     linkExposed: "Servidores podem ter registrado o link: renove-o para que volte a ser privado",

@@ -103,8 +103,8 @@ Unified TypeScript IaC lives in `.infra/alchemy.run.ts` (isolated `package.json`
 
 ### Required tokens (least privilege)
 
-- **Railway**: workspace or project API token scoped to the `scratchpad` project.
-- **Cloudflare**: API token scoped to the single target zone with `Zone:Read`, `DNS:Edit`, `Firewall Services:Edit`, `Zone WAF:Edit`, and `Cache Rules:Edit`.
+- **Railway** (`RAILWAY_API_TOKEN`): workspace or project API token scoped to the `scratchpad` project.
+- **Cloudflare** (`CLOUDFLARE_API_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID`): API token scoped to the single target zone with `Zone:Read`, `DNS:Edit`, `Firewall Services:Edit`, `Zone WAF:Edit`, and `Cache Rules:Edit`.
 
 ### Required environment variables
 

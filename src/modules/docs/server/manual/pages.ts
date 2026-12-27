@@ -9,12 +9,15 @@ import {
 } from "@/modules/docs/domain/docs";
 import type { Lang } from "@/shared/i18n";
 
+import backupsEn from "./en/backups.md" with { type: "text" };
 import componentsEn from "./en/components.md" with { type: "text" };
 import connectEn from "./en/connect-an-agent.md" with { type: "text" };
+import filesAndBackupsBucketEn from "./en/files-and-backups-bucket.md" with { type: "text" };
 import financesEn from "./en/finances.md" with { type: "text" };
 import formulasEn from "./en/formulas.md" with { type: "text" };
 import gettingStartedEn from "./en/getting-started.md" with { type: "text" };
 import importingEn from "./en/importing.md" with { type: "text" };
+import installAServerEn from "./en/install-a-server.md" with { type: "text" };
 import notesEn from "./en/notes.md" with { type: "text" };
 import padChartEn from "./en/pad-chart.md" with { type: "text" };
 import padFormEn from "./en/pad-form.md" with { type: "text" };
@@ -27,20 +30,26 @@ import padTotalEn from "./en/pad-total.md" with { type: "text" };
 import padViewEn from "./en/pad-view.md" with { type: "text" };
 import pagesEn from "./en/pages.md" with { type: "text" };
 import propertiesEn from "./en/properties.md" with { type: "text" };
+import railwayAndCloudflareEn from "./en/railway-and-cloudflare.md" with { type: "text" };
 import readingListEn from "./en/reading-list.md" with { type: "text" };
 import searchEn from "./en/search.md" with { type: "text" };
+import serverSignInEn from "./en/server-sign-in.md" with { type: "text" };
 import sharingEn from "./en/sharing.md" with { type: "text" };
 import specialTagsEn from "./en/special-tags.md" with { type: "text" };
 import tasksEn from "./en/tasks.md" with { type: "text" };
 import templatesEn from "./en/templates.md" with { type: "text" };
+import updateAServerEn from "./en/update-a-server.md" with { type: "text" };
 import viewsEn from "./en/views.md" with { type: "text" };
 import workingWithAgentsEn from "./en/working-with-agents.md" with { type: "text" };
+import backupsPt from "./pt-BR/backups.md" with { type: "text" };
 import componentsPt from "./pt-BR/components.md" with { type: "text" };
 import connectPt from "./pt-BR/connect-an-agent.md" with { type: "text" };
+import filesAndBackupsBucketPt from "./pt-BR/files-and-backups-bucket.md" with { type: "text" };
 import financesPt from "./pt-BR/finances.md" with { type: "text" };
 import formulasPt from "./pt-BR/formulas.md" with { type: "text" };
 import gettingStartedPt from "./pt-BR/getting-started.md" with { type: "text" };
 import importingPt from "./pt-BR/importing.md" with { type: "text" };
+import installAServerPt from "./pt-BR/install-a-server.md" with { type: "text" };
 import notesPt from "./pt-BR/notes.md" with { type: "text" };
 import padChartPt from "./pt-BR/pad-chart.md" with { type: "text" };
 import padFormPt from "./pt-BR/pad-form.md" with { type: "text" };
@@ -53,12 +62,15 @@ import padTotalPt from "./pt-BR/pad-total.md" with { type: "text" };
 import padViewPt from "./pt-BR/pad-view.md" with { type: "text" };
 import pagesPt from "./pt-BR/pages.md" with { type: "text" };
 import propertiesPt from "./pt-BR/properties.md" with { type: "text" };
+import railwayAndCloudflarePt from "./pt-BR/railway-and-cloudflare.md" with { type: "text" };
 import readingListPt from "./pt-BR/reading-list.md" with { type: "text" };
 import searchPt from "./pt-BR/search.md" with { type: "text" };
+import serverSignInPt from "./pt-BR/server-sign-in.md" with { type: "text" };
 import sharingPt from "./pt-BR/sharing.md" with { type: "text" };
 import specialTagsPt from "./pt-BR/special-tags.md" with { type: "text" };
 import tasksPt from "./pt-BR/tasks.md" with { type: "text" };
 import templatesPt from "./pt-BR/templates.md" with { type: "text" };
+import updateAServerPt from "./pt-BR/update-a-server.md" with { type: "text" };
 import viewsPt from "./pt-BR/views.md" with { type: "text" };
 import workingWithAgentsPt from "./pt-BR/working-with-agents.md" with { type: "text" };
 import { renderPage } from "./render";
@@ -83,6 +95,14 @@ const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
     "working-with-agents": { en: workingWithAgentsEn, "pt-BR": workingWithAgentsPt },
     importing: { en: importingEn, "pt-BR": importingPt },
     "connect-an-agent": { en: connectEn, "pt-BR": connectPt },
+  },
+  server: {
+    "install-a-server": { en: installAServerEn, "pt-BR": installAServerPt },
+    "files-and-backups-bucket": { en: filesAndBackupsBucketEn, "pt-BR": filesAndBackupsBucketPt },
+    backups: { en: backupsEn, "pt-BR": backupsPt },
+    "server-sign-in": { en: serverSignInEn, "pt-BR": serverSignInPt },
+    "railway-and-cloudflare": { en: railwayAndCloudflareEn, "pt-BR": railwayAndCloudflarePt },
+    "update-a-server": { en: updateAServerEn, "pt-BR": updateAServerPt },
   },
   reference: {
     "special-tags": { en: specialTagsEn, "pt-BR": specialTagsPt },

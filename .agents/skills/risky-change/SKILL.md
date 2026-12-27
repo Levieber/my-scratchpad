@@ -5,7 +5,7 @@ description: Backup, multi-account rehearsal, revert plan, and manual merge for 
 
 # Risky change
 
-Applies on top of [ship-change](../ship-change/SKILL.md) **before** coding and opening the PR; maintainer always merges manually. Always reason about **all accounts** (admins, members, agents, apps, visitors). Recovery steps: [docs/backups.md](../../../docs/backups.md).
+Applies on top of [ship-change](../ship-change/SKILL.md) **before** coding and opening the PR; maintainer always merges manually. Always reason about **all accounts** (admins, members, agents, apps, visitors). Recovery steps: `src/modules/docs/server/manual/en/backups.md`.
 
 ## Scope
 
@@ -39,7 +39,7 @@ Applies on top of [ship-change](../ship-change/SKILL.md) **before** coding and o
 2. **Rehearse multi-account** on throwaway server (never put prod data in tests/fixtures/screenshots/PR):
    `PAD_DB=$(mktemp -d)/pad.db PAD_PORT=7790 bun src/server.ts` and `PAD_URL=http://127.0.0.1:7790 pad import /tmp/pad-<date>-before-<issue>.json`.
    Add a synthetic invited account with its own notes, history, views, pins, trash, activity, and a colliding note id. Confirm everything survives for every account, re-export matches with no server errors, and no account (even admin) leaks/writes another's data.
-3. **`## Risk` in PR:** what could go wrong & who notices; backup aggregate + operator export/newest backup name; multi-account rehearsal result; revert plan (what `git revert` undoes/keeps — confirm prior code runs on applied migrations for all accounts); restore pointer to [docs/backups.md](../../../docs/backups.md).
+3. **`## Risk` in PR:** what could go wrong & who notices; backup aggregate + operator export/newest backup name; multi-account rehearsal result; revert plan (what `git revert` undoes/keeps — confirm prior code runs on applied migrations for all accounts); restore pointer to `src/modules/docs/server/manual/en/backups.md`.
 4. **Auto-merge OFF** — maintainer reviews and merges manually.
 
 ## Agent `403` on backup/export commands

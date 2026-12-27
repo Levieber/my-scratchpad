@@ -944,7 +944,7 @@ area = "Data and the server"
 name = "Download backup"
 api = ["GET /api/backups/{name}"]
 pwa = "Data & backups: Download"
-pad.no = "download via PWA, `curl`, or `aws s3` (`docs/backups.md`)"
+pad.no = "download via PWA, `curl`, or `aws s3` (the documentation page `backups`)"
 mcp.no = "agents never download backups"
 raycast.no = "opens in PWA"
 

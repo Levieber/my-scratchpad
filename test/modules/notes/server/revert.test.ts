@@ -329,7 +329,7 @@ describe("reverting", () => {
       ["note.purge", "deletedForGood"],
       ["note.delete", "deletedForGood"],
     ]);
-    expect(REVERT_REASONS.deletedForGood).toContain("docs/backups.md");
+    expect(REVERT_REASONS.deletedForGood).toContain("Back up and restore");
     expect(result.needs_hand[0]!.entry.title).toBeNull();
     expect((await note(b.id)).body).toBe("b");
   });

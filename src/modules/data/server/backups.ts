@@ -1,7 +1,7 @@
 // Backups: the export archive (data/domain/archive.ts), the file `pad export` writes, put in a bucket on
 // a schedule and pruned by a set rule. The archive rather than the database file, so a backup is
 // the one contract every deployment reads: it restores with `pad import` into any of them, whatever
-// it stores in, and outlives a change of database. How to restore one: docs/backups.md.
+// it stores in, and outlives a change of database. How to restore one: the documentation page `backups`.
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";

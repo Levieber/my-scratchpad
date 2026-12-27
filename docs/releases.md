@@ -153,4 +153,4 @@ Coding agents start `pad mcp`, so they get the new server when their sessions re
 git diff <from-tag> <to-tag> -- src/app/storage/migrations.ts
 ```
 
-**Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore every affected account from backup ([backups.md](backups.md) covers single-account and all-account restore).
+**Going back.** `pad`: download the previous release's file and replace the program by hand (`pad update` only goes forward). A server: deploy the previous commit. A migration stays applied, so the older code must run on the newer schema; if a release added one and that fails, restore every affected account from backup (`src/modules/docs/server/manual/en/backups.md` covers one account and a whole server).

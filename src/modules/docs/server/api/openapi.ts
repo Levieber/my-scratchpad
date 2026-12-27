@@ -985,7 +985,8 @@ const docsPageFields = {
   controls: { type: "boolean", description: "Whether the app has a control for it" },
   app: {
     type: "string",
-    description: "How to do it with the app's controls, or a line saying there is none",
+    description:
+      "How to do it with the app's controls, or a line saying there is none; for `server`, the steps to run one",
   },
 };
 const docsPageSchema = {

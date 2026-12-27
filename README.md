@@ -58,7 +58,7 @@ Install it from the browser, on a phone or a computer. With no connection you ca
 
 ## Get started
 
-You need [Docker](https://docs.docker.com/get-started/get-docker/). To run it without Docker, see [self-hosting](docs/self-hosting.md#on-your-machine).
+You need [Docker](https://docs.docker.com/get-started/get-docker/). To run it without Docker, see [installing your own server](src/modules/docs/server/manual/en/install-a-server.md).
 
 ```sh
 git clone https://github.com/Levieber/my-scratchpad && cd my-scratchpad
@@ -69,11 +69,11 @@ docker logs scratchpad      # shows the setup token
 
 Open <http://localhost:7777>, enter the setup token and choose a username and password. A few starter notes show you around.
 
-To use it from your phone, or with Claude and ChatGPT on the web, [put it on a server](docs/self-hosting.md) with HTTPS. Photos and files, and automatic backups, also need [a storage bucket](docs/storage.md#configuration).
+To use it from your phone, or with Claude and ChatGPT on the web, [put it on a server](src/modules/docs/server/manual/en/install-a-server.md#on-a-server-with-https) with HTTPS. Photos and files, and automatic backups, also need [a storage bucket](src/modules/docs/server/manual/en/files-and-backups-bucket.md).
 
 ### Connect your agents
 
-**Claude or ChatGPT:** on a server that [answers remote agents](docs/self-hosting.md#with-docker), add a custom connector with its address followed by `/mcp`, such as `https://notes.example.com/mcp`. ChatGPT needs [its address allowed first](docs/remote-mcp.md#client-setup).
+**Claude or ChatGPT:** on a server that [answers remote agents](src/modules/docs/server/manual/en/install-a-server.md#on-a-server-with-https), add a custom connector with its address followed by `/mcp`, such as `https://notes.example.com/mcp`. ChatGPT needs [its address allowed first](docs/remote-mcp.md#client-setup).
 
 **Claude Code, Codex, OpenCode or Antigravity:** [install `pad`](docs/releases.md#installing-pad), the command-line app, then:
 
@@ -98,9 +98,10 @@ pad files add photo.jpg --note <id>
 
 How to use the app is in the app itself, under **Docs**. These are for whoever runs a server or connects to one:
 
-- [Self-hosting](docs/self-hosting.md): run it on your computer, a server, or Railway and Cloudflare.
+- [Install your own server](src/modules/docs/server/manual/en/install-a-server.md): on your computer, a server, or Railway and Cloudflare. Then [update it](src/modules/docs/server/manual/en/update-a-server.md).
+- [Back up and restore](src/modules/docs/server/manual/en/backups.md), with [a bucket](src/modules/docs/server/manual/en/files-and-backups-bucket.md) for files and automatic backups.
 - [Coding agents](docs/agents.md) and [remote MCP](docs/remote-mcp.md): connect agents, and what each may do.
-- [Storage](docs/storage.md), [backups](docs/backups.md) and [the export format](contracts/export-format.md): where your data is, and how to get it back.
+- [The export format](contracts/export-format.md): what is in a file of your notes.
 - [Releases](docs/releases.md): install `pad`, update, and move between versions.
 - [Clients](contracts/clients.toml): what the app, `pad`, MCP and Raycast can each do.
 
