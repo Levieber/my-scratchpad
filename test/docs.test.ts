@@ -15,10 +15,11 @@ const DOC_GLOBS = [
   "CONTRIBUTING.md",
   "docs/*.md",
   "contracts/*",
+  "checklists/*",
   ".agents/skills/**/*.md",
 ];
 const REPO_PATH_PREFIX =
-  /^(?:src|test|scripts|docs|contracts|integrations|public|repos|\.agents|\.claude|\.github|\.infra)\//;
+  /^(?:src|test|scripts|docs|contracts|checklists|integrations|public|repos|\.agents|\.claude|\.github|\.infra)\//;
 const NON_LITERAL_PATH = /[<>*{}[\]|]|\.\.\.|…|\s|:/;
 /** Add `<!-- docs-ignore -->` on a line to skip an intentional example or placeholder path. */
 const IGNORE_MARKER = "<!-- docs-ignore -->";

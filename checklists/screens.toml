@@ -1,0 +1,111 @@
+# What breaks on a screen, checked before a pull request that changes one. Look at rendered pictures,
+# never guess, and fix a layout with a test of its geometry that fails first.
+#
+# `bun run checklist screens` prints the checks that a branch's files call for. Fields:
+# `scripts/checklist.ts`.
+
+[[check]]
+area = "Sizes and themes"
+when = ["src/**/*.{tsx,css}"]
+ask = "Is it right at every width, in light and in dark?"
+try = "Look at it at 320×568 (nothing scrolls sideways or is squeezed), 390×844, 720 and 721 wide (where `wide:` flips) and 1280×800; at 1920×1080 and 2560×1440 too when widths changed"
+test = "test/e2e/layout.test.ts"
+
+[[check]]
+area = "A busy workspace"
+when = [
+  "src/app/ui/components/{frame,home,rail}/**",
+  "src/modules/{notes,views,search}/ui/components/**",
+  "src/shared/ui/components/{content,frame}/**",
+]
+ask = "Does it hold with hundreds of tags, views and pages, and with long names?"
+try = "Look at the pictures in `dist/busy-screenshots/`"
+run = "bun run screenshots:busy"
+test = "test/e2e/busy.test.ts"
+
+[[check]]
+area = "Neighbours"
+when = ["src/**/*.{tsx,css}"]
+ask = "Can one thing that grows squeeze or push out what is beside it?"
+try = "Give it a title of 200 characters and 40 tags"
+fix = "`min-w-0`, a limit with its own scroll, or a fold; never a chip for each value"
+
+[[check]]
+area = "Rows that grow with data"
+when = ["src/**/*.tsx"]
+ask = "Does a row or a toolbar get taller as there is more to show?"
+try = "Add tags, properties and filters until they no longer fit"
+fix = "One measured line of chips, `FilterSelect`, or `ShowAll` with a limit"
+
+[[check]]
+area = "Text and its box"
+when = ["src/**/*.{tsx,css}"]
+ask = "Is text cut, or broken in the middle of a unit?"
+try = "Look for a number apart from its unit, a letter cut at the bottom, and a state pushed out by a long value"
+fix = "`leading-none` in a badge of fixed height, `whitespace-nowrap` on a unit, and the value is what gets cut, before the word for its state"
+
+[[check]]
+area = "Layers and scroll"
+when = ["src/**/*.{tsx,css}"]
+ask = "Does something show through, or are there two scrollbars?"
+try = "Scroll under a sticky header with a menu open, and scroll a panel to its end"
+fix = "A layer above `z-10` content, `scrollbar-gutter-stable`, one thing that scrolls"
+test = "test/e2e/scroll.test.ts"
+
+[[check]]
+area = "Jumps"
+when = ["src/**/*.tsx"]
+ask = "Does anything move when a word, a bar or a badge comes and goes?"
+try = "Slow the network and save: \"Saving…\" and the busy bar take no new room"
+fix = "Keep its room from the start, or give it no height"
+
+[[check]]
+area = "A person's text"
+when = ["src/**/*.tsx"]
+ask = "Is a title or a tag read as Markdown where it should be plain text?"
+try = "Name a note `# 1. - x` and a tag with an accent, and find both on the screen"
+
+[[check]]
+area = "Focus and names"
+when = ["src/**/*.tsx"]
+ask = "With only a keyboard or a screen reader, can all of it be done, and does focus stay where it makes sense?"
+try = "Do the task with Tab, arrows, Enter and Escape. A row that moves keeps focus (`focusKey`), Escape closes what is open, each control and overlay has a name, and a closed one takes no clicks"
+test = ["test/e2e/patterns.test.ts", "test/e2e/names.test.ts", "test/e2e/focus.test.ts"]
+
+[[check]]
+area = "Waiting"
+when = ["src/modules/*/ui/**/*.{ts,tsx}", "src/app/ui/components/**/*.tsx"]
+ask = "Before the first answer, does it say it is loading, and never \"nothing here\" or 0?"
+try = "Hold the answer back: a placeholder at first, `Busy` over what a new search replaces, nothing for a poll or the next page, and `pending` on the control that saves, with a warning when it takes too long"
+test = ["test/e2e/loading.test.ts", "test/e2e/stale.test.ts"]
+
+[[check]]
+area = "What fails"
+when = ["src/modules/*/ui/**/*.{ts,tsx}", "src/app/ui/components/**/*.tsx"]
+ask = "When it fails, is offline, or stops half way, does it say what happened and what is already done?"
+try = "Fail the request, go offline, and fail the third of five deletes: `FailedNotice` with Retry, `OfflineNotice`, words for what is gone and what isn't, and `NotFoundScreen` or `CrashScreen` for a page that can't be shown"
+test = "test/e2e/failed-reads.test.ts"
+
+[[check]]
+area = "What can't be undone"
+when = ["src/modules/*/ui/components/**", "src/cli/commands/**"]
+ask = "Does it say what will go, and ask, before deleting for good?"
+try = "Start it in the PWA and stop at the question: it has the name, or the number, of what goes. In `pad`, one command ends one thing given by name, and its help says \"for good\""
+
+[[check]]
+area = "Colors, targets and motion"
+when = ["src/**/*.{tsx,css}"]
+ask = "Can it be read and touched by everyone?"
+try = "Contrast is AA, a target is at least 24×24 px, an input's text at least `1rem`, hover styles are behind `desktop-mouse:`, and nothing moves under `prefers-reduced-motion`"
+test = [
+  "test/shared/ui/styles.test.ts",
+  "test/shared/ui/utils.test.ts",
+  "test/e2e/contrast.test.ts",
+]
+
+[[check]]
+area = "Words"
+when = ["src/**/*.tsx", "src/shared/i18n/**"]
+ask = "Is every word in English and in Portuguese, with dates and numbers in that language?"
+try = "Look at it in `pt-BR`, where words are longer"
+test = ["test/shared/ui/hardcoded-text.test.ts", "test/shared/ui/unused-text.test.ts"]

@@ -1,0 +1,28 @@
+# What to ask of a change whatever it touches: what a list of files can't foresee.
+#
+# `bun run checklist` prints the checks that a branch's files call for. A check without `when` is
+# always asked. Fields: `scripts/checklist.ts`.
+
+[[check]]
+area = "Accounts"
+ask = "Is it right for every account, not only the one it was tried on?"
+try = "Do it as an admin and as a member, each with notes of their own; then as an account with nothing in it"
+test = "test/app/storage/isolation-laws.test.ts"
+
+[[check]]
+area = "What is already saved"
+ask = "Do data, exports, links and an installed `pad` from before it still work after it, and after going back?"
+try = "Open a database and import an archive made by `main`; call the changed server with `main`'s `pad`"
+test = ["test/app/storage/migrations.test.ts", "test/modules/data/server/export-example.test.ts"]
+
+[[check]]
+area = "Every client"
+ask = "Does each client have it, or a reason not to in `contracts/clients.toml`? What does each show when an older server, or a copy kept offline, lacks the new field?"
+try = "Take the field out of the answer and look at the PWA, `pad`, MCP and Raycast: words that make sense, never `undefined` or `Invalid Date`"
+test = "test/clients.test.ts"
+
+[[check]]
+area = "Limits that only go down"
+when = ["test/architecture.test.ts", ".oxlintrc.json", "scripts/check-coverage.ts"]
+ask = "Did a count of exceptions go up, a rule get looser, or a file join a list of exceptions?"
+try = "Read each changed number and list against `main`: one that got worse is fixed in the code instead, or its reason is in the pull request"

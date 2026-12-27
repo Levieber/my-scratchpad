@@ -1,0 +1,108 @@
+# Where the cost of a change is, by what it touches. Measure, change one thing, measure again:
+# without a number that got better, keep the simpler code.
+#
+# `bun run checklist performance` prints the checks that a branch's files call for. Fields:
+# `scripts/checklist.ts`.
+
+[[check]]
+area = "API and database: a query"
+when = ["src/modules/*/storage/**", "src/app/storage/**", "src/shared/storage/**"]
+ask = "Does it read every note of the account to answer about a few?"
+try = "Print its `EXPLAIN QUERY PLAN`: no `SCAN` or `USE TEMP B-TREE` on a table that grows"
+fix = "An index that starts with `owner_id`, in a new migration. Each index also slows every write"
+
+[[check]]
+area = "API and database: a loop"
+when = ["src/modules/*/{storage,server}/*.ts", "src/app/{storage,server}/*.ts"]
+ask = "Does the number of queries grow with the number of rows?"
+try = "Count them for 10 notes and for 100: the same"
+fix = "One query for all the rows (`IN`, a join), or one pass over rows already read"
+
+[[check]]
+area = "API and database: the answer"
+when = ["src/modules/*/server/*.ts", "src/app/server/*.ts"]
+ask = "Does a list send more rows, or more of each, than its reader uses?"
+try = "Look at the bytes `bun run measure <path>` prints, here and in a worktree of `main`"
+fix = "A `limit`, or fewer fields: a title where the body isn't shown"
+run = "bun run measure"
+
+[[check]]
+area = "API and database: a polled read"
+when = ["src/modules/*/server/*.ts", "src/modules/*/ui/{helpers,hooks}/**", "src/app/ui/helpers/**"]
+ask = "Is asking again, with nothing changed, almost free?"
+try = "Send the same request with its `ETag`: `304`, and no work before it"
+fix = "The per-account version check the other polled collections use, and `refetchInterval: POLL_MS`, never a shorter one"
+test = "test/e2e/polling.test.ts"
+
+[[check]]
+area = "PWA: what loads at first"
+when = [
+  "src/app/ui/**",
+  "src/modules/*/ui/**",
+  "src/shared/ui/**",
+  "src/modules/*/domain/**",
+  "src/shared/domain/**",
+  "package.json",
+]
+ask = "Does everyone now download something only some screens use?"
+try = "Compare \"at first\" in `bun run measure`, here and in a worktree of `main`"
+fix = "Load what opens later as a chunk of its own; take a value from a module without Effect; a built-in before a library"
+run = "bun run measure"
+test = "test/app/ui/bundle.test.ts"
+
+[[check]]
+area = "PWA: long lists and typing"
+when = ["src/app/ui/components/{home,rail}/**", "src/modules/*/ui/{components,hooks}/**"]
+ask = "With thousands of notes and a long one open, are typing, scrolling and opening still immediate?"
+try = "Use it on the busy workspace, with the browser's CPU slowed 4 times, and record which components render on each key"
+fix = "Move state down to what uses it; show a page of rows, then more on scroll; memoize only what a measurement shows"
+test = "test/e2e/busy.test.ts"
+
+[[check]]
+area = "PWA: memory on a phone"
+when = ["src/modules/{files,offline}/ui/**", "public/sw.js"]
+ask = "Does something kept in memory or on the device only ever grow?"
+try = "Open and close it 20 times, and add several large files: memory comes back down, and each cache has a limit"
+fix = "Release object URLs and listeners; read a large file in parts"
+
+[[check]]
+area = "`pad`: starting"
+when = ["src/cli/**", "src/cli.ts", "src/client/**"]
+ask = "Does every command now wait for what one of them needs?"
+try = "`bun run build:pad`, then `time ./dist/pad --version` and the size of `dist/pad`, here and on `main`"
+fix = "Import by path, never a barrel; import what one command needs inside it"
+
+[[check]]
+area = "`pad`: output"
+when = ["src/cli/commands/**", "src/client/transfer.ts"]
+ask = "Does it hold everything in memory before it prints or writes the first line?"
+try = "Export and list the busy workspace and watch its memory; pipe it to `head -1`: it ends at once"
+fix = "Write as it reads"
+
+[[check]]
+area = "MCP: what an answer costs"
+when = ["src/mcp/**"]
+ask = "How much of an agent's context does one answer take, and how many calls does one task need?"
+try = "Count the characters of the answer on the busy workspace (about 4 to a token), and the calls from the question to the end"
+fix = "A short form first and the rest when asked; a tool that takes what the task has at hand"
+
+[[check]]
+area = "Server jobs"
+when = [
+  "src/services.ts",
+  "src/server.ts",
+  "src/shared/server/**",
+  "src/modules/data/server/**",
+  "src/modules/files/server/**",
+  "src/modules/notes/storage/recurring.ts",
+]
+ask = "What grows with the number of accounts, or with the size of the largest one?"
+try = "Run it with 1 account and with 50, and read the container's `memory.current`, not the process's RSS"
+fix = "One account at a time; stream what is large; no second process; nothing kept for each request"
+
+[[check]]
+area = "Tests and CI"
+when = ["test/**", ".github/workflows/ci.yml", "scripts/run-tests.ts"]
+ask = "Does a new test wait for a time instead of for what it is waiting for?"
+try = "Run its file alone, and compare it with the slowest ones in the run's times"
+fix = "Wait for the condition; share the server. Never fewer checks"

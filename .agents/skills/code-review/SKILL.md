@@ -23,7 +23,7 @@ Find what would hurt someone if merged. `bun lint`, `bun fmt` and `knip` cover s
      - an option or a layer nothing needs yet.
 
      [codebase-design](../codebase-design/SKILL.md) says when a different shape is worth it.
-4. **Load what the diff calls for:** [security](../security/SKILL.md) for routes, access, sharing, rendering or logs; [performance](../performance/SKILL.md) for queries, polling, long lists or the PWA's imports; [design-audit](../design-audit/SKILL.md) for screens.
+4. **Run `bun run checklist`** and answer each question it asks of the files in the diff (`--base=<branch>` in a stack). Load [security](../security/SKILL.md) for routes, access, sharing, rendering or logs; [performance](../performance/SKILL.md) for queries, polling, long lists or the PWA's imports; [design-audit](../design-audit/SKILL.md) for screens.
 5. **Prove each finding:** write the input and the wrong result, and run it: a failing test, a request to a throwaway server, a line that can be followed by hand. Drop what you can't show, or ask it as a question. Then look for the same mistake elsewhere in the diff.
 6. **Report**, worst first: `file:line`, what goes wrong and for whom, the smallest fix. Separate **must fix** (a person is hurt, or a contract breaks) from **worth fixing**; list what is only hard to change apart from both, and leave out taste. With no findings, say what you checked and what you didn't.
 7. **Fix when asked:** a failing test first, then the fix, then `bun run test:unit && bun run lint` and the touched e2e files. Note it in `## Notes`.
