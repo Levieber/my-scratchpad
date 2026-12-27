@@ -44,6 +44,10 @@ const STILL_LINKING = [
   "videos",
 ];
 
+/** Whether a path is there, as written or as an import leaves out its extension. */
+const isThere = (path: string) =>
+  ["", ".ts", ".tsx"].some((end) => existsSync(join(ROOT, path + end)));
+
 /** Strips fenced code blocks so example snippets aren't checked as links or paths. */
 function withoutFences(markdown: string): string {
   return markdown.replace(/```[\s\S]*?```/g, (block) => block.replace(/[^\n]/g, ""));
@@ -152,6 +156,30 @@ describe("documentation links", () => {
     expect(broken).toEqual([]);
   });
 
+  test("every repo path inside a command exists, in a sentence or in a code block", () => {
+    const broken = files.flatMap((file) => {
+      let fenced = false;
+      return readFileSync(join(ROOT, file), "utf8")
+        .split("\n")
+        .flatMap((line, i) => {
+          if (/^\s*```/.test(line)) {
+            fenced = !fenced;
+            return [];
+          }
+          if (line.includes(IGNORE_MARKER)) return [];
+          const commands = fenced ? [line] : [...line.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!);
+          return commands
+            .filter((command) => /\s/.test(command.trim()))
+            .flatMap((command) => command.split(/[\s"'(),;=]+/))
+            .map((word) => word.replace(/^\.\//, "").replace(/[.:]$/, ""))
+            .filter((word) => REPO_PATH_PREFIX.test(word) && !NON_LITERAL_PATH.test(word))
+            .filter((word) => !isThere(word.split("#")[0]!))
+            .map((word) => `${file}:${i + 1} -> ${word}`);
+        });
+    });
+    expect(broken).toEqual([]);
+  });
+
   test("every file named without its folder exists somewhere", () => {
     const names = new Set(
       ["*", "{src,test,scripts,integrations,.infra,.github}/**/*"]
@@ -187,7 +215,7 @@ describe("documentation links", () => {
             .replace(/^@\//, "src/")
             .replace(/^@(test|scripts|integrations|public)\//, "$1/")
             .replace(/^\.\//, "");
-          return !["", ".ts", ".tsx"].some((end) => existsSync(join(ROOT, path + end)));
+          return !isThere(path);
         })
         .map((from) => `${file} -> ${from}`),
     );
