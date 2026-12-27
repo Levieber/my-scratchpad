@@ -1,20 +1,134 @@
 ---
 name: performance
-description: Measure and fix the cost of a change — slow queries, missing indexes, work per row, polling, bundle size, renders, server memory. Use when a change adds a query, a polled read, a dependency of the PWA, a long list, or a background job, or when something is reported slow.
+description: Find what makes something slow, large or heavy on memory here, and make it cheaper with numbers to show it. Use when a screen, a search, a command, an agent's tool, a job, the server or the tests are slow; when asked to make something faster or smaller; and when a change adds a query, something polled, a long list, a background job, or code the app loads at first.
 ---
 
 # Performance
 
-Measure, change one thing, measure again. Without a number that got better, keep the simpler code.
+**Measure, change one thing, measure again.** If the number didn't get better, take the change out: the simpler code stays. A cause read from the code, without a number, is a guess.
 
-1. **Set the baseline:** run `bun run measure` (`scripts/measure.ts`: reads on a busy workspace, then the PWA's size) in a worktree of `origin/main` and in yours, one after the other, on an idle machine; pass the paths you touched (`bun run measure "/api/notes?q=%23task"`). Repeat both: a difference smaller than the one between two runs of the same code is noise.
-2. **Find the cause where the change is:** run `bun run checklist performance` (`checklists/performance.toml`), which prints what to measure for the files you changed, and what usually fixes it. A query's plan:
+## 1. Say what is slow, for whom
 
-```sh
-# The plan, on an empty database with the real schema (start the server once with PAD_DB=<file> to make it).
-bun -e 'import { Database } from "bun:sqlite"; const [db, sql] = process.argv.slice(-2); console.table(new Database(db).query(`EXPLAIN QUERY PLAN ${sql}`).all())' <file> "SELECT …"
+Write one line: **who waits, for what, with how much data, and how long is fine.** "Someone with 5,000 notes waits 3 s for the list of broken links; under 100 ms is fine." Without a target from the request, use these:
+
+- **A press or a key** shows its result within 200 ms, and a page its main content within 2.5 s, for three visits out of four, on a phone ([Web Vitals](https://web.dev/articles/vitals)).
+- **Everything else** costs no more than on `main`, and doesn't grow faster than what the person asked to see.
+
+Don't know which part is slow? In production, `bun run logs:summary --since=7d` lists the slow routes, tools and jobs. It only reads the log.
+
+## 2. Measure before you change anything
+
+Make one command that shows the problem, and keep what it prints. Building something new? Measure `main` now, and the change once it works.
+
+- **The API and the app's size:** `bun run measure`, or `bun run measure "/api/notes?q=%23task"` for the paths you touch.
+- **What grows with the notes:** `bun run measure --grow <path>` reads it with few notes and with ten times as many, and prints each query, how many times it ran and its plan. A made-up workspace is small, so a query in a loop looks fast until you do this. When the cost comes from something its notes don't have, such as files or history, add that to them in `scripts/measure.ts` while you measure.
+- **The app in use:** time it in a browser, as "In a browser" below shows.
+- **`pad`, an agent's tools, jobs and tests:** `bun run checklist performance --all` says what to measure for each.
+
+**Compare like with like.** Measure `main` in a worktree of its own (`git worktree add --detach .worktrees/measure-main origin/main`, then `bun install` there) and your branch in yours: the same command, one after the other, with nothing else running. Run each twice. A difference smaller than the one between two runs of the same code is noise.
+
+## 3. Find the cause
+
+`bun run checklist performance` (`--base=<branch>` in a stack) asks what fits the files you changed: what to try, and what usually fixes it. It is where to start, not the end. List the likely causes, say what number each would change, and test one at a time.
+
+**A query inside a loop is the first suspect.** Each is quick alone, and there is one for every note:
+
+```ts
+// Wrong: 2,000 cards, 2,001 queries
+const cards = yield * store.cards(ownerId);
+for (const card of cards) card.folder = yield * store.folder(ownerId, card.folder_id);
+
+// Right: two, however many cards
+const cards = yield * store.cards(ownerId);
+const folders =
+  yield *
+  store.foldersById(
+    ownerId,
+    cards.map((card) => card.folder_id),
+  );
+for (const card of cards) card.folder = folders.get(card.folder_id);
 ```
 
-3. **Fix the largest cost first, and only that.** Remove work before caching it: a cache needs an owner (`owner_id` in its key), a limit, and a rule for when it is wrong.
-4. **Keep it:** hold the cause with a test that doesn't depend on the clock (the number of queries, a `304`, what is in a chunk). A time limit in a test fails on a busy machine.
-5. **Report** in the PR: the command, before and after, and the machine's noise. Title it `perf(<scope>): …` only when a person would notice.
+**Then a query that reads far more rows than it answers with.** Its plan says so ("Read a query's plan" below).
+
+**Then work that nobody sees:** fields the reader doesn't use, rows past the screen, an answer made again when nothing changed, code loaded for a screen that isn't open.
+
+## 4. Make it cheaper
+
+Take the largest cost first, and only that one. Prefer the first of these that is enough:
+
+1. **Don't do it,** or do it once instead of once per row.
+2. **Do less:** a limit, fewer fields, only what changed.
+3. **Do it later,** when someone opens it.
+4. **Find it faster,** with an index. Each one slows every write, and it is a migration: load `risky-change` now.
+5. **Keep the result.** A cache is the last choice, because it can be wrong: it needs whose data it is in its key, a limit, and what clears it.
+
+**What it answers stays the same.** Before you rewrite a query, have a test with the cases that are easy to lose: none, two that tie, upper and lower case, one in the trash, and another account's. **Never drop the account's filter to save time.**
+
+In the app, move state down to the component that uses it before memoizing. Memoize only what a measurement shows: it doesn't make the first render faster ([React](https://react.dev/reference/react/useMemo)).
+
+## 5. Keep it that way
+
+1. **Measure again** with the command from step 2, twice.
+2. **Hold the cause with a test that doesn't read the clock,** since a time limit fails on a busy machine. Count the queries for 10 rows and for 100, expect a `304`, or look at which file a module ends up in.
+3. **Put the slow code back and see that test fail.** Don't skip this: a test of the answer alone passes with the slow code too.
+
+## 6. Report
+
+In the pull request: the command, before and after, how much two runs of the same code differ, and the amount of data. Say what you tried that didn't help, and what you didn't measure. Its title is `perf(<scope>): …` only when a person would notice. Remove the worktree you made for `main`.
+
+## In a browser
+
+Save this as `slow.test.ts` in `test/e2e/`, change what it does, and run `bun test test/e2e/slow.test.ts`. It uses the app as it ships, on a busy workspace, with the processor slowed 4 times to stand for a phone. **Delete the file when you finish.**
+
+```ts
+import { seedBusy } from "@test/e2e/busy-seed";
+import { describeE2E, test, useApp } from "@test/e2e/support";
+
+describeE2E("slow", () => {
+  const app = useApp();
+  test("typing in the search", async () => {
+    await seedBusy(app.call);
+    const page = await app.open(390);
+    const browser = await page.context().newCDPSession(page);
+    await browser.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.evaluate(() => {
+      const seen = (list: PerformanceObserverEntryList) => {
+        for (const { name, duration } of list.getEntries()) console.log(`${name} ${duration} ms`);
+      };
+      const every = { type: "event", durationThreshold: 16 };
+      new PerformanceObserver(seen).observe(every);
+    });
+    page.on("console", (line) => console.log(line.text()));
+    await page
+      .getByRole("combobox", { name: "Search" })
+      .pressSequentially("storage", { delay: 100 });
+    await page.waitForTimeout(500);
+  }, 60_000);
+});
+```
+
+Each line is one event and how long it took to show its result; those under 16 ms aren't listed. To see what renders, put a `console.count("<component>")` in each suspect, and take them out after. Don't time the development build: it is slower, and renders twice on purpose.
+
+## Read a query's plan
+
+`bun run measure --grow <path>` prints the plan of each query a route runs. For one that no route runs yet, this uses the real tables, empty, and reads nobody's data:
+
+```sh
+bun -e '
+import { Database } from "bun:sqlite";
+import { MIGRATIONS } from "./src/app/storage/migrations";
+const db = new Database(":memory:");
+for (const { statements } of MIGRATIONS) for (const s of statements) db.run(s);
+for (const { detail } of db.query("EXPLAIN QUERY PLAN " + process.argv.at(-1)).all()) console.log(detail);
+' "SELECT id FROM notes WHERE owner_id = ? ORDER BY updated_at DESC"
+```
+
+The database is SQLite, and [its plans](https://www.sqlite.org/eqp.html) read like this:
+
+- **`SCAN`** goes through the whole table, every account's rows included. On one that grows, it needs an index. On `json_each` or a list of values it is only that list.
+- **`SEARCH … USING INDEX`** reads the rows that match what is in the brackets. With only `owner_id=?` there, that is still every row of the account.
+- **`USE TEMP B-TREE`** sorts or groups all the matching rows before the first is answered, even with a `LIMIT`. An index in that order avoids it.
+- **`CORRELATED SCALAR SUBQUERY`** runs once for each row: fine when it is a `SEARCH` by id over a page of rows, and not over a whole account.
+
+A plan has no times and no counts. It says why something is slow, and the measurement says whether it matters.
