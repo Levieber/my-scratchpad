@@ -79,7 +79,7 @@ In the pull request: the command, before and after, how much two runs of the sam
 
 ## In a browser
 
-Save this as `slow.test.ts` in `test/e2e/`, change what it does, and run `bun test test/e2e/slow.test.ts`. It uses the app as it ships, on a busy workspace, with the processor slowed 4 times to stand for a phone. **Delete the file when you finish.**
+Save this as `test/e2e/slow.test.ts`, change what it does, and run `bun test test/e2e/slow.test.ts`. It uses the app as it ships, on a busy workspace, with the processor slowed 4 times to stand for a phone. **Delete the file when you finish.** <!-- docs-ignore -->
 
 ```ts
 import { seedBusy } from "@test/e2e/busy-seed";
