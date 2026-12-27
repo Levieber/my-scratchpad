@@ -3,7 +3,7 @@ title: A bucket for files and backups
 summary: Give your server an S3 bucket, where it keeps photos, files and an automatic backup every 6 hours.
 ---
 
-Notes are in the server's database. Photos and other files go in a bucket, which is storage that speaks S3, such as Cloudflare R2, Railway's, or MinIO on a server of yours. The server also saves a backup of every account there every 6 hours. Without a bucket, notes can't have files and nothing is backed up by itself.
+Notes are in the server's database. Photos and other files go in a bucket, which is storage that speaks S3, such as Cloudflare R2, Railway's, or [VersityGW](https://github.com/versity/versitygw) on a server of yours. The server also saves a backup of every account there every 6 hours. Without a bucket, notes can't have files and nothing is backed up by itself.
 
 ## Set it up
 
@@ -24,7 +24,7 @@ PAD_BACKUP_REGION=us-east-1
 PAD_BACKUP_URL_STYLE=path
 ```
 
-The region is `auto` unless you set it. `path` is for servers that don't give each bucket an address of its own, as MinIO.
+The region is `auto` unless you set it. `path` is for servers that don't give each bucket an address of its own, as VersityGW.
 
 4. Restart the server: `docker compose up -d`, or `sudo systemctl restart scratchpad`. With a setting missing it doesn't start, and its log names it.
 5. In **Account & access › Data & backups**, choose **Back up now**. A line says how many accounts were saved.

@@ -216,7 +216,7 @@ describeE2E("agents", () => {
     await list.getByText("layout: list → board").waitFor();
     await list.getByText("page: the top → Top page").waitFor();
     const purge = list.getByRole("listitem").filter({ hasText: "Deleted a note for good" });
-    await purge.getByText(/can't be reverted.*docs\/backups\.md/).waitFor();
+    await purge.getByText(/can't be reverted.*Back up and restore/).waitFor();
     expect(await purge.getByRole("button", { name: /^Revert/ }).count()).toBe(0);
   });
 

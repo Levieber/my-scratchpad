@@ -16,14 +16,14 @@ None of them ever lists or deletes outside its own prefix. The bucket has no exp
 
 Without `PAD_BACKUP_BUCKET` there are no backups. With it, the rest is required, so a half-set bucket stops startup instead of failing at the first backup.
 
-| Var                            | Default   |                                                                         |
-| ------------------------------ | --------- | ----------------------------------------------------------------------- |
-| `PAD_BACKUP_BUCKET`            | –         | the bucket's S3 name (Railway's `BUCKET`, not its display name)         |
-| `PAD_BACKUP_ENDPOINT`          | –         | the S3 endpoint, e.g. `https://t3.storageapi.dev`                       |
-| `PAD_BACKUP_ACCESS_KEY_ID`     | –         |                                                                         |
-| `PAD_BACKUP_SECRET_ACCESS_KEY` | –         | redacted in logs                                                        |
-| `PAD_BACKUP_REGION`            | `auto`    |                                                                         |
-| `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (MinIO, older) |
+| Var                            | Default   |                                                                                     |
+| ------------------------------ | --------- | ----------------------------------------------------------------------------------- |
+| `PAD_BACKUP_BUCKET`            | –         | the bucket's S3 name (Railway's `BUCKET`, not its display name)                     |
+| `PAD_BACKUP_ENDPOINT`          | –         | the S3 endpoint, e.g. `https://t3.storageapi.dev`                                   |
+| `PAD_BACKUP_ACCESS_KEY_ID`     | –         |                                                                                     |
+| `PAD_BACKUP_SECRET_ACCESS_KEY` | –         | redacted in logs                                                                    |
+| `PAD_BACKUP_REGION`            | `auto`    |                                                                                     |
+| `PAD_BACKUP_URL_STYLE`         | `virtual` | `virtual`: the bucket in the host name (Railway); `path` (most self-hosted servers) |
 
 **A bucket for files alone** (another provider, or keys that can't reach the backups): set `PAD_FILE_BUCKET` and the same settings under `PAD_FILE_`. It borrows none of the backups' settings, so a key is never sent to the wrong provider. Unset, files go in the backups' bucket; with neither, none can be uploaded. With files but no backups, no backup holds back a file whose time is up.
 
