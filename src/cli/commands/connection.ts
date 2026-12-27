@@ -27,6 +27,7 @@ export const status = Command.make(
     const ok = Option.isSome(health);
     const version = Option.getOrUndefined(health)?.version ?? null;
     const token = Option.isSome(config.token);
+    const other = Option.getOrUndefined(config.otherUrl);
     const auth = Option.isSome(config.oauth) ? "browser" : token ? "token" : "none";
     const info = {
       url: config.url,
@@ -42,7 +43,7 @@ export const status = Command.make(
     yield* out(
       info,
       () =>
-        `${config.url}  ${ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}${profile ? ` (agent ${profile.name}${profile.missing ? ", not signed in" : ""})` : ""}`,
+        `${config.url}  ${other ? "not asked" : ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}${profile ? ` (agent ${profile.name}${profile.missing ? ", not signed in" : ""})` : ""}${other ? `\nPAD_URL names another server, ${other}: commands are refused until one of the two goes` : ""}`,
     );
   }, reported),
 ).pipe(Command.withDescription("Show which server is in use"));

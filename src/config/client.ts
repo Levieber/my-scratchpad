@@ -100,6 +100,11 @@ export class ClientConfig extends Context.Service<
     readonly oauth: Option.Option<StoredOAuth>;
     /** Set when the sign-in is an agent's, chosen by its name. */
     readonly profile: Option.Option<Profile>;
+    /**
+     * The server `PAD_URL` names, when the shell also chose a sign-in for another one: whoever
+     * typed it would otherwise write to that other one without knowing.
+     */
+    readonly otherUrl: Option.Option<string>;
   }
 >()("pad/ClientConfig") {
   /**
@@ -140,6 +145,11 @@ export class ClientConfig extends Context.Service<
         const local = `http://127.0.0.1:${env.port}`;
         const url = Option.getOrElse(fromEnv.url, () => file.url ?? local);
         const effective = url.replace(/\/$/, "");
+        const inFile = chosen !== undefined && "file" in chosen;
+        const otherUrl =
+          named === undefined || inFile
+            ? Option.none()
+            : Option.filter(env.url, (asked) => asked.replace(/\/$/, "") !== effective);
         // What the file holds is for the server it names (the local one, if none): pointed at
         // another by PAD_URL, `pad` sends it neither the token, typed in or issued, nor the
         // refresh token.
@@ -154,6 +164,7 @@ export class ClientConfig extends Context.Service<
           url: effective,
           token: Option.map(token, Redacted.make),
           oauth,
+          otherUrl,
           profile: Option.map(Option.fromUndefinedOr(agent), (name): Profile => ({
             name,
             author: file.author ?? normalizeAuthor(name),
