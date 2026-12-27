@@ -19,6 +19,7 @@
     "build:raycast": "bun scripts/raycast-store.ts",
     "mcp": "bun src/mcp.ts",
     "pad": "bun scripts/pad.ts",
+    "rehearse": "bun scripts/rehearse.ts",
     "pr:artifact": "bun scripts/pr-artifact.ts",
     "upload:images": "bun scripts/upload-images.ts",
     "checklist": "bun scripts/checklist.ts",

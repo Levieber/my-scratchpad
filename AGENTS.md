@@ -19,6 +19,8 @@ bun run lint         # bun lint (rules and types) + bun fmt + knip   (bun run li
 bun run lint:iac     # .infra/, the Dockerfile and shell scripts      (tools from mise.toml)
 bun run lint:actions # the GitHub workflows: actionlint + zizmor      (tools from mise.toml)
 bun run pad <args>   # the CLI from source against `bun run dev`, in a home of its own (.dev-home/); --built first: compiled
+bun run rehearse     # a throwaway server to try a risky change on: two accounts with data, a `pad` of its own, `main`'s version
+                     # and the branch's on the same data; nothing of yours reaches it, and it deletes everything when it ends
 bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/agents.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
 bun run build:raycast # the Raycast extension as its Store takes it, in dist/raycast-store/ (docs/clients.md); needs Node
