@@ -35,10 +35,8 @@ function NameViewForm() {
         if (!name.trim()) return;
         void (async () => {
           const result = await save(name.trim(), how);
-          if (result === "saved") {
-            namingView.set(false);
-            setName("");
-          } else if (result === "taken" || result === "inTrash") setRefusal(result);
+          if (result === "saved") namingView.set(false);
+          else if (result === "taken" || result === "inTrash") setRefusal(result);
         })();
       }}
     >

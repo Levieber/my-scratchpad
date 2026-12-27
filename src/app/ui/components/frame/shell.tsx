@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 
 import { HomePage } from "@/app/ui/components/home/home-page";
 import { AppRail } from "@/app/ui/components/rail/app-rail";
@@ -14,28 +14,51 @@ import { Workspace } from "@/shared/ui/components/frame/workspace-rail";
 import { Busy } from "@/shared/ui/components/messages/busy";
 import { NoteLoading, PageLoading } from "@/shared/ui/components/messages/loading";
 
+/**
+ * A page whose code loads when it is first opened, shown as soon as that arrives. Not `lazy`: React
+ * keeps a `Suspense` fallback up for 300 ms, however fast the code comes.
+ */
+function onDemand<Props extends object>(load: () => Promise<ComponentType<Props>>) {
+  let loaded: ComponentType<Props> | null = null;
+  return function OnDemand(props: Props) {
+    const [View, setView] = useState(() => loaded);
+    const [failure, setFailure] = useState<{ error: unknown } | null>(null);
+    useEffect(() => {
+      if (View) return;
+      void load().then(
+        (view) => {
+          loaded = view;
+          setView(() => view);
+        },
+        (error: unknown) => setFailure({ error }),
+      );
+    }, [View]);
+    // For the crash screen, as an error of the page's own.
+    if (failure) throw failure.error;
+    return View ? <View {...props} /> : <PageLoading />;
+  };
+}
+
 // Most visits never open Settings, Agents, Shared, Trash or Docs: chunks of their own, loaded when opened,
 // wherever the bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split
 // yet, so the server still sends them in the one chunk (docs/architecture.md, "State in the PWA").
-const Settings = lazy(() =>
-  import("@/app/ui/components/settings/settings").then((m) => ({ default: m.Settings })),
+const Settings = onDemand(
+  async () => (await import("@/app/ui/components/settings/settings")).Settings,
 );
-const AgentsPage = lazy(() =>
-  import("@/modules/activity/ui/components/agents-page").then((m) => ({ default: m.AgentsPage })),
+const AgentsPage = onDemand(
+  async () => (await import("@/modules/activity/ui/components/agents-page")).AgentsPage,
 );
-const SharesPage = lazy(() =>
-  import("@/modules/sharing/ui/components/shares-page").then((m) => ({ default: m.SharesPage })),
+const SharesPage = onDemand(
+  async () => (await import("@/modules/sharing/ui/components/shares-page")).SharesPage,
 );
-const TrashPage = lazy(() =>
-  import("@/modules/notes/ui/components/trash-page").then((m) => ({ default: m.TrashPage })),
+const TrashPage = onDemand(
+  async () => (await import("@/modules/notes/ui/components/trash-page")).TrashPage,
 );
-const DocsPage = lazy(() =>
-  import("@/modules/docs/ui/components/docs-page").then((m) => ({ default: m.DocsPage })),
+const DocsPage = onDemand(
+  async () => (await import("@/modules/docs/ui/components/docs-page")).DocsPage,
 );
-const AccountPageView = lazy(() =>
-  import("@/modules/access/ui/components/account-page").then((m) => ({
-    default: m.AccountPageView,
-  })),
+const AccountPageView = onDemand(
+  async () => (await import("@/modules/access/ui/components/account-page")).AccountPageView,
 );
 
 /**
@@ -74,39 +97,28 @@ export function Shell() {
     // One row, the screen's height: what is taller scrolls inside its own area, never the page,
     // so there is one scrollbar.
     <div className="h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
-      <AddressSync />
       <Workspace>
         <AppRail />
         {page === "home" ? (
           <HomePage />
         ) : page === "agents" ? (
-          <Suspense fallback={<PageLoading />}>
-            <AgentsPage />
-          </Suspense>
+          <AgentsPage />
         ) : page === "shared" ? (
-          <Suspense fallback={<PageLoading />}>
-            <SharesPage />
-          </Suspense>
+          <SharesPage />
         ) : page === "trash" ? (
-          <Suspense fallback={<PageLoading />}>
-            <TrashPage />
-          </Suspense>
+          <TrashPage />
         ) : page === "docs" ? (
-          <Suspense fallback={<PageLoading />}>
-            <DocsPage />
-          </Suspense>
+          <DocsPage />
         ) : isAccountPage(page) ? (
-          <Suspense fallback={<PageLoading />}>
-            <AccountPageView active={page} />
-          </Suspense>
+          <AccountPageView active={page} />
         ) : page === "settings" ? (
-          <Suspense fallback={<PageLoading />}>
-            <Settings />
-          </Suspense>
+          <Settings />
         ) : (
           <Notes />
         )}
       </Workspace>
+      {/* Last, so that its effects run after the page's: a page reads the address as it was opened. */}
+      <AddressSync />
     </div>
   );
 }
