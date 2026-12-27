@@ -118,6 +118,7 @@ try {
       first = size;
   }
   console.log(`PWA JavaScript, gzipped: ${kb(first)} at first, ${kb(total)} in all`);
+  console.log("Alone, these say nothing: run it in a worktree of `main` too, and report both.");
 } finally {
   rmSync(dir, { recursive: true, force: true });
   await server.stop();

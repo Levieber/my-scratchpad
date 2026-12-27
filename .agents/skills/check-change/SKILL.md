@@ -35,7 +35,7 @@ Read the issue or the request, then each line of "Done when": what is missing, h
 Run `bun run checklist` (`--base=<branch>` in a stack) and the tests it names. Answer every question by trying it, or say why it doesn't apply. It is where to start, so also ask what this change opens that no question names. Then load, as steps of their own:
 
 - `security`, when it changes a route, who may do what, sharing, how a note is shown, or a log. No account may see or change what is another's.
-- `performance`, when it adds a query, something polled, a long list, or code the app loads at first. No query inside a loop over notes.
+- `performance`, when it adds a query, something polled, a long list, or code the app loads at first, a few KB included. No query inside a loop over notes, and a cost is two measured numbers, `main`'s and yours: one alone says nothing, and an estimate isn't a measurement.
 - `risky-change`, when it could lose data, show it to another account or break the deploy, a new way to delete included. Its backup and rehearsal come before the merge.
 
 ## 4. Look for bugs

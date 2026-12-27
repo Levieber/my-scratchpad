@@ -75,7 +75,7 @@ In the app, move state down to the component that uses it before memoizing. Memo
 
 ## 6. Report
 
-In the pull request: the command, before and after, how much two runs of the same code differ, and the amount of data. Say what you tried that didn't help, and what you didn't measure. Its title is `perf(<scope>): …` only when a person would notice. Remove the worktree you made for `main`.
+In the pull request: the command, before and after, how much two runs of the same code differ, and the amount of data. **Every number comes from a run:** never write an estimate as if it were measured, and one without `main`'s beside it says nothing. Say what you tried that didn't help, and what you didn't measure. Its title is `perf(<scope>): …` only when a person would notice. Remove the worktree you made for `main`.
 
 ## In a browser
 
