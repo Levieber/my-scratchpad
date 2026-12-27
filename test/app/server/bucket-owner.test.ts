@@ -30,9 +30,13 @@ const run = async (name: string, more: Record<string, string> = {}) => {
     stderr: "pipe",
   });
   let output = "";
+  let stopping = false;
   for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
     output += chunk;
-    if (output.includes("scratchpad listening on")) proc.kill();
+    if (stopping || !output.includes("scratchpad listening on")) continue;
+    // Once: a server that has stopped no longer handles the signal, and a second one ends it with 143.
+    stopping = true;
+    proc.kill();
   }
   return { code: await proc.exited, output };
 };
