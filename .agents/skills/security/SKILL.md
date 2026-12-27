@@ -95,7 +95,9 @@ done # 200, then 404, 403, 404 and 401
 
 Then the rest that fits: every method of the route; a body with fields its sender shouldn't set; an id of another account inside it; a request with a session's cookie and another site's `Origin`; the same thing twice, and twice at once; after the access ended. For what a page shows, open it in a browser. Changed the code meanwhile? `bun run rehearse on branch` goes on with the same data.
 
-**Keep each attack that matters as a test,** in the file the checklist names. The other account needs something to leak, or the test passes whatever the code does. Take the guard out, see the test fail, and put it back.
+**Keep each attack that matters as a test,** in the file the checklist names. The other account needs something to leak, or the test passes whatever the code does.
+
+**Then take each guard out, one at a time, and see a test fail.** Don't skip this because the tests pass: they would pass without the guard too, if they proved nothing. Edit the line, run the tests, and put it back.
 
 End with `bun run rehearse stop`.
 
@@ -111,4 +113,4 @@ git log -p origin/main..HEAD | grep -nE '^\+.*(pad(pat|at)_[A-Za-z0-9]{8}|PRIVAT
 
 ## 5. Report
 
-Worst first, each with who can do it, the request that does it, what they get, and the smallest fix. What you couldn't make happen is a question, not a finding. Then say what you attacked and held, and what you didn't try. A new kind of hole gets a test, or a question in `checklists/security.toml` when it takes judgement.
+Worst first, each with who can do it, the request that does it, what they get, and the smallest fix. What you couldn't make happen is a question, not a finding. Then say what you attacked and held, which guards you took out and the test that noticed, and what you didn't try. A new kind of hole gets a test, or a question in `checklists/security.toml` when it takes judgement.
