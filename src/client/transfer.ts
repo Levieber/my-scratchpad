@@ -56,14 +56,14 @@ export const exportWithFiles = Effect.fnUntraced(function* (
 
 /**
  * Sends a file made by `pad export` (an archive, alone or in a tar with its files, or the bare
- * array version 1 files are) to the server, which reads it: this client doesn't judge a version,
+ * array version 1 files are) or a backup as downloaded, gzipped, to the server, which reads it: this client doesn't judge a version,
  * since the server may know newer ones than this build.
  */
 export const importFile = Effect.fnUntraced(function* (input: string | Blob) {
   const file = typeof input === "string" ? new Blob([input]) : input;
   const unpacked = yield* Effect.tryPromise({
     try: () => unpackArchive(file),
-    catch: () => unreadable("This .tar is damaged or incomplete: export it again."),
+    catch: () => unreadable("This file is damaged or incomplete: export or download it again."),
   });
   if (!unpacked) return yield* unreadable("This .tar wasn't made by `pad export`.");
   const archive: unknown = yield* Effect.tryPromise({

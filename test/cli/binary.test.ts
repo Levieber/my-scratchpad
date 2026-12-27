@@ -871,6 +871,9 @@ describe("compiled pad", () => {
     const again = await run(["import", file]);
     expect(again.code).toBe(0);
     expect(again.out).toContain("created 0, skipped");
+    const backup = join(dir, "pad-owner.json.gz");
+    await Bun.write(backup, Bun.gzipSync(JSON.stringify([{ title: "From a backup" }])));
+    expect((await run(["import", backup])).out).toContain("created 1, skipped 0");
     const missing = await run(["import", join(dir, "nothing.tar")]);
     expect([missing.code, missing.err]).toEqual([1, expect.stringContaining("Can't read")]);
   });

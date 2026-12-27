@@ -9,7 +9,7 @@ const MAGIC = 257;
 const FILE = new Set(["0", "\0"]);
 
 /** The archive is cut short, or its bytes were changed. */
-export class DamagedTar extends Error {}
+export class DamagedFile extends Error {}
 
 const padding = (size: number) => (BLOCK - (size % BLOCK)) % BLOCK;
 
@@ -69,7 +69,7 @@ export async function readTar(file: Blob): Promise<Map<string, Blob>> {
       Number.isNaN(size) ||
       at + size > file.size
     )
-      throw new DamagedTar();
+      throw new DamagedFile();
     if (FILE.has(String.fromCharCode(header[TYPE]!))) {
       const folder = textAt(header, 345, 155);
       const name = `${folder && `${folder}/`}${textAt(header, 0, 100)}`;
@@ -78,5 +78,5 @@ export async function readTar(file: Blob): Promise<Map<string, Blob>> {
     at += size + padding(size);
   }
   // It ends with empty blocks: without them, some of it is missing.
-  throw new DamagedTar();
+  throw new DamagedFile();
 }

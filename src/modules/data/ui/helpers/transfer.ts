@@ -3,7 +3,7 @@ import { timeZone } from "@/app/ui/helpers/time-zone";
 // before sending a file, and how to word the server's answer.
 import type { ExportArchive, ImportResult, ImportTally } from "@/modules/data/domain/archive";
 import { type Unpacked, unpackArchive } from "@/modules/data/domain/archive-files";
-import { DamagedTar } from "@/modules/data/domain/tar";
+import { DamagedFile } from "@/modules/data/domain/tar";
 import { timeZoneFor } from "@/modules/search/domain/query";
 import { t } from "@/shared/ui/helpers/lang";
 
@@ -51,7 +51,7 @@ export async function readImportFile(
     if (error) return { error };
     return { archive: JSON.parse(await unpacked.json.text()), files: unpacked.files };
   } catch (e) {
-    return { error: e instanceof DamagedTar ? t.transfer.damaged : t.transfer.notJson };
+    return { error: e instanceof DamagedFile ? t.transfer.damaged : t.transfer.notJson };
   }
 }
 

@@ -129,6 +129,16 @@ describeE2E("export and import", () => {
     expect(await read.text()).toBe("moved here");
   });
 
+  test("a backup is imported as it was downloaded, and one cut short is told", async () => {
+    const page = await settings();
+    const buffer = Buffer.from(Bun.gzipSync(JSON.stringify([{ title: "From a backup" }])));
+    const backup = { name: "pad-owner.json.gz", mimeType: "application/gzip", buffer };
+    await importFile(page, { ...backup, buffer: buffer.subarray(0, -12) });
+    await page.getByText("This file is damaged or incomplete.").waitFor();
+    await importFile(page, backup);
+    await page.getByRole("status").filter({ hasText: "1 note imported" }).waitFor();
+  });
+
   test("a large file goes on by itself after a cut, and says how far it got when that doesn't help", async () => {
     const page = await settings();
     const archiveOf = async (id: string) => {
