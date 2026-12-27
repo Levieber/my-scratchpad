@@ -1,7 +1,7 @@
 ---
 title: Tags especiais
 summary: As tags que o próprio aplicativo usa, que fazem de uma nota um Space, um modelo, uma página de registros ou uma recorrência.
-english: 49d2429d6b67
+english: "49d2429d6b67"
 ---
 
 Você não precisa escrever estas tags. O menu de uma nota liga e desliga as mais comuns:

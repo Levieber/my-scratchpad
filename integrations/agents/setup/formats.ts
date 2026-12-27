@@ -3,6 +3,7 @@
 // the text with our part added or removed, leaving everything else as the person wrote it. Pure,
 // so they are tested without a real HOME; engine.ts does the reading and writing.
 import { isObject } from "@/modules/views/domain/layouts";
+import { readToml } from "@/shared/domain/toml";
 
 /** Text with our part removed; "" means nothing of the person's is left, so the file can go. */
 export type Format<Op> = {
@@ -174,7 +175,7 @@ const header = (table: readonly string[]) => `[${table.join(".")}]`;
 
 const parseToml = (text: string, problem = "isn't TOML that can be read"): unknown => {
   try {
-    return Bun.TOML.parse(text);
+    return readToml(text);
   } catch {
     throw new Refused(problem);
   }

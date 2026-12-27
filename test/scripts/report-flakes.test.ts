@@ -12,6 +12,8 @@ import {
   readFailures,
 } from "@scripts/report-flakes";
 
+import { parseYaml } from "@/shared/server/yaml";
+
 const SAMPLE_LOG = `
 bun test v1.4.5
 
@@ -174,7 +176,7 @@ describe("failures in more than one browser", () => {
 describe("flakes workflow", () => {
   test("only files issues on scheduled runs", () => {
     const workflowPath = join(import.meta.dir, "..", "..", ".github/workflows/flakes.yml");
-    const workflow = Bun.YAML.parse(readFileSync(workflowPath, "utf8")) as {
+    const workflow = parseYaml(readFileSync(workflowPath, "utf8")) as {
       permissions?: { contents?: string; issues?: string };
       jobs: {
         report: {

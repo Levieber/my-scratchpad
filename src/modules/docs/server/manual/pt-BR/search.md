@@ -1,7 +1,7 @@
 ---
 title: Busca
 summary: Encontre notas pelas palavras, tags, propriedades, página e autor, e guarde uma busca para abrir de novo.
-english: cd9bdfa5a943
+english: "cd9bdfa5a943"
 ---
 
 Digite em <<ui:common.search>> para encontrar notas por qualquer palavra do título ou do texto. Enquanto você digita, a caixa sugere tags, páginas e operadores: escolha um em vez de escrevê-lo.

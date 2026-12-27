@@ -1,7 +1,7 @@
 ---
 title: Compartilhando uma nota
 summary: Dê a qualquer pessoa um link que lê uma nota, e encerre-o quando quiser.
-english: ab1092f7a15d
+english: "ab1092f7a15d"
 ---
 
 Abra a nota e escolha <<ui:common.share>>, depois <<ui:share.create>>. Quem tiver o link lê a versão mais recente da nota, sem entrar com uma conta. Não pode mudá-la, nem vê suas tags, autor ou histórico.

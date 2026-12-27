@@ -1,7 +1,7 @@
 ---
 title: Visualizações e layouts
 summary: Guarde uma busca com o jeito como ela é mostrada, em lista, tabela, quadro e outros.
-english: f4cd76e4fb22
+english: "f4cd76e4fb22"
 ---
 
 Busque as notas que você quer e escolha um layout acima da lista: <<layouts>>.

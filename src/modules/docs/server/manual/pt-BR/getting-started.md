@@ -1,7 +1,7 @@
 ---
 title: Primeiros passos
 summary: Aprenda o aplicativo usando, com algumas notas para experimentar e uma lista curta de passos.
-english: f5d5aa125a0c
+english: "f5d5aa125a0c"
 ---
 
 Uma conta nova tem um Space chamado Primeiros passos. As notas dele são suas: mude, mova ou apague.

@@ -46,6 +46,7 @@ import { optionOf, readNoteSort } from "@/modules/views/domain/sorting";
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
 import type { SharedNote } from "@/shared/domain/domain";
+import { parseToml } from "@/shared/domain/toml";
 
 import { CHART_KINDS, type ChartKind } from "./chart";
 import { type Embed, EMBED_LIMITS, embedVersion, readEmbed } from "./embeds";
@@ -59,7 +60,6 @@ import {
 } from "./forms";
 import { DIALECT_VERSION } from "./markdown";
 import { placeholderText, SHARED_FENCE } from "./shared-placeholders";
-import { parseToml } from "./toml";
 
 export type PadViewData = Embed;
 

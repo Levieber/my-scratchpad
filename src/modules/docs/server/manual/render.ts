@@ -4,6 +4,7 @@ import type { DocsPage } from "@/modules/docs/domain/docs";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { LAYOUT_KEYS } from "@/modules/views/domain/layouts";
 import { DICTIONARIES, type Lang } from "@/shared/i18n";
+import { readFrontmatter } from "@/shared/server/yaml";
 
 import {
   componentList,
@@ -57,25 +58,12 @@ export const fill = (text: string, lang: Lang, settings = DEFAULT_SETTINGS) =>
     return value;
   });
 
-/** A file's `key: value` lines between `---`, and the rest of it. */
-export const readSource = (source: string) => {
-  const text = source.replaceAll("\r\n", "\n");
-  const [, head = "", body = ""] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? [];
-  const fields = Object.fromEntries(
-    head.split("\n").map((line) => {
-      const at = line.indexOf(":");
-      return [line.slice(0, at), line.slice(at + 1).trim()];
-    }),
-  ) as Record<string, string | undefined>;
-  return { fields, body };
-};
-
 export const renderPage = (
   { name, group, lang }: Pick<DocsPage, "name" | "group" | "lang">,
   source: string,
   settings: DocsSettings,
 ): DocsPage => {
-  const { fields, body } = readSource(source);
+  const { fields, body } = readFrontmatter(source);
   const [app = "", advanced] = body
     .split(ADVANCED)
     .map((part) => fill(part, lang, settings).trim());

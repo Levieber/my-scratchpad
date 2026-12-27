@@ -2,6 +2,7 @@ import { queryProblems } from "@/modules/search/domain/query-problems";
 import { isObject } from "@/modules/views/domain/layouts";
 import { among } from "@/shared/domain/closest";
 import type { Problem, ProblemCode } from "@/shared/domain/problems";
+import { parseToml } from "@/shared/domain/toml";
 
 // Everything wrong with the component blocks of a note's text: what stops one from showing, and
 // what is ignored in one that shows. A field or a name the registry doesn't have is found by the
@@ -16,7 +17,6 @@ import {
 } from "./components";
 import { type Fence, fencesIn } from "./fences";
 import { SHARED_FENCE } from "./shared-placeholders";
-import { parseToml } from "./toml";
 
 const DOCS = new Map<string, ComponentDoc>(COMPONENT_DOCS.map((doc) => [doc.name, doc]));
 const NAMES = COMPONENT_DOCS.map((doc) => doc.name);

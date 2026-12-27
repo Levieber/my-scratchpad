@@ -1,7 +1,7 @@
 ---
 title: Conecte um agente de IA
 summary: Deixe o Claude, o ChatGPT, um agente de programação ou qualquer programa que fale MCP ler e escrever suas notas.
-english: 4bc8b621ea41
+english: "4bc8b621ea41"
 ---
 
 **Claude ou ChatGPT:** nas configurações dele na web, adicione um conector personalizado com o endereço do seu servidor seguido de `/mcp`, como `https://notes.example.com/mcp`. Deixe vazios o id e o segredo do cliente. Seu navegador então pergunta o que permitir.
