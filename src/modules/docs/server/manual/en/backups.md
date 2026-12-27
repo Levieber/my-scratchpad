@@ -85,4 +85,4 @@ Files wait 30 days in the bucket for their notes to come back, and longer while 
 
 Import a backup into a server on your computer, which changes nothing in the real one. Don't give it the bucket's settings: two servers must not share a bucket.
 
-In a terminal, check where `pad` points first, with `pad status`. An agent's sign-in, set with `PAD_AGENT`, is used even when you name another address.
+In a terminal, check where `pad` points first, with `pad status`. In a coding agent's terminal it is the agent's server, and `pad` refuses to run when `PAD_URL` names another one.

@@ -192,6 +192,28 @@ describe("an agent's own sign-in", () => {
     expect([code !== 0, err]).toEqual([true, expect.stringContaining("not an agent name")]);
   });
 
+  test("PAD_URL naming another server is refused, and nothing is sent to either", async () => {
+    const { xdg, path } = await agent();
+    const other = "https://rehearsal.example";
+    const add = async (env: Record<string, string>) =>
+      run(["add", "Meant for the rehearsal"], xdg, "", env);
+    const refused = [1, expect.stringMatching(/PAD_URL.*rehearsal\.example.*env -u PAD_AGENT/s)];
+    const byAgent = await add({ PAD_AGENT: "codex", PAD_URL: other });
+    expect([byAgent.code, byAgent.err]).toEqual(refused);
+    const byFile = await add({ PAD_TOKEN_FILE: path, PAD_URL: other });
+    expect([byFile.code, byFile.err]).toEqual([
+      1,
+      expect.stringContaining("env -u PAD_TOKEN_FILE"),
+    ]);
+    const status = await run(["status"], xdg, "", { PAD_AGENT: "codex", PAD_URL: other });
+    expect(status.out).toMatch(/not asked.*PAD_URL names another server/s);
+    // The same one, however it ends, is no conflict.
+    const same = await add({ PAD_AGENT: "codex", PAD_URL: `${server.url.origin}/` });
+    expect([same.code, same.err]).toEqual([0, ""]);
+    const listed = await run(["ls", "rehearsal", "--json"], xdg, "", { PAD_AGENT: "codex" });
+    expect(JSON.parse(listed.out)).toHaveLength(1);
+  }, 30_000);
+
   test("pad login and pad logout leave it alone", async () => {
     const { xdg, path } = await agent();
     const before = readFileSync(path, "utf8");

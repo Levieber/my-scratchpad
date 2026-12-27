@@ -1,7 +1,7 @@
 ---
 title: Fazer backup e restaurar
 summary: Guarde uma cópia das suas notas, traga de volta o que se perdeu e reconstrua um servidor com as notas de todos.
-english: "2575d479c434"
+english: "eca6ee1ec31b"
 ---
 
 Há três tipos de cópia:
@@ -86,4 +86,4 @@ Os arquivos esperam 30 dias no bucket até suas notas voltarem, e mais tempo enq
 
 Importe um backup em um servidor no seu computador, o que não muda nada no verdadeiro. Não dê a ele as configurações do bucket: dois servidores não podem dividir um bucket.
 
-Em um terminal, confira antes para onde o `pad` aponta, com `pad status`. O acesso de um agente, definido com `PAD_AGENT`, é usado mesmo quando você informa outro endereço.
+Em um terminal, confira antes para onde o `pad` aponta, com `pad status`. No terminal de um agente de programação é o servidor do agente, e o `pad` se recusa a rodar quando `PAD_URL` informa outro.
