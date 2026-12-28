@@ -1,6 +1,6 @@
 # Design system: workspace and busy patterns
 
-Workspace frame decisions and rules for busy scratchpads. Tokens and limits live in [`.agents/skills/design/SKILL.md`](../.agents/skills/design/SKILL.md); component choices in [`.agents/skills/design-components/SKILL.md`](../.agents/skills/design-components/SKILL.md) and [design-components.md](design-components.md).
+Workspace frame decisions and rules for busy scratchpads. Tokens, and what each is for, are in `src/shared/ui/styles/index.css`, and each limit is a named constant beside the list it cuts. The components are in [design-components.md](design-components.md), and how to build a screen in the `client-pwa` skill.
 
 ## Workspace frame
 
@@ -33,5 +33,5 @@ Every screen is checked against `test/e2e/busy-seed.ts` (10 Spaces, 12 views, 8 
 - **Loading, stale, failed, offline, crash**:
   - Never show empty messages or `0` counts before the first answer (`Loading` shape instead).
   - Kept notes during a new search/sort/Space dim (`Busy`, `aria-busy="true"`, 75% opacity ≥ 3:1 contrast) with `BusySeam` + `BusyBadge`; next-page loads and 5 s polls never dim.
-  - Failed reads show one `FailedNotice` with Retry; offline shows `OfflineNotice`; what stays wrong shows in an `AlertCard` ([which to use](../.agents/skills/design-components/SKILL.md#telling-something-went-wrong)); unknown routes show `NotFoundScreen` (zero API calls); render crashes show `CrashScreen` (Reload only, typed text kept).
+  - Failed reads show one `FailedNotice` with Retry; offline shows `OfflineNotice`; what stays wrong shows in an `AlertCard`, and how an action went in a `Notice` beside it ([which to use](design-components.md#telling-something-went-wrong)); unknown routes show `NotFoundScreen` (zero API calls); render crashes show `CrashScreen` (Reload only, typed text kept).
   - Server actions show `Button pending` + `ActionStatus` ("Working…"); optimistic local-first edits don't spin; 15 s timeouts (2 min export/import) warn `TimedOut` instead of rolling back.

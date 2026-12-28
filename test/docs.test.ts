@@ -34,14 +34,7 @@ const REFERENCES: Record<string, string> = {};
 const MADE_UP = new Set(["@/modules/labels/domain/labels"]);
 
 /** Skills that still send the agent to another file to be understood. */
-const STILL_LINKING = [
-  "design-audit",
-  "design-components",
-  "mockup-first",
-  "prototype",
-  "screenshots",
-  "videos",
-];
+const STILL_LINKING = ["mockup-first", "prototype", "screenshots", "videos"];
 
 /** Whether a path is there, as written or as an import leaves out its extension. */
 const isThere = (path: string) =>
