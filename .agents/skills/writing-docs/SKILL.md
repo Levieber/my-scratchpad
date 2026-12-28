@@ -92,6 +92,8 @@ const total = items.length;
 
 Add it to `REFERENCES` in `test/docs.test.ts`, with the reason.
 
+**Read it once more, only for lines that say what the code does today.** Do this as a pass of its own, after the last edit and before anyone else reads it: whoever wrote such a line knows the code, and doesn't notice it while reading for something else. Look for a helper's name, what a file holds, and where to register something. Turn each into what to do, a test whose message says it, or nothing.
+
 Then try it: give an agent that hasn't seen this work a real task, without naming the skill. See whether it loads it, what it opens besides, and what it guesses. Fix the skill, not the prompt.
 
 ## 4. With every change

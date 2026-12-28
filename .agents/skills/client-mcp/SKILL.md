@@ -124,12 +124,12 @@ These need no example:
 
 The setup that `pad agent add` does is in `integrations/agents/`.
 
-- **Allowed without asking:** what only reads, and what saves a note and its history can undo (`integrations/agents/setup/allowed.ts`). A tool marked as read-only gets there by itself, so a wrong hint gives an agent something that nobody approved. Deleting, sharing and changing how the person's app looks always ask.
+- **Allowed without asking:** what only reads, and what saves a note and its history can undo (`integrations/agents/setup/allowed.ts`). Mark a tool as read-only just when it changes nothing at all: that hint is what allows it, and a wrong one gives an agent something that nobody approved. Deleting, sharing and changing how the person's app looks always ask.
 - **`pad` too:** an agent runs its commands, so one that does what the tool does has the same rule. An adapter with a list of what always asks names those that a wider rule would let through.
 - **Never write a secret in an agent's settings** or in a command line. The entry names whose sign-in to use, and the sign-in is in a file only the person reads.
 - **Touch only what is ours.** The person's own entries, comments and order stay, adding twice changes nothing, and removing leaves the file as it was. A file that can't be read is refused, not replaced.
 - **A new agent:** read its documentation for where it keeps its servers, skills, instructions and permissions, and link it in the pull request. Don't guess from another agent's. Say what it lacks.
-- **What agents are told** (`integrations/agents/skill/SKILL.md`, `integrations/agents/instructions.md`, and `instructions` in `src/mcp/server.ts`) is paid for in every session. It says what the scratchpad is for and how to look things up. What one tool does is in that tool's description.
+- **What agents are told** (`integrations/agents/skill/SKILL.md`, `integrations/agents/instructions.md`, and what the server says of itself in `src/mcp/server.ts`) is paid for in every session. It says what the scratchpad is for and how to look things up. What one tool does is in that tool's description.
 
 Never try it on your own settings: `bun test test/integrations` uses a home of its own.
 
