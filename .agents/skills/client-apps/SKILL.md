@@ -5,7 +5,7 @@ description: Build or change an app that connects to Scratchpad from inside anot
 
 # Connected apps
 
-An app runs inside a program that isn't ours (its host), on someone's computer, and talks to a server that person runs. Three things follow. The host decides how it looks and whether it is accepted. The person approves what it may do, once, and rarely looks again. And the app and the server are updated apart, so either one can be the older.
+An app runs inside a program that isn't ours (its host), on someone's computer, and talks to the person's server. Three things follow. The host decides how it looks and whether it is accepted. The person approves what it may do, once, and rarely looks again. And the app and the server are updated apart.
 
 The rules come from the standards for sign-in ([OAuth for native apps](https://www.rfc-editor.org/rfc/rfc8252) and its [security practices](https://www.rfc-editor.org/rfc/rfc9700)), from each host's own rules, and from what went wrong here.
 
@@ -33,13 +33,13 @@ The rules come from the standards for sign-in ([OAuth for native apps](https://w
 2. **Share the types, the error codes and the sign-in** (`src/client/oauth.ts`), and copy none of them. `test/architecture.test.ts` says what an app may import.
 3. **Keep the requests apart from the host's own code,** so that a test can run them against a real server without the host.
 4. **Send a write with the version it was read at,** so that it is refused when the note changed since. Adding to the end overwrites nothing, and needs none.
-5. **Change what tells people about it:** `contracts/clients.toml`, and the app's own README and changelog. Load `writing-docs`. A second app gets its own column there, and its name among the clients that the server's log knows.
+5. **Change what tells people about it:** `contracts/clients.toml`, and the app's own README and changelog. Load `writing-docs`. Each app is a client of its own there.
 
 ## 4. Sign in
 
 - **In the person's own browser, with PKCE,** never in a view inside the app, which could read the password. Never ask for a token to paste when the host can open a browser.
 - **No secret of ours is in the app.** Anyone can read what is shipped, so it registers as a public client.
-- **The address it comes back to:** an `https` one that the app owns, or the person's own computer (`127.0.0.1` with any port), or a scheme of the host's. The person has to trust all but the second, letter by letter, so the app shows the exact one and says where to add it.
+- **The address it comes back to:** an `https` one that the app owns, or the person's own computer (`127.0.0.1` with any port), or a scheme of the host's. When the person has to trust it first, the app shows the exact address and says where to add it.
 - **A host may give all its extensions the same address.** Then the address doesn't prove which one is asking, and only the person's approval does. So the app gives its real name, and never tries to skip the approval.
 - **What it writes is the person's,** since they pressed the key: it asks to be recorded as them, and they confirm it.
 - **Tokens go in the host's encrypted storage** and in the `Authorization` header. Never in a setting that is shown or synced, an address, a log or an error. A host without such storage is a decision for the user: say who could read the token there, and ask for even less.
@@ -67,12 +67,11 @@ cache.set(`${serverUrl} ${signInId} labels`, labels);
 - **A token goes only to the server that gave it.** When the address changes, the sign-in from before isn't used.
 - **Signed out shows nothing kept.** No connection may show it, marked as old.
 
-**Expect a server of another version.** Usually it is the newer one: what an app needs is released in the server first, and the app comes later.
+**The server comes first.** What an app needs is released in the server, and only then in the app. From then on the two are updated apart, so each has to stand the other being of another version.
 
-- **A value the app doesn't know is shown plainly,** such as a new kind of view or a new error code with the server's message. It never breaks the rest of the list.
 - **What an installed app uses stays in the API.** Taking away a route, a field or a permission breaks the apps that nobody has updated: load `architecture`, and the pull request's title has a `!`.
-
-The server can be the older one too. A store updates the app for everyone, and each person updates their own server when they have time. So this matters from the day the app is in a store.
+- **A value the app doesn't know is shown plainly,** and never breaks the rest of the list.
+- **What the server doesn't have yet is said by the one command that needs it,** and the others go on working. Each person updates their own server when they have time.
 
 ```ts
 // Wrong: a server from before labels refuses the whole sign-in, for a permission it doesn't know
@@ -82,9 +81,9 @@ const scope = SCOPES.join(" ");
 const scope = SCOPES.filter((name) => metadata.scopes_supported.includes(name)).join(" ");
 ```
 
-- **A field may be missing,** though its type says that it is there. Show nothing in its place, never `undefined` or a wrong date.
-- **A route may be missing.** The server says `notFound` for it, or `methodNotAllowed` when its address is there for something else, and another code for a note that is gone. Say "Update your server to use this", and leave the other commands working.
-- **A sign-in made before a new permission doesn't have it.** The `403` names it: offer to sign in again, and keep what the person typed. Keep the old sign-in until the new one is approved, or someone who changes their mind has lost what worked.
+- **A missing field shows nothing in its place,** never `undefined` or a wrong date, though its type says that it is there.
+- **A missing route says "Update your server to use this".** Tell it apart from a note that is gone.
+- **A sign-in made before a new permission doesn't have it.** Say which one is missing, offer to sign in again, and keep what the person typed. Keep the old sign-in until the new one is approved, or someone who changes their mind has lost what worked.
 
 **Never lose what the person typed or selected.** The host closes the window, and the text goes with it.
 
@@ -98,9 +97,10 @@ await createLabel(name).catch((error) =>
 );
 ```
 
-- **Trying again never saves twice.** When no answer came, the note may be there already. Create it with an id that the app made, and send the same one again: `noteExists` then means that it was saved.
+- **Trying again never saves twice.** When no answer came, the note may be there already. Saving it again answers what the first try made, not a second note or an error.
+- **Give up on a server that doesn't answer,** and say that the note may have been saved.
 - **A form stays open, with everything in it,** until the server has said yes.
-- **Say that something is saved only after the server answered.** An app has no offline outbox.
+- **Say that something is saved only after the server answered.**
 
 These need no example:
 
@@ -148,7 +148,7 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 ## 7. See it work
 
 1. **Test the requests against a real server,** in `test/integrations/`: every case you wrote down in step 1, with exactly the permissions the app asks for, and with one fewer.
-2. **Test it against a newer server,** with a value that the app doesn't know, **and an older one:** an answer without the new field, a `404` for the new route, and a permission it doesn't know.
+2. **Test it against a server of another version:** a value that the app doesn't know, then an answer without the new field, without the new route, and without the new permission.
 3. **Break each guard and see a test fail.** Take out each one that your change relies on, such as the version of a write, the account in what is kept, the lock or a permission, and put each back. Say in your report which you took out.
 4. **Run the tests of the area:**
 
