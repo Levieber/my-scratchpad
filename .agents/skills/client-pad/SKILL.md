@@ -145,7 +145,7 @@ These need no example:
 
 1. **Read what would go, first.** Nothing there: say so, and exit 0.
 2. **Ask on stderr, with the number and "for good".** Only `y` or `yes` goes on. Enter, Ctrl+C and anything else delete nothing, say so and exit 1.
-3. **Without a terminal on stdin, never ask:** refuse, delete nothing, and name the flag that goes on without a question, `--yes`. With the flag, never ask at all.
+3. **Without a terminal on stdin, never ask:** refuse, delete nothing, and name the flag that goes on without a question, `--yes`. With the flag, never ask at all. It isn't called `--force`, which would mean going past a refusal, such as a note that changed meanwhile.
 4. **Delete what was shown, by id,** and not what is there by the time of the answer: someone may have put something there meanwhile. The number in the answer is of what was deleted.
 
 ```ts
