@@ -117,12 +117,12 @@ If one of them fails, say so at once, and go on below.
 
 ## Settings, the image and the deploy
 
-**A setting** is read in `src/config/` alone, with Effect's `Config`:
+**Read a setting** in `src/config/` alone, with Effect's `Config`:
 
-- One that is missing or wrong stops the server or leaves the feature closed, never open. Try both.
+- Make one that is missing or wrong stop the server or leave the feature closed, never open. Try both.
 - A rehearsal runs without it. Try each value with the start script's command below, with the setting added to it.
 - Can a value of it delete something, or show it to more people? Say so where people read about the setting, and what happens at the next start.
-- A secret is `Redacted`, and is in no default, log, image or file of the repository.
+- Make a secret `Redacted`, and put it in no default, log, image or file of the repository.
 - A server that doesn't have it yet still starts after the update: give it a default, or say in the release note what to set.
 - Change `test/config.test.ts`, `.env.example` and the table in `docs/deployment.md` with it.
 
@@ -146,7 +146,7 @@ env -i PATH="$(dirname "$(bun -e 'console.log(process.execPath)')"):/usr/bin:/bi
 
 **The infrastructure** is all in `.infra/alchemy.run.ts`. Nothing is changed on a provider's site, or in a file of the provider's own.
 
-- What holds data is protected from being deleted or replaced. Never take that off to make a plan pass.
+- Protect what holds data from being deleted or replaced, and never take that off to make a plan pass.
 - `bun install --cwd .infra && bun run lint:iac` checks it.
 - `bun --cwd .infra run plan` changes nothing. Ask the user to run it and show you the result. It needs their `SCRATCHPAD_…` settings (`.infra/alchemy.run.ts` reads them at its top) and the tokens of both providers. It also needs the checkout they deploy from: what was already made is remembered in an `.alchemy/` folder beside that file, which isn't in Git, so a new worktree doesn't know of it.
 - A line of the plan that creates, replaces or deletes a disk, a bucket or a project that already exists is a reason to stop.
