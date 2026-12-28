@@ -34,7 +34,7 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
 ## 3. Build it
 
 1. **The rule goes on the server or in `domain/`,** not in the command, or the other clients answer differently. Needs a new route or field: load `architecture` now.
-2. **Write the command** in the file of its subject, in `src/cli/commands/`, and add it to `all.ts` there. It asks the API through `src/client/client.ts`, where each value a person typed is encoded before it goes in an address:
+2. **Encode each value a person typed** before it goes in an address of the API:
 
    ```ts
    // Wrong: "../notes/abc" deletes a note, and `pad` says that a label is gone
@@ -44,7 +44,7 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
    const deleteLabel = (id: string) => req("DELETE", `/api/labels/${encodeURIComponent(id)}`);
    ```
 
-3. **Print and refuse through `src/cli/root.ts`:** `out` for the answer, `outSaved` for what was saved, `usage` for a mistake in the arguments, and `reported` around the whole command. What another command would need too, such as a question or a safe way to write, goes there and not in yours.
+3. **Print and refuse through what the commands share** (`src/cli/root.ts`), not in a way of your own. What another command would need too, such as a question or a safe way to write, goes there and not in yours.
 4. **Write its help:** one line that says what it does and what may surprise, such as "for good". Each flag says what it takes, with the values when they are few. An example is worth more than a sentence.
 5. **Change what tells people about it:** `contracts/clients.toml`, and the page of the app's documentation (`src/modules/docs/server/manual/`), in both languages. Load `writing-docs`.
 6. **Decide what a coding agent may run without asking:** what only reads is in `integrations/agents/setup/allowed.ts`, and what always asks is in the adapters, `integrations/agents/adapters/`. One that deletes for good is among those that ask.
