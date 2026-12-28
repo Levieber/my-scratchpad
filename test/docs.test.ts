@@ -33,9 +33,6 @@ const REFERENCES: Record<string, string> = {};
 /** What examples import that is made up on purpose, so that it stays true when the code changes. */
 const MADE_UP = new Set(["@/modules/labels/domain/labels"]);
 
-/** Skills that still send the agent to another file to be understood. */
-const STILL_LINKING = ["screenshots", "videos"];
-
 /** Whether a path is there, as written or as an import leaves out its extension. */
 const isThere = (path: string) =>
   ["", ".ts", ".tsx"].some((end) => existsSync(join(ROOT, path + end)));
@@ -94,8 +91,7 @@ describe("documentation links", () => {
         LOCAL_LINK.test(withoutCode(skillText(name))) ||
         references.some((file) => file.startsWith(`${name}/`) && !(file in REFERENCES)),
     );
-    // Equal, not contained: one that stops linking leaves the list, which only gets shorter.
-    expect(linking.toSorted()).toEqual(STILL_LINKING);
+    expect(linking).toEqual([]);
   });
 
   test("a file a skill keeps apart is opened by one of its steps, and leads to no other", () => {

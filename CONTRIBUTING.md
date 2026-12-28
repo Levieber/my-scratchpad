@@ -54,7 +54,7 @@ The last one prints what no test can tell, for the files you changed: security, 
 
 `bun run lint:fix` fixes formatting and what oxlint can fix itself. Fix findings rather than disabling rules.
 
-A pull request that changes what the PWA shows carries screenshots in its description: see [.agents/skills/screenshots/SKILL.md](.agents/skills/screenshots/SKILL.md).
+A pull request that changes what the PWA shows carries screenshots in its description: see [.agents/skills/capture/SKILL.md](.agents/skills/capture/SKILL.md).
 
 ## Rules that apply to every change
 

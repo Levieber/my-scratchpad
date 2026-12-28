@@ -13,7 +13,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 
 1. **Say in one sentence what the person will decide** from the sketch, such as "do deleted notes come by date or by days left?". Whatever doesn't help to answer it stays out.
 2. **Search the open issues,** by the screen's name and by what is wrong with it: `gh issue list --search "<words>"`. One may have decided a part already, and a sketch that doesn't know it asks the person twice. Say what you found, or that there was nothing.
-3. **Open the screen as it is today,** or the nearest one to it, with made-up notes and on a phone's width too: `bun run dev`, or pictures of it (load `screenshots`). Its code doesn't show what is hard to see on it.
+3. **Open the screen as it is today,** or the nearest one to it, with made-up notes and on a phone's width too: `bun run dev`, or pictures of it (load `capture`). Its code doesn't show what is hard to see on it.
 4. **Check that the app can do it,** before you draw. A sketch that shows a number nobody can work out gets a yes to something that can't be built. List each thing the screen shows or does, and look for what it needs:
    - **The control:** on `/_dev/components`, with the states this screen needs. Try it with this screen's worst case, such as 300 choices or a very long name.
    - **The data and the actions:** a route that gives or does it, in `src/modules/docs/server/api/openapi.ts`. Call it on `bun run dev` with made-up notes: a field that is there may be empty, cut at a limit or in another order than the screen needs.
@@ -57,7 +57,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 ## 4. Look at it, then show it
 
 1. **Use it yourself:** press everything, in every state, on a phone's width, in light and in dark. English is enough for a sketch, but try the longest labels in Portuguese, where words are longer.
-2. **Take pictures and open each one:** load `screenshots`. `?bare=1` leaves out the frame around the sketch (`/_dev/prototypes/<name>?bare=1&state=empty`). The sizes are in `checklists/screens.toml`: a phone and a computer at least, and the widest when the layout changes.
+2. **Take pictures and open each one:** load `capture`. `?bare=1` leaves out the frame around the sketch (`/_dev/prototypes/<name>?bare=1&state=empty`). The sizes are in `checklists/screens.toml`: a phone and a computer at least, and the widest when the layout changes.
 3. **Compare it with what was approved,** when it follows a picture or an earlier sketch: both side by side, at the same size. Fix what differs, or say why it does.
 4. **Show it, and stop.** Keep it short enough to answer in a minute:
    - the question, and your answer to it;

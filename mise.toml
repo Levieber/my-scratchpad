@@ -1,5 +1,5 @@
 # Non-npm tools for this repo, pinned at exact versions: CI's workflow/IaC checkers plus `ffmpeg`
-# for capturing and inspecting UI videos (.agents/skills/videos/SKILL.md). Install on your machine
+# for capturing and inspecting UI videos (.agents/skills/capture/SKILL.md). Install on your machine
 # with `mise install`. Upgrade one, with the checksums in mise.lock:
 # `mise up --bump <tool> && mise lock --platform linux-x64,linux-arm64,macos-arm64`.
 [tools]

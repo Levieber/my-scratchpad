@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Puts screenshots on the `assets` branch and prints the Markdown that shows them: an issue's, or
-// a pull request's when its artifact can't be published (.agents/skills/screenshots/SKILL.md):
+// a pull request's when its artifact can't be published (.agents/skills/capture/SKILL.md):
 //
 //   bun run upload:images [--issue <number> | --folder <name>] <file.png>...
 //

@@ -184,7 +184,7 @@ These need no example:
    They cover the screens they name. Add a new screen, dialog or state to them.
 
 3. **Use it yourself, by keyboard alone,** and at a phone's width in Portuguese, where words are longer.
-4. **Take pictures and look at each one:** load `screenshots`. A picture that nobody opened proves nothing. Include the states you wrote down in step 1, not only the full one.
+4. **Take pictures and look at each one:** load `capture`. A picture that nobody opened proves nothing. Include the states you wrote down in step 1, not only the full one.
 5. **Answer `bun run checklist screens`** from the pictures and the running app, never from the code.
 
 In your report, say which states, sizes, themes and languages you looked at, and which you didn't.
