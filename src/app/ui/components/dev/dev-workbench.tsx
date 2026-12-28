@@ -10,6 +10,8 @@ import { RailGroup } from "@/shared/ui/components/frame/rail-group";
 import { RailItem } from "@/shared/ui/components/frame/rail-item";
 import { ThemeSwitcher } from "@/shared/ui/components/frame/theme-switcher";
 import { Workspace, WorkspaceRail } from "@/shared/ui/components/frame/workspace-rail";
+import { CrashScreen } from "@/shared/ui/components/messages/crash-screen";
+import { NotFoundScreen } from "@/shared/ui/components/messages/not-found-screen";
 import { Toaster } from "@/shared/ui/components/messages/toaster";
 import { TooltipProvider } from "@/shared/ui/components/overlays/hint";
 import { theme } from "@/shared/ui/helpers/theme";
@@ -49,11 +51,17 @@ export function DevWorkbench() {
   }, [parsed.view, loc.search]);
 
   const active = parsed.view === "index" ? { view: "components" as const } : parsed;
-  const bare = new URLSearchParams(loc.search).get("bare") === "1";
+  const params = new URLSearchParams(loc.search);
+  const bare = params.get("bare") === "1";
   const prototypeEntry =
     active.view === "prototypes" && active.slug ? prototypeBySlug(active.slug) : undefined;
   const fullscreen =
     active.view === "prototypes" && (bare || prototypeEntry?.frame === "fullscreen");
+
+  // Each of these fills the window and is the page's `main`, so it can't be a card among others.
+  const screen = active.view === "components" ? params.get("screen") : null;
+  if (screen === "crash") return <CrashScreen onReload={() => navigate("/_dev/components")} />;
+  if (screen === "not-found") return <NotFoundScreen />;
 
   const content =
     active.view === "prototypes" ? (
