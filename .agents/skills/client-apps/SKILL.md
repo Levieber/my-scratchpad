@@ -114,17 +114,17 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 **Its rules,** which decide whether the Store takes it: the [extension guidelines](https://manual.raycast.com/extensions-guidelines), [preparing for the Store](https://developers.raycast.com/basics/prepare-an-extension-for-store) and its [best practices](https://developers.raycast.com/information/best-practices). `bun run lint` holds those that its own lint plugin knows. These it doesn't:
 
 - **US English only,** with no translations of ours. The app's documentation stays in both languages.
-- **No command for settings:** they are preferences. A required one with a default is never asked for, so the server's address has none.
+- **No command for settings:** they are preferences. A required one with a default is never asked for, so give the server's address none.
 - **A new screen is pushed,** never put in place of the one that is there. A command's first screen sets no title of its own.
 - **The empty view comes only after the answer,** or it flashes while loading.
-- **No analytics, no access to the Keychain, no program that is only downloaded or can't be read.**
+- **No analytics and no access to the Keychain.** A program it downloads comes from its maker's own server, with its hash checked.
 - **It has to do more than Raycast does by itself,** such as Quicklinks or Clipboard History.
 - **It runs on macOS and Windows:** give both a shortcut, and use nothing that only one has.
 
 **To change it:**
 
 1. Edit commands, widgets and preferences in `integrations/apps/raycast/manifest.ts`, never what it writes into `package.json`.
-2. Build it, and commit the files that changes. `ray`, which it runs, needs Node: nothing else here does.
+2. Build it, and commit the files that changes. `ray`, which it runs, needs Node.
 
    ```sh
    (cd integrations/apps/raycast && bun install && bun run build && bunx tsc --noEmit)
