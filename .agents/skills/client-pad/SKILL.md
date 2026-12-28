@@ -19,7 +19,7 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
    bun run --silent rehearse pad ls '#nothing-has-this' >/dev/null; echo "exit $?"
    ```
 
-3. **Hold what is there against the rules below.** Some commands break them, so don't copy one before you check it. Report what breaks a rule, even in code you don't touch, and don't fix it in the same change unless asked.
+3. **Hold what is there against the rules below.** That a command does something doesn't make it right, so check one before you copy it. Report what breaks a rule, even in code you don't touch, and don't fix it in the same change unless asked.
 4. **Write down what it prints for each case,** on stdout, on stderr and with `--json`, before its first line: one, many, none, more than it shows, refused, some of many failed, no server, no sign-in, stopped with Ctrl+C.
 
 ## 2. Choose the command
@@ -169,7 +169,7 @@ The question protects from a slip, not from a program: `--yes` is easy to add. W
 
 ## 6. Make it work on Windows and macOS too
 
-`pad` is released for Linux, macOS and Windows, and most tests run on Linux only.
+`pad` is for Linux, macOS and Windows, and a test that passes on one says nothing about the others.
 
 - **Paths** are joined with `node:path`, and a name that came from a note or a server is cut to its last part before it becomes a file.
 - **Start another program with a list of arguments,** never a line for a shell. What opens an address or a file is different on each system: `src/shared/domain/platform.ts`.
