@@ -139,7 +139,7 @@ These need no example:
 
 ## 5. Ask before what can't be undone
 
-**A thing named in the command is already the answer:** `pad trash purge <id>` doesn't ask, and its help and its answer say "for good". What goes to the trash doesn't ask either, and says how to bring it back.
+**A thing named in the command is already the answer:** don't ask about an id that was typed. Say "for good" in the command's help and in its answer. Don't ask about what goes to the trash either, and say how to bring it back.
 
 **Ask when more goes than was named:** everything, all that a search finds, or something else that goes along with it.
 
