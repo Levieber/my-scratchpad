@@ -12,11 +12,12 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 ## 1. Write down the question
 
 1. **Say in one sentence what the person will decide** from the sketch, such as "do deleted notes come by date or by days left?". Whatever doesn't help to answer it stays out.
-2. **Use the screen as it is today,** or the nearest one to it: `bun run dev`, with made-up notes, on a phone's width too. Read the open issues about it (`gh issue list --search "<words>"`): one may have decided a part, or plan to change it.
-3. **Find out what is true.** List what the screen will show and do, and where each comes from. What the server doesn't have is marked as new, in the sketch's description and in your report. A sketch that shows a number nobody can work out gets a yes to something that can't be built.
-4. **Choose the way:**
+2. **Search the open issues,** by the screen's name and by what is wrong with it: `gh issue list --search "<words>"`. One may have decided a part already, and a sketch that doesn't know it asks the person twice. Say what you found, or that there was nothing.
+3. **Open the screen as it is today,** or the nearest one to it, with made-up notes and on a phone's width too: `bun run dev`, or pictures of it (load `screenshots`). Its code doesn't show what is hard to see on it.
+4. **Find out what is true.** List what the screen will show and do, and where each comes from. What the server doesn't have is marked as new, in the sketch's description and in your report. A sketch that shows a number nobody can work out gets a yes to something that can't be built.
+5. **Choose the way:**
    - **The direction is open** (what comes first, how it is grouped, how it feels): section 2, then 3.
-   - **The direction is clear, and the details aren't:** section 3.
+   - **The direction is given:** the screen stays and a part of it changes, such as a row or a button, or the person said how a new one works: section 3, with one sketch. When there are two or three ways to draw that part, put them one under the other in it, with the same data.
 
 ## 2. When the direction is open
 
@@ -44,18 +45,21 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
    ```
 
 6. **Make what the decision is about work:** a filter filters, a row that is deleted goes. What only looks as if it works says so when it is pressed.
-7. **Check it:** `bun test test/shared/ui/styles.test.ts test/architecture.test.ts test/app/ui/dev-workbench.test.tsx && bun run lint`.
+7. **Keep it small.** Leave out what the decision doesn't touch, and stop when the person can decide. A sketch with more code than the screen would have is being built, not sketched.
+8. **Check it:** `bun test test/shared/ui/styles.test.ts test/architecture.test.ts test/app/ui/dev-workbench.test.tsx && bun run lint`. Then commit it on its branch, so that it isn't lost while the person decides.
 
 ## 4. Look at it, then show it
 
 1. **Use it yourself:** press everything, in every state, on a phone's width, in light and in dark. English is enough for a sketch, but try the longest labels in Portuguese, where words are longer.
 2. **Take pictures and open each one:** load `screenshots`. `?bare=1` leaves out the frame around the sketch (`/_dev/prototypes/<name>?bare=1&state=empty`). The sizes are in `checklists/screens.toml`: a phone and a computer at least, and the widest when the layout changes.
 3. **Compare it with what was approved,** when it follows a picture or an earlier sketch: both side by side, at the same size. Fix what differs, or say why it does.
-4. **Show it, and stop.** Say:
+4. **Show it, and stop.** Keep it short enough to answer in a minute:
    - the question, and your answer to it;
-   - the full address of each state, and the command that starts the server in that worktree;
+   - the two to four pictures that decide it, and the folder that has the others;
+   - the command that starts the server, with its folder, and the full address of the sketch and of the states worth opening;
    - what is new and the server doesn't have;
-   - what the sketch doesn't show, such as loading, a failure, being offline, or the keyboard.
+   - what the sketch doesn't show, such as loading, a failure, being offline, or the keyboard;
+   - what of section 1 you didn't do.
 
 **Nothing is built until the person says yes to this sketch.** An answer to a question, or silence, isn't a yes.
 
@@ -66,7 +70,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 
 ## 5. After the yes
 
-1. **Write down what was decided and why,** in the issue, or in the plan when there is none: the choice, what was turned down, and what is still open. The sketch will be gone.
+1. **Write down what was decided and why,** in the issue (show the text first), or in the plan when there is none: the choice, what was turned down, and what is still open. The sketch will be gone.
 2. **Build it as new work:** load `ship-change`, then `client-pwa`. Take the structure, the grouping and the words from the sketch, not its code, which has no failures, no languages and no real data.
 3. **Put the real screen beside the sketch** before the pull request, and say what differs.
 4. **Delete the sketch before anything is merged:** its files and its lines in `registry.ts`, and leave the starter. `git diff --stat origin/main -- src/app/ui/components/dev/prototypes` then prints nothing.
