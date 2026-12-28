@@ -127,4 +127,18 @@ describe("pad files", () => {
     expect(never.err).toContain("File not found");
     expect(await kept()).toEqual(before);
   });
+
+  test("an id with a path in it reaches no other endpoint", async () => {
+    const note = await noteWith("# Must stay");
+    const inside = `../notes/${note.id}`;
+    for (const args of [
+      ["rm", inside],
+      ["get", inside, "taken"],
+    ]) {
+      const refused = await pad("files", ...args);
+      expect(refused).toMatchObject({ code: 1, raw: "" });
+      expect(refused.err).toContain("File not found");
+    }
+    expect(await bodyOf(note.id)).toBe("# Must stay");
+  });
 });
