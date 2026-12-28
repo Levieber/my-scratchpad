@@ -1,6 +1,6 @@
 ---
 name: dependencies
-description: Decide whether this project should use a library, tool or service, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, and when upgrading a package, Bun, an action or a tool, answering a Dependabot pull request, fixing a known vulnerability, or when test/dependencies.test.ts fails.
+description: Decide whether this project should use a library, tool or service, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, when comparing two tools that do the same work, and when upgrading a package, Bun, an action or a tool, answering a Dependabot pull request, fixing a known vulnerability, or when test/dependencies.test.ts fails.
 ---
 
 # Dependencies
@@ -80,21 +80,46 @@ More than a new number: a workaround can go, and something new can be worth it.
    - **what fixes something we worked around;**
    - **what is new.**
 4. **Upgrade:** `bun update <name> <name> --latest`. One family for each commit, and a major version in a pull request of its own, so that each can be taken back alone.
-5. **Remove what it makes unnecessary,** in the same pull request. Don't skip this: nobody comes back for it. `git grep -n -i "<name>" -- ':!repos' ':!*.lock' ':!CHANGELOG.md'` finds our workarounds, disabled rules, limits and notes about it. For each, take it out and see whether the tests still pass.
+5. **Remove what it makes unnecessary,** in the same pull request. Don't skip this: nobody comes back for it. `git grep -n -i "<name>" -- ':!repos' ':!*.lock' ':!CHANGELOG.md'` finds our workarounds, disabled rules, limits and notes about it. For each, take it out and see whether the tests still pass. **Read the defaults of what takes the place of our code,** and compare the two when it ends, fails or waits: tests that pass don't show what they never asked. Keep today's behaviour, with a test, or say in the pull request what changes.
 6. **Go through what is new** with the answers of "Choose", step 3. List only what meets a need we have, each with your advice: now, when it is small and removes code of ours, or an issue. The user picks, so beyond the workarounds of step 5, add nothing on your own.
-7. **Check what it does, not only that it builds:** `bun run test:unit && bun run lint`, and the browser tests of the screens that use it. When it ships in the app, `pad` or the server, load `performance` now and measure it beside `main`. A test that had to change says why: the package's behaviour changed, and someone may notice.
-8. **Say in the pull request:** each package with both versions, the three lists, what was held back and by what, and how to go back. Reverting is enough unless it wrote data in a new form: then load `risky-change` now.
+7. **Another tool does the same work?** See what each does better now: "Compare it with its rivals" below.
+8. **Check what it does, not only that it builds:** `bun run test:unit && bun run lint`, and the browser tests of the screens that use it. When it ships in the app, `pad` or the server, load `performance` now and measure it beside `main`. A test that had to change says why: the package's behaviour changed, and someone may notice.
+9. **Say in the pull request:** each package with both versions, the three lists, what was held back and by what, and how to go back. Reverting is enough unless it wrote data in a new form: then load `risky-change` now.
 
 **A failure in `test/dependencies.test.ts`** names what no longer agrees. "One copy of each dependency" lists the second copy and who brought it: move that family together, or go back to the version the other one accepts.
 
 **Some need a step of their own:**
 
 - **Effect:** `bun run vendor:effect`, in the same commit. It refreshes the copy of its guides and source in `repos/effect/`, which is where to read how the version in use works.
-- **Bun:** it is also the linter, the formatter, the type checker and what `pad` is compiled with. Its version is in `package.json`, `@types/bun` and `Dockerfile`, whose comment says how to check the image's system. A finding that looks wrong after it: run the same check with the tool Bun has inside, through `bunx`, before changing code for it.
+- **Bun:** it is also the linter, the formatter, the type checker and what `pad` is compiled with. Its version is in `package.json`, `@types/bun` and `Dockerfile`, whose comment says how to check the image's system. Compare each of its checks too, as below.
 - **`playwright-core`:** the image in `scripts/in-playwright-image.sh`, with its digest.
 - **`.infra/`:** `bun run lint:iac`, and it changes how the server is deployed: load `risky-change` now.
 - **Raycast:** `bun run build` in `integrations/apps/raycast/`, and commit what it rewrites.
 - **An action:** pinned to the commit of its release, with the version in a comment. **A tool in `mise.toml`:** the comment there has the command. Then `bun run lint:actions` or `bun run lint:iac`.
+
+### Compare it with its rivals
+
+An upgrade is the moment to ask whether another tool now does the same work better, or whether one of ours can go. Do it when either side of a pair is upgraded, or when asked how two compare. Bun has several inside: its linter, formatter and type checker stand in for `oxlint`, `oxfmt` and `tsc`.
+
+1. **Run both on our files with the same settings,** before the upgrade and after it, so that what is new stands out. These only read, and `bunx` leaves `package.json` alone:
+
+   ```sh
+   bun --no-script lint --config=.oxlintrc.json --disable-nested-config
+   bunx oxlint --config=.oxlintrc.json --disable-nested-config
+   bun fmt --check
+   bunx oxfmt --check
+   bun check -p tsconfig.json --no-pretty
+   bunx --package typescript tsc -p tsconfig.json --noEmit
+   ```
+
+2. **Look for what each does better:**
+   - **Coverage:** what one finds and the other doesn't. Compare the places they name, not the exit codes or the totals: two tools can both fail, each for its own reason. A clean run isn't proof, since a rule can be listed and never fire.
+   - **Speed and memory:** load `performance` now to measure them.
+   - **Features:** new rules, automatic fixes, clearer messages, editor support, a check we wrote ourselves and could delete.
+   - **What it costs to keep:** another package, another file of settings, another version to follow.
+3. **Judge each difference by reading the code it names.** The newer or the original tool can be the wrong one. A real problem that ours missed is worth fixing whichever tool stays.
+4. **Take the good part, not always the tool,** with the answers of "Choose", step 3: turn on a rule, write a test of our own, run the other tool only in CI, or change to it. Two tools for one job stay only when each finds something real that the other misses.
+5. **Report** what each does better, with your advice on each. The user picks. A change of tool is a pull request of its own, apart from the upgrade.
 
 ## Fix a known vulnerability
 
