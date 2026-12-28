@@ -114,7 +114,7 @@ new ApiError({
 
 These need no example:
 
-- **Make a call safe to repeat.** An agent sends it again when no answer came. Creating takes an id that the agent chose, and changing a text takes the `updated_at` it was read at, refused when it changed since.
+- **Make a call safe to repeat.** An agent sends it again when no answer came. Creating again answers what the first call made, not a second one or an error, and the server is what recognises the repeat: an id is the server's to give, not the agent's to invent. Changing a text takes the `updated_at` it was read at, and is refused when it changed since.
 - **Only the protocol goes to stdout** over stdio. A log goes to stderr.
 - **No log has an argument or an answer:** they hold what the person wrote. The tool's name, how it went and how long it took are enough.
 - **Keep the order of the tools and the text of their descriptions the same between calls.** Nothing in them depends on the time or on the person's notes, or the agent's program can't keep them in its cache.
