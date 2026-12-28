@@ -34,11 +34,20 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
 ## 3. Build it
 
 1. **The rule goes on the server or in `domain/`,** not in the command, or the other clients answer differently. Needs a new route or field: load `architecture` now.
-2. **Write the command** in the file of its subject, in `src/cli/commands/`, and add it to `all.ts` there. It asks the API through `src/client/client.ts`.
-3. **Print and refuse through `src/cli/root.ts`:** `out` for the answer, `outSaved` for what was saved, `usage` for a mistake in the arguments, and `reported` around the whole command. A fix made there reaches every command.
+2. **Write the command** in the file of its subject, in `src/cli/commands/`, and add it to `all.ts` there. It asks the API through `src/client/client.ts`, where each value a person typed is encoded before it goes in an address:
+
+   ```ts
+   // Wrong: "../notes/abc" deletes a note, and `pad` says that a label is gone
+   const deleteLabel = (id: string) => req("DELETE", `/api/labels/${id}`);
+
+   // Right: whatever was typed stays one name, and there is no such label
+   const deleteLabel = (id: string) => req("DELETE", `/api/labels/${encodeURIComponent(id)}`);
+   ```
+
+3. **Print and refuse through `src/cli/root.ts`:** `out` for the answer, `outSaved` for what was saved, `usage` for a mistake in the arguments, and `reported` around the whole command. What another command would need too, such as a question or a safe way to write, goes there and not in yours.
 4. **Write its help:** one line that says what it does and what may surprise, such as "for good". Each flag says what it takes, with the values when they are few. An example is worth more than a sentence.
 5. **Change what tells people about it:** `contracts/clients.toml`, and the page of the app's documentation (`src/modules/docs/server/manual/`), in both languages. Load `writing-docs`.
-6. **Decide what a coding agent may run without asking:** the lists in `integrations/agents/adapters/`. One that deletes for good is among those that ask, never among those allowed.
+6. **Decide what a coding agent may run without asking:** what only reads is in `integrations/agents/setup/allowed.ts`, and what always asks is in the adapters, `integrations/agents/adapters/`. One that deletes for good is among those that ask.
 
 ## 4. Rules, costliest first
 
@@ -66,8 +75,9 @@ Effect.gen(function* () {
 });
 ```
 
-- **When the server is gone, stop** and say how many are left. Trying each would wait for each.
-- **With `--json`, stdout is one document,** printed at the end, with what worked.
+- **When the server is gone or refuses the sign-in, stop** and say how many are left. Each of the others would fail the same way.
+- **When nobody reads the output any more, go on with the change.** With `| head -1` or a full disk, a command that stops there leaves half of it done. A full disk still exits 1 at the end.
+- **With `--json`, stdout is one document,** printed at the end, with what worked. Each failure is a line of JSON on stderr, with its id. A command that starts to take several keeps the shape it had for one.
 
 **Stdout has only what the next command reads.** Everything said about it goes to stderr: advice, a warning, a count, progress, a question. A command that makes one thing prints what the next command needs of it, such as its id.
 
@@ -124,7 +134,7 @@ These need no example:
 - **Expect an older server.** `pad` is updated apart from it. Leave out what a missing field would say, never print `undefined`, and say that the server is older when it lacks the endpoint.
 - **Every wait ends.** Say on stderr what a slow command is waiting for, when a person is there to read it. A change that got no answer may have been made, so say that too.
 - **Running it again does no harm.** A command cut half way goes on, or starts over without a second copy. A file is written beside its place and moved there when whole.
-- **Large output is written as it is read,** and `| head -1` ends it in silence.
+- **Large output is written as it is read.** A command that only reads ends in silence when the pipe is closed (`| head -1`).
 - **Load what one command needs inside that command,** or every other starts slower. Adds a library: load `performance`.
 
 ## 5. Ask before what can't be undone
@@ -174,26 +184,27 @@ Say in your report on which systems you tried it.
 
 ## 7. See it work
 
-1. **Test it as a program,** in `test/cli/`: start it, then hold stdout, stderr and the exit status, each apart. Test every case you wrote down in step 1, against a real server (`testServer`). Take away the line that makes it exit 1, and see a test fail.
+1. **Test it as a program,** in `test/cli/`: start it, then hold stdout, stderr and the exit status, each apart. Test every case you wrote down in step 1, against a real server (`testServer`).
    - Start it without blocking (`Bun.spawn`): the server is in the same process, and has to answer.
    - A question needs a terminal: the `terminal` option of `Bun.spawn` gives one. Test yes, no, and no terminal.
    - What only breaks once compiled, such as a file it carries, is tested in `test/cli/binary.test.ts`.
-2. **Pipe it into the command that would come next,** unchanged. That is the test of what is on stdout.
-3. **Break it by hand,** on `bun run rehearse`, with your command in place of `export`:
+2. **Break each guard and see a test fail.** Take out the line that makes it exit 1, then the one that refuses without a terminal, and put each back. Don't skip this: a test that passes without the guard holds nothing. Say in your report which you took out.
+3. **Pipe it into the command that would come next,** unchanged. That is the test of what is on stdout.
+4. **Break it by hand,** on `bun run rehearse`, with your command in place of `export`:
 
    ```sh
    bun run --silent rehearse pad export | head -c 20          # it stops, and says nothing
    bun run --silent rehearse pad export > /dev/full; echo $?  # a full disk, on Linux: one line, and 1
    ```
 
-   Then end the server and run it again. Read its `--help` as someone who has never seen it.
+   For a command that changes things, look at what it left behind each time. Then end the server and run it again. Read its `--help` as someone who has never seen it.
 
-4. **Run the tests of the area:**
+5. **Run the tests of the area:**
 
    ```sh
    bun test test/cli test/clients.test.ts test/scripts/pad.test.ts
    ```
 
-5. **Answer `bun run checklist`,** and show in the pull request what the terminal showed: the command, stdout, stderr and the exit status, with made-up data.
+6. **Answer `bun run checklist`,** and show in the pull request what the terminal showed: the command, stdout, stderr and the exit status, with made-up data.
 
 In your report, say which cases you ran, which you didn't, and what you found that already broke a rule.
