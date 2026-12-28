@@ -9,12 +9,15 @@ One person's notes, on a computer and on a phone, often with a poor connection, 
 
 **How it should look is still open?** Load `prototype` and agree on it first. This skill builds what is decided. New code follows the look of today's tokens and components, and doesn't give one screen a look of its own.
 
+**A restyle shows better what is there.** A search, a filter or an action that nobody asked for is an idea for your report, not a part of the change.
+
 ## 1. Look before you write
 
-1. **Use the screen** you will change: `bun run dev`, with made-up notes. Try it at 320 px wide too.
+1. **Use the screen** you will change: `bun run dev`, with made-up notes. Try it at 320 px wide too. Hold what it already does against the rules below, and make a request fail: report what breaks one, even in code you don't touch.
 2. **Read what will be asked:** `bun run checklist screens --all`.
 3. **Look for the same kind of thing elsewhere:** another list with these rows, another dialog that deletes. What works the same looks, reads and is named the same on every screen. Change them together, or say in your report which ones now differ and why.
 4. **Write down every state** of what you will build, before its first line: not read yet, empty, one, many, very long, being changed, failed, offline, and for someone who may not do it. Most mistakes here are a state that nobody drew.
+5. **Compare the request with the rules below,** at both ends of a setting too. Where it would break one, keep the rule and do the rest: text made smaller for reading, and still `1rem` where one types. Say so in your report, and never write a test that expects the broken rule.
 
 ## 2. Choose the control
 
@@ -78,7 +81,7 @@ if (left === 0) done(t.labels.deleted(labels.length));
 else toast.warning(t.labels.someDeleted(labels.length - left, left));
 ```
 
-**Ask before what can't be undone, and offer Undo for the rest.** The question names what goes, or how many, and its button says the act ("Delete forever"), not "OK".
+**Ask before what can't be undone, and offer Undo for the rest.** The question names what goes, or how many, and its button says the act ("Delete forever"), not "OK". When a search or a filter hides some of what goes, it says that too.
 
 **Keep a button's word on a phone.** The hint of an icon opens on hover or focus, which a finger doesn't have, so whoever doesn't know the icon can't find out. An icon alone is for what everybody knows, such as closing. Short of room, move actions to a menu, where each has its word.
 
