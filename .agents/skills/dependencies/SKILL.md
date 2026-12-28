@@ -48,7 +48,7 @@ On our real case, with our code. A list of features doesn't show what fails here
 2. Do the smallest real thing that could prove it wrong, for the option you prefer **and** for the next best.
 3. Compare what decides, and only that:
    - **What it saves:** code we stop maintaining, or bugs it finds that our tests miss. Name them.
-   - **What it adds to what people download:** `bun run measure` for the app, and `bun run build:pad` with the size of `dist/pad`, both beside `main`'s. An estimate isn't a measurement: say which each number is.
+   - **What it costs whoever uses Scratchpad,** in size, start time or memory, when it ships in the app, `pad` or the server: load `performance` now, and measure it beside `main`. An estimate isn't a measurement.
    - **What it brings along:** `bun info <name>` for its own dependencies, `bun pm untrusted` for scripts it wants to run at install, `bun pm licenses --prod` for licences.
    - **Whether it works here:** under Bun, inside a compiled program, with the page's content security policy, and with telemetry off.
    - **Who keeps it:** releases in the last year, how many people make them, how it answered its last security problem, and whether its interface still changes.
@@ -81,8 +81,8 @@ More than a new number: a workaround can go, and something new can be worth it.
    - **what is new.**
 4. **Upgrade:** `bun update <name> <name> --latest`. One family for each commit, and a major version in a pull request of its own, so that each can be taken back alone.
 5. **Remove what it makes unnecessary,** in the same pull request. Don't skip this: nobody comes back for it. `git grep -n -i "<name>" -- ':!repos' ':!*.lock' ':!CHANGELOG.md'` finds our workarounds, disabled rules, limits and notes about it. For each, take it out and see whether the tests still pass.
-6. **Go through what is new** with the answers of "Choose", step 3. List what is worth it: use it now when it is small and removes code of ours, an issue, or leave it with the reason. The user picks, so add nothing else on your own.
-7. **Check what it does, not only that it builds:** `bun run test:unit && bun run lint`, the browser tests of the screens that use it, and the size of the app and of `pad` beside `main`'s when it ships in them. A test that had to change says why: the package's behaviour changed, and someone may notice.
+6. **Go through what is new** with the answers of "Choose", step 3. List only what meets a need we have, each with your advice: now, when it is small and removes code of ours, or an issue. The user picks, so beyond the workarounds of step 5, add nothing on your own.
+7. **Check what it does, not only that it builds:** `bun run test:unit && bun run lint`, and the browser tests of the screens that use it. When it ships in the app, `pad` or the server, load `performance` now and measure it beside `main`. A test that had to change says why: the package's behaviour changed, and someone may notice.
 8. **Say in the pull request:** each package with both versions, the three lists, what was held back and by what, and how to go back. Reverting is enough unless it wrote data in a new form: then load `risky-change` now.
 
 **A failure in `test/dependencies.test.ts`** names what no longer agrees. "One copy of each dependency" lists the second copy and who brought it: move that family together, or go back to the version the other one accepts.
