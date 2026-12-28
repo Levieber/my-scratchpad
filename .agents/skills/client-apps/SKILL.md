@@ -1,11 +1,11 @@
 ---
 name: client-apps
-description: Build or change an app that connects to Scratchpad from inside another program, such as the Raycast extension, or start one for a new host such as a launcher, an editor or a browser. Use when adding a command, an action, a widget or a setting to the extension, when choosing what an app may do or how it signs in, when it has to work with an older server, and when preparing it for a store. Also use when a connected app asks to sign in again and again, shows the wrong account's notes, or a test in test/integrations/raycast.test.ts fails.
+description: Build or change an app that connects to Scratchpad from inside another program, such as the Raycast extension, or start one for a new host such as a launcher, an editor or a browser. Use when adding a command, an action, a widget or a setting to the extension, when choosing what an app may do or how it signs in, when it has to work with an older or a newer server, and when preparing it for a store. Also use when a connected app asks to sign in again and again, shows the wrong account's notes, or a test in test/integrations/raycast.test.ts fails.
 ---
 
 # Connected apps
 
-An app runs inside a program that isn't ours (its host), on someone's computer, and talks to a server that person runs. Three things follow. The host decides how it looks and whether it is accepted. The person approves what it may do, once, and rarely looks again. And the app and the server are updated apart, often the app first.
+An app runs inside a program that isn't ours (its host), on someone's computer, and talks to a server that person runs. Three things follow. The host decides how it looks and whether it is accepted. The person approves what it may do, once, and rarely looks again. And the app and the server are updated apart, so either one can be the older.
 
 The rules come from the standards for sign-in ([OAuth for native apps](https://www.rfc-editor.org/rfc/rfc8252) and its [security practices](https://www.rfc-editor.org/rfc/rfc9700)), from each host's own rules, and from what went wrong here.
 
@@ -14,7 +14,7 @@ The rules come from the standards for sign-in ([OAuth for native apps](https://w
 1. **Read the host's rules today,** not from memory: what it refuses, how it signs in, where it keeps a secret, what it can show. For Raycast they are in section 6. Link what you relied on in the pull request.
 2. **Read the app from its manifest to its requests.** Each app is a folder of its own in `integrations/apps/`.
 3. **Hold what is there against the rules below.** That a command does something doesn't make it right, so check one before you copy it. Report what breaks a rule, even in code you don't touch, and don't fix it in the same change unless asked.
-4. **Write down what the person sees in each case** before the first line: loading, none, many, no connection, not signed in, signed in without the permission, an older server, a note that changed meanwhile.
+4. **Write down what the person sees in each case** before the first line: loading, none, many, no connection, not signed in, signed in without the permission, a server of another version, a note that changed meanwhile.
 
 ## 2. Choose what it does
 
@@ -67,7 +67,12 @@ cache.set(`${serverUrl} ${signInId} labels`, labels);
 - **A token goes only to the server that gave it.** When the address changes, the sign-in from before isn't used.
 - **Signed out shows nothing kept.** No connection may show it, marked as old.
 
-**Expect an older server.** A store updates the app by itself, and the person updates the server when they have time.
+**Expect a server of another version.** Usually it is the newer one: what an app needs is released in the server first, and the app comes later.
+
+- **A value the app doesn't know is shown plainly,** such as a new kind of view or a new error code with the server's message. It never breaks the rest of the list.
+- **What an installed app uses stays in the API.** Taking away a route, a field or a permission breaks the apps that nobody has updated: load `architecture`, and the pull request's title has a `!`.
+
+The server can be the older one too. A store updates the app for everyone, and each person updates their own server when they have time. So this matters from the day the app is in a store.
 
 ```ts
 // Wrong: a server from before labels refuses the whole sign-in, for a permission it doesn't know
@@ -143,7 +148,7 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 ## 7. See it work
 
 1. **Test the requests against a real server,** in `test/integrations/`: every case you wrote down in step 1, with exactly the permissions the app asks for, and with one fewer.
-2. **Test it against an older server:** an answer without the new field, a `404` for the new route, and a server that doesn't know the new permission.
+2. **Test it against a newer server,** with a value that the app doesn't know, **and an older one:** an answer without the new field, a `404` for the new route, and a permission it doesn't know.
 3. **Break each guard and see a test fail.** Take out each one that your change relies on, such as the version of a write, the account in what is kept, the lock or a permission, and put each back. Say in your report which you took out.
 4. **Run the tests of the area:**
 
