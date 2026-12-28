@@ -138,6 +138,7 @@ These need no example:
    - **Keep it in one place,** behind a function named after what we need, not after the tool.
    - **Test what the function promises,** not how it does it, so that another implementation can take its place and pass the same test. What a client or a stored file relies on goes in `contracts/`.
    - **Say in a comment there** what it gives us that the portable way doesn't.
+   - **Add it to `TIED` in `test/portability.test.ts`,** which fails on each use of Bun that isn't there and names what does the same elsewhere. Say why in the pull request.
 
 ```ts
 // Wrong: only runs in Bun, for something every runtime has
@@ -153,7 +154,7 @@ const digest = async (bytes: Uint8Array<ArrayBuffer>) => {
 
 - **Operating systems too:** join paths with `node:path`, start a program with a list of arguments instead of a line for a shell, and don't count on upper and lower case to tell two files apart.
 - **Portable isn't a layer for later.** Don't write an adapter for a runtime that nobody uses: one function in one place is enough to change it.
-- **Code that is already tied to one** stays until you have a reason to touch it. Don't copy it.
+- **Code that is already tied to one** stays until you have a reason to touch it. Don't copy it. `TIED` lists it: when it stops using Bun's API, take it off.
 
 ## Split, join or reshape modules
 

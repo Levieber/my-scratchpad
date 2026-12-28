@@ -93,7 +93,7 @@ More than a new number: a workaround can go, and something new can be worth it.
 
 - **Effect:** `bun run vendor:effect`, in the same commit. It refreshes the copy of its guides and source in `repos/effect/`, which is where to read how the version in use works.
 - **Bun:** it is also the linter, the formatter, the type checker and what `pad` is compiled with. Its version is in `package.json`, `@types/bun` and `Dockerfile`, whose comment says how to check the image's system. Compare each of its checks too, as below.
-- **Another runtime or package manager:** `test/examples.test.ts` lists every command in the docs, the skills and the checklists to rewrite, once `packageManager` in `package.json` names the new one. Sentences about the old one are for you to find: `git grep -n -i -w "<name>"`.
+- **Another runtime or package manager:** `test/examples.test.ts` lists every command in the docs, the skills and the checklists to rewrite, once `packageManager` in `package.json` names the new one. `test/portability.test.ts` lists the code that uses what only Bun has, with what does the same elsewhere. Sentences about the old one are for you to find: `git grep -n -i -w "<name>"`.
 - **`playwright-core`:** the image in `scripts/in-playwright-image.sh`, with its digest.
 - **`.infra/`:** `bun run lint:iac`, and it changes how the server is deployed: load `risky-change` now.
 - **Raycast:** `bun run build` in `integrations/apps/raycast/`, and commit what it rewrites.

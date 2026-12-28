@@ -23,6 +23,11 @@ test = "test/clients.test.ts"
 
 [[check]]
 area = "Limits that only go down"
-when = ["test/architecture.test.ts", ".oxlintrc.json", "scripts/check-coverage.ts"]
+when = [
+  "test/architecture.test.ts",
+  "test/portability.test.ts",
+  ".oxlintrc.json",
+  "scripts/check-coverage.ts",
+]
 ask = "Did a count of exceptions go up, a rule get looser, or a file join a list of exceptions?"
 try = "Read each changed number and list against `main`: one that got worse is fixed in the code instead, or its reason is in the pull request"
