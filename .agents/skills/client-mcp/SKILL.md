@@ -37,10 +37,9 @@ The rules come from the [MCP specification](https://modelcontextprotocol.io/spec
 ## 3. Build it
 
 1. **The rule goes on the server or in `domain/`,** not in the tool, or the other clients answer differently. Reading a part of something is such a rule too: the route answers the part, and `pad` and scripts can ask for it as well. A function in `domain/` that only the tool calls is still a rule of the tool alone. Needs a new route or field: load `architecture` now.
-2. **Write the tool in four places:** its name, description and arguments in `src/mcp/tools.ts`, and in the toolkit at the end of that file; its answer in `src/mcp/answers.ts`; what it does in `src/mcp/handlers.ts`, through `src/client/client.ts`.
-3. **Ask for no more than the person approved.** A tool that needs a scope the server doesn't ask for (`src/mcp/resource.ts`) is a decision for the user: load `security`.
-4. **Change what tells people about it:** `contracts/clients.toml`, and the page of the app's documentation (`src/modules/docs/server/manual/`), in both languages. Load `writing-docs`.
-5. **Decide whether an agent may call it without asking,** as section 5 says.
+2. **Ask for no more than the person approved.** A tool that needs a scope the server doesn't ask for (`src/mcp/resource.ts`) is a decision for the user: load `security`.
+3. **Change what tells people about it:** `contracts/clients.toml`, and the page of the app's documentation (`src/modules/docs/server/manual/`), in both languages. Load `writing-docs`.
+4. **Decide whether an agent may call it without asking,** as section 5 says.
 
 It is the same over stdio, for an agent on the person's computer, and over HTTP, for a hosted one. A hosted agent has no files, no shell and no `pad`, so no tool depends on them.
 
@@ -111,7 +110,7 @@ new ApiError({
 - **No scope** names the scope, and that the person gives it. **No server** says that a change may have been made, so that the agent checks before it repeats it.
 - **What was done with something wrong in it isn't an error:** it answers what it did, with `problems`.
 
-**Make every field that is added to an answer optional in its schema** (`maybe` in `src/mcp/answers.ts`). `pad mcp` is updated apart from the server, and an agent's program refuses the whole answer when a required field is missing. A value from a list that may grow is plain text there, not a fixed set.
+**Make every field that is added to an answer optional in its schema.** `pad mcp` is updated apart from the server, and an agent's program refuses the whole answer when a required field is missing. A value from a list that may grow is plain text there, not a fixed set.
 
 These need no example:
 
@@ -123,7 +122,7 @@ These need no example:
 
 ## 5. Connect a coding agent
 
-What `pad agent add` writes is in `integrations/agents/`: one file for each agent in `adapters/`, and what they share in `setup/`.
+The setup that `pad agent add` does is in `integrations/agents/`.
 
 - **Allowed without asking:** what only reads, and what saves a note and its history can undo (`integrations/agents/setup/allowed.ts`). A tool marked as read-only gets there by itself, so a wrong hint gives an agent something that nobody approved. Deleting, sharing and changing how the person's app looks always ask.
 - **`pad` too:** an agent runs its commands, so one that does what the tool does has the same rule. An adapter with a list of what always asks names those that a wider rule would let through.
