@@ -19,7 +19,9 @@
    - `muted` a track, a board's column or code; `accent` a tinted surface, such as a highlighted item.
    - `border` a line that only separates; `input` the edge of a control, which has to be seen.
    - `primary` the one main action, links and the focus ring.
-   - `destructive`, `success` and `warning` a state, which also has words or a shape of its own. */
+   - `destructive`, `success` and `warning` a state, which also has words or a shape of its own.
+   What a browser reads before this file repeats the light `background` and `primary`, and changes with
+   them: public/manifest.webmanifest, public/*.svg (then `bun run build:icons`) and index.html. */
 :root {
   --background: #f6f4ef;
   --rail: #efece5;
