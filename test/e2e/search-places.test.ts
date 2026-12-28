@@ -26,12 +26,13 @@ const narrowed = (page: Page) =>
   );
 
 /**
- * Types in the box within one turn, so the pause that starts a search can't come in between on a
- * slow machine, and answers what was drawn again among the notes: React gives an element it draws
- * new props, and keeps those of one it doesn't.
+ * Types in the box, and answers what was drawn again among the notes: React gives an element it
+ * draws new props, and keeps those of one it doesn't. All within one turn, so the pause that starts
+ * a search can't come in between on a slow machine; and once the notes are still, as a key also
+ * draws what was already waiting to be, such as the end of "Loading…", which isn't its doing.
  */
 const redrawnWhileTyping = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
     const drawn = () =>
       [
         ...document.querySelectorAll(
@@ -45,7 +46,15 @@ const redrawnWhileTyping = (page: Page) =>
       'input[role=combobox][aria-label="Search"]',
     )!;
     const value = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!;
-    const before = drawn();
+    let before = drawn();
+    for (let still = performance.now(); performance.now() - still < 150;) {
+      await new Promise(requestAnimationFrame);
+      const now = drawn();
+      const same =
+        now.length === before.length && now.every((d, i) => d.props === before[i]?.props);
+      if (!same) still = performance.now();
+      before = now;
+    }
     for (const typed of ["s", "st", "sto", "stor", "stora", "storag", "storage"]) {
       value.set!.call(input, typed);
       input.dispatchEvent(new Event("input", { bubbles: true }));
