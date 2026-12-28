@@ -2,7 +2,7 @@
 // Screenshots of the PWA, from a scenario: notes seeded through the API on a fresh in-memory
 // server, then pages opened in the system Chrome (playwright-core, as test/e2e does) and saved as
 // PNGs. The README's are one scenario (readme-screenshots.ts); a pull request's are another,
-// written for it and never committed (.agents/skills/screenshots/SKILL.md):
+// written for it and never committed (.agents/skills/capture/SKILL.md):
 //
 //   bun scripts/screenshots.ts <scenario.ts> <out dir>
 //
@@ -20,9 +20,9 @@ import {
   TEST_OWNER,
   testServer,
 } from "@test/support";
-import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 
-import { findChrome } from "./chrome";
+import { captureBrowsers } from "./capture-browser";
 
 export type Shot = {
   /** The file's name, without `.png`. */
@@ -39,6 +39,11 @@ export type Shot = {
   dark?: boolean;
   /** Device pixels per CSS pixel; 2 by default, sharp on a high-density screen. */
   scale?: number;
+  /**
+   * Draws the scrollbars, which are left out by default. For a computer's sizes: a phone draws its
+   * own over the page, where they take no room.
+   */
+  scrollbars?: boolean;
   /** Done through the API before the page opens: revoking a link, say. */
   before?: (api: Api) => Promise<void>;
   /** Done on the page before the picture: open a note, wait for what it shows. */
@@ -61,13 +66,6 @@ export type Scenario<S = unknown> = {
   /** Run the server in development mode (auto-enabled when any static shot path starts with `/_dev`). */
   dev?: boolean;
 };
-
-/** The system Chrome (no download), or CHROME. */
-function requireChrome() {
-  const found = findChrome();
-  if (!found) throw new Error("No Chrome found: install one, or set CHROME to its path.");
-  return found;
-}
 
 const needsDev = <S>(scenario: Scenario<S>) =>
   Boolean(scenario.dev) ||
@@ -109,6 +107,7 @@ async function ownerSession(browser: Browser, baseURL: string) {
 /** Runs `scenario` and saves each shot as `<out>/<name>.png`; answers the files written. */
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
+  const chrome = captureBrowsers();
   const { now, signedIn } = scenario;
   const token = scenario.token ?? (signedIn ? "screenshots-token" : undefined);
   const clock = now === undefined ? undefined : holdClock(now);
@@ -123,16 +122,18 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
     clock?.tick();
     return call(...args);
   };
-  const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];
   try {
-    const storageState = signedIn ? await ownerSession(browser, server.url.href) : undefined;
+    const storageState = signedIn
+      ? await ownerSession(await chrome.browser(), server.url.href)
+      : undefined;
     const seeded = (await scenario.seed?.(api)) as S;
     const shots = typeof scenario.shots === "function" ? scenario.shots(seeded) : scenario.shots;
     for (const shot of shots) {
       await shot.before?.(api);
       let context: BrowserContext | undefined;
       try {
+        const browser = await chrome.browser(shot.scrollbars);
         context = await browser.newContext({
           locale: "en-US",
           baseURL: server.url.href,
@@ -159,7 +160,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
       }
     }
   } finally {
-    await browser.close();
+    await chrome.close();
     await server.stop();
     clock?.release();
   }

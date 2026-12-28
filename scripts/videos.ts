@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Video capture and frame inspection for the PWA (.agents/skills/videos/SKILL.md):
+// Video capture and frame inspection for the PWA (.agents/skills/capture/SKILL.md):
 //
 //   bun run videos record <scenario.ts> <out-dir> [--frames] [--fps N]
 //   bun run videos frames <video> <out-dir> [--fps N] [--start S] [--duration S] [--width W]
@@ -13,9 +13,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { type Api, apiOn, testServer } from "@test/support";
-import { type BrowserContext, chromium, type Page } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 
-import { findChrome } from "./chrome";
+import { captureBrowsers } from "./capture-browser";
 
 export type Clip = {
   /** Output filename without `.mp4`. */
@@ -27,6 +27,11 @@ export type Clip = {
   height?: number;
   /** The device's dark theme, as the app follows it. */
   dark?: boolean;
+  /**
+   * Draws the scrollbars, which are left out by default. For a computer's sizes: a phone draws its
+   * own over the page, where they take no room.
+   */
+  scrollbars?: boolean;
   /** Done through the API before the page opens. */
   before?: (api: Api) => Promise<void>;
   /** Interactions to record once the page has loaded. */
@@ -176,12 +181,6 @@ export function extractFrames(
   return { probe, files };
 }
 
-function requireChrome() {
-  const found = findChrome();
-  if (!found) throw new Error("No Chrome found: install one, or set CHROME to its path.");
-  return found;
-}
-
 const needsDev = <S>(scenario: VideoScenario<S>) =>
   Boolean(scenario.dev) ||
   (Array.isArray(scenario.clips) &&
@@ -196,10 +195,10 @@ export async function record<S>(
   options: { frames?: boolean; fps?: number } = {},
 ): Promise<string[]> {
   requireBinary("ffmpeg");
+  const chrome = captureBrowsers();
   mkdirSync(out, { recursive: true });
   const server = await testServer({ development: needsDev(scenario) });
   const api = apiOn(server.url);
-  const browser = await chromium.launch({ executablePath: requireChrome() });
   const written: string[] = [];
   const tempRoot = mkdtempSync(join(tmpdir(), "pad-videos-"));
   try {
@@ -213,6 +212,7 @@ export async function record<S>(
       let context: BrowserContext | undefined;
       let rawVideo: string | null = null;
       try {
+        const browser = await chrome.browser(clip.scrollbars);
         context = await browser.newContext({
           locale: "en-US",
           baseURL: server.url.href,
@@ -244,7 +244,7 @@ export async function record<S>(
     }
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
-    await browser.close();
+    await chrome.close();
     await server.stop();
   }
   return written;
