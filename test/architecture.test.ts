@@ -512,5 +512,15 @@ test("a new operation states what it takes and answers as schemas, not in a desc
   const openapi = readFileSync(join(ROOT, "src/modules/docs/server/api/openapi.ts"), "utf8");
   const byHand = openapi.match(/operationId:/g)?.length;
   // Lower it as operations move to `operation()` (src/modules/docs/server/api/operation.ts).
-  expect(byHand).toBe(90);
+  expect(
+    byHand,
+    "More than before: declare the new one with `operation()` instead. Fewer: lower the number here",
+  ).toBe(90);
+});
+
+test("a property test is a law, which says what it claims, on whose word and what it leaves out", () => {
+  const apart = [...new Glob("test/**/*.{ts,tsx}").scanSync({ cwd: ROOT })]
+    .filter((file) => file !== "test/laws.ts")
+    .filter((file) => /\bfc\.(?:assert|check)\(/.test(readFileSync(join(ROOT, file), "utf8")));
+  expect(apart, "Write these with `law()`, from test/laws.ts").toEqual([]);
 });
