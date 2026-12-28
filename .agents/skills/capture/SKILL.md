@@ -18,7 +18,7 @@ Write one sentence for each picture before you take any: "this shows that…". W
 - **Movement, dragging, or several steps:** a video. One picture of the end doesn't show how it got there.
 - **States:** those the change touches, such as empty, full, failed, or seen by someone who isn't the owner.
 
-The sizes are in `checklists/screens.toml`: a phone and a computer at least, and dark too when a color changes. When the change is to a list, a toolbar, a header, the navigation or Home, run `bun run screenshots:busy` as well. It takes the main screens with a hundred notes, into `dist/busy-screenshots/`.
+The sizes are in `checklists/screens.toml`: a phone and a computer at least, and dark too when a color changes. When the change is to a list, a toolbar, a header, the navigation or Home, run `bun run screenshots:busy` as well. It takes the main screens with many notes, into `dist/busy-screenshots/`.
 
 ## 2. Take them
 
@@ -65,7 +65,7 @@ bun scripts/screenshots.ts <scenario.ts> <out-dir>
 - **`act` waits for what the picture is about,** by its text or its role and name. A picture taken too early shows a screen that is still loading, and looks like a bug.
 - **The other fields** are described in `scripts/screenshots.ts`, at `Shot` and `Scenario`: signing in, a step through the API before one picture, a fixed date, a sharper or a lighter picture.
 - **Make the window smaller** to show a short dialog, and don't cut the picture.
-- **For before and after,** run the same scenario twice: here, and in a worktree of what the change starts from (`git worktree add --detach .worktrees/before origin/main`, or the branch below in a stack, then `bun install` there). Give each run its own folder, and remove that worktree when you are done. Never draw the "before" from memory, or by undoing your work here.
+- **For before and after,** take the "before" first, before you change anything, and run the same scenario again at the end, into another folder. Changed it already? Run the scenario in a worktree of what the change starts from (`git worktree add --detach .worktrees/before origin/main`, or the branch below in a stack, then `bun install` there), and remove that worktree when you are done. Never draw the "before" from memory.
 
 **A video** has `clips` in place of `shots`, and `act` does what a person would:
 
@@ -104,13 +104,16 @@ It writes an `.mp4`, and with `--frames` a folder of pictures from it. Move in s
 
 1. **Is your sentence true in it?** Say what you see, not what you expected.
 2. **Is it finished?** Nothing is loading, half open or drawn as hovered by accident.
-3. **Is something else wrong?** Look for text that is cut, things on top of each other, and two scrollbars. Report what was there before your change, and don't fix it in the same change.
+3. **Is there a moment when it isn't true?** What floats or sticks covers what passes under it, so stop where a full line is there, not only at the end. In a video, look at the frames in between.
+4. **Is something else wrong?** Look for text that is cut, things on top of each other, and two scrollbars. Report what was there before your change, and don't fix it in the same change.
 
 Take it again when one of these fails. Use a new folder for each run, since what an earlier one left stays there and looks new.
 
 ## 4. Show it
 
 **Two to four pictures decide it.** Show those, before and after first, each with a line that says what to look at. Say how many others there are, and in which folder. Say what you didn't take: a size, a theme, a state.
+
+**One of them is the worst you saw,** such as a button over the end of a line, and its line says so. Whoever decides from good pictures alone finds it after saying yes. This holds even when you think it is fine: say why, and let them choose.
 
 Share only when asked to, or as a part of opening a pull request or an issue. The repository's readers see it, and what was once public can't be taken back, so look for a real name, note or token once more.
 
@@ -129,12 +132,21 @@ Share only when asked to, or as a part of opening a pull request or an issue. Th
 
    It prints how long the video is, and the path of each frame. Frame `n` is about `(n - 1) / fps` seconds after the start.
 
-3. **Open the frames in order** until you find the last one that is right and the first that is wrong.
-4. **Look closer between those two,** in a new folder. What flashes or jumps may last less than a tenth of a second:
+3. **Put them in one picture and open that,** which shows a change better than one frame at a time. `tile` is columns by rows, so make as many as the frames need:
+
+   ```sh
+   ffmpeg -v error -y -i <out-dir>/frame-%03d.png -vf "scale=640:-2,tile=3x5" -frames:v 1 <out-dir>/sheet.png
+   ```
+
+   Then open, at their full size, the last frame that is right and the first that is wrong. All of them look right? It fell between two frames: look closer at each moment when the person did something.
+
+4. **Look closer there,** in a new folder. What flashes or jumps may last less than a tenth of a second:
 
    ```sh
    bun run videos frames <video> <new-out-dir> --start 3 --duration 2 --fps 15
    ```
+
+   Then compare the frame before it all with the one after: what comes back may not be where it was.
 
 5. **Say what happens, with its time:** what the person did, what they saw, and what should have been there. Keep what you see apart from what you think causes it. When a part isn't in the video, such as a key they pressed, say so.
 6. **Asked for the cause or a fix?** Load `ship-change` and start at "Find the cause": the video shows the symptom, and the bug still has to be repeated here.
