@@ -14,7 +14,13 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 1. **Say in one sentence what the person will decide** from the sketch, such as "do deleted notes come by date or by days left?". Whatever doesn't help to answer it stays out.
 2. **Search the open issues,** by the screen's name and by what is wrong with it: `gh issue list --search "<words>"`. One may have decided a part already, and a sketch that doesn't know it asks the person twice. Say what you found, or that there was nothing.
 3. **Open the screen as it is today,** or the nearest one to it, with made-up notes and on a phone's width too: `bun run dev`, or pictures of it (load `screenshots`). Its code doesn't show what is hard to see on it.
-4. **Find out what is true.** List what the screen will show and do, and where each comes from. What the server doesn't have is marked as new, in the sketch's description and in your report. A sketch that shows a number nobody can work out gets a yes to something that can't be built.
+4. **Check that the app can do it,** before you draw. A sketch that shows a number nobody can work out gets a yes to something that can't be built. List each thing the screen shows or does, and look for what it needs:
+   - **The control:** on `/_dev/components`, with the states this screen needs. Try it with this screen's worst case, such as 300 choices or a very long name.
+   - **The data and the actions:** a route that gives or does it, in `src/modules/docs/server/api/openapi.ts`. Call it on `bun run dev` with made-up notes: a field that is there may be empty, cut at a limit or in another order than the screen needs.
+   - **Who and where:** an account that may not do it, a phone without a connection, and many more notes than the sample has.
+
+   **For what is missing, propose how to fix it:** the smallest change that is enough, where it goes (a new option of a control, a field, a route, a rule in `domain/`), what else it changes, such as the other clients or what is saved, and whether it is small or a piece of work of its own. Say also what the screen could be without it. Mark it as new in the sketch's description, and don't build it yet: the person decides on it together with the screen.
+
 5. **Choose the way:**
    - **The direction is open** (what comes first, how it is grouped, how it feels): section 2, then 3.
    - **The direction is given:** the screen stays and a part of it changes, such as a row or a button, or the person said how a new one works: section 3, with one sketch. When there are two or three ways to draw that part, put them one under the other in it, with the same data.
@@ -29,7 +35,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 - **Both are true and equally finished,** with the same data, or the better drawn one wins.
 - **Make them in the app** (section 3), each at its own address. A generated picture is for when the person asks for one, or for a look that today's components can't show: "Make a picture" below.
 
-**Show both, and stop.** Give each one's address and pictures, its bet, what it is worse at, and which one you would choose and why. Wait for the person to choose, mix them or ask for another. Then make one final sketch of what they chose: a mix is a new design, and hasn't been seen yet.
+**Show both, and stop.** Give each one's address and pictures, its bet, what it is worse at, what the app lacks for it, and which one you would choose and why. Wait for the person to choose, mix them or ask for another. Then make one final sketch of what they chose: a mix is a new design, and hasn't been seen yet.
 
 ## 3. Make the sketch
 
@@ -57,7 +63,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
    - the question, and your answer to it;
    - the two to four pictures that decide it, and the folder that has the others;
    - the command that starts the server, with its folder, and the full address of the sketch and of the states worth opening;
-   - what is new and the server doesn't have;
+   - what the app doesn't support yet, each with the fix you propose and its size, or that it supports all of it;
    - what the sketch doesn't show, such as loading, a failure, being offline, or the keyboard;
    - what of section 1 you didn't do.
 
@@ -71,7 +77,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 ## 5. After the yes
 
 1. **Write down what was decided and why,** in the issue (show the text first), or in the plan when there is none: the choice, what was turned down, and what is still open. The sketch will be gone.
-2. **Build it as new work:** load `ship-change`, then `client-pwa`. Take the structure, the grouping and the words from the sketch, not its code, which has no failures, no languages and no real data.
+2. **Build it as new work:** load `ship-change`, then `client-pwa`. What the app lacked comes first, in a pull request of its own when it is useful without the screen: load `architecture` for a route or a field. Take the structure, the grouping and the words from the sketch, not its code, which has no failures, no languages and no real data.
 3. **Put the real screen beside the sketch** before the pull request, and say what differs.
 4. **Delete the sketch before anything is merged:** its files and its lines in `registry.ts`, and leave the starter. `git diff --stat origin/main -- src/app/ui/components/dev/prototypes` then prints nothing.
 
