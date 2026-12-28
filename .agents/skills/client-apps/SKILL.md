@@ -25,7 +25,7 @@ The rules come from the standards for sign-in ([OAuth for native apps](https://w
 - **What is there already stays.** People give a command a hotkey, and its name is what holds it.
 - **A feature that needs one more permission costs everyone an approval.** Say so in the plan, and load `security` before you add it.
 
-**An app for a new host** starts with a plan and a yes from the user. Say what the host allows of sections 3 to 5, what the app does first, how it is installed, and who keeps it up to date.
+**An app for a new host** starts with a plan and a yes from the user. One page: first what the user has to decide, then what the app does first, what it can't do of the rules below and why, how it is installed, and who keeps it up to date. How it is built comes after the yes.
 
 ## 3. Build it
 
@@ -42,10 +42,11 @@ The rules come from the standards for sign-in ([OAuth for native apps](https://w
 - **The address it comes back to:** an `https` one that the app owns, or the person's own computer (`127.0.0.1` with any port), or a scheme of the host's. The person has to trust all but the second, letter by letter, so the app shows the exact one and says where to add it.
 - **A host may give all its extensions the same address.** Then the address doesn't prove which one is asking, and only the person's approval does. So the app gives its real name, and never tries to skip the approval.
 - **What it writes is the person's,** since they pressed the key: it asks to be recorded as them, and they confirm it.
-- **Tokens go in the host's encrypted storage** and in the `Authorization` header. Never in a setting that is shown or synced, an address, a log or an error.
+- **Tokens go in the host's encrypted storage** and in the `Authorization` header. Never in a setting that is shown or synced, an address, a log or an error. A host without such storage is a decision for the user: say who could read the token there, and ask for even less.
+- **An address without `https` sends the token in the clear,** unless it is the person's own computer. Say so before they sign in.
 - **Signing out ends it on the server too,** and removes what the app kept.
 
-**Ask for each permission a command uses, and no other.** The person reads every one on the consent screen, and a stolen token can do all of them. When a command goes, so does its permission.
+**Ask for each permission a command uses, and no other.** The person reads every one on the consent screen, and a stolen token can do all of them. When a command goes, so does its permission. Ask the host for as little too: the page that is open when the person presses the key, not every page.
 
 **Renew once, one at a time.** A refresh token works once, and using it twice ends the sign-in. A command and a widget are often two processes, so one lock covers both, and whoever waited reads what the other left. After a second `401`, stop: only a refusal that says the sign-in has ended asks for a new one. No connection, or a server that fails, doesn't.
 
@@ -92,6 +93,7 @@ await createLabel(name).catch((error) =>
 );
 ```
 
+- **Trying again never saves twice.** When no answer came, the note may be there already. Create it with an id that the app made, and send the same one again: `noteExists` then means that it was saved.
 - **A form stays open, with everything in it,** until the server has said yes.
 - **Say that something is saved only after the server answered.** An app has no offline outbox.
 
