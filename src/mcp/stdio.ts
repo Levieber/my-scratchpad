@@ -37,6 +37,11 @@ export const serveStdio = (chosen?: SignIn) => {
   );
   return Effect.gen(function* () {
     const { url } = yield* ClientConfig;
-    yield* McpServer.runStdio({ ...serverOptions({ url }), registrations });
+    yield* McpServer.runStdio({
+      ...serverOptions({ url }),
+      registrations,
+      // With the client gone nobody reads an answer: don't stay for the calls still running.
+      onStdinEnd: "interrupt",
+    });
   }).pipe(Effect.provide([McpServer.McpServer.layer, config, BunStdio.layer]));
 };
