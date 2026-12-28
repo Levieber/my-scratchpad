@@ -78,8 +78,8 @@ const scope = SCOPES.filter((name) => metadata.scopes_supported.includes(name)).
 ```
 
 - **A field may be missing,** though its type says that it is there. Show nothing in its place, never `undefined` or a wrong date.
-- **A route may be missing.** The server says `notFound` for it, and another code for a note that is gone. Say "Update your server to use this", and leave the other commands working.
-- **A sign-in made before a new permission doesn't have it.** The `403` names it: offer to sign in again, and keep what the person typed.
+- **A route may be missing.** The server says `notFound` for it, or `methodNotAllowed` when its address is there for something else, and another code for a note that is gone. Say "Update your server to use this", and leave the other commands working.
+- **A sign-in made before a new permission doesn't have it.** The `403` names it: offer to sign in again, and keep what the person typed. Keep the old sign-in until the new one is approved, or someone who changes their mind has lost what worked.
 
 **Never lose what the person typed or selected.** The host closes the window, and the text goes with it.
 
@@ -144,7 +144,7 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 
 1. **Test the requests against a real server,** in `test/integrations/`: every case you wrote down in step 1, with exactly the permissions the app asks for, and with one fewer.
 2. **Test it against an older server:** an answer without the new field, a `404` for the new route, and a server that doesn't know the new permission.
-3. **Break each guard and see a test fail.** Take out the version of a write, then the account in what is kept, then the lock, and put each back. Say in your report which you took out.
+3. **Break each guard and see a test fail.** Take out each one that your change relies on, such as the version of a write, the account in what is kept, the lock or a permission, and put each back. Say in your report which you took out.
 4. **Run the tests of the area:**
 
    ```sh
