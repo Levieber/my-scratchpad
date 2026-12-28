@@ -6,8 +6,8 @@
       "name": "my-scratchpad",
       "dependencies": {
         "@base-ui/react": "1.10.0",
-        "@effect/platform-bun": "4.2.1",
-        "@effect/sql-sqlite-bun": "4.2.1",
+        "@effect/platform-bun": "4.2.2",
+        "@effect/sql-sqlite-bun": "4.2.2",
         "@tailwindcss/node": "4.3.5",
         "@tailwindcss/oxide": "4.3.5",
         "@tanstack/highlight": "1.2.12",
@@ -16,7 +16,7 @@
         "@tanstack/react-table": "9.3.3",
         "class-variance-authority": "0.7.1",
         "cn": "0.5.2",
-        "effect": "4.2.1",
+        "effect": "4.2.2",
         "lucide-react": "1.94.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -49,11 +49,11 @@
 
     "@corvu/utils": ["@corvu/utils@0.4.2", "", { "dependencies": { "@floating-ui/dom": "^1.6.11" }, "peerDependencies": { "solid-js": "^1.8" } }, "sha512-Ox2kYyxy7NoXdKWdHeDEjZxClwzO4SKM8plAaVwmAJPxHMqA0rLOoAsa+hBDwRLpctf+ZRnAd/ykguuJidnaTA=="],
 
-    "@effect/platform-bun": ["@effect/platform-bun@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-Qlb5gRX487De7gpTTcBkpBhkLqbX2LLF9PXkXDXu1Ayz6FQ7pmWc6396aa/6tGbf1rcOl5ETlprzsGQXMOflMw=="],
+    "@effect/platform-bun": ["@effect/platform-bun@4.2.2", "", { "dependencies": { "@effect/platform-node-shared": "4.2.2" }, "peerDependencies": { "effect": "^4.2.2" } }, "sha512-J04zPWXD/M5PnWtPervc2QJx+tNgp8Du/atRtqZoudlAi+wsmhK9NKFXfl6gUn+dZnX0bC7m3paOweBJ6Esx6g=="],
 
-    "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.1", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ=="],
+    "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.2", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.2" } }, "sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A=="],
 
-    "@effect/sql-sqlite-bun": ["@effect/sql-sqlite-bun@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-4IKmlWFNkes1Hz4yX3Rs2pPyH20hztyQWN/0jN2WOPScqEHmrWrbohxOC6EH33bckJ2utQQIiI60nwRF9yJElQ=="],
+    "@effect/sql-sqlite-bun": ["@effect/sql-sqlite-bun@4.2.2", "", { "peerDependencies": { "effect": "^4.2.2" } }, "sha512-4M5cKC+/SZCg8iXIaR2LFyxotdlbFFfE0iEhQw/PCi3JhhvEC2BjjOdd57Hh4dt7u6kJR5i4ZGP9TAmd0StN+g=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.3", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg=="],
 
@@ -349,7 +349,7 @@
 
     "ee-first": ["ee-first@1.1.1", "", {}, "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="],
 
-    "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
+    "effect": ["effect@4.2.2", "", {}, "sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg=="],
 
     "encodeurl": ["encodeurl@2.0.0", "", {}, "sha512-Q0n9HRi4m6JuGIV1eFlmvJB7ZEVxu93IrMyiMsGC0lrMJMWzRgx6WGquyfQgZVb31vhGgXnfmPNNXmxnOkRBrg=="],
 

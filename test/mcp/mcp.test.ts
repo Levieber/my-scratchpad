@@ -786,4 +786,27 @@ describe("MCP server", () => {
     await client.close();
     expect(performance.now() - started).toBeLessThan(1_000);
   });
+
+  // Nobody is left to read the answer, and an agent that restarts would leave a process behind.
+  test("exits promptly when its client goes while a call waits for the server", async () => {
+    const asked = Promise.withResolvers<void>();
+    const silent = Bun.serve({
+      port: 0,
+      fetch: () => {
+        asked.resolve();
+        return new Promise<Response>(() => {});
+      },
+    });
+    try {
+      const client = await connect("Leaving client", { PAD_URL: silent.url.origin });
+      const pending = client.callTool({ name: "scratchpad_tags", arguments: {} }).catch(() => {});
+      await asked.promise;
+      const started = performance.now();
+      await client.close();
+      expect(performance.now() - started).toBeLessThan(1_000);
+      await pending;
+    } finally {
+      await silent.stop(true);
+    }
+  });
 });
