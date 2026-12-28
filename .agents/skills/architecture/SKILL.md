@@ -127,6 +127,34 @@ These need no example:
 - **Keep the text of a note as it was written,** byte for byte. Nothing rewrites it on the way in or out.
 - **Read how Effect does it in `repos/effect/`** (start at `LLMS.md`), not from memory: its major versions differ. Import each module by its path (`effect/Effect`).
 
+## Keep it portable
+
+**Prefer what works in more places** over what ties us to one runtime, operating system, vendor or language. What we use today can be slow, abandoned or missing where we need to run tomorrow, and a standard is known by more people and tools. Take the first that does the job well:
+
+1. **A standard:** the language, a web API that browsers, Node.js, Bun and Cloudflare's `workerd` share (`fetch`, streams, `crypto.subtle`, `URL`), SQL that more than one database reads, an open format or protocol.
+2. **A `node:` module,** which Bun has too, and `workerd` in part.
+3. **A library that runs in all of them.**
+4. **What only one has,** such as `Bun.*`, when it is better in a way you can show: faster by a measurement, less code, or something the others can't do. Then:
+   - **Keep it in one place,** behind a function named after what we need, not after the tool.
+   - **Test what the function promises,** not how it does it, so that another implementation can take its place and pass the same test. What a client or a stored file relies on goes in `contracts/`.
+   - **Say in a comment there** what it gives us that the portable way doesn't.
+
+```ts
+// Wrong: only runs in Bun, for something every runtime has
+const digest = (bytes: Uint8Array<ArrayBuffer>) =>
+  new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+
+// Right: the same answer in a browser, Node.js, Bun and workerd
+const digest = async (bytes: Uint8Array<ArrayBuffer>) => {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+```
+
+- **Operating systems too:** join paths with `node:path`, start a program with a list of arguments instead of a line for a shell, and don't count on upper and lower case to tell two files apart.
+- **Portable isn't a layer for later.** Don't write an adapter for a runtime that nobody uses: one function in one place is enough to change it.
+- **Code that is already tied to one** stays until you have a reason to touch it. Don't copy it.
+
 ## Split, join or reshape modules
 
 Aim for much behaviour behind a small interface, tested through that interface. The interface is everything a caller must know: the types, and also the order of calls, the errors, what is written together, and what is slow.

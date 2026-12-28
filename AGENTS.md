@@ -39,11 +39,12 @@ bun run pr:artifact <pr> <file.md|file.html>  # publish a report, diagram or pag
 bun run upload:images --issue <n> <png>...  # put an issue's screenshots on the `assets` branch, print their Markdown
 ```
 
-Use Bun for everything: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, Jest, Vite, dotenv, express or better-sqlite3.
+Bun is the toolchain: `bun`, `bun test`, `bun install`, `bunx`. No Node, npm, Jest, Vite, dotenv, express or better-sqlite3.
 
 ## Rules that apply to every change
 
 - The HTTP API is the only way in. A capability lands in the API first (route, `src/modules/docs/server/api/openapi.ts`, test), then in every client (the PWA, `pad`, MCP, and connected apps like Raycast under `integrations/apps/`) through the same logic, which lives on the server, in `src/modules/<subject>/domain/` or in `src/shared/`; a deliberate difference is an entry in [contracts/clients.toml](contracts/clients.toml), and one that isn't written there is a bug.
+- Prefer what works across runtimes (browsers, Node.js, Bun, `workerd`), systems and tools: a web standard before `Bun.*`. What only one has is fine when it is better, in one place, with a test of what it promises.
 - API errors are `{ error: <code from src/shared/domain/errors.ts>, message }`: add a code, never invent a string.
 - Schema changes append a migration to `src/app/storage/migrations.ts`; never edit one that has shipped. Changes that could lose data, leak across accounts, or break the deploy (migrations, deletes, account isolation, the export, access, the deploy itself) are risky changes ([risky-change](.agents/skills/risky-change/SKILL.md)): account for **all accounts**, not only the operator's, and the maintainer merges them.
 - The version in `package.json` is bumped only by the release pull request ([docs/releases.md](docs/releases.md#changing-the-version)); a PR title is also its changelog line.

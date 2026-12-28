@@ -30,7 +30,7 @@ Judge the parts, not the tool. Read its documentation and its source, not only i
 The first that meets the need:
 
 1. **Nothing:** what we have is enough.
-2. **What we already have:** Bun, the browser or a package in `package.json` does it. Search their documentation before saying that they don't.
+2. **What we already have:** the language, a web standard, a package in `package.json` or Bun does it, in this order when they do it equally well. Search their documentation before saying that they don't.
 3. **The idea:** a rule, a format or a kind of test, in our own code.
 4. **A small version of our own,** when it is small, rarely changes, and a mistake in it is easy to see. Never for cryptography, or for a parser of what strangers send.
 5. **A copy of the part,** when its licence allows it, with the credit it asks for.
@@ -51,6 +51,7 @@ On our real case, with our code. A list of features doesn't show what fails here
    - **What it costs whoever uses Scratchpad,** in size, start time or memory, when it ships in the app, `pad` or the server: load `performance` now, and measure it beside `main`. An estimate isn't a measurement.
    - **What it brings along:** `bun info <name>` for its own dependencies, `bun pm untrusted` for scripts it wants to run at install, `bun pm licenses --prod` for licences.
    - **Whether it works here:** under Bun, inside a compiled program, with the page's content security policy, and with telemetry off.
+   - **Where else it works:** other runtimes (browsers, Node.js, Cloudflare's `workerd`), Linux, macOS and Windows, other languages and tools, and whether its files follow an open format. Between two that do the job as well, take the one that ties us to less. Take the tied one when it is better in a way you can show, behind one function of ours, with a test of what that function promises.
    - **Who keeps it:** releases in the last year, how many people make them, how it answered its last security problem, and whether its interface still changes.
    - **A service:** what data leaves the server, what whoever runs their own server has to sign up for, and what happens when it is down.
    - **How to leave:** how many files would import it. One is a good answer.
@@ -116,6 +117,7 @@ An upgrade is the moment to ask whether another tool now does the same work bett
    - **Coverage:** what one finds and the other doesn't. Compare the places they name, not the exit codes or the totals: two tools can both fail, each for its own reason. A clean run isn't proof, since a rule can be listed and never fire.
    - **Speed and memory:** load `performance` now to measure them.
    - **Features:** new rules, automatic fixes, clearer messages, editor support, a check we wrote ourselves and could delete.
+   - **Where it works:** more runtimes, systems and editors, and settings that another tool can read.
    - **What it costs to keep:** another package, another file of settings, another version to follow.
 3. **Judge each difference by reading the code it names.** The newer or the original tool can be the wrong one. A real problem that ours missed is worth fixing whichever tool stays.
 4. **Take the good part, not always the tool,** with the answers of "Choose", step 3: turn on a rule, write a test of our own, run the other tool only in CI, or change to it. Two tools for one job stay only when each finds something real that the other misses.
