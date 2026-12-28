@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { scripts } from "@package";
+import { packageManager, scripts } from "@package";
 import { padCommandsIn, padCommandsRun, unknownPadCommands } from "@test/pad-commands";
 import { ROOT } from "@test/support";
 import { Glob } from "bun";
@@ -83,6 +83,94 @@ test("every `bun run` in a text or an example is a script there is", () => {
       ),
   );
   expect(wrong).toEqual([]);
+});
+
+/** What each package manager is run as, with the runtime its scripts and files are run by. */
+const TOOLCHAINS: Record<string, string[]> = {
+  bun: ["bun", "bunx"],
+  deno: ["deno", "dx"],
+  npm: ["npm", "npx", "node"],
+  pnpm: ["pnpm", "pnpx", "node"],
+  yarn: ["yarn", "node"],
+};
+
+/** Commands of another toolchain on purpose, each with why ours can't take its place. */
+const NOT_OURS: Record<string, string> = {
+  "npm run publish": "Raycast's Store builds an extension with npm, from a copy made for it",
+  "npx @raycast/api@latest pull-contributions": "Raycast's own command for that same copy",
+};
+
+/** The commands of a text that another toolchain than `manager`'s runs, each with its line. */
+function commandsOfOthers(text: string, manager: string) {
+  const ours = TOOLCHAINS[manager];
+  if (!ours) throw new Error(`Say in TOOLCHAINS what ${manager} is run as`);
+  const others = new Set(
+    Object.values(TOOLCHAINS)
+      .flat()
+      .filter((tool) => !ours.includes(tool)),
+  );
+  let shell = false;
+  return text.split("\n").flatMap((line, i) => {
+    const fence = /^\s*```\s*(\w*)/.exec(line);
+    if (fence) {
+      shell = /^(?:sh|bash)$/.test(fence[1]!);
+      return [];
+    }
+    const quoted = [...line.matchAll(/`([^`]+)`|^run = .*/g)].flatMap(([run, code]) =>
+      code ? [code] : [...run.matchAll(/"([^"]+)"/g)].map(([, command]) => command!),
+    );
+    return (shell ? [line] : quoted)
+      .flatMap((code) => code.split(/&&|\|\||[;|(]/))
+      .map((command) => command.trim().replace(/^(?:\w+=\S*\s+)+/, ""))
+      .filter((command) => /\s/.test(command) && others.has(command.split(/\s/)[0]!))
+      .map((command) => `${i + 1}: ${command}`);
+  });
+}
+
+test("every command is for the toolchain in use, so changing it lists what to rewrite", () => {
+  const [manager] = packageManager.split("@");
+  const checklists = [...new Glob("checklists/*.toml").scanSync({ cwd: ROOT })].map((file) => ({
+    file,
+    text: readFileSync(join(ROOT, file), "utf8"),
+  }));
+  const excused = new Set<string>();
+  const wrong = [...files, ...checklists].flatMap(({ file, text }) =>
+    commandsOfOthers(text, manager!).flatMap((found) => {
+      const command = found.slice(found.indexOf(" ") + 1);
+      if (!(command in NOT_OURS)) return [`${file}:${found}`];
+      excused.add(command);
+      return [];
+    }),
+  );
+  expect(wrong).toEqual([]);
+  // An exception that nothing needs any more leaves the list.
+  expect([...excused].toSorted()).toEqual(Object.keys(NOT_OURS).toSorted());
+});
+
+test("a command of another toolchain is found in a sentence, an example and a check", () => {
+  const text = [
+    "Run `npm install`, or `cd app && CI=1 npx tsc`. `node` alone and `bun test` are fine.",
+    "```sh",
+    "bun install",
+    "pnpm add left-pad",
+    "```",
+    'run = ["yarn audit", "bun audit"]',
+    "An npm lockfile isn't a command.",
+  ].join("\n");
+  expect(commandsOfOthers(text, "bun")).toEqual([
+    "1: npm install",
+    "1: npx tsc",
+    "4: pnpm add left-pad",
+    "6: yarn audit",
+  ]);
+  expect(commandsOfOthers(text, "pnpm")).toEqual([
+    "1: npm install",
+    "1: npx tsc",
+    "1: bun test",
+    "3: bun install",
+    "6: yarn audit",
+    "6: bun audit",
+  ]);
 });
 
 test("every `pad` command in a text or an example is one there is, with its flags", () => {
