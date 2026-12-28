@@ -32,7 +32,7 @@ Before you start, find the nearest capability and read it from its route to its 
 6. **Every client.** Add the call to `src/client/client.ts`, then go through the web app, `pad`, MCP and each connected app. Each one has the capability, or its reason not to in `contracts/clients.toml`: read what that client does today before you write the reason, and don't guess it. When a client uses the endpoint but not a new field of it, its text in that file says so. Asked for the API alone, do that for every client, and list in your report what each one shows meanwhile.
    - **The web app:** load `client-pwa`. A component reads and writes through a hook, a note is saved through the offline outbox, a failed request says so, and every text is in both languages.
    - **`pad`:** load `client-pad`. Stdout has only what the next command reads. Everything said about it goes to stderr, and a failure never exits 0.
-   - **MCP:** the tool's description says when to use it, and its hints say whether it changes or destroys something. A field added to an answer is optional in the tool's schema: an agent's program refuses the whole answer of an older server when a required one is missing.
+   - **MCP:** load `client-mcp`. The tool's description says when to use it, and its hints say whether it changes or destroys something. A field added to an answer is optional in the tool's schema: an agent's program refuses the whole answer of an older server when a required one is missing.
    - **A connected app:** it asks for no more scopes than it uses.
 7. **See it work** in each client you changed, against `bun run dev`.
 
