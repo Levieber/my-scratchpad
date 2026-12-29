@@ -5,6 +5,7 @@ import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { artifactsDir } from "@test/e2e/failure-context";
+import { $ } from "bun";
 import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
@@ -145,6 +146,10 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
       if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
       env["E2E_PREBUILT_DIR"] = dir;
     }
+
+    // Its screens are drawn in Chrome (test/e2e/raycast.test.ts), from packages with a lockfile of their own.
+    if (browser?.name === "chrome")
+      await $`bun install --cwd integrations/apps/raycast --frozen-lockfile`.quiet();
 
     if (plan.sharesBrowser && browser) {
       // The shared one is out of reach once started; what one opened here changes holds for it too.

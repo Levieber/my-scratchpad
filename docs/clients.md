@@ -101,4 +101,4 @@ An app such as Raycast acts as the person, not as an agent: its notes are by `hu
 - It is updated apart from the server, which is released first. A route the server lacks asks for an update, in that command alone, and a value it doesn't know is shown plainly.
 - An address with a scheme of its own, such as `raycast://`, has to be trusted by the person or by the server's settings before anyone can sign in.
 
-Raycast's is in `integrations/apps/raycast/`, with how to run it in its README. It is in US English alone, since Raycast has no translations, and its `ray` command needs Node.js, the one exception to Bun here.
+Raycast's is in `integrations/apps/raycast/`, with how to run it in its README. It is in US English alone, since Raycast has no translations, and its `ray` command needs Node.js, the one exception to Bun here. Its screens are tested in a page that stands in for Raycast (`test/e2e/raycast-host.tsx`), which shows what the extension asks Raycast for, never what Raycast then does.
