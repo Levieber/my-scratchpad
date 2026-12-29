@@ -34,20 +34,15 @@ const REFERENCES: Record<string, string> = {};
 const STILL_LINKING = [
   "architecture",
   "codebase-design",
-  "create-issue",
   "dependencies",
   "deployment",
   "design-audit",
   "design-components",
-  "diagnose",
-  "grill",
   "mockup-first",
   "prototype",
-  "retro",
   "risky-change",
   "screenshots",
   "security",
-  "ship-change",
   "videos",
 ];
 

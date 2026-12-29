@@ -1,14 +1,97 @@
 ---
 name: ship-change
-description: Plan, build, verify, walk through, and ship a change (from a GitHub issue or direct PR). Use when asked to build, fix, or implement a change.
+description: Take a change from a request to a merged pull request, or find why something is broken. Use when asked to build, fix, implement or ship something here, or to work on an issue. Also use to find why a bug happens or a test fails now and then, even with no fix asked. For something slow, use performance.
 ---
 
-# Implement a change
+# Ship a change
 
-1. **Scope & plan:** skip issue lookup for small/direct PRs. Otherwise take the named issue or run `issue-order -n` (`.github/issue-order.toml`: `ready`, not `in progress`/`needs-decision`/`blocked`; `bug` → milestone prefix → `P1`–`P3` → series `build order:` → lowest #) and add `in progress`. Load [risky-change](../risky-change/SKILL.md) immediately for risky areas, and [diagnose](../diagnose/SKILL.md) for a bug whose cause isn't known. When several decisions are open, offer [grill](../grill/SKILL.md). Pause once with a short plan for non-trivial work (files, contract, ≤400 LOC/PR slice, `gh stack` if partial merge would break `main`).
-2. **Worktree & build:** `git worktree add .worktrees/<branch> -b <branch> origin/main && bun install` (or branch from `<lower-branch>` when stacking); never push `main`. Write failing tests first; for stateful/algebraic modules add `law()` tests (invariants, transitions, reachable `states` with `PROPERTY_STATS=1`, rejection paths against real store/API — no duplicate modeling library; `docs/architecture.md`). Keep minimal, API-first; update the docs, comments and skills it makes wrong ([writing-docs](../writing-docs/SKILL.md)).
-3. **Verify:** `bun run test:unit && bun run lint` + touched `bun test test/e2e/<file>` (no retrying flakes). `bun run checklist` prints what to check by judgement in the files you changed: read it before you build, and answer it before the pull request. PWA changes: [design-audit](../design-audit/SKILL.md) + [screenshots](../screenshots/SKILL.md) (`screenshots:busy` for major views; batch README gallery separately). Routes, access, sharing or logs: [security](../security/SKILL.md). Queries, polling, long lists or PWA imports: [performance](../performance/SKILL.md). Risky changes: [risky-change](../risky-change/SKILL.md) backup + multi-account rehearsal + `## Risk`.
-4. **Review, walkthrough & PR:** load `check-change` before every commit of code (never for docs or tests alone) for its cleanup, and for the whole of it before the PR, then walk through key files before opening/merging. Title: `<type>(<scope>): <lower case, no period>` (changelog line; `docs` only for what the app doesn't serve: `docs/releases.md#which-type-a-documentation-change-takes`; never bump `package.json`). Body (`.github/PULL_REQUEST_TEMPLATE.md`): optional `Closes #<n>`, summary, `## Done when`, `## Walkthrough`, `## Needs a decision` (`none`), conditional `## Risk`/`## Screenshots`. When a picture, diagram, chart or page explains the change better than text, publish it as an artifact and link it ([references/pr-artifacts.md](references/pr-artifacts.md)). Stacks: `gh stack link <lower-pr> <this-pr>`. For breaking/upgrade changes, add `## Release note` with `BEGIN_COMMIT_OVERRIDE`/`END_COMMIT_OVERRIDE` + `BREAKING CHANGE: …`, and always state whether it's a good point to merge the release PR (`docs/releases.md`).
-5. **Merge & verify:** auto-merge OFF by default; `gh pr merge --auto --squash` only for tiny chores/deps/docs (never risky, UI, `## A better way?`, or open `## Needs a decision`). Merge stacks together. After merge, confirm `GET /api/health` → `200` with merged short SHA.
+Something is broken? Do "Find the cause" first. Asked only why, stop there and report.
 
-**Blocked or better approach?** Push draft PR with options, swap `in progress` for `needs-decision` (or `blocked`), and wait.
+## 1. Agree on what to do
+
+- **A small request:** go on. **An issue:** read it with its comments, and label it `in progress`. **"The next issue":** `issue-order -n` picks it. It takes `ready` ones that nobody is on and that wait for nothing: bugs first, then by milestone, priority, the order of their series, and the lowest number.
+- **It could lose data, show it to another account, or break the deploy,** a new way to delete included: load `risky-change` now, before any code.
+- **It says how a screen should look, and that is still open:** load `prototype`.
+- **Several decisions are the user's to make:** offer to go through them (`grill`).
+- **It is more than a small change:** write a short plan and wait for a yes. Say what changes for people, the API's shape, the files, and the pull requests, each about 400 lines at most and right by itself. Use a stack when merging only a part would leave `main` broken.
+
+## 2. Build it
+
+1. **Take a worktree of its own:** `git worktree add .worktrees/<branch> -b <branch> origin/main`, or from the branch below in a stack. Run `bun install` there. Never push `main`: it deploys.
+2. **Read the checks first:** `bun run checklist <theme> --all` (`security`, `performance` or `screens`) shows what this will be asked, so it is built right.
+3. **Start from a test that fails.** For state that changes in many orders, or a parser, write a law with `law()` too: what holds in every state, on every step, and what is refused, against the real code.
+4. **Build the API first, then every client.** Load `architecture` when a file, a route or a capability is new. A client that goes without has its reason in `contracts/clients.toml`.
+5. **Keep it to what was asked.** Report what else you find instead of fixing it here.
+6. **Change what describes it** on the same branch: load `writing-docs`.
+
+## 3. Check it
+
+1. `bun run test:unit && bun run lint`, and the browser tests of the area (`bun test test/e2e/<file>`). A test that fails now and then is a bug: find the cause, and never retry it or give it longer.
+2. **See it work** the way a person would, in the app, in `pad` or through an agent.
+3. **Load `check-change`** before you commit code, for its cleanup, and do the whole of it before the pull request. It isn't needed for docs or tests alone.
+
+## 4. Open the pull request
+
+Push and open one only when asked to, or when working on an issue. A plan the user approved with its pull requests counts.
+
+**The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`. The type follows who notices, not the kind of file:
+
+- `feat` or `fix` when someone who uses the app, `pad` or the API does, its documentation and `pad`'s help included; `perf` when it is only faster.
+- `docs`, `test`, `ci`, `build`, `chore` or `refactor` when nobody does. These stay out of the changelog.
+- `!` after it when someone's data, script or habit breaks.
+
+**The description** follows `.github/PULL_REQUEST_TEMPLATE.md`, starts with `Closes #<n>` for an issue, and is written for someone who wasn't here:
+
+- What was wrong or missing, and what is different now, in two or three sentences.
+- `## Done when`: each line ticked, or why it is open.
+- `## Walkthrough`: what to read first, and the choices that aren't obvious.
+- The checklist's answers, what you ran, and what you did **not** try.
+- `## Needs a decision`: the open choices, or "none".
+- `## Risk` for a risky change, and `## Screenshots` when a screen changes.
+- `## Notes`: whether this is a good point to cut a release. Wait while a series is under way. Never merge the release pull request, or change the version.
+
+**When whoever updates has something to do,** add this, with the two marker words nowhere else in the description, and each line whole:
+
+```
+## Release note
+
+BEGIN_COMMIT_OVERRIDE
+feat(web)!: <the title again>
+
+BREAKING CHANGE: <what changes for them, and what to do>
+END_COMMIT_OVERRIDE
+```
+
+When nothing breaks, leave out the `!` and the `BREAKING CHANGE:` line, and write `upgrade: <what to do>` in its place.
+
+**When a picture shows it better than words,** publish an artifact and link it: screens before and after, a flow, measurements, a rehearsal's counts, options to try side by side. A small pull request needs none.
+
+- Write one subject in a `.md` or `.html` file, outside the repository or in `dist/`, and run `bun run pr:artifact <pr> <file>`. It needs `gh extension install github/gh-pr-artifact` once. Publish under the same name again after a push that changes what it shows.
+- Images and videos that a `.md` shows go with it. An `.html` has everything inside, and reads well in both themes and on a phone.
+- The description still stands alone. Use made-up data only, never a real note or token. Open it once before you rely on it.
+
+**In a stack,** join each to the ones below: `gh stack link <lowest> … <this>`.
+
+## 5. Merge it, and see it live
+
+- The user merges, unless they said you may. Even then, never a risky change, one with an open decision, or half a stack.
+- After a merge to `main`, `GET /api/health` answers 200 with the merged commit. If it doesn't, say so at once.
+- **Did something cost time?** A correction, a CI failure, a command that failed twice, guidance that was wrong or missing: load `retro`.
+
+**Stuck, or found a better way?** Push a draft that shows the options, label the issue `needs-decision` (or `blocked`) in place of `in progress`, and wait.
+
+## Find the cause
+
+A theory read from the code, before the bug can be repeated, is the usual way to fix the wrong thing.
+
+1. **Make one command that fails because of this bug,** and run it. It shows the symptom that was reported, not another one nearby. Prefer a test (`bun test <file> -t "<name>"`). Otherwise `bun run pad` or `curl` on a server of your own, or `git bisect run <command>` when it used to work. For an error in production, start from its request id, or `bun run logs:summary --since=7d`. Keep tokens and the text of notes out of what you show.
+2. **Make it quick and steady.** Fix the clock, the seed and the ports. When it fails only sometimes, make it fail more often (`--rerun-each=50`, or beside the whole suite) until a fix can be told from luck.
+3. **Make it smaller:** take away one thing at a time until taking anything else makes it pass.
+4. **List the likely causes,** each with a prediction: "if it is this, changing that makes it pass". Drop those without one.
+5. **Test one cause at a time.** Give every temporary log the same odd prefix, so that a search finds them all.
+6. **Say what the cause is, and show it:** turning it on and off turns the failure on and off. Asked only why, report this with the smallest fix, take out what you added, and stop.
+7. **To fix it,** turn the small case into a test that fails where a real caller comes in. Then fix, look for the same mistake elsewhere, and run the first command again. If no test can reach it, report that: the design is part of the problem.
+
+**Can't repeat it?** Say what you tried and what would help, such as a log line or a recording. A guess isn't a fix.
+
+_"Find the cause" is adapted from `diagnosing-bugs` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, © 2026 Matt Pocock)._
