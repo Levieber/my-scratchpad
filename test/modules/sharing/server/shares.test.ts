@@ -1082,6 +1082,9 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
       `${open}text[^1]\n\n[^1]: ---\n${by("    ")}\n    ---`,
       `${open}- [ ] ~~~\n${by("  ")}`,
       `---\n1. ~~~\n${by("")}\n---\nhello`,
+      '> ```pad-stat\n> label = "Open"\n\n> query = "#secret-tag"\n> ```',
+      '```pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n```',
+      'text\n\n[^1]: note\n    ```pad-stat `x`\n    query = "#secret-tag"\n    ```',
     ];
     for (const body of bodies) {
       const { share: s } = await share((await post(body)).id);
@@ -1090,15 +1093,22 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     }
   });
 
+  test("a block left open in an item doesn't take the rest of the note with it", async () => {
+    const { share: s } = await share((await post("before\n\n- ```pad-stat\n- b")).id);
+    expect(((await visit(s.path)).data as SharedNote).body).toContain("before");
+  });
+
   test("a footnote and an example of a block in code are shown as written", async () => {
     const example = '```pad-stat\nquery = "#x"\n```';
     const bodies = [
       "text[^1]\n\n[^1]: a note",
-      `text[^1]\n\n[^1]: note\n\n    \`\`\`\`md\n${example.replace(/^/gm, "    ")}\n    \`\`\`\``,
+      `text[^1]\n\n[^1]: note\n    \`\`\`\`md\n${example.replace(/^/gm, "    ")}\n    \`\`\`\``,
       `# Guide\n\n\`\`\`\`md\n${example}\n\`\`\`\`\n\nend`,
       `\`\`\`\`md\ntext[^1]\n\n[^1]: note\n${example.replace(/^/gm, "    ")}\n\`\`\`\`\n\nend`,
       `- item\n\n  \`\`\`\`md\n${example.replace(/^/gm, "  ")}\n  \`\`\`\``,
       "Write ```pad-stat``` for a number.",
+      `- [ ] step\n\n      \`\`\`\`md\n${example.replace(/^/gm, "      ")}\n      \`\`\`\``,
+      "```pad-stat.toml\nquery = 1\n```",
     ];
     for (const body of bodies) {
       const { share: s } = await share((await post(body)).id);

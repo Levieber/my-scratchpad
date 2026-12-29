@@ -460,7 +460,8 @@ const filesShown = (store: Shares, body: string) => {
 export const sharedFile = (store: Store["Service"], token: string, id: string) =>
   Effect.gen(function* () {
     const { note, ownerId } = yield* store.sharedNote(token);
-    const shown = filesIn(withoutComponents(note.body)).includes(id);
+    // With the placeholders the page is given: without them, the text around can be read another way.
+    const shown = filesIn(withPlaceholders(note.body, () => "").body).includes(id);
     if (!shown) return yield* new FileNotFound({ id });
     return { file: yield* store.forUser(ownerId).file(id), ownerId };
   });

@@ -16,51 +16,71 @@ import { taskTextAsText } from "@/modules/notes/domain/task-text";
 
 const COMPONENT_LANGS: ReadonlySet<string> = new Set(COMPONENT_NAMES);
 
-// A line that could open a component block, whatever quotes, items, boxes or footnotes it is in.
-const OPENS_COMPONENT = new RegExp(
-  String.raw`^(?:\s|>|[-*+]|\d+[.)]|\[[ xX]\]|\[\^[^\]]+\]:)*(?:` +
-    String.raw`\`{3,}(?=[^\`]*$)|~{3,})\s*(?:${COMPONENT_NAMES.join("|")})(?![\w-])`,
+const OPENER = new RegExp(
+  String.raw`(?:(?<!\`)\`{3,}|(?<!~)~{3,})[^\S\r\n]*(?:${COMPONENT_NAMES.join("|")})`,
+  "g",
 );
 
-const openersIn = (text: string) =>
-  text.split(/\r\n?|\n/).filter((line) => OPENS_COMPONENT.test(line)).length;
+/** Every code block of a document, wherever it is. */
+function codeIn(blocks: readonly BlockNode[]): Extract<BlockNode, { type: "code" }>[] {
+  return blocks.flatMap((block) => {
+    if (block.type === "code") return [block];
+    if (block.type === "list" || block.type === "footnotes")
+      return block.items.flatMap((item) => codeIn(item.children));
+    if (block.type === "blockquote" || block.type === "callout" || block.type === "component")
+      return codeIn(block.children);
+    return [];
+  });
+}
 
-/** How many lines that could open a component are shown as text of code, or null if one opens. */
-function examplesIn(blocks: readonly BlockNode[]): number | null {
-  let found = 0;
-  for (const block of blocks) {
-    if (block.type === "code") {
-      if (COMPONENT_LANGS.has(block.lang ?? "")) return null;
-      found += openersIn(block.value);
-      continue;
-    }
-    const inside =
-      block.type === "list" || block.type === "footnotes"
-        ? block.items.map((item) => item.children)
-        : block.type === "blockquote" || block.type === "callout" || block.type === "component"
-          ? [block.children]
-          : [];
-    for (const children of inside) {
-      const examples = examplesIn(children);
-      if (examples === null) return null;
-      found += examples;
-    }
+/**
+ * The code of each component block that a reader finds in a body, or null when what could open one
+ * isn't shown at all, such as in a footnote nothing refers to: the visitor would still get it in
+ * the answer. The body is read as the page reads it, and as it is written, for whoever reads the
+ * answer without the page.
+ */
+function componentCode(body: string): string[] | null {
+  const found: string[] = [];
+  // Each opener gets a name of its own, to find it again in what is shown. It is random, so that no
+  // note can hold it already.
+  const mark = `x${crypto.randomUUID().replaceAll("-", "")}y`;
+  let openers = 0;
+  const marked = body.replace(OPENER, (opener) => `${opener}${mark}${openers++}z`);
+  for (const read of [(text: string) => text, taskTextAsText]) {
+    const { children } = parseMarkdown(read(body));
+    for (const { lang, value } of codeIn(children))
+      if (COMPONENT_LANGS.has(lang ?? "")) found.push(value);
+    if (!openers) continue;
+    const shown = JSON.stringify(parseMarkdown(read(marked)).children);
+    const seen = new Set(shown.match(new RegExp(`${mark}\\d+z`, "g")));
+    if (seen.size < openers) return null;
   }
   return found;
 }
 
-/**
- * Whether every line left that could open a component is only an example, which the page shows in
- * code. One that the page leaves out, such as in a footnote nothing refers to, isn't: the visitor
- * would still get it in the answer. The body as it is written has to agree, for whoever reads the
- * answer without the page.
- */
-const onlyExamples = (body: string) => {
-  const openers = openersIn(body);
-  return [body, taskTextAsText(body)].every(
-    (text) => examplesIn(parseMarkdown(text).children) === openers,
-  );
-};
+/** The text of some code, without what a quote or an item adds to its lines. */
+const bare = (code: string) =>
+  code
+    .split(/\r\n?|\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+
+/** More blocks than this that weren't removed as they are read, and the body is given up. */
+const MAX_UNLIKE = 50;
+
+/** Whether `text` has nothing left of the components of `body`, whose code in `removed` is gone. */
+function nothingLeft(body: string, removed: readonly string[], text: string): boolean {
+  const gone = removed.map(bare);
+  const same = new Set(gone);
+  const unlike = componentCode(body)
+    ?.map(bare)
+    .filter((code) => code && !same.has(code));
+  if (!unlike || unlike.length > MAX_UNLIKE) return false;
+  // A fence left open in an item ends with it for a reader, and more than that was removed.
+  const all = `\n${gone.join("\n")}\n`;
+  return unlike.every((code) => all.includes(`\n${code}\n`)) && componentCode(text)?.length === 0;
+}
 
 /**
  * The body with each component fence replaced by `placeholder`'s lines (none: removed), and the
@@ -90,7 +110,13 @@ export function withPlaceholders(
   replaced.push(...lines.slice(next));
   const text = replaced.join("\n");
   return {
-    body: onlyExamples(text) ? text : "",
+    body: nothingLeft(
+      body,
+      fences.map(({ code }) => code),
+      text,
+    )
+      ? text
+      : "",
     components: parsed.map((p) => (p.status === "ok" ? p.component : null)),
   };
 }
