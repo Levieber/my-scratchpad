@@ -2,11 +2,17 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import {
+  familyOf,
+  MISE_REPOS,
+  parseMiseTools,
+  TRUSTED_DEPENDENCIES,
+  WORKSPACES,
+} from "@scripts/report-dependencies";
 import { Glob } from "bun";
 
 /**
- * How dependencies are held, checked where a Dependabot pull request or a hand-made upgrade runs
- * into them.
+ * How dependencies are held, checked where a scheduled report or a hand-made upgrade runs into them.
  */
 const ROOT = join(import.meta.dir, "..");
 
@@ -14,12 +20,17 @@ type Manifest = {
   packageManager?: string;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  trustedDependencies?: string[];
 };
 
 type LockEntry = [
   id: string,
   registry: string,
-  info: { peerDependencies?: Record<string, string>; bundled?: boolean },
+  info: {
+    dependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+    bundled?: boolean;
+  },
 ];
 
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
@@ -32,7 +43,10 @@ const declared = (pkg: Manifest) => ({ ...pkg.dependencies, ...pkg.devDependenci
 /** "@scope/name@1.2.3" → "@scope/name". */
 const nameOf = (id: string) => id.slice(0, id.lastIndexOf("@"));
 
-describe.each([".", ".infra", "integrations/apps/raycast"])("%s", (dir) => {
+/** "@scope/name" → "@scope", null for unscoped packages. */
+const scopeOf = (name: string) => (name.startsWith("@") ? name.slice(0, name.indexOf("/")) : null);
+
+describe.each(WORKSPACES)("%s", (dir) => {
   test("every dependency is pinned to an exact version", () => {
     const ranged = Object.entries(declared(manifest(dir)))
       .filter(([, version]) => !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version))
@@ -56,6 +70,72 @@ describe.each([".", ".infra", "integrations/apps/raycast"])("%s", (dir) => {
       .map(([key, [id]]) => `${key} → ${id}`);
     expect(duplicated).toEqual([]);
   });
+
+  // Install scripts run arbitrary code at install time (.agents/skills/dependencies/SKILL.md).
+  // Any package added to `trustedDependencies` must be allowlisted in TRUSTED_DEPENDENCIES with
+  // what its install script does.
+  test("trustedDependencies holds only allowlisted packages", () => {
+    const unexpected = (manifest(dir).trustedDependencies ?? []).filter(
+      (pkg) => !(pkg in TRUSTED_DEPENDENCIES),
+    );
+    expect(unexpected).toEqual([]);
+  });
+
+  // Multi-package families and tightly coupled pairs (same scope, @types/<pkg>, or 0.x / exact
+  // parent-child pins in the lockfile) must share a family in `scripts/report-dependencies.ts`
+  // so the report groups them together.
+  test("every package family and tightly coupled pair is covered by the report's family list", () => {
+    const names = Object.keys(declared(manifest(dir)));
+    const declaredSet = new Set(names);
+    const { packages } = lockfile(dir);
+    const pairs: [string, string][] = [];
+
+    // 1. Same @scope (excluding @types/*, which pairs with its runtime package below).
+    const byScope = new Map<string, string[]>();
+    for (const name of names) {
+      const scope = scopeOf(name);
+      if (!scope || scope === "@types") continue;
+      const list = byScope.get(scope) ?? [];
+      list.push(name);
+      byScope.set(scope, list);
+      // Pair `@scope/foo` with unscoped `scope` (e.g. `effect` + `@effect/*`, `tailwindcss` + `@tailwindcss/*`).
+      const bare = scope.slice(1).split(".")[0]!;
+      if (declaredSet.has(bare)) pairs.push([bare, name]);
+    }
+    for (const members of byScope.values()) {
+      for (let i = 1; i < members.length; i++) pairs.push([members[0]!, members[i]!]);
+    }
+
+    // 2. `@types/<pkg>` alongside `<pkg>`.
+    for (const name of names) {
+      if (!name.startsWith("@types/")) continue;
+      const runtime = name.slice("@types/".length);
+      if (declaredSet.has(runtime)) pairs.push([runtime, name]);
+    }
+
+    // 3. Declared package depending or peer-depending on another declared package via a `0.x` or
+    // exact range (broad host peer ranges like `react: "^18 || ^19"` are not lockstep families).
+    const tight = /^(?:\^0\.|~?0\.|\d+\.\d+\.\d+(?:-[\w.]+)?$)/;
+    for (const parent of names) {
+      const entry = packages[parent];
+      if (!entry) continue;
+      const info = entry[2];
+      for (const map of [info?.dependencies, info?.peerDependencies]) {
+        for (const [dep, range] of Object.entries(map ?? {})) {
+          if (declaredSet.has(dep) && tight.test(range)) pairs.push([parent, dep]);
+        }
+      }
+    }
+
+    const uncovered = pairs
+      .filter(([a, b]) => {
+        const fa = familyOf(a)?.name;
+        const fb = familyOf(b)?.name;
+        return !fa || fa !== fb;
+      })
+      .map(([a, b]) => `${a} ↔ ${b}`);
+    expect([...new Set(uncovered)]).toEqual([]);
+  });
 });
 
 describe("the vendored source of Effect", () => {
@@ -75,11 +155,19 @@ describe("the vendored source of Effect", () => {
   });
 });
 
-test("CI and the image run the same Bun", () => {
+test("CI, the image, and @types/bun run the same Bun", () => {
   const pinned = manifest(".").packageManager?.match(/^bun@(.+)$/)?.[1];
   const built = read("Dockerfile").match(/^FROM oven\/bun:(\S+)/m)?.[1];
+  const types = declared(manifest("."))["@types/bun"];
   expect(pinned).toBeDefined();
   expect(built).toBe(pinned);
+  expect(types).toBe(pinned);
+});
+
+test("every tool in mise.toml is tracked by the dependency report", () => {
+  const tools = Object.keys(parseMiseTools(read("mise.toml")));
+  const missing = tools.filter((tool) => !(tool in MISE_REPOS));
+  expect(missing).toEqual([]);
 });
 
 test("CI's Firefox and WebKit are those of the playwright-core in use", () => {

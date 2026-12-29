@@ -1,6 +1,6 @@
 ---
 name: dependencies
-description: Decide whether this project should use a library, a tool or an outside service such as a host, a CDN, storage or email, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, when comparing two tools that do the same work, and when upgrading a package, Bun, an action or a tool, answering a Dependabot pull request, fixing a known vulnerability, when a bug or a gap turns out to be in one of them and not in our code, to report it or to comment on someone's report or fix, or when test/dependencies.test.ts fails.
+description: Decide whether this project should use a library, a tool or an outside service such as a host, a CDN, storage or email, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, when comparing two tools that do the same work, and when upgrading a package, Bun, an action or a tool, acting on the monthly dependency report, fixing a known vulnerability, when a bug or a gap turns out to be in one of them and not in our code, to report it or to comment on someone's report or fix, or when test/dependencies.test.ts fails.
 ---
 
 # Dependencies
@@ -8,7 +8,7 @@ description: Decide whether this project should use a library, a tool or an outs
 Each one is code that nobody here wrote or watches, and that everyone who runs Scratchpad runs too. A service is that and more: it can change, cost more or stop without a change of ours. Take what is worth that, and no more: often it is an idea, or one part.
 
 - **Should we use it, or do we need one?** "Choose" below.
-- **A newer version, or a Dependabot pull request?** "Upgrade".
+- **A newer version, or an item from the dependency report?** "Upgrade".
 - **`bun audit` found something?** "Fix a known vulnerability".
 - **It does something wrong, or lacks something?** "When the mistake is theirs".
 
@@ -77,15 +77,15 @@ One line for each part: the answer, its reason, and the second-best option with 
 2. **Keep the exact version, and the age limit for releases** (`minimumReleaseAge` in `bunfig.toml`). Most malicious releases are found in hours. If it refuses one, take the version before it, or wait: never lower it.
 3. **Leave install scripts off.** If it doesn't work without one, say in the pull request what the script does. Setting `trustedDependencies` replaces Bun's own list, so name every package that needs one.
 4. **Import it in one place,** behind a function named after what we need, when more than one file would use it.
-5. **Released together with one we have?** Add it to that family in `.github/dependabot.yml`.
+5. **Released together with one we have?** Add it to that family in `scripts/report-dependencies.ts` (`FAMILIES`). `test/dependencies.test.ts` checks that multi-package families and tightly coupled pairs are listed there, and that `trustedDependencies` stays allowlisted.
 6. Remove what it replaces, and load `check-change` before the pull request.
 
 ## Upgrade
 
 More than a new number: a workaround can go, and something new can be worth it.
 
-1. **See what there is:** `bun outdated`, in each folder with a lockfile. A `*` marks one held back by the age limit. A Dependabot pull request that needs more than its numbers changed is replaced by one of ours, which says so.
-2. **Take the whole family.** Packages released together move together, or two copies of what they share are installed and disagree. `.github/dependabot.yml` lists the families, and `bun why <name>` says who else asks for one, and which versions it accepts. Look for members in the other folders too: `git grep -n '"<name>"' -- '*package.json'`.
+1. **See what there is:** the rolling `Dependency report` issue (updated monthly by `.github/workflows/dependencies.yml`, or run `bun scripts/report-dependencies.ts --dry-run`), or `bun outdated` in each folder with a lockfile. A `*` marks one held back by the age limit.
+2. **Take the whole family.** Packages released together move together, or two copies of what they share are installed and disagree. `scripts/report-dependencies.ts` (`FAMILIES`) lists the families, and `bun why <name>` says who else asks for one, and which versions it accepts. Look for members in the other folders too: `git grep -n '"<name>"' -- '*package.json'`.
 3. **Read what changed in every version crossed,** not only the last: its releases or changelog, from the address in `bun info <name> repository`. When they say little, `bun pm diff <name>@<ours> <new>` shows the code, and `--stat` what it now depends on. Sort it into three lists:
    - **what breaks us:** search for each changed name in our code;
    - **what fixes something we worked around;**
