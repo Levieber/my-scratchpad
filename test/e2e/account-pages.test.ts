@@ -101,9 +101,15 @@ describeE2E("the pages of Account & access", () => {
     await eventually(async () =>
       expect(await name.evaluate((el) => el === document.activeElement)).toBe(true),
     );
-    await region.getByRole("button", { name: "Cancel" }).click();
-    await name.waitFor({ state: "detached" });
-    await eventually(async () => expect(await focusedName(page)).toBe("New token"));
+    // In sight without scrolling: Cancel is under every permission.
+    const close = region.getByRole("button", { name: "Close" });
+    expect((await close.boundingBox())!.y).toBeLessThan(568);
+    for (const button of [close, region.getByRole("button", { name: "Cancel" })]) {
+      await button.click();
+      await name.waitFor({ state: "detached" });
+      await eventually(async () => expect(await focusedName(page)).toBe("New token"));
+      if (button === close) await open.click();
+    }
 
     await open.click();
     await name.fill("Weekly report");

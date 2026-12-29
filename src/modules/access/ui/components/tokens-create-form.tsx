@@ -1,3 +1,4 @@
+import { XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { limitTag } from "@/modules/access/domain/limit";
@@ -9,6 +10,7 @@ import { PermissionsPicker } from "@/modules/access/ui/components/permissions";
 import { canBeLimited } from "@/modules/access/ui/helpers/limit";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
+import { IconButton } from "@/shared/ui/components/controls/icon-button";
 import { Select } from "@/shared/ui/components/controls/select";
 import { Input } from "@/shared/ui/components/controls/text-input";
 import { t } from "@/shared/ui/helpers/lang";
@@ -62,6 +64,13 @@ export function TokensCreateForm({
       }}
       className="@container flex flex-col gap-4 rounded-lg border border-border bg-card p-4 max-wide:p-3"
     >
+      {/* Cancel is under every permission, out of sight as the form opens. */}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t.settings.newToken}</h3>
+        <IconButton label={t.common.close} disabled={creating} onClick={onCancel}>
+          <XIcon />
+        </IconButton>
+      </div>
       <div className="grid gap-3 @lg:grid-cols-2">
         <FormField label={t.settings.tokenName}>
           <Input
