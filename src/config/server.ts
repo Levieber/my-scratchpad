@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 
 import { DEFAULT_MAX_IMPORT_BYTES } from "@/modules/data/domain/archive";
 import { DEFAULT_FILE_LIMITS } from "@/modules/files/domain/files";
-import { isTimeZone } from "@/modules/properties/domain/properties";
+import { isTimeZone } from "@/shared/domain/time-zone";
 import type { BucketConfig } from "@/shared/server/bucket";
 
 import { bindHost, optional, port, publicUrl, xdg } from "./env";

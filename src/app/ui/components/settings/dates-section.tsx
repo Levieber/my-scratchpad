@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
 import { keys } from "@/app/ui/helpers/queries";
 import { chosenTimeZone, zoneChoices } from "@/app/ui/helpers/time-zone";
-import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 import { Select } from "@/shared/ui/components/controls/select";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";

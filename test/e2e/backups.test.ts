@@ -149,7 +149,7 @@ describeE2E("the backups of an account", () => {
   });
 
   /** Has the server answer with one backup on each of these days, at `hour` in UTC. */
-  const only = (page: Page, days: string[], hour = 12) =>
+  const only = (page: Page, days: string[], hour = "12") =>
     page.route("**/api/backups", (route) =>
       route.fulfill({
         json: {
@@ -179,19 +179,18 @@ describeE2E("the backups of an account", () => {
     expect(await newer.evaluate((el) => el === document.activeElement)).toBe(true);
   });
 
-  test("the calendar opens on the day the list calls today, when it is tomorrow in UTC", async () => {
+  test("the list, its times and the calendar go by the zone chosen in Settings", async () => {
+    // Late on December 31 in São Paulo, and already January 1 in UTC, where the browser is.
     const page = await opened(320, async (p) => {
-      const cdp = await p.context().newCDPSession(p);
-      await cdp.send("Emulation.setTimezoneOverride", { timezoneId: "America/Sao_Paulo" });
-      await p.clock.setFixedTime("2027-01-01T01:00:00.000Z");
-      await only(p, ["2026-12-31"], 20);
+      await p.addInitScript(() => localStorage.setItem("pad-time-zone", "America/Sao_Paulo"));
+      await p.clock.setFixedTime("2027-01-01T02:00:00.000Z");
+      await only(p, ["2027-01-01"], "01");
     });
     await rows(page).first().getByText("Today").waitFor();
+    expect(await rows(page).first().innerText()).toContain("10:00");
     await page.getByRole("button", { name: /^Go to a day/ }).click();
-    const days = page.locator("[data-date]");
-    await days.first().waitFor();
-    expect(await page.locator('[data-date][tabindex="0"]').getAttribute("data-date")).toBe(
-      "2026-12-31",
-    );
+    const opensOn = page.locator('[data-date][tabindex="0"]');
+    await opensOn.waitFor();
+    expect(await opensOn.getAttribute("data-date")).toBe("2026-12-31");
   });
 });

@@ -18,8 +18,8 @@ import {
   type PlaygroundDraft,
   playgroundDraft,
 } from "@/modules/docs/ui/helpers/playground-draft";
-import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { PLAYGROUND } from "@/shared/domain/pages";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 import { explain } from "@/shared/ui/helpers/api-error";
 import { t } from "@/shared/ui/helpers/lang";
 import { useSettled } from "@/shared/ui/hooks/settled.hook";

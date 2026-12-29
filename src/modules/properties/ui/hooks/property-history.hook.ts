@@ -24,7 +24,7 @@ async function read(block: PadHistoryData, host: string): Promise<FoundHistory> 
       author,
       order,
       limit,
-      tz: tz ?? timeZone() ?? "UTC",
+      tz: tz ?? timeZone(),
     });
     return { rows };
   } catch (error) {

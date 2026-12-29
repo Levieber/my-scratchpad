@@ -8,7 +8,7 @@ import { many, tz, words } from "@/cli/flags";
 import { out, readText, reported, textArg, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { formatPlayground, readSample, type SampleNote } from "@/modules/docs/domain/playground";
-import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 
 /** The file's list as it is: the server says what is wrong with a note in it. */
 const notesIn = (path: string) =>

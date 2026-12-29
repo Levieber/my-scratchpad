@@ -1,8 +1,9 @@
-// A note's properties: a button beside the tags field opens a drawer with one row per property, each
-// with its own input. Every change is an ordinary tag edit of the note (properties/ui/helpers/note-properties.ts).
 import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
+// A note's properties: a button beside the tags field opens a drawer with one row per property, each
+// with its own input. Every change is an ordinary tag edit of the note (properties/ui/helpers/note-properties.ts).
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import { withRoles } from "@/modules/access/domain/roles";
 import { AddProperty, type Kind } from "@/modules/editor/ui/components/note-property-add";
 import {
@@ -50,7 +51,13 @@ function PropertyRow({
         </IconButton>
       </div>
       {shown === "date" && (
-        <DateField label={name} value={value} onValueChange={onSet} className="w-full" />
+        <DateField
+          label={name}
+          value={value}
+          timeZone={timeZone()}
+          onValueChange={onSet}
+          className="w-full"
+        />
       )}
       {shown === "number" && <NumberField name={name} value={value} onSet={onSet} />}
       {shown === "money" && <MoneyField name={name} value={value} onSet={onSet} />}

@@ -23,7 +23,7 @@ import type { FormulaError } from "@/modules/formulas/domain/formula";
 import { isEverydayList } from "@/modules/notes/domain/records";
 import type { Edit } from "@/modules/notes/domain/replace";
 import type { ListQuery } from "@/modules/notes/storage/note-search";
-import { dayIn, isTimeZone, readSort } from "@/modules/properties/domain/properties";
+import { readSort } from "@/modules/properties/domain/properties";
 import { isDayRelative, parseQuery } from "@/modules/search/domain/query";
 import { queryProblems } from "@/modules/search/domain/query-problems";
 import { LIST_LIMIT } from "@/modules/search/domain/search-filters";
@@ -42,6 +42,7 @@ import { NOTE_ID } from "@/shared/domain/ids";
 import { LINK_HEADER } from "@/shared/domain/pages";
 import type { Problem } from "@/shared/domain/problems";
 import { type RuleName, type Ruled, ruled } from "@/shared/domain/rules";
+import { dayIn, isTimeZone } from "@/shared/domain/time-zone";
 import { failedField, failedFields, fieldRule, inputRule } from "@/shared/domain/validation";
 import type {
   ActivityNotFound,

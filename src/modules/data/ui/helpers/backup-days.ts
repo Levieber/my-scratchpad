@@ -1,21 +1,15 @@
-// The backups by the day they were taken, as the person's own clock has it.
+// The backups by the day they were taken, which depends on the time zone they are read in.
 import { type Backup, type Kept, keptAs } from "@/modules/data/domain/backups";
-import { formatIso } from "@/shared/ui/helpers/calendar";
+import { dayIn } from "@/shared/domain/time-zone";
 import { locale, t } from "@/shared/ui/helpers/lang";
 
 export type BackupDay = { day: string; backups: [Backup, ...Backup[]] };
 
-/** The day of `at`, or now, here, as `YYYY-MM-DD`: near midnight it isn't the one in UTC. */
-export function localDay(at: string | number = Date.now()) {
-  const date = new Date(at);
-  return formatIso(date.getFullYear(), date.getMonth() + 1, date.getDate());
-}
-
-/** `backups`, newest first, in their days. A day without one isn't there. */
-export function byDay(backups: readonly Backup[]): BackupDay[] {
+/** `backups`, newest first, in the days they were taken in `timeZone`. A day without one isn't there. */
+export function byDay(backups: readonly Backup[], timeZone: string): BackupDay[] {
   const days: BackupDay[] = [];
   for (const backup of backups) {
-    const day = localDay(backup.taken_at);
+    const day = dayIn(timeZone, Date.parse(backup.taken_at));
     const last = days.at(-1);
     if (last?.day === day) last.backups.push(backup);
     else days.push({ day, backups: [backup] });
@@ -43,10 +37,10 @@ const weekday = dayFormat({ weekday: "short", month: "short", day: "numeric" });
 const withYear = dayFormat({ weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 /** What a row calls its day: today, or its date, with the year when it isn't this one. */
-export function dayName(day: string, today = localDay()) {
+export function dayName(day: string, today: string) {
   if (day === today) return t.backups.today;
   return day.slice(0, 4) === today.slice(0, 4) ? weekday(day) : withYear(day);
 }
 
-export const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString(locale, { timeStyle: "short" });
+export const timeIn = (timeZone: string, iso: string) =>
+  new Date(iso).toLocaleTimeString(locale, { timeStyle: "short", timeZone });

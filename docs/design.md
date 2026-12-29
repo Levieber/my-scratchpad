@@ -57,7 +57,7 @@ Every screen is judged with a year of notes in it, not with three.
 
 **Take the library's behavior when it is accessible already,** such as a menu, a dialog or tabs, and wrap it in `primitives/`. Build our own when the platform falls short:
 
-- **`DateField`:** the browsers' own date input differs between them, and shifts the day with the time zone.
+- **`DateField`:** the browsers' own date input differs between them. Its value is a day, with no time zone, and it asks for the zone whose today it opens on: `timeZone()`, the one in Settings.
 - **The select family:** a field, an addon of an input and a chip in a toolbar each promise something different, over one list of choices.
 - **`CaretList`:** completions sit at the cursor of a text without taking the focus from it.
 

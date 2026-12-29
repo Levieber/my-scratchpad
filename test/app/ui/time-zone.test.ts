@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { chosenTimeZone, storedZone, timeZone, zoneChoices } from "@/app/ui/helpers/time-zone";
 import { matching } from "@/modules/notes/ui/helpers/listing";
-import { deviceTimeZone } from "@/modules/properties/domain/properties";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 
 const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 const holding = (value: string | null) =>
@@ -28,7 +28,7 @@ describe("the time zone a device reads today in", () => {
   });
 
   test("no choice is the device's own", () => {
-    expect(timeZone()).toBe(deviceTimeZone());
+    expect(timeZone()).toBe(deviceTimeZone() ?? "UTC");
     chosenTimeZone.set("Asia/Tokyo");
     expect(timeZone()).toBe("Asia/Tokyo");
   });

@@ -1,6 +1,7 @@
 import { CalendarXIcon, ChevronDownIcon, DownloadIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import {
   ALL_KEPT_DAYS,
   type Backup,
@@ -12,12 +13,12 @@ import {
   type BackupDay,
   byDay,
   dayName,
-  localDay,
   rulesOf,
   startAt,
-  timeOf,
+  timeIn,
 } from "@/modules/data/ui/helpers/backup-days";
 import { formatBytes } from "@/shared/domain/format-bytes";
+import { today } from "@/shared/domain/time-zone";
 import { Button } from "@/shared/ui/components/controls/button";
 import { DateField } from "@/shared/ui/components/controls/date-field";
 import { Notice } from "@/shared/ui/components/messages/notice";
@@ -40,7 +41,7 @@ function LatestBackup({ day: { day, backups } }: { day: BackupDay }) {
       <span className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
         <span className="text-xs text-muted-foreground">{t.backups.latest}</span>
         <span className="text-sm font-semibold tabular-nums">
-          {dayName(day)}, {timeOf(latest.taken_at)}
+          {dayName(day, today(timeZone()))}, {timeIn(timeZone(), latest.taken_at)}
         </span>
         <span className="text-xs text-muted-foreground">{formatBytes(latest.bytes)}</span>
       </span>
@@ -54,7 +55,7 @@ function LatestBackup({ day: { day, backups } }: { day: BackupDay }) {
 
 /** One day: one button that downloads its backup, or asks which when it has several. */
 function DayRow({ day, backups }: BackupDay) {
-  const name = dayName(day);
+  const name = dayName(day, today(timeZone()));
   const [only] = backups;
   const several = backups.length > 1;
   return (
@@ -64,7 +65,7 @@ function DayRow({ day, backups }: BackupDay) {
         <span className="text-xs text-muted-foreground tabular-nums">
           {several
             ? t.backups.count(backups.length)
-            : `${timeOf(only.taken_at)} · ${formatBytes(only.bytes)}`}
+            : `${timeIn(timeZone(), only.taken_at)} · ${formatBytes(only.bytes)}`}
         </span>
       </span>
       {several ? (
@@ -87,7 +88,7 @@ function DayRow({ day, backups }: BackupDay) {
                   render={<a {...link} />}
                   className="justify-between tabular-nums"
                 >
-                  <span>{timeOf(backup.taken_at)}</span>
+                  <span>{timeIn(timeZone(), backup.taken_at)}</span>
                   <span className="text-xs text-muted-foreground">{formatBytes(backup.bytes)}</span>
                 </MenuItem>
               );
@@ -100,7 +101,7 @@ function DayRow({ day, backups }: BackupDay) {
           render={
             <a
               {...fileOf(only)}
-              aria-label={t.backups.downloadNamed(`${name}, ${timeOf(only.taken_at)}`)}
+              aria-label={t.backups.downloadNamed(`${name}, ${timeIn(timeZone(), only.taken_at)}`)}
             />
           }
         >
@@ -148,7 +149,7 @@ export function BackupDays({ backups }: { backups: readonly Backup[] }) {
   const [start, setStart] = useState(0);
   // A short list is paged from when the calendar skips a part of it.
   const [paged, setPaged] = useState(false);
-  const days = byDay(backups);
+  const days = byDay(backups, timeZone());
   const [latest] = days;
   if (!latest) return null;
   // The list can get shorter while it is open, as backups expire.
@@ -165,7 +166,7 @@ export function BackupDays({ backups }: { backups: readonly Backup[] }) {
         <DateField
           label={t.backups.goToDay}
           value={chosen}
-          today={localDay()}
+          timeZone={timeZone()}
           onValueChange={(day) => {
             setChosen(day);
             const at = startAt(days, day);

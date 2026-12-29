@@ -9,13 +9,13 @@ import {
 } from "@/modules/blocks/domain/forms";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { outbox } from "@/modules/offline/ui/helpers/storage";
-import { dayIn } from "@/modules/properties/domain/properties";
 import { newId } from "@/shared/domain/ids";
+import { today } from "@/shared/domain/time-zone";
 import { wordRule } from "@/shared/i18n";
 import { dictionary } from "@/shared/ui/helpers/lang";
 
 /** The day a date answer starts at and `today` means, in the zone this device reads dates in. */
-export const formToday = () => dayIn(timeZone() ?? "UTC", Date.now());
+export const formToday = () => today(timeZone());
 
 /**
  * The note a block's `into` or `from` names, from `host` (the note holding the block). Another

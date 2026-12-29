@@ -17,10 +17,10 @@ import {
   type PlaygroundInput,
   type PlaygroundResult,
 } from "@/modules/docs/domain/playground";
-import { dayIn } from "@/modules/properties/domain/properties";
 import { sharedNote, Trial } from "@/modules/sharing/server/shares";
 import type { Problem } from "@/shared/domain/problems";
 import { ruled } from "@/shared/domain/rules";
+import { dayIn } from "@/shared/domain/time-zone";
 
 const MONTH = 30 * 24 * 60 * 60 * 1000;
 

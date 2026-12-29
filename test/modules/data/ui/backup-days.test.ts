@@ -3,29 +3,37 @@ import { describe, expect, test } from "bun:test";
 import type { Backup } from "@/modules/data/domain/backups";
 import { ALL_KEPT_DAYS, DAILY_KEPT_DAYS, keptAs } from "@/modules/data/domain/backups";
 import { prunable } from "@/modules/data/server/backups";
-import { byDay, dayName, localDay, startAt } from "@/modules/data/ui/helpers/backup-days";
+import { byDay, dayName, startAt } from "@/modules/data/ui/helpers/backup-days";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const NOW = new Date(2027, 5, 15, 12).getTime();
+const NOW = Date.parse("2027-06-15T12:00:00Z");
 
-/** One taken at `hour` of a day of June or before it, by this computer's clock. */
+/** One taken at `hour` of a day of June or before it, in UTC. */
 const at = (day: number, hour: number): Backup => ({
   name: `${day}-${hour}`,
-  taken_at: new Date(2027, 5, day, hour).toISOString(),
+  taken_at: new Date(Date.UTC(2027, 5, day, hour)).toISOString(),
   bytes: 1,
 });
 
 describe("the days of the backups", () => {
-  const days = byDay([at(15, 11), at(15, 5), at(14, 23), at(10, 0)]);
+  const days = byDay([at(15, 11), at(15, 5), at(14, 23), at(10, 0)], "UTC");
 
-  test("are the person's own, each with all of its backups and none left empty", () => {
+  test("are each with all of its backups and none left empty", () => {
     expect(days.map((d) => [d.day, d.backups.map((b) => b.name)])).toEqual([
       ["2027-06-15", ["15-11", "15-5"]],
       ["2027-06-14", ["14-23"]],
       ["2027-06-10", ["10-0"]],
     ]);
-    expect(byDay([])).toEqual([]);
+    expect(byDay([], "UTC")).toEqual([]);
+  });
+
+  test("are those of the zone asked for, whatever this computer's is", () => {
+    const late = [at(15, 2), at(14, 23)];
+    const daysIn = (zone: string) => byDay(late, zone).map((d) => d.day);
+    expect(daysIn("UTC")).toEqual(["2027-06-15", "2027-06-14"]);
+    expect(daysIn("America/Sao_Paulo")).toEqual(["2027-06-14"]);
+    expect(daysIn("Asia/Tokyo")).toEqual(["2027-06-15"]);
   });
 
   test("a chosen day opens at it, or at the closest one after it", () => {
@@ -41,7 +49,6 @@ describe("the days of the backups", () => {
     expect(dayName("2027-06-15", "2027-06-15")).toBe("Today");
     expect(dayName("2027-06-14", "2027-06-15")).not.toContain("2027");
     expect(dayName("2026-06-14", "2027-06-15")).toContain("2026");
-    expect(localDay(NOW)).toBe("2027-06-15");
   });
 });
 

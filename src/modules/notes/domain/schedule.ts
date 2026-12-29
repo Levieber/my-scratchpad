@@ -1,8 +1,9 @@
-import { isTimeZone, rawValue } from "@/modules/properties/domain/properties";
+import { rawValue } from "@/modules/properties/domain/properties";
 // What a recurring template's tags say, read whole: the schedule they make, and what is wrong with
 // it. The server runs what this reads, so a schedule told to be right is one that makes notes.
 import { closest } from "@/shared/domain/closest";
 import type { Problem, ProblemCode } from "@/shared/domain/problems";
+import { isTimeZone } from "@/shared/domain/time-zone";
 
 import { type Cycle, endedSchedule, isDate, NAMED_CYCLES, parseCycle } from "./recurrence";
 

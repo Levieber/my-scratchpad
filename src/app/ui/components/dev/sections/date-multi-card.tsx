@@ -75,9 +75,15 @@ export function DateMultiCard() {
         />
       </StateRow>
       <StateRow label="DateField (populated, empty, localized Mon-start)">
-        <DateField label="Due date" value={due} onValueChange={setDue} />
-        <DateField label="Start date" value={emptyDate} onValueChange={setEmptyDate} />
+        <DateField timeZone="UTC" label="Due date" value={due} onValueChange={setDue} />
         <DateField
+          timeZone="UTC"
+          label="Start date"
+          value={emptyDate}
+          onValueChange={setEmptyDate}
+        />
+        <DateField
+          timeZone="UTC"
           label="German calendar"
           value={euroDate}
           locale="de-DE"
@@ -86,8 +92,14 @@ export function DateMultiCard() {
         />
       </StateRow>
       <StateRow label="DateField disabled & invalid">
-        <DateField label="Locked date" value="2026-12-20" disabled onValueChange={noop} />
-        <DateField label="Required date" value="" invalid onValueChange={noop} />
+        <DateField
+          timeZone="UTC"
+          label="Locked date"
+          value="2026-12-20"
+          disabled
+          onValueChange={noop}
+        />
+        <DateField timeZone="UTC" label="Required date" value="" invalid onValueChange={noop} />
       </StateRow>
     </ShowcaseCard>
   );
