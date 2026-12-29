@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import type { ActivityEntry } from "@/modules/activity/domain/activity";
+import { withoutComponents } from "@/modules/sharing/server/shared-body";
 import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain/domain";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
@@ -1063,6 +1064,112 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     expect(JSON.stringify(seen)).not.toContain("secret-amount");
     expect(seen.body.match(/```pad-shared/g)).toHaveLength(8);
     expect(seen.body).toContain("# Home");
+  });
+
+  test("nor one that only the page's own reading of the note finds, or that it leaves out", async () => {
+    const block = ["```pad-stat", 'label = "Open"', 'query = "#secret-tag"', "```"];
+    const by = (indent: string) => block.map((line) => indent + line).join("\n");
+    const open = "1. ~~~\n   code\n\n";
+    const first = `[^1]: ${block.join("\n    ")}`;
+    const bodies = [
+      `text[^1]\n\n${first}`,
+      `text\n\n${first}`,
+      `text[^1]\n\n[^1]: one\n${first}`,
+      `text[^1]\n\n${first.replaceAll("\n", "\r\n")}`,
+      `\uFEFF${first}\n\ntext[^1]`,
+      `${open}text[^1]\n\n[^1]: note\n${by("    ")}`,
+      `${open}text[^1]\n\n[^1]: note\n${by("\t")}`,
+      `${open}text[^1]\n\n[^1]: - item\n    [^2]: x\n${by("        ")}`,
+      `${open}text[^1]\n\n[^1]: ---\n${by("    ")}\n    ---`,
+      `${open}- [ ] ~~~\n${by("  ")}`,
+      `---\n1. ~~~\n${by("")}\n---\nhello`,
+      '> ```pad-stat\n> label = "Open"\n\n> query = "#secret-tag"\n> ```',
+      '```pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n```',
+      '````pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n````\n\n```pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n```',
+      'text\n\n[^1]: note\n    ```pad-stat `x`\n    query = "#secret-tag"\n    ```',
+    ];
+    for (const body of bodies) {
+      const { share: s } = await share((await post(body)).id);
+      const seen = (await visit(s.path)).data as SharedNote;
+      expect(JSON.stringify(seen)).not.toContain("secret-tag");
+    }
+  });
+
+  test("a block left open in an item doesn't take the rest of the note with it", async () => {
+    const { share: s } = await share(
+      (await post('before\n\n- ```pad-stat\n  label = "Open"\n- b')).id,
+    );
+    expect(((await visit(s.path)).data as SharedNote).body).toContain("before");
+  });
+
+  test("a block removed from where the page shows nothing leaves the rest of the note", async () => {
+    const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
+    const bodies = [
+      `---\n\n${block}\n\n---\n\nhello`,
+      `hello\n\n[^1]: note\n${block.replace(/^/gm, "    ")}\n\nbye`,
+      `hello[^1]\n\n[^1]: one\n[^1]: two\n${block.replace(/^/gm, "    ")}\n\nend`,
+      `hello\n\n${block.replace('"\nquery', '"\rquery')}\n\nend`,
+      `hello\r\n\r\n${block.replaceAll("\n", "\r\n")}\r\n\r\nend`,
+      `hello\n\n| a |\n| - |\n| b | \`\`\`pad-stat\`\`\` |`,
+    ];
+    for (const body of bodies) {
+      const { share: s } = await share((await post(body)).id);
+      const seen = ((await visit(s.path)).data as SharedNote).body;
+      expect(seen).toContain("hello");
+      expect(seen).not.toContain("secret-tag");
+    }
+  });
+
+  test("checking a long note doesn't hold the server up, whatever its lines are made of", () => {
+    const block = '```pad-stat\nlabel = "Open"\n```\n';
+    for (const part of ["[^\u2028", "\u2028", " \u2029", "[^a]:", "1", "\r", "> ", "``` "]) {
+      const start = performance.now();
+      withoutComponents(block + part.repeat(60_000));
+      expect(performance.now() - start).toBeLessThan(2000);
+    }
+  });
+
+  test("a note with more footnotes than can be checked is given up when it has a block", async () => {
+    const notes = Array.from({ length: 5001 }, (_, i) => `[^${i}]: a`).join("\n");
+    const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
+    const body = async (text: string) =>
+      ((await visit((await share((await post(text)).id)).share.path)).data as SharedNote).body;
+    expect(await body(`${block}\n\n${notes}`)).toBe("");
+    expect(await body(`hello\n\n${notes}`)).toContain("hello");
+  });
+
+  test("a block whose first line has a carriage return alone in it is still removed", async () => {
+    const body = 'hello\n\n```pad-stat\rlabel = "Open"\rquery = "#secret-tag"\n```';
+    const { share: s } = await share((await post(body)).id);
+    const { status, data } = await visit(s.path);
+    expect(status).toBe(200);
+    expect(JSON.stringify(data)).not.toContain("secret-tag");
+  });
+
+  test("nor is one left that is empty, or an example that the page doesn't show", async () => {
+    const example = '````md\n```pad-stat\nquery = "#secret-tag"\n```\n````';
+    for (const body of ["- ~~~\ntext\n```pad-stat", `---\n${example}\n---\nhello`]) {
+      const { share: s } = await share((await post(body)).id);
+      expect(((await visit(s.path)).data as SharedNote).body).not.toContain("pad-stat");
+    }
+  });
+
+  test("a footnote and an example of a block in code are shown as written", async () => {
+    const example = '```pad-stat\nquery = "#x"\n```';
+    const bodies = [
+      "text[^1]\n\n[^1]: a note",
+      `text[^1]\n\n[^1]: note\n    \`\`\`\`md\n${example.replace(/^/gm, "    ")}\n    \`\`\`\``,
+      `# Guide\n\n\`\`\`\`md\n${example}\n\`\`\`\`\n\nend`,
+      `\`\`\`\`md\ntext[^1]\n\n[^1]: note\n${example.replace(/^/gm, "    ")}\n\`\`\`\`\n\nend`,
+      `- item\n\n  \`\`\`\`md\n${example.replace(/^/gm, "  ")}\n  \`\`\`\``,
+      "Write ```pad-stat``` for a number.",
+      `- [ ] step\n\n      \`\`\`\`md\n${example.replace(/^/gm, "      ")}\n      \`\`\`\``,
+      "```pad-stat.toml\nquery = 1\n```",
+    ];
+    for (const body of bodies) {
+      const { share: s } = await share((await post(body)).id);
+      expect(((await visit(s.path)).data as SharedNote).body).toBe(body);
+    }
   });
 
   test("a note an embedded view lists comes without its component blocks", async () => {
