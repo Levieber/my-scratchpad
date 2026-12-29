@@ -694,7 +694,7 @@ export const web = {
     textHidden:
       "Whoever opens the link sees none of this note's text: a block in it can't be taken out safely.",
     textHiddenIn: (n: number, titles: string) =>
-      `Visitors get no text from ${count(n, "note", "notes")} it links to or shows, since a block can't be taken out safely: ${titles}.`,
+      `No visitor sees the text of ${count(n, "note", "notes")} it links to or shows: ${titles}`,
     textHiddenWhy: "See what to check",
     offline: "Sharing needs the server.",
     stop: "Stop sharing",

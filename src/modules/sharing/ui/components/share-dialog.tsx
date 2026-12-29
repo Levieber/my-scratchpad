@@ -46,7 +46,9 @@ export function ShareDialog() {
   if (note && note !== named) setNamed(note);
   return (
     <Dialog open={note !== null} onOpenChange={(open) => !open && sharing.set(null)}>
-      <DialogContent className="sm:max-w-md">{named && <ShareBody note={named} />}</DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+        {named && <ShareBody note={named} />}
+      </DialogContent>
     </Dialog>
   );
 }
