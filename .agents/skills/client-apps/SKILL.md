@@ -149,17 +149,21 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 
 ## 7. See it work
 
-1. **Test the requests against a real server,** in `test/integrations/`: every case you wrote down in step 1, with exactly the permissions the app asks for, and with one fewer.
-2. **Test it against a server of another version:** a value that the app doesn't know, then an answer without the new field, without the new route, and without the new permission.
-3. **Break each guard and see a test fail.** Take out each one that your change relies on, such as the version of a write, the account in what is kept, the lock or a permission, and put each back. Say in your report which you took out.
-4. **Run the tests of the area:**
+1. **Open it in the host as soon as it runs,** before any review and before the pull request. Tests of the requests say nothing about a screen, and what the host does by itself is found only there. Leave `bun run rehearse` running for a server with made-up notes, and use the address it prints. For Raycast, run `bun run dev` in the app's folder. Go through it with the keyboard alone, then:
+   - with the server stopped, and signed out from the web app;
+   - leaving half way each screen that belongs to the host, such as its sign-in, with something typed behind it;
+   - choosing the action of a message after its command has ended;
+   - changing the server, and the account, with the command open.
+2. **Can't run the host here?** Raycast has no Linux version. When it is within reach, such as on Windows from WSL, ask the user whether you may drive it: it takes their screen, keyboard and clipboard. Look in their scratchpad for how it was done before. Otherwise say so at the top of your report, with the list of what nobody has seen, for the user to try.
+3. **Test the requests against a real server,** in `test/integrations/`: every case you wrote down in step 1, with exactly the permissions the app asks for, and with one fewer.
+4. **Test it against a server of another version:** a value that the app doesn't know, then an answer without the new field, without the new route, and without the new permission.
+5. **Break each guard and see a test fail.** Take out each one that your change relies on, such as the version of a write, the account in what is kept, the lock or a permission, and put each back. Say in your report which you took out.
+6. **Run the tests of the area:**
 
    ```sh
    bun test test/integrations/raycast.test.ts test/scripts/raycast-store.test.ts test/clients.test.ts
    ```
 
-5. **Open it in the host.** Leave `bun run rehearse` running for a server with made-up notes, and use the address it prints. For Raycast, run `bun run dev` in the app's folder. Go through it with the keyboard alone, then with the server stopped, then signed out from the web app.
-6. **Can't run the host here?** Raycast has no Linux version. Say so at the top of your report, with the list of what nobody has seen, for the user to try. Tests of the requests say nothing about a screen.
 7. **Answer `bun run checklist`.**
 
 In your report, say which cases you ran, which you didn't, which permissions changed, and what you found that already broke a rule.
