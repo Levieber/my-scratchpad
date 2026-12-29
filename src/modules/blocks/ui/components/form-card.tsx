@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import type { PadFormData } from "@/modules/blocks/domain/components";
 import {
   defaultAnswers,
@@ -108,7 +109,13 @@ function FieldInput({
     return <MoneyInput field={field} value={value} invalid={invalid} onChange={onChange} />;
   if (field.type === "date")
     return (
-      <DateField label={field.label} value={value} invalid={invalid} onValueChange={onChange} />
+      <DateField
+        label={field.label}
+        value={value}
+        timeZone={timeZone()}
+        invalid={invalid}
+        onValueChange={onChange}
+      />
     );
   return (
     <Input

@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
 import { ApiError, type Client } from "@/client/client";
 import { formsInBody } from "@/modules/blocks/domain/components";
 import { type FormIssue, formEntry, pageFor } from "@/modules/blocks/domain/forms";
-import { dayIn } from "@/modules/properties/domain/properties";
 import type { AnsweredNote } from "@/shared/domain/domain";
+import { dayIn } from "@/shared/domain/time-zone";
 
 export type Submitted = { ok: true; note: AnsweredNote } | { ok: false; errors: FormIssue[] };
 

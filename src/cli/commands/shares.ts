@@ -7,10 +7,10 @@ import * as Option from "effect/Option";
 import { id, tz } from "@/cli/flags";
 import { out, outList, reported, tell, usage } from "@/cli/root";
 import { Client } from "@/client/client";
-import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { textHidden } from "@/modules/sharing/domain/text-hidden";
 import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 
 const shareLine = (s: Share) =>
   `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}` +

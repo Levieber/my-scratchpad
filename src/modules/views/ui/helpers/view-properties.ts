@@ -3,7 +3,6 @@ import { timeZone } from "@/app/ui/helpers/time-zone";
 import { computedOf, formatComputed } from "@/modules/blocks/ui/helpers/computing";
 import {
   compileRules,
-  dayIn,
   type Highlighter,
   highlightOf,
   propertyOf,
@@ -22,6 +21,7 @@ import {
   readHighlightRules,
   readPropertyNames,
 } from "@/modules/views/domain/layouts";
+import { today } from "@/shared/domain/time-zone";
 import { locale } from "@/shared/ui/helpers/lang";
 
 const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
@@ -68,7 +68,7 @@ export const isNumeric = (raw: string) => {
 };
 
 /** The day it is in `zone` (this device's own when none is chosen). */
-export const todayIn = (zone: string) => dayIn(zone || timeZone() || "UTC", Date.now());
+export const todayIn = (zone: string) => today(zone || timeZone());
 
 /** What decides how a view shows its properties: its options, and the day it is. */
 export type PropertyContext = {

@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from "lucide-react";
 import { useMemo } from "react";
 
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import { openDoc } from "@/app/ui/hooks/route.hook";
 import { AUTHORING_LANG } from "@/modules/blocks/domain/authoring-errors";
 import { withOwnBlocks } from "@/modules/blocks/domain/components";
@@ -107,6 +108,7 @@ function Written({ draft }: { draft: PlaygroundDraft }) {
         <DateField
           label={says.today}
           value={draft.today}
+          timeZone={timeZone()}
           onValueChange={(today) => change({ today })}
         />
       </FormField>

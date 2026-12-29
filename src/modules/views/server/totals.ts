@@ -26,8 +26,8 @@ import {
   type TotalGroup,
 } from "@/modules/formulas/domain/formula";
 import type { ListQuery } from "@/modules/notes/storage/note-search";
-import { dayIn } from "@/modules/properties/domain/properties";
 import { ruled } from "@/shared/domain/rules";
+import { dayIn } from "@/shared/domain/time-zone";
 
 import { accumulation, computingSearches, idsOf, readComputing, runningFormula } from "./computed";
 import { historyLoader } from "./history-lookups";

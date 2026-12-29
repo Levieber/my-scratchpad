@@ -256,7 +256,8 @@ export const web: typeof en = {
     languages: "Idiomas",
     automatic: (current) => `Automático (${current})`,
     dates: "Datas",
-    datesDescription: "O que hoje significa numa busca como #due<today, neste aparelho.",
+    datesDescription:
+      "As datas e horas que este aparelho mostra, e o que hoje significa numa busca como #due<today.",
     timeZone: "Fuso horário",
     timeZoneDescription: "O do aparelho, ou sempre o mesmo.",
     pickTimeZone: "Escolha um fuso horário",
@@ -1310,7 +1311,22 @@ export const web: typeof en = {
     disabled: "Os backups agendados do servidor não estão configurados nesta instância.",
     empty: "Ainda não há backups da sua conta.",
     download: "Baixar",
-    downloadNamed: (name) => `Baixar ${name}`,
+    downloadNamed: (when) => `Baixar ${when}`,
+    downloadLatest: "Baixar o último backup",
+    downloadFrom: (day) => `Baixar um backup de ${day}`,
+    latest: "Último backup",
+    today: "Hoje",
+    goToDay: "Ir para um dia",
+    byDay: "Por dia",
+    count: (n) => count(n, "backup", "backups"),
+    noneThatDay: (day) => `Nenhum backup de ${day} foi mantido. Estes são os mais próximos.`,
+    onlyDaily: (days) =>
+      `Com mais de ${days} dias: só o último backup de cada dia, em UTC, é mantido.`,
+    onlyMonthly: (days) =>
+      `Com mais de ${days} dias: só o último backup de cada mês, em UTC, é mantido.`,
+    pages: "Páginas de backups",
+    newer: "Mais novos",
+    older: "Mais antigos",
     triggerTitle: "Executar backup do servidor agora",
     triggerDescription:
       "Cria uma cópia nova de cada conta deste servidor. Apenas totais agregados são retornados.",

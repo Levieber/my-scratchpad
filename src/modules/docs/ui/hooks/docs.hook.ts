@@ -3,8 +3,8 @@ import { toast } from "sonner";
 
 import { api, unlessGone } from "@/app/ui/helpers/api";
 import { keys } from "@/app/ui/helpers/queries";
-import { chosenTimeZone } from "@/app/ui/helpers/time-zone";
 import { openDoc } from "@/app/ui/hooks/route.hook";
+import { useTimeZone } from "@/app/ui/hooks/time-zone.hook";
 import {
   type ComponentExample,
   componentsInBody,
@@ -18,12 +18,10 @@ import {
   type PlaygroundDraft,
   playgroundDraft,
 } from "@/modules/docs/ui/helpers/playground-draft";
-import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { PLAYGROUND } from "@/shared/domain/pages";
 import { explain } from "@/shared/ui/helpers/api-error";
 import { t } from "@/shared/ui/helpers/lang";
 import { useSettled } from "@/shared/ui/hooks/settled.hook";
-import { useStore } from "@/shared/ui/hooks/store.hook";
 
 /** The documentation pages holding every word of `q`; undefined until first read. */
 export const useDocs = (q: string) =>
@@ -56,7 +54,7 @@ export const useComponentPreviews = (name: string, enabled: boolean) =>
 export function usePlayground(draft: PlaygroundDraft) {
   const settled = useSettled(draft, 300);
   const input = inputOf(settled);
-  const zone = useStore(chosenTimeZone) || deviceTimeZone();
+  const zone = useTimeZone();
   const over = overLimit(input, () => leafComponents(componentsInBody(input.body)).length);
   const untitled = settled.samples.some(isUntitled);
   const { data, error } = useQuery({

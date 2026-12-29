@@ -10,7 +10,12 @@ import * as Exit from "effect/Exit";
 
 import type { Store } from "@/app/storage/store";
 import type { ExportArchive } from "@/modules/data/domain/archive";
-import type { Backup, BackupRunResult } from "@/modules/data/domain/backups";
+import {
+  ALL_KEPT_DAYS,
+  type Backup,
+  type BackupRunResult,
+  DAILY_KEPT_DAYS,
+} from "@/modules/data/domain/backups";
 import { type Bucket, BucketError, callBucket } from "@/shared/server/bucket";
 import { job } from "@/shared/server/jobs";
 
@@ -30,8 +35,7 @@ const RETRY_AFTER = 15 * 60 * 1000;
 export const BACKUPS_KEPT = 396 * DAY;
 
 /** The rule `prunable` applies, in words, for `GET /api/backups` and the docs. */
-export const KEEP_RULE =
-  "every backup for 7 days, the newest of each day for 60 days, and the newest of each month for 13 months";
+export const KEEP_RULE = `every backup for ${ALL_KEPT_DAYS} days, the newest of each day for ${DAILY_KEPT_DAYS} days, and the newest of each month for 13 months`;
 
 /** Where backups go in the bucket; `files/` is the notes' files (files/server/file-routes.ts). */
 export const PREFIX = "backups/";
@@ -137,8 +141,9 @@ export const prunable = (backups: readonly Backup[], now: number) => {
       keep.add(b.name);
     }
   };
-  for (const b of backups) if (now - Date.parse(b.taken_at) <= 7 * DAY) keep.add(b.name);
-  newestOfEach((iso) => iso.slice(0, 10), 60 * DAY);
+  for (const b of backups)
+    if (now - Date.parse(b.taken_at) <= ALL_KEPT_DAYS * DAY) keep.add(b.name);
+  newestOfEach((iso) => iso.slice(0, 10), DAILY_KEPT_DAYS * DAY);
   newestOfEach((iso) => iso.slice(0, 7), BACKUPS_KEPT);
   return backups.filter((b) => !keep.has(b.name));
 };

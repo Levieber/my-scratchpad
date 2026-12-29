@@ -34,12 +34,12 @@ import { linksById, targetsIn } from "@/modules/notes/domain/links";
 import { outlineOf, partOf } from "@/modules/notes/domain/parts";
 import { readClock, renderTemplate, templateOutgrows } from "@/modules/notes/domain/templates";
 import type { ListQuery } from "@/modules/notes/storage/note-search";
-import { dayIn } from "@/modules/properties/domain/properties";
 import { propertyHistory, readHistory } from "@/modules/properties/server/property-history";
 import { listComputed, readComputing } from "@/modules/views/server/computed";
 import { totalsFor } from "@/modules/views/server/totals";
 import type { NoteInput } from "@/shared/domain/domain";
 import { ruled } from "@/shared/domain/rules";
+import { dayIn } from "@/shared/domain/time-zone";
 import { NoteTooLarge, RevisionNotFound } from "@/shared/storage/errors";
 
 import { noteDiff } from "./note-diff";

@@ -1,12 +1,8 @@
 import { ORIGIN_FILTERS } from "@/modules/access/domain/author";
 import { readsDay } from "@/modules/formulas/domain/formula";
 import { kindNeedsTag, REFERENCE_TAG } from "@/modules/notes/domain/reference";
-import {
-  deviceTimeZone,
-  isHalfCondition,
-  parseCondition,
-  usesToday,
-} from "@/modules/properties/domain/properties";
+import { isHalfCondition, parseCondition, usesToday } from "@/modules/properties/domain/properties";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 
 /**
  * The search box's small language, shared by the server (which runs it) and the PWA (which edits

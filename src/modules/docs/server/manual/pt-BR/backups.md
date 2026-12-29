@@ -1,7 +1,7 @@
 ---
 title: Fazer backup e restaurar
 summary: Guarde uma cópia das suas notas, traga de volta o que se perdeu e reconstrua um servidor com as notas de todos.
-english: "72332257447c"
+english: "bc89325ab5e0"
 ---
 
 Há três tipos de cópia:
@@ -24,7 +24,7 @@ Ela tem suas notas, o histórico, as visualizações e as fixações, e um `.tar
 
 Faça isto quando as notas também não estão mais na lixeira.
 
-1. Em **Conta e acesso › Dados e backups**, baixe o backup de antes de elas se perderem.
+1. Em **Conta e acesso › Dados e backups**, baixe o backup de antes de elas se perderem. **Ir para um dia** encontra os de uma data.
 2. Escolha **Importar…** no mesmo lugar, e selecione esse arquivo.
 
 Só volta o que falta. Uma nota que ainda existe fica como está, então nada do que você escreveu depois se perde. Uma nota que está na lixeira também não é alterada: restaure-a por lá.

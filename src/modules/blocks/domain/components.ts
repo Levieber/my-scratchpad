@@ -9,7 +9,6 @@ import {
 import {
   currencyCodes,
   dayRange,
-  isTimeZone,
   parseWhen,
   propertyName,
 } from "@/modules/properties/domain/properties";
@@ -46,6 +45,7 @@ import { optionOf, readNoteSort } from "@/modules/views/domain/sorting";
 // Components are pure data the app renders: no scripts, HTML, custom styles or external addresses.
 // Blocks use TOML (`pad-view` v1 keeps its legacy `key: value` format for existing notes).
 import type { SharedNote } from "@/shared/domain/domain";
+import { isTimeZone } from "@/shared/domain/time-zone";
 import { parseToml } from "@/shared/domain/toml";
 
 import { CHART_KINDS, type ChartKind } from "./chart";

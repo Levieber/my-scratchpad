@@ -515,13 +515,21 @@ describe("design layer", () => {
           search={{ label: "Find a tag", empty: "No tag holds" }}
         />
         <DateField
+          timeZone="UTC"
           label="Due"
           value="2026-12-20"
           locale="en-US"
           weekStart={1}
           onValueChange={() => {}}
         />
-        <DateField label="Locked" value="" disabled invalid onValueChange={() => {}} />
+        <DateField
+          timeZone="UTC"
+          label="Locked"
+          value=""
+          disabled
+          invalid
+          onValueChange={() => {}}
+        />
       </TooltipProvider>,
     );
     expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);

@@ -1,6 +1,6 @@
 // The time zone this device reads "today" in: its own, or one chosen in Settings. A per-device
 // convenience like the theme: storage failing (private mode) means the device's.
-import { deviceTimeZone, isTimeZone } from "@/modules/properties/domain/properties";
+import { deviceTimeZone, isTimeZone } from "@/shared/domain/time-zone";
 import { Store } from "@/shared/ui/helpers/store";
 
 const KEY = "pad-time-zone";
@@ -53,5 +53,5 @@ export const zoneChoices = (chosen: string, listed = Intl.supportedValuesOf("tim
     find: searchedBy(id),
   }));
 
-/** The zone to send with a request. */
-export const timeZone = () => chosenTimeZone.get() || deviceTimeZone();
+/** The zone dates are read in here: to send with a request, and to show a day by. */
+export const timeZone = () => chosenTimeZone.get() || (deviceTimeZone() ?? "UTC");

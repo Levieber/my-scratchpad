@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
+import { useTimeZone } from "@/app/ui/hooks/time-zone.hook";
 import { useServerVersion } from "@/app/ui/hooks/version.hook";
 import { DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
 import { useImportLimits } from "@/modules/data/ui/hooks/transfer.hook";
@@ -32,11 +33,13 @@ const Line = ({ label, children }: { label: string; children: ReactNode }) => (
  */
 export function AboutSection() {
   const server = useServerVersion();
+  const timeZone = useTimeZone();
   // The server writes the archive, so its version is the server's: the newest it reads.
   const archive = useImportLimits()?.formats.at(-1);
   const built =
     BUILD.built_at &&
     new Date(BUILD.built_at).toLocaleString(locale, {
+      timeZone,
       dateStyle: "medium",
       timeStyle: "short",
     });

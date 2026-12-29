@@ -12,6 +12,7 @@ import {
 import { usePromise } from "@raycast/utils";
 
 import { localNow } from "@/modules/notes/domain/templates";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 
 import { FailedList } from "./components/failed-list";
 import { createNote, describeSaved, listTemplates, noteUrl, Template } from "./helpers/api";
@@ -23,7 +24,7 @@ async function create(template: Template, title = "") {
   try {
     const note = await createNote({
       template: template.id,
-      now: localNow(),
+      now: localNow(deviceTimeZone() ?? "UTC"),
       ...(title.trim() && { title: title.trim() }),
     });
     Object.assign(toast, { style: Toast.Style.Success, ...describeSaved("Note created", note) });

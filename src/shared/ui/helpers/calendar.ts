@@ -6,9 +6,6 @@ export type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const DAY_MS = 86_400_000;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Today's calendar date as `YYYY-MM-DD` in UTC. */
-export const todayIso = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
-
 /** Formats integer year/month (1..12)/day (1..31) into `YYYY-MM-DD`. */
 export const formatIso = (year: number, month: number, day: number) =>
   `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -34,7 +31,7 @@ const utcTimeOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
 /** Adds `days` (positive or negative) to an ISO date in UTC. */
 export function addDays(iso: string, days: number): string {
-  return todayIso(utcTimeOf(iso) + days * DAY_MS);
+  return new Date(utcTimeOf(iso) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** Adds `months` to an ISO date, clamping day-of-month to the target month's length. */

@@ -257,7 +257,8 @@ export const web = {
     languages: "Languages",
     automatic: (current: string) => `Automatic (${current})`,
     dates: "Dates",
-    datesDescription: "What today means in a search such as #due<today, on this device.",
+    datesDescription:
+      "The dates and times this device shows, and what today means in a search such as #due<today.",
     timeZone: "Time zone",
     timeZoneDescription: "The device's own, or always the same one.",
     pickTimeZone: "Pick a time zone",
@@ -1302,7 +1303,22 @@ export const web = {
     disabled: "Scheduled server backups are not configured on this instance.",
     empty: "No backups of your account yet.",
     download: "Download",
-    downloadNamed: (name: string) => `Download ${name}`,
+    downloadNamed: (when: string) => `Download ${when}`,
+    downloadLatest: "Download the latest backup",
+    downloadFrom: (day: string) => `Download a backup from ${day}`,
+    latest: "Latest backup",
+    today: "Today",
+    goToDay: "Go to a day",
+    byDay: "By day",
+    count: (n: number) => count(n, "backup", "backups"),
+    noneThatDay: (day: string) => `No backup is kept from ${day}. These are the closest.`,
+    onlyDaily: (days: number) =>
+      `Older than ${days} days: only the last backup of each day, in UTC, is kept.`,
+    onlyMonthly: (days: number) =>
+      `Older than ${days} days: only the last backup of each month, in UTC, is kept.`,
+    pages: "Pages of backups",
+    newer: "Newer",
+    older: "Older",
     triggerTitle: "Run server backup now",
     triggerDescription:
       "Takes a fresh snapshot for every account on this server. Only aggregate totals are returned.",

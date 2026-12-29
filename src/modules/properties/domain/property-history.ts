@@ -3,8 +3,9 @@
 import { authorNames } from "@/modules/access/domain/author";
 import { decimalOf, minorOf } from "@/modules/formulas/domain/formula";
 import type { PropertyChange } from "@/shared/domain/domain";
+import { dayIn } from "@/shared/domain/time-zone";
 
-import { dayIn, rawValue, readValue } from "./properties";
+import { rawValue, readValue } from "./properties";
 
 /** What a revision is read for. */
 export type TaggedRevision = {

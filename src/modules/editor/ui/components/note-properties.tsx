@@ -3,6 +3,7 @@
 import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import { withRoles } from "@/modules/access/domain/roles";
 import { AddProperty, type Kind } from "@/modules/editor/ui/components/note-property-add";
 import {
@@ -50,7 +51,13 @@ function PropertyRow({
         </IconButton>
       </div>
       {shown === "date" && (
-        <DateField label={name} value={value} onValueChange={onSet} className="w-full" />
+        <DateField
+          label={name}
+          value={value}
+          timeZone={timeZone()}
+          onValueChange={onSet}
+          className="w-full"
+        />
       )}
       {shown === "number" && <NumberField name={name} value={value} onSet={onSet} />}
       {shown === "money" && <MoneyField name={name} value={value} onSet={onSet} />}

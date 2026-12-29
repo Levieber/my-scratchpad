@@ -15,8 +15,9 @@ import {
 } from "@/modules/notes/domain/recurrence";
 import { intoProblem, readSchedule, type Schedule } from "@/modules/notes/domain/schedule";
 import { renderTemplate, templateOutgrows } from "@/modules/notes/domain/templates";
-import { dayIn, propertyOf, rawValue } from "@/modules/properties/domain/properties";
+import { propertyOf, rawValue } from "@/modules/properties/domain/properties";
 import type { Note, RecurringRule } from "@/shared/domain/domain";
+import { dayIn } from "@/shared/domain/time-zone";
 import { NoteTooLarge, RecurringNotFound, RecurringTargetMissing } from "@/shared/storage/errors";
 import { run } from "@/shared/storage/sql";
 

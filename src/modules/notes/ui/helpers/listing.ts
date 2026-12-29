@@ -1,8 +1,11 @@
 import type { Tag } from "@/app/ui/helpers/api";
+import { chosenTimeZone, timeZone } from "@/app/ui/helpers/time-zone";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 // Pure helpers behind the note list, kept apart from React so they can be tested directly.
 import { unclosedFence } from "@/modules/notes/domain/checklist";
 import type { Note } from "@/shared/domain/domain";
+import { dayIn } from "@/shared/domain/time-zone";
+import { addDays } from "@/shared/ui/helpers/calendar";
 import { locale, t } from "@/shared/ui/helpers/lang";
 
 const stripLine = (line: string) =>
@@ -15,8 +18,39 @@ const stripLine = (line: string) =>
     .replace(/(^|\W)[*_]([^*_]+)[*_](?=\W|$)/g, "$1$2")
     .trim();
 
-/** The day and time of `iso`, as the app's language writes them. */
-export const dateTime = (iso: string) => new Date(iso).toLocaleString(locale);
+// Kept by zone, as a long list writes a date for each of its notes, and making a formatter costs far
+// more than using one. The device's own zone needs none, and can change while the app is open.
+const formatters = new Map<string, { day: Intl.DateTimeFormat; time: Intl.DateTimeFormat }>();
+function formattersOf(zone: string) {
+  let known = formatters.get(zone);
+  if (!known) {
+    const day = { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" } as const;
+    known = {
+      day: new Intl.DateTimeFormat(locale, day),
+      time: new Intl.DateTimeFormat(locale, {
+        ...day,
+        hour: "numeric",
+        minute: "numeric",
+        second: "numeric",
+      }),
+    };
+    formatters.set(zone, known);
+  }
+  return known;
+}
+
+/** The day and time of `iso` in the zone chosen in Settings, as the app's language writes them. */
+export function dateTime(iso: string) {
+  const zone = chosenTimeZone.get();
+  const at = new Date(iso);
+  return zone ? formattersOf(zone).time.format(at) : at.toLocaleString(locale);
+}
+
+function dateOf(iso: string) {
+  const zone = chosenTimeZone.get();
+  const at = new Date(iso);
+  return zone ? formattersOf(zone).day.format(at) : at.toLocaleDateString(locale);
+}
 
 /** How long ago `iso` was, briefly; a date once it's more than a day. */
 export const ago = (iso: string) => {
@@ -24,7 +58,7 @@ export const ago = (iso: string) => {
   if (s < 60) return t.time.justNow;
   if (s < 3600) return t.time.minutesAgo(Math.floor(s / 60));
   if (s < 86400) return t.time.hoursAgo(Math.floor(s / 3600));
-  return new Date(iso).toLocaleDateString(locale);
+  return dateOf(iso);
 };
 
 /** How many whole days remain until `iso` (rounding up); "gone today" once reached. */
@@ -89,24 +123,25 @@ export function cardBody(note: Note, lines = 12): string {
 export type Group = { label: string; notes: Note[] };
 
 /** Splits what comes latest first into labelled sections, by when each was (`at`, an ISO time). */
-export function byAge<T>(items: readonly T[], at: (item: T) => string, now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const week = today - 6 * 86_400_000;
+export function byAge<T>(items: readonly T[], at: (item: T) => string, now = Date.now()) {
+  const zone = timeZone();
+  const today = dayIn(zone, now);
+  const week = addDays(today, -6);
   const groups: { label: string; items: T[] }[] = [
     { label: t.time.today, items: [] },
     { label: t.time.previousWeek, items: [] },
     { label: t.time.earlier, items: [] },
   ];
   for (const item of items) {
-    const x = Date.parse(at(item));
-    const i = x >= today ? 0 : x >= week ? 1 : 2;
+    const day = dayIn(zone, Date.parse(at(item)));
+    const i = day >= today ? 0 : day >= week ? 1 : 2;
     groups[i]!.items.push(item);
   }
   return groups.filter((g) => g.items.length);
 }
 
 /** Splits the API's order (most recently updated first) into labelled sections. */
-export const groupNotes = (notes: Note[], now = new Date()): Group[] =>
+export const groupNotes = (notes: Note[], now = Date.now()): Group[] =>
   byAge(notes, (n) => n.updated_at, now).map(({ label, items }) => ({ label, notes: items }));
 
 /**

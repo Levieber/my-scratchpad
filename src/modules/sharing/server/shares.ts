@@ -32,12 +32,7 @@ import { inputParams, type TotalsAnswer } from "@/modules/formulas/domain/formul
 import { sameTitle, targetsIn, withoutIds } from "@/modules/notes/domain/links";
 import { spaceDescription } from "@/modules/notes/domain/spaces";
 import { asPageReads } from "@/modules/notes/domain/task-text";
-import {
-  dayIn,
-  parseWhen,
-  propertyOf,
-  propertyHeading,
-} from "@/modules/properties/domain/properties";
+import { parseWhen, propertyOf, propertyHeading } from "@/modules/properties/domain/properties";
 import { HISTORY_LIMITS } from "@/modules/properties/domain/property-history";
 import { propertyHistory } from "@/modules/properties/server/property-history";
 import { addressOf, type ShareRow } from "@/modules/sharing/storage/shares";
@@ -69,6 +64,7 @@ import {
   type View,
 } from "@/shared/domain/domain";
 import { sharePath } from "@/shared/domain/pages";
+import { dayIn } from "@/shared/domain/time-zone";
 import { FileNotFound } from "@/shared/storage/errors";
 
 import { hidesText, withoutComponents, withPlaceholders } from "./shared-body";

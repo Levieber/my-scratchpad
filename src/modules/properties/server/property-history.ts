@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { readLimit, readTimeZone, together, refuse } from "@/app/server/http";
 import type { UserStoreShape } from "@/app/storage/store";
-import { dayIn, dayRange, propertyName } from "@/modules/properties/domain/properties";
+import { dayRange, propertyName } from "@/modules/properties/domain/properties";
 import {
   HISTORY_LIMITS,
   HISTORY_ORDERS,
@@ -13,6 +13,7 @@ import {
   selectChanges,
 } from "@/modules/properties/domain/property-history";
 import { type RuleName, ruled } from "@/shared/domain/rules";
+import { dayIn } from "@/shared/domain/time-zone";
 
 export type HistoryQuery = {
   /** The property that dates a row. */

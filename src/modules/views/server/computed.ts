@@ -28,10 +28,10 @@ import {
   usesRunningSum,
 } from "@/modules/formulas/domain/formula";
 import type { ListQuery } from "@/modules/notes/storage/note-search";
-import { dayIn } from "@/modules/properties/domain/properties";
 import { LIST_LIMIT, LIST_MOST } from "@/modules/search/domain/search-filters";
 import type { Note } from "@/shared/domain/domain";
 import { prefixed, ruled } from "@/shared/domain/rules";
+import { dayIn } from "@/shared/domain/time-zone";
 
 import { type HistoryLoader, historyLoader } from "./history-lookups";
 
