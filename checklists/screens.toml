@@ -96,7 +96,7 @@ test = "test/e2e/failed-reads.test.ts"
 area = "What can't be undone"
 when = ["src/modules/*/ui/components/**", "src/cli/commands/**"]
 ask = "Does it say what will go, and ask, before deleting for good?"
-try = "Start it in the PWA and stop at the question: it has the name, or the number, of what goes. In `pad`, one command ends one thing given by name, and its help says \"for good\""
+try = "Start it in the PWA and stop at the question: it has the name, or the number, of what goes. In `pad`, a thing given by name goes without a question, and its help says \"for good\"; more than was named asks first, or needs `--yes` in a script"
 
 [[check]]
 area = "Colors, targets and motion"
