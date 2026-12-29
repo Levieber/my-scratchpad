@@ -1005,6 +1005,8 @@ describe("MCP server", () => {
       full: true,
       since: "2026-01-01T00:00:00Z",
       from: 1,
+      query: "tags",
+      page: "search",
     };
     const { tools } = await mcp.listTools();
     const pairs = Object.entries(APART).flatMap(([name, apart]) =>

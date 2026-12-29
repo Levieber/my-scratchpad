@@ -90,7 +90,7 @@ export const APART: Partial<Record<ToolName, Apart>> = {
     limit: [],
     offset: [],
   },
-  scratchpad_docs: { query: [], page: [], lang: [] },
+  scratchpad_docs: { query: [], page: ["query"], lang: [] },
   scratchpad_try: { body: [], query: [], notes: [], today: [], tz: [] },
   scratchpad_submit_form: { form: [], tz: [] },
   scratchpad_save_view: { layout: [], options: [] },

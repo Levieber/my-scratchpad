@@ -435,7 +435,7 @@ const Activity = read(
 const Delete = change(
   "scratchpad_delete",
   { destructive: true, idempotent: true, openWorld: false },
-  `Delete a scratchpad note: it goes to the trash, with its history, where scratchpad_restore brings it back for as many days as the answer says. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
+  `Delete a scratchpad note: it goes to the trash, with its history, where scratchpad_restore brings it back until the day scratchpad_trash gives. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
   { id, if_match: ifMatch },
 ).annotate(Tool.Title, "Delete note");
 
@@ -628,7 +628,7 @@ const DuplicateView = change(
 const DeleteView = change(
   "scratchpad_delete_view",
   { destructive: true, idempotent: true, openWorld: false },
-  "Delete a saved view: it goes to the trash, where scratchpad_restore_view brings it back for as many days as the answer says, and keeps its name there; the notes it shows stay. Only do this when the user asks.",
+  "Delete a saved view: it goes to the trash, where scratchpad_restore_view brings it back until the day scratchpad_trash gives, and keeps its name there; the notes it shows stay. Only do this when the user asks.",
   { name: viewName },
 ).annotate(Tool.Title, "Delete view");
 
