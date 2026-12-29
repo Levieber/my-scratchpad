@@ -31,7 +31,9 @@ Make one command that shows the problem, and keep what it prints. Building somet
 
 A slow answer can be any of them: a fast query, and then half a second of processor making the answer. When the time isn't where you looked, look at the next one.
 
-**Use enough data.** Made-up workspaces are small, and what is slow grows. `bun run measure --grow <path>` reads with few notes, with ten times as many, and then beside another account with as many. `--notes=20000` and `--accounts=5` change that. When the cost comes from something these notes don't have, such as files or history, add it to them in `scripts/note-shape.ts` while you measure.
+**Use enough data.** Made-up workspaces are small, and what is slow grows. `bun run measure --grow <path>` reads a small workspace, one with ten times as much, and then the same beside another account with as much. `--notes=20000` sets how many notes are added, `--each=1000` how many files, shared links, deleted notes and the like, and `--accounts=5` how many accounts. When the cost comes from something the workspace doesn't have, add it in `test/e2e/busy-account.ts`, and keep it: the pictures then show it too.
+
+**See the same workspace.** `bun run screenshots:busy` takes the same `--notes`, `--each` and `--like`, so what was slow to answer can be looked at, and what looks wrong can be measured.
 
 **Is it slow only for the person?** Ask them to run `pad export - | bun run measure --describe` in a terminal of their own. It prints only numbers: how many notes, how long, and how many tags, links and tasks each has. Pass them on with `--grow --like='<what it printed>'`, and the made-up notes have that shape. Don't run the export yourself, and don't ask for the notes.
 

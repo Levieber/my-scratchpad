@@ -9,8 +9,11 @@ import type { CreatedInvite } from "@/modules/access/domain/schemas";
 import type { Note } from "@/shared/domain/domain";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
-/** How many of each: past what any screen shows at once. */
-const MANY = 40;
+/** How many of each unless said: past what any screen shows at once. */
+export const EACH = 40;
+
+/** Members, whose passwords take long to keep: no more than these, however many of the rest. */
+const MEMBERS = 20;
 
 /** Names as people give them: some short, and some that go on. */
 const NAMES = [
@@ -24,14 +27,47 @@ const NAMES = [
 
 const named = (i: number) => `${NAMES[i % NAMES.length]} ${i + 1}`;
 
-const each = <T>(count: number, make: (i: number) => Promise<T>) =>
-  Promise.all(Array.from({ length: count }, (_, i) => make(i)));
+/** Makes `count`, some at a time: thousands of requests at once would run into their time limit. */
+async function times<T>(count: number, make: (i: number) => Promise<T>) {
+  const made: T[] = [];
+  for (let from = 0; from < count; from += 40)
+    made.push(
+      ...(await Promise.all(
+        Array.from({ length: Math.min(40, count - from) }, (_, i) => make(from + i)),
+      )),
+    );
+  return made;
+}
 
 const REDIRECT = "http://127.0.0.1:9/callback";
 const VERIFIER = "a-verifier-as-long-as-the-standard-asks-for-0123456789";
 
-/** Fills them on the server at `url`, which `api` speaks to as the owner. */
-export async function seedBusyAccount(api: Api, url: URL): Promise<void> {
+/** What any account keeps beside its notes: links, deleted notes and files, `each` of them. */
+export async function seedBusyRows(api: Api, each = EACH): Promise<void> {
+  const note = (title: string, body = "") =>
+    api<Note>("POST", "/api/notes", { title, body: `# ${title}\n\n${body}` });
+  await times(each, async (i) => {
+    const { id } = await note(`Shared: ${named(i)}`);
+    await api("POST", `/api/notes/${id}/share`);
+  });
+  await times(each, async (i) => {
+    const { id } = await note(`Deleted: ${named(i)}`);
+    await api("DELETE", `/api/notes/${id}`);
+  });
+  await times(each, async (i) => {
+    const file = `${named(i)}.txt`;
+    const { url: address } = await api<{ url: string }>(
+      "POST",
+      `/api/files?name=${encodeURIComponent(file)}`,
+      `What is in file ${i}`,
+    );
+    // Half are in a note, and half in none.
+    if (i % 2) await note(`With a file: ${named(i)}`, `[${file}](${address})`);
+  });
+}
+
+/** What only an owner keeps, on the server at `url`, which `api` speaks to as the owner. */
+export async function seedBusyAccount(api: Api, url: URL, each = EACH): Promise<void> {
   const send = async (path: string, init: RequestInit) => {
     const res = await fetch(new URL(path, url), init);
     if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
@@ -44,39 +80,18 @@ export async function seedBusyAccount(api: Api, url: URL): Promise<void> {
       body: JSON.stringify(body),
     });
 
-  const note = (title: string, body = "") =>
-    api<Note>("POST", "/api/notes", { title, body: `# ${title}\n\n${body}` });
-  await each(MANY, async (i) => {
-    const { id } = await note(`Shared: ${named(i)}`);
-    await api("POST", `/api/notes/${id}/share`);
-  });
-  await each(MANY, async (i) => {
-    const { id } = await note(`Deleted: ${named(i)}`);
-    await api("DELETE", `/api/notes/${id}`);
-  });
-  await each(MANY, async (i) => {
-    const file = `${named(i)}.txt`;
-    const { url: address } = await api<{ url: string }>(
-      "POST",
-      `/api/files?name=${encodeURIComponent(file)}`,
-      `What is in file ${i}`,
-    );
-    // Half are in a note, and half in none.
-    if (i % 2) await note(`With a file: ${named(i)}`, `[${file}](${address})`);
-  });
-
-  await each(MANY, (i) =>
+  await times(each, (i) =>
     api("POST", "/api/tokens", { name: `Token: ${named(i)}`, scopes: ["notes:read:self"] }),
   );
-  await each(MANY, (i) =>
+  await times(each, (i) =>
     api("POST", "/api/oauth/redirects", { redirect_uri: `https://app-${i}.example/callback` }),
   );
 
-  const invites = await each(MANY, () =>
+  const invites = await times(each, () =>
     api<CreatedInvite>("POST", "/api/invites", { role_id: "member" }),
   );
   await Promise.all(
-    invites.slice(MANY / 2).map(async ({ token }, i) => {
+    invites.slice(-Math.min(MEMBERS, Math.ceil(each / 2))).map(async ({ token }, i) => {
       const account = { username: `member-${i + 1}`, password: TEST_OWNER.password };
       const accepted = await post(
         "/api/invites/accept",

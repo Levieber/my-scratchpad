@@ -3,12 +3,15 @@
 // git): what a change to a screen is looked at with before its pull request
 // (.agents/skills/capture/SKILL.md), since a screen that holds six of something can still break under a
 // hundred. Every page of the app and every layout of the notes is here, or says why not (`PAGE_SHOTS`).
-// The notes are test/e2e/busy-seed.ts's, as the busy tests' are, and the rest test/e2e/busy-account.ts's.
+// The workspace, and the options that size it, are scripts/busy-workspace.ts's:
+//
+//   bun run screenshots:busy [--notes=<n>] [--each=<n>] [--like=<shape>] [<name>...]
 import { rmSync } from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 
-import { seedBusyAccount } from "@test/e2e/busy-account";
-import { type Busy, seedBusy } from "@test/e2e/busy-seed";
+import { fillWorkspace, SIZE_OPTIONS, SIZE_USAGE, sizeOf } from "@scripts/busy-workspace";
+import type { Busy } from "@test/e2e/busy-seed";
 import { openHistory, openPages, openRail, openSession, still } from "@test/e2e/steps";
 import type { Page } from "playwright-core";
 
@@ -220,14 +223,21 @@ const allShots = (seeded: Seeded): Shot[] => [
 ];
 
 // `bun run screenshots:busy files trash` takes only the shots whose names start with one of those.
-const only = process.argv.slice(2);
+const { values, positionals: only } = parseArgs({
+  args: process.argv.slice(2),
+  options: SIZE_OPTIONS,
+  allowPositionals: true,
+});
+const size = sizeOf(values);
+if (!size) {
+  console.error(`Usage: bun run screenshots:busy ${SIZE_USAGE} [<name>...]`);
+  process.exit(2);
+}
 
 const scenario: Scenario<Seeded> = {
   signedIn: true,
   async seed(api, url) {
-    // First, so that the notes a screen is opened at are the latest ones.
-    await seedBusyAccount(api, url);
-    const busy = await seedBusy(api);
+    const busy = await fillWorkspace(api, size, url);
     const { share } = await api("POST", `/api/notes/${busy.deep.id}/share`);
     return { ...busy, sharedPath: sharePath(share.token) };
   },
