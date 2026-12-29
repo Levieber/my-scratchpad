@@ -7,7 +7,7 @@
 import type { ParseArgsConfig } from "node:util";
 
 import { addNotes, NoteShape, PLAIN } from "@scripts/note-shape";
-import { EACH, seedBusyAccount, seedBusyRows } from "@test/e2e/busy-account";
+import { EACH, type OwnServer, seedBusyAccount, seedBusyRows } from "@test/e2e/busy-account";
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
 import type { Api } from "@test/support";
 import * as Schema from "effect/Schema";
@@ -44,16 +44,16 @@ export function sizeOf(
 
 /**
  * Fills the account `api` speaks as. The notes with a name come last, so that they are the latest
- * whatever the size. With `owner`, the address of a server that has a bucket and where `api` is the
- * owner, what only an owner keeps too: members, devices, apps and the rest.
+ * whatever the size. With `own`, the server where `api` is the owner, what only an owner
+ * keeps too: members, devices, apps, backups and the rest.
  */
 export async function fillWorkspace(
   api: Api,
   { notes, each, shape }: WorkspaceSize,
-  owner?: URL,
+  own?: OwnServer,
 ): Promise<Busy> {
   await addNotes(api, notes, shape);
   await seedBusyRows(api, each);
-  if (owner) await seedBusyAccount(api, owner, each);
+  if (own) await seedBusyAccount(api, own, each);
   return seedBusy(api);
 }

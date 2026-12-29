@@ -6,8 +6,11 @@ import { createHash } from "node:crypto";
 import { type Api, TEST_OWNER } from "@test/support";
 
 import type { CreatedInvite } from "@/modules/access/domain/schemas";
+import { DEFAULT_OWNER_ID } from "@/modules/access/storage/users";
+import { BACKUP_EVERY, backupName, BACKUPS_KEPT, PREFIX } from "@/modules/data/server/backups";
 import type { Note } from "@/shared/domain/domain";
 import { LINK_HEADER } from "@/shared/domain/pages";
+import type { Bucket } from "@/shared/server/bucket";
 
 /** How many of each unless said: past what any screen shows at once. */
 export const EACH = 40;
@@ -66,8 +69,15 @@ export async function seedBusyRows(api: Api, each = EACH): Promise<void> {
   });
 }
 
-/** What only an owner keeps, on the server at `url`, which `api` speaks to as the owner. */
-export async function seedBusyAccount(api: Api, url: URL, each = EACH): Promise<void> {
+/** The server an owner's account is filled on: where it answers, and the bucket it was given. */
+export type OwnServer = { url: URL; bucket: Bucket };
+
+/** What only an owner keeps, on `server`, which `api` speaks to as the owner. */
+export async function seedBusyAccount(
+  api: Api,
+  { url, bucket }: OwnServer,
+  each = EACH,
+): Promise<void> {
   const send = async (path: string, init: RequestInit) => {
     const res = await fetch(new URL(path, url), init);
     if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
@@ -114,6 +124,15 @@ export async function seedBusyAccount(api: Api, url: URL, each = EACH): Promise<
   }
   for (let i = 0; i < 12; i++) await connectApp(`App: ${named(i)}`);
 
+  // Backups can't be asked for in the past, so they are put where the server keeps them: one each
+  // time it takes one, for as long as it keeps any. The run after deletes what its rule doesn't keep,
+  // which leaves the list a year does. They have a size, and nothing to restore.
+  const bytes = new Uint8Array(400_000);
+  for (let age = BACKUP_EVERY; age < BACKUPS_KEPT; age += BACKUP_EVERY) {
+    const name = backupName(new Date(Date.now() - age).toISOString(), DEFAULT_OWNER_ID);
+    const size = Math.round(bytes.length * (1 - age / BACKUPS_KEPT));
+    await bucket.write(PREFIX + name, bytes.subarray(0, size), "application/gzip");
+  }
   await api("POST", "/api/backups");
 
   /** An app the owner approved, by the steps a real one takes. */

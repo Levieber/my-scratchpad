@@ -160,9 +160,10 @@ async function readAt(url: URL, path: string, when: string, plans = false) {
 
 /** A server with a busy workspace of `asked` size, whose owner is the one who reads. */
 async function busyServer(asked: WorkspaceSize) {
-  const server = await testServer({ token: TOKEN, bucket: memoryBucket().bucket });
+  const { bucket } = memoryBucket();
+  const server = await testServer({ token: TOKEN, bucket });
   await ensureTestOwner(server);
-  await fillWorkspace(apiOn(server.url, "human", TOKEN), asked, server.url);
+  await fillWorkspace(apiOn(server.url, "human", TOKEN), asked, { url: server.url, bucket });
   return server;
 }
 

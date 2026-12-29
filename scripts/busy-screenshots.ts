@@ -201,7 +201,6 @@ const PAGE_SHOTS: Record<AppPage, ((seeded: Seeded) => Shot[]) | { leftOut: stri
   apps: () => list("apps", /^App: /),
   tokens: () => list("tokens", /^Token: /),
   files: () => list("files", /^Garden \d+/),
-  // One backup and no more: the server takes them hours apart.
   backups: () => list("backups", /^pad-/),
   members: () => list("members", /^Member: /),
   invites: () => list("invites", /^Used$/),
@@ -236,8 +235,8 @@ if (!size) {
 
 const scenario: Scenario<Seeded> = {
   signedIn: true,
-  async seed(api, url) {
-    const busy = await fillWorkspace(api, size, url);
+  async seed(api, server) {
+    const busy = await fillWorkspace(api, size, server);
     const { share } = await api("POST", `/api/notes/${busy.deep.id}/share`);
     return { ...busy, sharedPath: sharePath(share.token) };
   },

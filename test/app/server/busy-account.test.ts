@@ -17,11 +17,12 @@ describe("the busy account", () => {
   let api: Api;
 
   beforeAll(async () => {
-    server = await testServer({ token: "busy-account", bucket: memoryBucket().bucket });
+    const { bucket } = memoryBucket();
+    server = await testServer({ token: "busy-account", bucket });
     await ensureTestOwner(server);
     api = apiOn(server.url, "human", "busy-account");
     await seedBusyRows(api);
-    await seedBusyAccount(api, server.url);
+    await seedBusyAccount(api, { url: server.url, bucket });
   });
   afterAll(() => server.stop());
 
@@ -36,7 +37,8 @@ describe("the busy account", () => {
     ["invites", 40],
     ["users", 15],
     ["users/removed", 5],
-    ["backups", 1, "backups"],
+    // Every 6 hours for a week, then daily, then monthly.
+    ["backups", 80, "backups"],
   ] as const)
     test(`${path}: ${atLeast} or more`, async () => {
       const answer = await api("GET", `/api/${path}`);
