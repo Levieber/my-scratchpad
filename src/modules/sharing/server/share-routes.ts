@@ -21,12 +21,14 @@ import type { ShareResult } from "@/shared/domain/domain";
 import type { Bucket } from "@/shared/server/bucket";
 
 import {
+  candidates,
   embeddedNotes,
   linkedNotes,
   sharedFile,
   sharedNote,
   shareOf,
   sharePreview,
+  textHidden,
 } from "./shares";
 
 export const shareRoutes = (
@@ -72,6 +74,9 @@ export const shareRoutes = (
           const zone = yield* readTimeZone(searchParams(req));
           const embedded = asked.embeds ? yield* embeddedNotes(store, id, zone) : [];
           const linked = asked.links ? yield* linkedNotes(store, id) : [];
+          // Read before anything is public: slow or failing after that, whoever asked would be told
+          // that it wasn't shared.
+          const hidden = yield* textHidden(store, id, [...embedded, ...linked], zone);
           const result = yield* store.share(
             id,
             [...embedded, ...linked].map((n) => n.id),
@@ -89,6 +94,7 @@ export const shareRoutes = (
               share: shareOf(result.share, at),
               embedded: membersOf(embedded),
               linked: membersOf(linked),
+              text_hidden: yield* candidates(store, hidden),
             } satisfies ShareResult,
             result.created ? 201 : 200,
             result.created ? { location: `/api/notes/${encodeURIComponent(id)}/share` } : undefined,
@@ -102,6 +108,17 @@ export const shareRoutes = (
         }),
       },
     ),
+
+    // Those that its link brought in, and not its own. On a path of its own, so that a server that
+    // doesn't know it refuses: it would ignore an option of the DELETE above, and revoke them all.
+    resource("/api/notes/:id/share/along", "shares:write:self", {
+      DELETE: Effect.gen(function* () {
+        const store = yield* UserStore;
+        const req = yield* request;
+        yield* store.unshareAlong(yield* routeId, authorOf(req));
+        return noContent;
+      }),
+    }),
 
     // A new secret for the link it has. Not safe to retry blindly: each call ends the link before.
     resource("/api/notes/:id/share/renew", "shares:write:self", {

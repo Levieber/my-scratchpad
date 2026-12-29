@@ -552,9 +552,20 @@ describe("share links", () => {
       ["Hotel booking", "packing LIST", hotel.id].toSorted(text),
     );
 
+    const shared = async () =>
+      ((await call("GET", "/api/shares")).data as Share[]).map((s) => s.note_id).toSorted(text);
+    const along = () => call("DELETE", `/api/notes/${trip.id}/share/along`);
+    expect((await along()).status).toBe(204);
+    expect(await shared()).toEqual([packing.id, trip.id].toSorted(text));
+    expect((await visit(alone.share.path)).status).toBe(200);
+    expect((await along()).status).toBe(204);
+    expect((await call("DELETE", "/api/notes/nope/share/along")).status).toBe(404);
+
+    // Later on, they can be shared with it again.
+    await share(trip.id, { links: true });
+    expect(await shared()).toHaveLength(4);
     await call("DELETE", `/api/notes/${trip.id}/share`);
-    const left = (await call("GET", "/api/shares")).data as Share[];
-    expect(left.map((s) => s.note_id)).toEqual([packing.id]);
+    expect(await shared()).toEqual([packing.id]);
   });
 
   test("a link by id to a note that isn't shared reads as its label: the visitor never gets its id", async () => {
@@ -1127,6 +1138,71 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
       withoutComponents(block + part.repeat(60_000));
       expect(performance.now() - start).toBeLessThan(2000);
     }
+  });
+
+  test("the owner is told when a visitor gets none of the text, before sharing and after", async () => {
+    const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
+    const bodies = {
+      "": false,
+      hello: false,
+      [block]: false,
+      [`hello\n\n${block}`]: false,
+      [`${block.replace(/```$/, "    ```")}\n\nhello`]: true,
+      [`hello\n\n[^1]: ${block.replaceAll("\n", "\n    ")}`]: true,
+    };
+    for (const [body, hidden] of Object.entries(bodies)) {
+      const res = await call("POST", "/api/notes", { title: "Told", body });
+      const { id } = res.data as Note;
+      const preview = (await call("GET", `/api/notes/${id}/share`)).data as SharePreview;
+      const made = await share(id);
+      const seen = (await visit(made.share.path)).data as SharedNote;
+      const told = (shared: boolean) => (hidden ? [{ id, title: "Told", shared }] : []);
+      expect([body, preview.text_hidden]).toEqual([body, told(false)]);
+      expect([body, made.text_hidden]).toEqual([body, told(true)]);
+      expect([body, body !== "" && seen.body === ""]).toEqual([body, hidden]);
+    }
+  });
+
+  test("and of the notes shared with it, only once they are asked for", async () => {
+    const unsafe = '```pad-stat\nquery = "#a"\n    ```\n\nhello';
+    const linked = await post(`# Linked\n\n${unsafe}`);
+    const shown = await post(`# Shown\n\n${unsafe}`, ["shown"]);
+    const view = "```pad-view\nquery: #shown\n```";
+    const host = await post(`# Host\n\nSee [[${linked.id}]] and [[${shown.id}]]\n\n${view}`);
+    const names = (answer: { text_hidden: { title: string }[] }) =>
+      answer.text_hidden.map(({ title }) => title).toSorted();
+    const preview = (await call("GET", `/api/notes/${host.id}/share`)).data as SharePreview;
+    expect(names(preview)).toEqual(["Linked", "Shown"]);
+    expect(names(await share(host.id))).toEqual([]);
+    expect(names(await share(host.id, { embeds: true }))).toEqual(["Shown"]);
+    expect(names(await share(host.id, { embeds: true, links: true }))).toEqual(["Linked", "Shown"]);
+  });
+
+  test("and of a shared note that a visitor's view has room for and the owner's hasn't", async () => {
+    const old = await post('# Old\n\n```pad-stat\nquery = "#a"\n    ```\n\nhello', ["v"]);
+    await share(old.id);
+    await post("# Newer", ["v"]);
+    const host = await post("# Host\n\n```pad-view\nquery: #v\nlimit: 1\n```");
+    const told = [{ id: old.id, title: "Old", shared: true }];
+    const preview = (await call("GET", `/api/notes/${host.id}/share`)).data as SharePreview;
+    expect([preview.embedded.map((n) => n.title), preview.text_hidden]).toEqual([["Newer"], told]);
+    expect((await share(host.id)).text_hidden).toEqual(told);
+  });
+
+  test("a note isn't shared when what a visitor would see of it can't be worked out", async () => {
+    const old = await post("# Old", ["v"]);
+    await share(old.id);
+    await post("# Newer", ["v"]);
+    const host = await post("# Host\n\n```pad-view\nquery: #v\nlimit: 1\n```");
+    await server!.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE notes SET tags = '["v", 1]' WHERE id = ${old.id}`,
+      ),
+    );
+    expect((await call("POST", `/api/notes/${host.id}/share`)).status).toBe(500);
+    const shares = (await call("GET", "/api/shares")).data as Share[];
+    expect(shares.map((s) => s.note_id)).toEqual([old.id]);
   });
 
   test("a note with more footnotes than can be checked is given up when it has a block", async () => {

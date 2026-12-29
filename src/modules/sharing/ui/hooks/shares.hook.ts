@@ -5,8 +5,11 @@ import { toast } from "sonner";
 import { api, isRefusal, type Note, Offline, type Share, unlessGone } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
+import { session } from "@/modules/editor/ui/helpers/session";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
+import { syncer } from "@/modules/offline/ui/helpers/storage";
+import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
 import type { ShareInput } from "@/shared/domain/domain";
 import { t } from "@/shared/ui/helpers/lang";
@@ -14,10 +17,17 @@ import { Store } from "@/shared/ui/helpers/store";
 
 const EMPTY: Share[] = [];
 
-/** The note whose link the person is looking at (share-dialog.tsx). */
-export const sharing = new Store<Note | null>(null);
+/** What the share dialog has to know of a note, which a link in a list says too. */
+export type Sharing = Pick<Note, "id" | "title">;
 
-export const shareNote = (note: Note) => sharing.set(note);
+/** The note whose link the person is looking at (share-dialog.tsx). */
+export const sharing = new Store<Sharing | null>(null);
+
+export const shareNote = (note: Sharing) => {
+  // What was just typed is part of what the dialog says a visitor gets.
+  session.flush();
+  sharing.set(note);
+};
 
 const useSharesQuery = () =>
   useQuery({ queryKey: keys.shares, queryFn: api.shares, refetchInterval: POLL_MS });
@@ -73,9 +83,16 @@ export function useShareOf() {
   return useCallback((id: string | undefined) => (id ? byNote.get(id) : undefined), [byNote]);
 }
 
-/** A note's link and the notes its embedded views show, read while its dialog is open. */
+/**
+ * A note's link, the notes its embedded views show and what a visitor gets no text of, read while
+ * its dialog is open.
+ */
 export const useSharePreview = (id: string) =>
   useQuery({ queryKey: keys.sharePreview(id), queryFn: () => api.sharePreview(id) });
+
+// Again once an edit is saved, of this note or of one it shows. What was read stays until then, and
+// when that fails.
+syncer.onSettled(() => void queryClient.invalidateQueries({ queryKey: keys.sharePreviews }));
 
 // Both settle into the list and every preview: a set shared or revoked changes other notes too.
 const settled = () => queryClient.invalidateQueries({ queryKey: keys.shares });
@@ -103,6 +120,16 @@ export function useShareActions() {
       return shared.some((s) => s.note_id === id) ? false : t.share.stopped(title);
     }),
   });
+  const alone = useMutation({
+    mutationFn: ({ id }: { id: string; title: string }) => api.unshareAlong(id),
+    onSuccess: (_, { title }) => done(t.share.alone(title)),
+    onError: handle,
+    onSettled: thenRead(settled, ({ id, title }: { id: string; title: string }) => {
+      const shared = queryClient.getQueryData<Share[]>(keys.shares);
+      if (!shared) return undefined;
+      return broughtIn(shared, id) ? false : t.share.alone(title);
+    }),
+  });
   const renew = useMutation({
     mutationFn: ({ id }: { id: string; title: string }) => api.renewShare(id, "private"),
     onSuccess: (_, { title }) => done(t.share.renewed(title)),
@@ -124,12 +151,21 @@ export function useShareActions() {
             () => true,
             () => false,
           ),
-    busy: share.isPending || standard.isPending || unshare.isPending || renew.isPending,
+    /** Ends the links that the note's brought in, and keeps its own. */
+    shareAlone: (id: string, title: string) => alone.mutate({ id, title }),
+    busy:
+      share.isPending ||
+      standard.isPending ||
+      unshare.isPending ||
+      alone.isPending ||
+      renew.isPending,
     /** The note whose link is being made or revoked, so its own button can say so. */
     making: share.isPending ? share.variables.id : undefined,
     /** The one being given a standard address. */
     standardizing: standard.isPending ? standard.variables.id : undefined,
     renewing: renew.isPending ? renew.variables.id : undefined,
+    /** The one whose brought-in links are being ended. */
+    leavingAlone: alone.isPending ? alone.variables.id : undefined,
     revoking: unshare.isPending ? unshare.variables.id : undefined,
   };
 }

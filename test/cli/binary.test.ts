@@ -545,9 +545,32 @@ describe("compiled pad", () => {
     expect((await run(["share", id, "--address", "private"])).code).not.toBe(0);
     expect((await run(["share", id, "--address", "standard", "--preview"])).code).not.toBe(0);
     expect((await run(["share", id, "--renew", "--address", "private"])).out).toMatch(/\/s#/);
+    // The other note was shared by itself, so it stays shared.
+    expect((await run(["unshare", linking, "--along"])).out).toBe(
+      `unshared what was shared with ${linking}`,
+    );
+    expect((await run(["shares"])).out.split("\n")).toHaveLength(2);
     await run(["unshare", linking]);
     expect((await run(["unshare", id])).out).toBe(`unshared ${id}`);
     expect((await run(["shares"])).out).toBe("(no shared notes)");
+  });
+
+  test("says on stderr that a visitor sees no text, and keeps stdout the link", async () => {
+    const id = (await run(["add", '```pad-stat\nquery = "#a"\n    ```\n\nText'])).out;
+    const preview = await run(["share", id, "--preview"]);
+    expect([preview.out, preview.err]).toEqual([
+      "(not shared)",
+      expect.stringContaining("shows a visitor none of its text"),
+    ]);
+    const made = await run(["share", id]);
+    expect([made.code, made.out]).toEqual([0, expect.stringMatching(/\/s#[\w-]{43}$/)]);
+    expect(made.err).toContain("pad docs show sharing");
+    const asJson = await run(["share", id, "--json"]);
+    expect([JSON.parse(asJson.out).text_hidden, asJson.err]).toEqual([
+      [expect.objectContaining({ id })],
+      "",
+    ]);
+    await run(["unshare", id]);
   });
 
   test("lists backlinks and outgoing links with pad links (text and --json)", async () => {

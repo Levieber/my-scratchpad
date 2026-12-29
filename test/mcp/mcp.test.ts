@@ -504,9 +504,17 @@ describe("MCP server", () => {
     expect(standard.data.share).toMatchObject({ address: "standard", token: renewed.data.token });
     const back = await call("scratchpad_renew_share", { id: note.data.id, address: "private" });
     expect(back.data.address).toBe("private");
+    const hub = await call("scratchpad_create", { body: `# Hub\nSee [[${note.data.id}]]` });
     expect((await call("scratchpad_unshare", { id: note.data.id })).data).toEqual({
       unshared: note.data.id,
     });
+    await call("scratchpad_share", { id: hub.data.id, links: true });
+    const only = await call("scratchpad_unshare", { id: hub.data.id, only_along: true });
+    expect(only.data).toEqual({ unshared_along: hub.data.id });
+    const left = (await call("scratchpad_shares", {})).data.shares as { note_id: string }[];
+    expect(left.map((s) => s.note_id)).toContain(hub.data.id);
+    expect(left.map((s) => s.note_id)).not.toContain(note.data.id);
+    await call("scratchpad_unshare", { id: hub.data.id });
     const { tools } = await mcp.listTools();
     const share = tools.find((t) => t.name === "scratchpad_share");
     expect(share?.description).toContain("Only do this when the user asks");
@@ -556,6 +564,13 @@ describe("MCP server", () => {
       embedded: [],
       linked: [{ id: linked.data.id, title: "Linked target", shared: false }],
     });
+    expect(preview.data.text_hidden).toEqual([]);
+    const hidden = await call("scratchpad_create", {
+      body: '```pad-stat\nquery = "#a"\n    ```\n\nText',
+    });
+    expect(
+      (await call("scratchpad_share_preview", { id: hidden.data.id })).data.text_hidden,
+    ).toMatchObject([{ id: hidden.data.id }]);
     // Previewing must not create any share link.
     const shares = (await call("scratchpad_shares", {})).data.shares as { note_id: string }[];
     expect(shares.map((s) => s.note_id)).not.toContain(parent.data.id);

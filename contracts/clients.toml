@@ -741,6 +741,15 @@ raycast = "`unshareNote`"
 
 [[feature]]
 area = "Shares"
+name = "Revoke only what was shared with a note"
+api = ["DELETE /api/notes/{id}/share/along"]
+pwa = "Share dialog, from the note or Shared: Share only this note"
+pad = "`pad unshare --along`"
+mcp = "`scratchpad_unshare`"
+raycast.no = "shares a note alone; opens in PWA"
+
+[[feature]]
+area = "Shares"
 name = "Read as visitor"
 api = ["GET /api/shared/note"]
 pwa = "public `/s#<token>` or `/s/<token>`"

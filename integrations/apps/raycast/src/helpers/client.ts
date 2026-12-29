@@ -13,7 +13,6 @@ import type {
   Note,
   NoteInput,
   Revision,
-  Share,
   ShareResult,
   Tag,
   Template,
@@ -228,8 +227,7 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
     listViews: () => request<View[]>("/api/views"),
 
     /** One link per note: sharing again answers the same one, so this is safe to retry. */
-    shareNote: (id: string) =>
-      request<ShareResult>(`${at(id)}/share`, { method: "POST" }).then((r): Share => r.share),
+    shareNote: (id: string) => request<ShareResult>(`${at(id)}/share`, { method: "POST" }),
     unshareNote: (id: string) => request<void>(`${at(id)}/share`, { method: "DELETE" }),
   };
 }

@@ -1,22 +1,28 @@
 import { CopyIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import type { Note } from "@/app/ui/helpers/api";
+import { opensElsewhere } from "@/app/ui/helpers/routes";
+import { openDoc } from "@/app/ui/hooks/route.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { PreviewsSwitch, SharePreviews } from "@/modules/sharing/ui/components/share-previews";
-import { shareSet } from "@/modules/sharing/ui/helpers/share-set";
+import { broughtIn, shareSet, textHiddenOf } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
+  type Sharing,
   sharing,
   useShareActions,
   useShareOf,
   useSharePreview,
+  useShares,
 } from "@/modules/sharing/ui/hooks/shares.hook";
+import { docsPath } from "@/shared/domain/pages";
+import { QuietLink } from "@/shared/ui/components/content/quiet";
 import { Button } from "@/shared/ui/components/controls/button";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Input } from "@/shared/ui/components/controls/text-input";
 import { Notice } from "@/shared/ui/components/messages/notice";
+import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +34,9 @@ import {
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
+/** The page of the documentation that says why a visitor may see no text. */
+const HELP = "sharing";
+
 /**
  * A note's read-only link: made, copied, revoked. Making one is a choice the person makes here,
  * never a side effect of a menu, since the note is then public to whoever holds the link.
@@ -35,25 +44,32 @@ import { useStore } from "@/shared/ui/hooks/store.hook";
 export function ShareDialog() {
   const note = useStore(sharing);
   // Still named while the dialog animates out.
-  const [named, setNamed] = useState<Note | null>(null);
+  const [named, setNamed] = useState<Sharing | null>(null);
   if (note && note !== named) setNamed(note);
   return (
     <Dialog open={note !== null} onOpenChange={(open) => !open && sharing.set(null)}>
-      <DialogContent className="sm:max-w-md">{named && <ShareBody note={named} />}</DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+        {named && <ShareBody note={named} />}
+      </DialogContent>
     </Dialog>
   );
 }
 
-function ShareBody({ note }: { note: Note }) {
+function ShareBody({ note }: { note: Sharing }) {
   const preview = useSharePreview(note.id).data;
   const share = useShareOf()(note.id) ?? preview?.share ?? null;
   const actions = useShareActions();
-  const { share: makeLink, unshare, busy, making, revoking } = actions;
+  const { share: makeLink, unshare, busy, shareAlone, making, revoking, leavingAlone } = actions;
   const online = useOnline();
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const set = shareSet(preview);
-  const disabled = !online || busy || !preview;
+  const brought = broughtIn(useShares(), note.id);
+  const hidden = textHiddenOf(note.id, preview, along && !share);
+  // Ending a link needs nothing of the preview, which can be slow or fail.
+  const blocked = !online || busy;
+  const disabled = blocked || !preview;
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,6 +90,25 @@ function ShareBody({ note }: { note: Note }) {
             {t.common.copy}
           </Button>
         </div>
+      )}
+
+      {hidden.any && (
+        <Notice tone="warning">
+          {hidden.own && `${t.share.textHidden} `}
+          {hidden.others.length > 0 &&
+            `${t.share.textHiddenIn(hidden.others.length, hidden.named)} `}
+          <QuietLink
+            href={docsPath(HELP)}
+            onClick={(event) => {
+              if (opensElsewhere(event)) return;
+              event.preventDefault();
+              sharing.set(null);
+              openDoc(HELP);
+            }}
+          >
+            {t.share.textHiddenWhy}
+          </QuietLink>
+        </Notice>
       )}
 
       {set.count > 0 && !share && (
@@ -105,12 +140,37 @@ function ShareBody({ note }: { note: Note }) {
         </p>
       )}
 
+      {brought > 0 && share && (
+        <p className="text-sm text-muted-foreground">
+          {t.share.sharedWith(brought)}{" "}
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            disabled={blocked && leavingAlone !== note.id}
+            pending={leavingAlone === note.id}
+            onClick={() => setLeaving(true)}
+          >
+            {t.share.onlyThis}
+          </Button>
+        </p>
+      )}
+
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title={t.share.onlyThisTitle(note.title || t.common.untitled)}
+        description={t.share.onlyThisDescription(brought)}
+        confirmLabel={t.share.onlyThis}
+        destructive
+        onConfirm={() => shareAlone(note.id, note.title || t.common.untitled)}
+      />
+
       {share ? (
         <SharePreviews
           share={share}
           title={note.title || t.common.untitled}
           actions={actions}
-          disabled={disabled}
+          disabled={blocked}
         />
       ) : (
         <PreviewsSwitch value={previews} onValueChange={setPreviews} />
@@ -125,7 +185,7 @@ function ShareBody({ note }: { note: Note }) {
         {share ? (
           <Button
             destructive
-            disabled={disabled && !revoking}
+            disabled={blocked && !revoking}
             pending={revoking === note.id}
             onClick={() => {
               void unshare(note.id, note.title || t.common.untitled).then(

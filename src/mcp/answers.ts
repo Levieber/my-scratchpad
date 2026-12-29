@@ -319,10 +319,16 @@ export const ANSWERS = {
     share: orNull(Share),
     embedded: listOf(Candidate),
     linked: listOf(Candidate),
+    text_hidden: maybe(listOf(Candidate)),
   }),
-  scratchpad_share: answer({ share: Share, embedded: listOf(Share), linked: listOf(Share) }),
+  scratchpad_share: answer({
+    share: Share,
+    embedded: listOf(Share),
+    linked: listOf(Share),
+    text_hidden: maybe(listOf(Candidate)),
+  }),
   scratchpad_renew_share: answer(share),
-  scratchpad_unshare: answer({ unshared: Text }),
+  scratchpad_unshare: answer({ unshared: maybe(Text), unshared_along: maybe(Text) }),
   scratchpad_shares: answer({ shares: listOf(Share) }),
 };
 

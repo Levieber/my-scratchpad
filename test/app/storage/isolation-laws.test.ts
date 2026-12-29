@@ -55,6 +55,7 @@ const ACTIONS = {
   shareOf: (s, on) => s.shareOf(on.page),
   renew: (s, on) => s.renewShare(on.page),
   unshare: (s, on) => s.unshare(on.page),
+  unshareAlong: (s, on) => s.unshareAlong(on.note),
   linksOf: (s, on) => s.linksOf([{ id: on.page }]).pipe(Effect.map((m) => [...m])),
   links: (s, on) => s.links(on.note),
   backlinks: (s, on) => s.backlinks(on.note),

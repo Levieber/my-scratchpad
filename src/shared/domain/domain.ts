@@ -344,7 +344,13 @@ export type ShareInput = {
  * `POST /api/notes/:id/share`: the note's share, and, if asked, those of the notes its embedded
  * views show and the notes it links to.
  */
-export type ShareResult = { share: Share; embedded: Share[]; linked: Share[] };
+export type ShareResult = {
+  share: Share;
+  embedded: Share[];
+  linked: Share[];
+  /** The notes that a visitor finds here and gets no text of: a block can't be taken out safely. */
+  text_hidden: ShareCandidate[];
+};
 
 /** A note sharing would bring along, and whether it is shared already. */
 export type ShareCandidate = { id: string; title: string; shared: boolean };
@@ -354,6 +360,8 @@ export type SharePreview = {
   share: Share | null;
   embedded: ShareCandidate[];
   linked: ShareCandidate[];
+  /** Of the note, those above and those a visitor finds in its views, the ones shown with no text. */
+  text_hidden: ShareCandidate[];
 };
 
 /**

@@ -220,6 +220,8 @@ export const api = {
   renewShare: (id: string, address: ShareAddress) =>
     req<Share>("POST", `/api/notes/${id}/share/renew`, { address }),
   unshare: (id: string) => req<void>("DELETE", `/api/notes/${id}/share`),
+  /** Ends the links that its own brought in, and keeps its own. */
+  unshareAlong: (id: string) => req<void>("DELETE", `/api/notes/${id}/share/along`),
   propertyHistory: (...args: Parameters<typeof historyPath>) =>
     req<PropertyChange[]>("GET", historyPath(...args)),
   revisions: (id: string) => req<Revision[]>("GET", `/api/notes/${id}/revisions?limit=100`),

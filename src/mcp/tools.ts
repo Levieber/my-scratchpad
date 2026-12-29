@@ -480,14 +480,14 @@ const Unpin = change(
 
 const SharePreview = read(
   "scratchpad_share_preview",
-  "Check a note's share link (if any) and which notes its embedded views show or it links to — what sharing with `embeds` or `links` would also make public — without sharing anything.",
+  "Check a note's share link (if any) and which notes its embedded views show or it links to — what sharing with `embeds` or `links` would also make public — without sharing anything. `text_hidden` lists the notes a visitor would see no text of, because of how a block in them is written: scratchpad_docs with page `sharing` says what to check.",
   { id, tz },
 ).annotate(Tool.Title, "Preview share");
 
 const Share = change(
   "scratchpad_share",
   { destructive: false, idempotent: true, openWorld: true },
-  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Check scratchpad_share_preview first when using `embeds` or `links`. Only do this when the user asks, and give them the `url`.",
+  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Check scratchpad_share_preview first when using `embeds` or `links`. Only do this when the user asks, and give them the `url`. If `text_hidden` lists notes, tell them that a visitor sees none of the text of those: scratchpad_docs with page `sharing` says what to check.",
   {
     id,
     embeds: Schema.optional(
@@ -531,7 +531,15 @@ const Unshare = change(
   "scratchpad_unshare",
   { destructive: true, idempotent: true, openWorld: true },
   "Revoke a note's link, and the links it brought in with `embeds` or `links`. Only do this when the user asks.",
-  { id },
+  {
+    id,
+    only_along: Schema.optional(
+      described(
+        Schema.Boolean,
+        "true: keep the note's own link, and revoke only those it brought in (`via` in scratchpad_shares). Left out, its own is revoked too",
+      ),
+    ),
+  },
 ).annotate(Tool.Title, "Unshare note");
 
 const Views = bare(

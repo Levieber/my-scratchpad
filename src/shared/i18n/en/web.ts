@@ -691,6 +691,18 @@ export const web = {
     leftOut: (n: number, linked: boolean, embedded: boolean) =>
       `${count(n, "note", "notes")} ${linkedBy(linked, embedded)} ${n === 1 ? "isn't" : "aren't"} shared, so the page leaves ${n === 1 ? "it" : "them"} out.`,
     shareThem: "Share them too",
+    sharedWith: (n: number) =>
+      `${count(n, "other note is", "other notes are")} shared because this one is.`,
+    onlyThis: "Share only this note",
+    onlyThisTitle: (title: string) => `Share only "${title}"?`,
+    onlyThisDescription: (n: number) =>
+      `${count(n, "other note's link stops working at once, for whoever has it", "other notes' links stop working at once, for whoever has them")}. Shared again, a note gets a new link.`,
+    alone: (title: string) => `The notes shared with "${title}" aren't shared anymore`,
+    textHidden:
+      "Right now, whoever opens the link sees none of this note's text: a block in it can't be taken out safely.",
+    textHiddenIn: (n: number, titles: string) =>
+      `No visitor sees the text of ${count(n, "note", "notes")} it links to or shows: ${titles}`,
+    textHiddenWhy: "See what to check",
     offline: "Sharing needs the server.",
     stop: "Stop sharing",
     stopped: (title: string) => `Stopped sharing "${title}"`,
@@ -710,6 +722,8 @@ export const web = {
     previewOf: (title: string) => `Preview "${title}"`,
     copyLink: "Copy link",
     copyLinkOf: (title: string) => `Copy link for "${title}"`,
+    edit: "Edit",
+    editOf: (title: string) => `Edit the link of "${title}"`,
     older: "Older link",
     olderExplained:
       "Older links work, but web hosts can record them in their logs. Renew one to replace it with a safer link, or keep it: the link stays the same, and chat apps show the note's title and first line.",

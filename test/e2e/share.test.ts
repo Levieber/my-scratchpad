@@ -645,6 +645,159 @@ describeE2E("share links", () => {
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
   }, 25_000);
 
+  test("the owner reads that a visitor sees no text, and where it says what to check", async () => {
+    await app.api.create({
+      title: "Hidden text",
+      body: '```pad-stat\nquery = "#a"\n    ```\n\nhello',
+    });
+    await app.api.create({ title: "Shown text", body: "hello" });
+    const page = await app.open();
+    const dialog = page.getByRole("dialog");
+    const notice = dialog.getByText("sees none of this note's text");
+    const openShare = async (title: string) => {
+      await page.goto("/notes");
+      await openNote(page, title);
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      // What the server says of the note is there once a link can be made.
+      const make = dialog.getByRole("button", { name: "Create link" });
+      await eventually(async () => expect(await make.isEnabled()).toBe(true));
+    };
+    await openShare("Shown text");
+    expect(await notice.count()).toBe(0);
+    await page.keyboard.press("Escape");
+    await openShare("Hidden text");
+    await notice.waitFor();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const wide = () => document.documentElement.scrollWidth > window.innerWidth;
+    expect(await page.evaluate(wide)).toBe(false);
+    // On a screen too low for all of it, the button can still be reached.
+    await page.setViewportSize({ width: 320, height: 300 });
+    // The dialog takes its new height a moment after the window does.
+    await eventually(async () => expect((await dialog.boundingBox())!.height).toBeLessThan(300));
+    const make = dialog.getByRole("button", { name: "Create link" });
+    await make.scrollIntoViewIfNeeded();
+    const box = (await make.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(300);
+    await dialog.getByRole("link", { name: "See what to check" }).click();
+    await page.getByRole("heading", { name: "Sharing a note", exact: true }).waitFor();
+    await page.getByText("The fence that closes a block").waitFor();
+    await dialog.waitFor({ state: "detached" });
+  }, 25_000);
+
+  test("the notes it links to are shared with it later, and then not, its own link the same", async () => {
+    await app.api.create({ title: "Later linked", body: "linked text" });
+    await app.api.create({ title: "Later hub", body: "See [[Later linked]]" });
+    const page = await app.open();
+    await openNote(page, "Later hub");
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("checkbox").click();
+    await dialog.getByRole("button", { name: "Create link" }).click();
+    const link = dialog.getByRole("textbox", { name: "Link" });
+    await link.waitFor();
+    const url = await link.inputValue();
+    const only = dialog.getByRole("button", { name: "Share only this note" });
+    expect(await only.count()).toBe(0);
+    await dialog.getByRole("button", { name: "Share them too" }).click();
+    // Links that may have been sent end for good, so it asks.
+    const asked = page.getByRole("alertdialog");
+    await only.click();
+    await asked.getByText("1 other note's link stops working").waitFor();
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await asked.waitFor({ state: "detached" });
+    await dialog.getByText("1 other note is shared because this one is.").waitFor();
+    await only.click();
+    await asked.getByRole("button", { name: "Share only this note" }).click();
+    await dialog.getByRole("button", { name: "Share them too" }).waitFor();
+    await only.waitFor({ state: "detached" });
+    expect(await link.inputValue()).toBe(url);
+
+    // The same from the list of links.
+    await page.goto("/shared");
+    const row = page.getByText("with Later hub");
+    const edit = page.getByRole("button", { name: 'Edit the link of "Later hub"' });
+    await edit.click();
+    await dialog.getByRole("button", { name: "Share them too" }).click();
+    await row.waitFor();
+    await only.click();
+    await asked.getByRole("button", { name: "Share only this note" }).click();
+    await row.waitFor({ state: "detached" });
+    expect(await link.inputValue()).toBe(url);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    expect(await edit.evaluate((button) => button === document.activeElement)).toBe(true);
+  }, 25_000);
+
+  test("what a visitor sees is told of what was just typed, not of what was saved before", async () => {
+    const body = '```pad-stat\nquery = "#a"\n    ```\n\nhello';
+    await app.api.create({ title: "Being fixed", body });
+    const stuck = await app.api.create({ title: "Never saved", body: "old" });
+    const page = await app.open();
+    // Another note's save, which the server refuses, waits all along.
+    await page.route(`**/api/notes/${stuck.id}`, (route) =>
+      route.request().method() === "GET"
+        ? route.fallback()
+        : route.fulfill({ status: 400, json: { error: "invalidBody", message: "Refused" } }),
+    );
+    await openNote(page, "Never saved");
+    await page.getByRole("tab", { name: "Write" }).click();
+    const refused = page.waitForResponse((res) => res.status() === 400);
+    await page.getByRole("textbox", { name: "Body" }).fill("new");
+    await refused;
+    await page.goto("/notes");
+    await openNote(page, "Being fixed");
+    const open = page.getByRole("button", { name: "Share", exact: true });
+    const notice = page.getByText("sees none of this note's text");
+    await open.click();
+    await notice.waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Write" }).click();
+    // Saved only after the dialog has read what a visitor gets, as on a slow connection.
+    const { promise: read, resolve: hasRead } = Promise.withResolvers<void>();
+    await page.route(/\/api\/notes\/[^/]+$/, async (route) => {
+      if (route.request().method() !== "GET" && !route.request().url().includes(stuck.id))
+        await read;
+      await route.fallback();
+    });
+    await page.getByRole("textbox", { name: "Body" }).fill("hello");
+    const answered = page.waitForResponse(/\/share\?/);
+    await open.click();
+    await answered;
+    await notice.waitFor();
+    // Read again once it is saved: until there is an answer, what is shown stays and can be used.
+    const { promise: seen, resolve: hasSeen } = Promise.withResolvers<void>();
+    await page.route(/\/share\?/, async (route) => {
+      await seen;
+      if (failing) await route.fulfill({ status: 500, json: { error: "internal", message: "No" } });
+      else await route.fallback();
+    });
+    let failing = true;
+    const again = page.waitForRequest(/\/share\?/);
+    hasRead();
+    await again;
+    expect(await notice.isVisible()).toBe(true);
+    expect(await page.getByRole("button", { name: "Create link" }).isEnabled()).toBe(true);
+    const failed = page.waitForResponse(/\/share\?/);
+    hasSeen();
+    await failed;
+    expect(await notice.isVisible()).toBe(true);
+    failing = false;
+    await notice.waitFor({ state: "detached" });
+  }, 25_000);
+
+  test("a link can be ended when what the dialog says of its note can't be read", async () => {
+    const note = await app.api.create({ title: "Must end", body: "text" });
+    await share(note.id);
+    const page = await app.open(1280, "/shared");
+    await page.route(/\/share\?/, (route) =>
+      route.fulfill({ status: 500, json: { error: "internal", message: "No" } }),
+    );
+    const edit = page.getByRole("button", { name: 'Edit the link of "Must end"' });
+    await edit.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
+    await edit.waitFor({ state: "detached" });
+  }, 25_000);
+
   test("the owner finds an older link on /shared and renews it, ending the old one", async () => {
     const note = await app.api.create({ title: "Long shared", body: "# Long shared" });
     const { share: s } = await share(note.id);

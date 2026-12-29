@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/sql/SqlClient";
+import type { Fragment } from "effect/sql/Statement";
 
 import type { ActivityLog } from "@/modules/activity/storage/activity";
 import { decodeNote, NOTE_COLUMNS } from "@/modules/notes/storage/rows";
@@ -98,6 +99,36 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
       return undefined;
     });
 
+  /** Revokes the links that `which` finds, and those they brought in. */
+  const revoke = (id: string, which: Fragment, author: string) =>
+    run(
+      Effect.gen(function* () {
+        if (!(yield* exists(id))) return yield* new NoteNotFound({ id });
+        // Each is logged after those it brought in: undone newest first, a link is there again
+        // before the ones that need it (storage/revert.ts).
+        const revoked = yield* sql<{ note_id: string; via: string | null }>`
+          WITH RECURSIVE ended(note_id, depth) AS (
+            SELECT note_id, 0 FROM shares WHERE ${which}
+            UNION ALL
+            SELECT s.note_id, e.depth + 1 FROM shares s JOIN ended e ON s.via = e.note_id
+          )
+          SELECT s.note_id, s.via FROM ended e JOIN shares s ON s.note_id = e.note_id
+          ORDER BY e.depth DESC, s.created_at, s.rowid`;
+        if (!revoked.length) return undefined;
+        yield* sql`DELETE FROM shares WHERE ${which}`;
+        const now = yield* nowIso;
+        for (const row of revoked)
+          yield* activity.append({
+            created_at: now,
+            author,
+            action: "note.unshare",
+            target: row.note_id,
+            detail: row.via === null ? null : { via: row.via },
+          });
+        return undefined;
+      }).pipe(sql.withTransaction),
+    );
+
   return {
     // The row id breaks a tie between shares made at the same moment, as a set is made.
     shares: run(
@@ -175,36 +206,14 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
       ),
 
     /** Revokes the note's link, and those it brought in. Succeeds when it had none. */
-    unshare: (id: string, author = "human") =>
-      run(
-        Effect.gen(function* () {
-          if (!(yield* exists(id))) yield* new NoteNotFound({ id });
-          else {
-            // Each is logged after those it brought in: undone newest first, a link is there again
-            // before the ones that need it (storage/revert.ts).
-            const revoked = yield* sql<{ note_id: string; via: string | null }>`
-              WITH RECURSIVE ended(note_id, depth) AS (
-                SELECT note_id, 0 FROM shares WHERE note_id = ${id}
-                UNION ALL
-                SELECT s.note_id, e.depth + 1 FROM shares s JOIN ended e ON s.via = e.note_id
-              )
-              SELECT s.note_id, s.via FROM ended e JOIN shares s ON s.note_id = e.note_id
-              ORDER BY e.depth DESC, s.created_at, s.rowid`;
-            if (revoked.length) {
-              yield* sql`DELETE FROM shares WHERE note_id = ${id}`;
-              const now = yield* nowIso;
-              for (const row of revoked)
-                yield* activity.append({
-                  created_at: now,
-                  author,
-                  action: "note.unshare",
-                  target: row.note_id,
-                  detail: row.via === null ? null : { via: row.via },
-                });
-            }
-          }
-        }).pipe(sql.withTransaction),
-      ),
+    unshare: (id: string, author = "human") => revoke(id, sql`note_id = ${id}`, author),
+
+    /**
+     * Revokes the links that the note's brought in, theirs included, and keeps its own. A note that
+     * had a link already, its own or from another, stays shared. One keeps being brought in when
+     * its link is asked for again: revoking the first then still ends all that it made public.
+     */
+    unshareAlong: (id: string, author = "human") => revoke(id, sql`via = ${id}`, author),
 
     /** The links of those of `notes` that are shared, by note id. */
     linksOf: (notes: readonly Pick<Note, "id">[]) =>

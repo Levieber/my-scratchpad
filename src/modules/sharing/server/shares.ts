@@ -71,7 +71,7 @@ import {
 import { sharePath } from "@/shared/domain/pages";
 import { FileNotFound } from "@/shared/storage/errors";
 
-import { withoutComponents, withPlaceholders } from "./shared-body";
+import { hidesText, withoutComponents, withPlaceholders } from "./shared-body";
 
 type Shares = UserStoreShape;
 
@@ -395,8 +395,8 @@ const distinct = (lists: { notes: NoteWithComputed[] }[]) => [
   ...new Map(lists.flatMap((l) => l.notes).map((n) => [n.id, n])).values(),
 ];
 
-/** The notes its embedded views show now, one each, to share along with it. */
-export const embeddedNotes = (store: Shares, id: string, timeZone: string) =>
+/** The notes its embedded views show now, one each: to the owner, or to a visitor. */
+export const embeddedNotes = (store: Shares, id: string, timeZone: string, onlyShared = false) =>
   Effect.map(
     Effect.flatMap(store.get(id), (note) =>
       embedded(
@@ -404,7 +404,7 @@ export const embeddedNotes = (store: Shares, id: string, timeZone: string) =>
         note,
         viewsIn(componentsIn(note.body)),
         timeZone,
-        false,
+        onlyShared,
         inputsIn(componentsIn(note.body)),
       ),
     ),
@@ -420,19 +420,40 @@ export const linkedNotes = (store: Shares, id: string) =>
     return yield* Effect.forEach(ids, store.get);
   });
 
-const candidates = (store: Shares, notes: readonly Note[]) =>
+/** What an answer says of notes that are shared, or could be. */
+export const candidates = (store: Shares, notes: readonly Note[]) =>
   Effect.map(store.linksOf(notes), (links) =>
     notes.map((n) => ({ id: n.id, title: n.title, shared: links.has(n.id) })),
   );
+
+/**
+ * The note, `others` and what a visitor finds in its views, which can be notes that the owner's
+ * views have no room for: those that a visitor gets no text of.
+ */
+export const textHidden = (store: Shares, id: string, others: readonly Note[], timeZone: string) =>
+  Effect.gen(function* () {
+    const found = yield* embeddedNotes(store, id, timeZone, true);
+    const notes = new Map([yield* store.get(id), ...others, ...found].map((n) => [n.id, n]));
+    // Each is read as a visitor's page is, so others are answered in between.
+    return yield* Effect.filter([...notes.values()], (note) =>
+      Effect.as(Effect.yieldNow, hidesText(note.body)),
+    );
+  });
 
 /** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds and links would add. */
 export const sharePreview = (store: Shares, id: string, origin: string, timeZone: string) =>
   Effect.gen(function* () {
     const share = yield* store.shareOf(id);
+    const shown = yield* embeddedNotes(store, id, timeZone);
+    const linked = yield* linkedNotes(store, id);
     return {
       share: share._tag === "Some" ? shareOf(share.value, origin) : null,
-      embedded: yield* candidates(store, yield* embeddedNotes(store, id, timeZone)),
-      linked: yield* candidates(store, yield* linkedNotes(store, id)),
+      embedded: yield* candidates(store, shown),
+      linked: yield* candidates(store, linked),
+      text_hidden: yield* candidates(
+        store,
+        yield* textHidden(store, id, [...shown, ...linked], timeZone),
+      ),
     } satisfies SharePreview;
   });
 

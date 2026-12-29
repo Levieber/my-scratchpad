@@ -1,4 +1,4 @@
-import { CopyIcon, ExternalLinkIcon, WifiOffIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, PencilIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import { PageNav } from "@/app/ui/components/rail/page-nav";
@@ -9,8 +9,10 @@ import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { ago } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { OlderLink } from "@/modules/sharing/ui/components/older-link";
+import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
+  shareNote,
   useShareActions,
   useShareParents,
   useSharesData,
@@ -42,7 +44,7 @@ export function SharesPage() {
   const older = shares.some((s) => s.address === null);
   const titles = new Map(shares.map((s) => [s.note_id, s.title || t.common.untitled]));
   const namedTitle = named ? named.title || t.common.untitled : "";
-  const dependents = named ? shares.filter((s) => s.via === named.note_id).length : 0;
+  const dependents = named ? broughtIn(shares, named.note_id) : 0;
 
   return (
     <Page
@@ -142,6 +144,15 @@ export function SharesPage() {
                     >
                       <CopyIcon />
                       {t.share.copyLink}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t.share.editOf(title)}
+                      onClick={() => shareNote({ id: s.note_id, title: s.title })}
+                    >
+                      <PencilIcon />
+                      {t.share.edit}
                     </Button>
                     {s.address === null && (
                       <OlderLink

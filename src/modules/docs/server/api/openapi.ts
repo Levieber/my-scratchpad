@@ -23,6 +23,7 @@ import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { partPaths } from "@/modules/notes/server/part-operations";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
+import { sharePaths } from "@/modules/sharing/server/operations";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
@@ -1363,12 +1364,18 @@ const shareCandidates = {
   },
 };
 
+const textHidden = {
+  ...shareCandidates,
+  description:
+    "Of the note, the notes answered with it and those a visitor finds in its views, the ones that a visitor gets no text of now, since a component block in them can't be taken out safely. The `sharing` page of the documentation says what to check",
+};
+
 const shareResult = (description: string, headers?: Record<string, object>) => ({
   description,
   ...(headers && { headers }),
   ...json({
     type: "object",
-    required: ["share", "embedded", "linked"],
+    required: ["share", "embedded", "linked", "text_hidden"],
     properties: {
       share: { $ref: "#/components/schemas/Share" },
       embedded: {
@@ -1381,6 +1388,7 @@ const shareResult = (description: string, headers?: Record<string, object>) => (
         description: "With `links`: the share of each note it links to",
         items: { $ref: "#/components/schemas/Share" },
       },
+      text_hidden: textHidden,
     },
   }),
 });
@@ -3315,11 +3323,12 @@ export const openapi = {
               "Its link (null when not shared), and what sharing with `embeds` and `links` would add",
             ...json({
               type: "object",
-              required: ["share", "embedded", "linked"],
+              required: ["share", "embedded", "linked", "text_hidden"],
               properties: {
                 share: { oneOf: [{ $ref: "#/components/schemas/Share" }, { type: "null" }] },
                 embedded: shareCandidates,
                 linked: shareCandidates,
+                text_hidden: textHidden,
               },
             }),
           },
@@ -3379,6 +3388,7 @@ export const openapi = {
         responses: { 204: { description: "Revoked (or wasn't shared)" }, 404: notFound },
       },
     },
+    ...sharePaths,
     "/api/notes/{id}/share/renew": {
       parameters: [idParam],
       post: {

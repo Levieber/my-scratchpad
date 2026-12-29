@@ -688,6 +688,18 @@ export const web: typeof en = {
     leftOut: (n, linked, embedded) =>
       `${count(n, "nota", "notas")} ${linkedBy(linked, embedded)} ${n === 1 ? "não está compartilhada, então a página a deixa de fora." : "não estão compartilhadas, então a página as deixa de fora."}`,
     shareThem: "Compartilhar também",
+    sharedWith: (n) =>
+      `${count(n, "outra nota está compartilhada", "outras notas estão compartilhadas")} por causa desta.`,
+    onlyThis: "Compartilhar só esta nota",
+    onlyThisTitle: (title) => `Compartilhar só "${title}"?`,
+    onlyThisDescription: (n) =>
+      `${n === 1 ? "O link de 1 outra nota para de funcionar na hora, para quem o tiver" : `Os links de ${n} outras notas param de funcionar na hora, para quem os tiver`}. Compartilhada de novo, uma nota recebe um link novo.`,
+    alone: (title) => `As notas compartilhadas com "${title}" não estão mais compartilhadas`,
+    textHidden:
+      "No momento, quem abrir o link não vê nada do texto desta nota: não dá para retirar um bloco dela com segurança.",
+    textHiddenIn: (n, titles) =>
+      `Ninguém vê pelo link o texto de ${count(n, "nota", "notas")} que ela liga ou mostra: ${titles}`,
+    textHiddenWhy: "Veja o que conferir",
     offline: "Compartilhar precisa do servidor.",
     stop: "Parar de compartilhar",
     stopped: (title) => `Compartilhamento de "${title}" encerrado`,
@@ -707,6 +719,8 @@ export const web: typeof en = {
     previewOf: (title) => `Pré-visualizar "${title}"`,
     copyLink: "Copiar link",
     copyLinkOf: (title) => `Copiar o link de "${title}"`,
+    edit: "Editar",
+    editOf: (title) => `Editar o link de "${title}"`,
     older: "Link antigo",
     olderExplained:
       "Links antigos funcionam, mas servidores de hospedagem podem registrá-los em seus logs. Renove um deles para trocá-lo por um link mais seguro, ou mantenha-o: o link continua o mesmo, e aplicativos de conversa mostram o título e a primeira linha da nota.",

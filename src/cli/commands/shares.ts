@@ -1,14 +1,16 @@
 // Read-only links to notes, for people without the token.
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, tz } from "@/cli/flags";
-import { out, reported, usage } from "@/cli/root";
+import { out, pad, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
+import { textHidden } from "@/modules/sharing/domain/text-hidden";
 import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
 
 const shareLine = (s: Share) =>
@@ -28,6 +30,13 @@ const previewLines = (p: SharePreview) =>
     ...candidateLines("embeds", p.embedded),
     ...candidateLines("links", p.linked),
   ].join("\n");
+
+/** Says on stderr what a visitor sees no text of: links are stdout's, and --json has the field. */
+const tellHidden = Effect.fn(function* ({ text_hidden = [] }: { text_hidden?: ShareCandidate[] }) {
+  if (!text_hidden.length || (yield* pad).json) return;
+  for (const { title } of text_hidden) yield* Console.error(`pad: ${textHidden(title)}`);
+  yield* Console.error("pad: See what to check with: pad docs show sharing");
+});
 
 export const shares = Command.make(
   "shares",
@@ -92,6 +101,7 @@ export const share = Command.make(
       }
       const p = yield* client.sharePreview(a.id, zone);
       yield* out(p, () => previewLines(p));
+      yield* tellHidden(p);
       return;
     }
     const result = yield* client.share(a.id, {
@@ -105,6 +115,7 @@ export const share = Command.make(
     yield* out(result, () =>
       [result.share.url, ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
     );
+    yield* tellHidden(result);
   }, reported),
 ).pipe(
   Command.withDescription(
@@ -114,9 +125,23 @@ export const share = Command.make(
 
 export const unshare = Command.make(
   "unshare",
-  { id },
+  {
+    id,
+    along: Flag.Boolean("along").pipe(
+      Flag.withDescription(
+        "Keep the note's own link, and revoke only those it brought in with --embeds or --links",
+      ),
+      Flag.withDefault(false),
+    ),
+  },
   Effect.fn(function* (a) {
-    yield* (yield* Client).unshare(a.id);
+    const client = yield* Client;
+    if (a.along) {
+      yield* client.unshareAlong(a.id);
+      yield* out({ unshared_along: a.id }, () => `unshared what was shared with ${a.id}`);
+      return;
+    }
+    yield* client.unshare(a.id);
     yield* out({ unshared: a.id }, () => `unshared ${a.id}`);
   }, reported),
 ).pipe(

@@ -209,8 +209,9 @@ describe("with every scope it asks for, every command works", () => {
     expect((await api.listPins()).map((n) => n.id)).toEqual([renamed.id]);
     await api.unpinNote(renamed.id);
 
-    const share = await api.shareNote(renamed.id);
+    const { share, text_hidden } = await api.shareNote(renamed.id);
     expect(share.url).toContain("/s#");
+    expect(text_hidden).toEqual([]);
     await api.unshareNote(renamed.id);
 
     await api.deleteNote(await api.getNote(linking.id));
