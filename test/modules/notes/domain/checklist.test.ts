@@ -82,6 +82,18 @@ describe("tasks", () => {
       expect(lines("10. step\r\n    ```\r\n    - [ ] fake\r\n    ```\r\n- [ ] real")).toEqual([4]);
     });
 
+    test("a definition is apart from the lines around it, and a footnote may start with code", () => {
+      const step = "10. ten\n    ```\n    - [ ] fake\n    ```\n- [ ] real";
+      expect(lines(`[r]: https://example.com\n${step}`)).toEqual([5]);
+      expect(lines(`[^1]: note\n${step}`)).toEqual([5]);
+      expect(lines("[^1]: note\n    ```\n2. two\n   ```\n- [ ] real")).toEqual([4]);
+      expect(lines("[^1]: ```\n    - [ ] fake\n    ```\n- [ ] real")).toEqual([3]);
+      const inItem = " ".repeat(8);
+      expect(
+        lines(`[^1]: 10. a\n${inItem}\`\`\`\n${inItem}- [ ] fake\n${inItem}\`\`\`\n- [ ] real`),
+      ).toEqual([4]);
+    });
+
     test("a rule, or a number inside a paragraph, is no item for a fence to end with", () => {
       expect(lines("* * *\n  ```\n- [ ] fake\n  ```\n- [ ] real")).toEqual([4]);
       expect(lines("in\n2024. Then\n   ```\n- [ ] fake\n   ```\n- [ ] real")).toEqual([5]);

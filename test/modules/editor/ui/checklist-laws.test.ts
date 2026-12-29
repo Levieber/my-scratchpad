@@ -202,7 +202,7 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
     "tasks() finds as many tasks as the Read view's parser finds boxes, ticked alike and in the same order, wherever a code fence is indented.",
   authority: "src/modules/notes/domain/checklist.ts",
   limits:
-    "Bodies of up to 8 lines from a fixed set, without tabs, which the parser doesn't count as columns.",
+    "Bodies of up to 8 lines from a fixed set, without tabs, which the parser doesn't count as columns, or definitions, which it finds in code too.",
   inputs: fc.array(
     fc.constantFrom(
       "- [ ] a",
