@@ -385,11 +385,11 @@ export function describeError(error: unknown): { title: string; message?: string
   if (error.status === 403) return { title: "Not allowed", message: error.message };
   if (error.status === 412)
     return { title: "The note changed since you opened it", message: "Reload and try again" };
-  // The doubt is the title: a message over a closed window shows nothing else.
+  // The doubt is the title, and what to do comes first: Raycast cuts a message that doesn't fit.
   if (error.code === "unconfirmed")
     return {
       title: error.message,
-      message: "The server's answer didn't arrive. Look before you try again.",
+      message: "Look before you try again: no answer came",
     };
   if (error.code === "unreachable") return { title: "Server unavailable", message: error.message };
   const others = error.problems.filter((p) => p.message !== error.message);

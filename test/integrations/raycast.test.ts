@@ -375,7 +375,7 @@ describe("when the answer is lost after the server saved", () => {
     };
   };
 
-  const message = "The server's answer didn't arrive. Look before you try again.";
+  const message = "Look before you try again: no answer came";
 
   for (const [how, lose] of Object.entries(lost)) {
     test(`${how}: a create says that the note may have been saved, and it was`, async () => {
