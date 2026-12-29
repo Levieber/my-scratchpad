@@ -1,0 +1,53 @@
+# Monthly dependency digest: collects outdated packages, coupled pins, mise.toml tools, GitHub
+# Actions, and `bun audit` findings into one rolling GitHub issue (`Dependency report`).
+#
+# Replaces Dependabot version PRs: upgrades here review changelogs, drop workarounds, and sync
+# coupled pins (.agents/skills/dependencies/SKILL.md), so bot PRs mostly fail CI and get redone.
+# GitHub's Dependabot security alerts stay enabled in repository settings for urgent CVEs.
+name: Dependency report
+
+on:
+  schedule:
+    # 1st of every month at 08:00 UTC.
+    - cron: "0 8 1 * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the report to the workflow log without creating or editing the issue
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: dependency-report
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun install --cwd .infra --frozen-lockfile
+      - run: bun install --cwd integrations/apps/raycast --frozen-lockfile
+      - name: Generate and publish dependency report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--commit "$COMMIT" --run-url "$RUN_URL")
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          bun scripts/report-dependencies.ts "${args[@]}"

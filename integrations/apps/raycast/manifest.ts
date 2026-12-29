@@ -1,7 +1,7 @@
 // What Raycast reads from package.json to list the extension's commands, widget and preferences,
 // written here so they are typed and can say why. `bun manifest.ts`
 // (run by `bun run dev` and `bun run build`) writes them into package.json, which `ray` reads; the
-// dependencies there stay hand-kept, for Bun and Dependabot. A test fails while the two differ.
+// dependencies there stay hand-kept, for Bun and the dependency report. A test fails while the two differ.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

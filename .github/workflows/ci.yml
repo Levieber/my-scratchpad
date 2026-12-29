@@ -145,8 +145,8 @@ jobs:
       - run: bun run build:raycast
 
   # What production runs on: the Alchemy IaC stack (Railway + Cloudflare), linted and typed apart
-  # from the app since it has its own lockfile, which Dependabot updates apart too; the Dockerfile;
-  # and the shell scripts.
+  # from the app since it has its own lockfile, which the dependency report checks apart too; the
+  # Dockerfile; and the shell scripts.
   iac-check:
     runs-on: ubuntu-latest
     steps:
