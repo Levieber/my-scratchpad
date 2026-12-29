@@ -123,7 +123,7 @@ describe("compiled pad", () => {
     expect(JSON.parse(status.out)).toMatchObject({ reachable: true, version: "dev" });
     const ls = await run(["ls"]);
     expect([ls.code, ls.out]).toEqual([0, expect.stringContaining("Binary note")]);
-    expect((await run(["spaces"])).out).toBe("(no spaces)");
+    expect((await run(["spaces"])).err).toBe("(no spaces)");
     const spaceCreated = JSON.parse(
       (await run(["add", "# Blog\nDrafts and outlines", "--tag", "kind:space", "--json"])).out,
     ) as Note;
@@ -147,7 +147,7 @@ describe("compiled pad", () => {
     expect(JSON.parse((await run(["onboarding", "dismiss", "--json"])).out)).toMatchObject({
       dismissed: true,
     });
-    expect((await run(["templates"])).out).toBe("(no templates)");
+    expect((await run(["templates"])).err).toBe("(no templates)");
     const template = JSON.parse(
       (
         await run([
@@ -164,8 +164,8 @@ describe("compiled pad", () => {
       ).out,
     ) as Note;
     expect((await run(["templates"])).out).toBe(`${template.id}  Standup {{date}}`);
-    expect((await run(["recurring"])).out).toBe("(no recurring notes)");
-    expect((await run(["recurring", "run"])).out).toBe("(nothing is due)");
+    expect((await run(["recurring"])).err).toBe("(no recurring notes)");
+    expect((await run(["recurring", "run"])).err).toBe("(nothing is due)");
     const rule = JSON.parse(
       (
         await run([
@@ -498,7 +498,12 @@ describe("compiled pad", () => {
     };
 
     const unchanged = await run(["edit", id], "", editor("true"));
-    expect([unchanged.code, unchanged.out, left()]).toEqual([0, "unchanged", []]);
+    expect([unchanged.code, unchanged.out, unchanged.err, left()]).toEqual([
+      0,
+      id,
+      "unchanged",
+      [],
+    ]);
 
     const failed = await run(["edit", id], "", editor("exit 3"));
     expect([failed.code, left()]).toEqual([1, []]);
@@ -532,10 +537,8 @@ describe("compiled pad", () => {
     expect((await run(["shares"])).out).toBe(`${shared.out}  Shared from pad`);
     const linking = (await run(["add", `Links to [[${id}]]`])).out;
     const set = await run(["share", linking, "--links"]);
-    expect(set.out.split("\n")).toEqual([
-      expect.stringMatching(/\/s#[\w-]{43}$/),
-      `  ${shared.out}  Shared from pad`,
-    ]);
+    expect(set.out).toMatch(/^\S+\/s#[\w-]{43}$/);
+    expect(set.err).toBe(`Shared with it:\n  ${shared.out}  Shared from pad`);
     const renewed = await run(["share", id, "--renew"]);
     expect([renewed.code, renewed.out]).toEqual([0, expect.stringMatching(/\/s#[\w-]{43}$/)]);
     expect(renewed.out).not.toBe(shared.out);
@@ -552,7 +555,7 @@ describe("compiled pad", () => {
     expect((await run(["shares"])).out.split("\n")).toHaveLength(2);
     await run(["unshare", linking]);
     expect((await run(["unshare", id])).out).toBe(`unshared ${id}`);
-    expect((await run(["shares"])).out).toBe("(no shared notes)");
+    expect((await run(["shares"])).err).toBe("(no shared notes)");
   });
 
   test("says on stderr that a visitor sees no text, and keeps stdout the link", async () => {
@@ -734,7 +737,7 @@ describe("compiled pad", () => {
     });
     expect((await run(["show", sub])).out).toContain(`under ${page}`);
     await run(["set", sub, "--parent", "none"]);
-    expect((await run(["ls", "--parent", page])).out).toBe("(no notes)");
+    expect((await run(["ls", "--parent", page])).err).toBe("(no notes)");
   });
 
   test("deletes to the trash, renames views, and restores or purges from pad trash", async () => {
@@ -762,7 +765,7 @@ describe("compiled pad", () => {
     expect((await run(["trash", "purge", "@gone view"])).out).toBe(
       "deleted Gone view permanently (it stays in backups until they expire)",
     );
-    expect((await run(["trash"])).out).toBe("(The trash is empty)");
+    expect((await run(["trash"])).err).toBe("(no notes or views in the trash)");
     expect((await run(["trash", "restore", "nothing"])).code).toBe(1);
   });
 
@@ -954,7 +957,7 @@ describe("compiled pad", () => {
     expect([ofModel.out, ofAny.out]).toEqual(["1", "4"]);
 
     const reviewed = await run(["activity", "--target", id, "--reviewed"]);
-    expect([reviewed.code, reviewed.out]).toEqual([0, "(no activity)"]);
+    expect([reviewed.code, reviewed.out, reviewed.err]).toEqual([0, "", "(no activity)"]);
 
     const count = await run(["activity", "--target", id, "--count"]);
     expect([count.code, count.out]).toEqual([0, "4"]);
@@ -1087,7 +1090,7 @@ describe("compiled pad: backups", () => {
 
   test("says when the server has no backup bucket", async () => {
     const text = await run(["backups"]);
-    expect([text.code, text.out]).toEqual([0, "(no backups: the server has no backup bucket)"]);
+    expect([text.code, text.err]).toEqual([0, "(no backups: the server has no backup bucket)"]);
     expect(JSON.parse((await run(["backups", "--json"])).out)).toMatchObject({
       enabled: false,
       backups: [],
@@ -1202,11 +1205,11 @@ describe("compiled pad: updates", () => {
       const env = checking(`http://127.0.0.1:${github.port}`);
       const notice =
         "pad v99.0.0 is out: https://github.com/Levieber/my-scratchpad/releases/tag/v99.0.0 (pad update)";
-      const first = await run(["spaces"], "", env);
+      const first = await run(["ls"], "", env);
       expect(first.err).toBe(notice);
       expect(first.code).toBe(0);
-      expect((await run(["spaces"], "", env)).err).toBe(notice);
-      const off = await run(["spaces"], "", {
+      expect((await run(["ls"], "", env)).err).toBe(notice);
+      const off = await run(["ls"], "", {
         ...checking(env.PAD_RELEASES_API),
         PAD_NO_UPDATE_CHECK: "1",
       });
@@ -1217,7 +1220,7 @@ describe("compiled pad: updates", () => {
   });
 
   test("never fails a command: an unreachable GitHub is silent", async () => {
-    const r = await run(["spaces"], "", checking("http://127.0.0.1:9"));
+    const r = await run(["ls"], "", checking("http://127.0.0.1:9"));
     expect([r.code, r.err]).toEqual([0, ""]);
   });
 

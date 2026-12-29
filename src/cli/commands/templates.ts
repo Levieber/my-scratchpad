@@ -2,7 +2,7 @@
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
-import { out, reported } from "@/cli/root";
+import { outList, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 
 export const templates = Command.make(
@@ -10,6 +10,10 @@ export const templates = Command.make(
   {},
   Effect.fn(function* () {
     const list = yield* (yield* Client).templates();
-    yield* out(list, () => list.map((t) => `${t.id}  ${t.title}`).join("\n") || "(no templates)");
+    yield* outList(
+      list,
+      list.map((t) => `${t.id}  ${t.title}`),
+      "(no templates)",
+    );
   }, reported),
 ).pipe(Command.withDescription("List templates (notes tagged kind:template) for add --template"));

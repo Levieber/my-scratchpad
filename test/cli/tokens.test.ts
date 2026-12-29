@@ -40,8 +40,8 @@ test("--tag makes a token that says which notes it reads, and is refused with a 
     create("notes:read:self"),
     create("notes:write:self"),
   ]);
-  expect(made).toMatchObject({ code: 0, err: "" });
-  expect(made.out).toContain("Reads only: #status:published");
+  expect(made).toMatchObject({ code: 0, out: expect.stringMatching(/^padpat_\S+$/) });
+  expect(made.err).toContain("Reads only: #status:published");
   expect(refused.code).not.toBe(0);
   expect(refused.err).toContain("notes:write:self");
   expect((await pad("list")).out).toMatch(/Blog {2}\[1 scopes\].* only #status:published/);

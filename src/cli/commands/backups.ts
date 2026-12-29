@@ -3,7 +3,7 @@
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
-import { out, reported } from "@/cli/root";
+import { out, outList, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 
 const run = Command.make(
@@ -23,10 +23,10 @@ export const backups = Command.make(
   {},
   Effect.fn(function* () {
     const list = yield* (yield* Client).backups();
-    yield* out(list, () =>
-      list.enabled
-        ? list.backups.map((b) => `${b.name}  ${b.taken_at}`).join("\n") || "(no backups yet)"
-        : "(no backups: the server has no backup bucket)",
+    yield* outList(
+      list,
+      list.backups.map((b) => `${b.name}  ${b.taken_at}`),
+      list.enabled ? "(no backups yet)" : "(no backups: the server has no backup bucket)",
     );
   }, reported),
 ).pipe(

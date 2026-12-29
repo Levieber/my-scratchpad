@@ -1,7 +1,7 @@
 ---
 title: Tokens de acesso para scripts
 summary: Deixe um script ou uma ferramenta que não abre um navegador usar suas notas, só com as permissões de que precisa.
-english: "8fbff197eb9e"
+english: "4836bb6e455c"
 ---
 
 Um token faz o papel da sua entrada em um script, uma automação ou uma máquina sem navegador. Para um app ou um agente que consegue abrir seu navegador, [conecte-o](connect-an-agent.md) em vez disso.
@@ -24,6 +24,13 @@ Em uma máquina sua sem navegador, entre com ele uma vez. O `read` espera você 
 ```sh
 read -rs TOKEN
 echo "$TOKEN" | pad login https://notes.example.com --token-stdin
+```
+
+O `pad` desta máquina entrou com um token que tem <<ui:oauth.scopes.tokens:manage:self>>? Então ele pode criar o token da outra máquina e entregá-lo na hora, sem ninguém vê-lo. O `pad` imprime só o token para o próximo comando ler e, à parte, mostra a você o id e a validade:
+
+```sh
+pad token create --name server --scope notes:read:self |
+  ssh server pad login https://notes.example.com --token-stdin
 ```
 
 Em um script, informe-o em cada comando, com o token de onde o script guarda os segredos:

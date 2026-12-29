@@ -4,7 +4,7 @@ import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 
-import { notAnAgents, out, reported, usage } from "@/cli/root";
+import { notAnAgents, out, outList, reported, tell, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import type { Scope } from "@/modules/access/domain/scopes";
 import { isTokenExpiry, TOKEN_EXPIRIES } from "@/modules/access/domain/tokens";
@@ -15,15 +15,13 @@ const list = Command.make(
   Effect.fn(function* () {
     yield* notAnAgents("pad token list");
     const rows = yield* (yield* Client).tokens();
-    yield* out(rows, () =>
-      rows.length === 0
-        ? "No personal access tokens."
-        : rows
-            .map(
-              (r) =>
-                `${r.id}  ${r.name}  [${r.scopes.length} scopes]  expires ${r.expires_at ?? "never"}${r.limit ? `  only #${r.limit.tag}` : ""}${r.last_used_at ? `  last used ${r.last_used_at}` : ""}`,
-            )
-            .join("\n"),
+    yield* outList(
+      rows,
+      rows.map(
+        (r) =>
+          `${r.id}  ${r.name}  [${r.scopes.length} scopes]  expires ${r.expires_at ?? "never"}${r.limit ? `  only #${r.limit.tag}` : ""}${r.last_used_at ? `  last used ${r.last_used_at}` : ""}`,
+      ),
+      "(no personal access tokens)",
     );
   }, reported),
 ).pipe(Command.withDescription("List your personal access tokens"));
@@ -74,14 +72,24 @@ const create = Command.make(
       expires_in: a.expires,
       ...(a.tag._tag === "Some" && { limit: { tag: a.tag.value } }),
     });
-    yield* out(
-      created,
-      () =>
-        `${created.token}\n\nId: ${created.id}\nExpires: ${created.expires_at ?? "never"}${created.limit ? `\nReads only: #${created.limit.tag}` : ""}\nCopy this token now — it is shown only once.`,
+    yield* out(created, () => created.token);
+    yield* tell(
+      `Id: ${created.id}\nExpires: ${created.expires_at ?? "never"}${created.limit ? `\nReads only: #${created.limit.tag}` : ""}\nKeep this token now: it is shown only once.`,
     );
     return undefined;
   }, reported),
-).pipe(Command.withDescription("Create a personal access token (secret printed once)"));
+).pipe(
+  Command.withDescription(
+    "Create a personal access token; stdout has only the token, which is shown once",
+  ),
+  Command.withExamples([
+    {
+      command:
+        "pad token create --name server --scope notes:read:self | ssh server pad login https://notes.example.com --token-stdin",
+      description: "Sign in another machine without seeing the token",
+    },
+  ]),
+);
 
 const revoke = Command.make(
   "revoke",

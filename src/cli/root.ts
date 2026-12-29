@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { agent, json, model } from "@/cli/flags";
+import { forStderr, forStdout, jsonForStderr, jsonForStdout, lostOutput } from "@/cli/output";
 import { ApiError } from "@/client/client";
 import { ClientConfig, givenAuthor } from "@/config/client";
 import { queryProblems } from "@/modules/search/domain/query-problems";
@@ -62,31 +63,58 @@ const inWords = ({ told, message, details = {} }: ApiError) => {
   ].join("\n");
 };
 
-/** API errors become words on stderr (or a JSON error with --json) and exit status 1. */
+const failed = (e: ApiError) =>
+  Effect.flatMap(pad, ({ json: asJson }) =>
+    Console.error(
+      asJson
+        ? jsonForStderr(
+            JSON.stringify({
+              error: e.message,
+              code: e.code,
+              ...e.details,
+              request_id: e.requestId,
+            }),
+          )
+        : forStderr(inWords(e)),
+    ),
+  ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1))));
+
+/**
+ * API errors, and output that couldn't be written, become words on stderr (or a JSON error with
+ * --json) and exit status 1.
+ */
 export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
-  Effect.catchIf(
-    effect,
-    (e): e is ApiError => e instanceof ApiError,
-    (e) =>
-      Effect.flatMap(pad, ({ json: asJson }) =>
-        Console.error(
-          asJson
-            ? JSON.stringify({
-                error: e.message,
-                code: e.code,
-                ...e.details,
-                request_id: e.requestId,
-              })
-            : inWords(e),
-        ),
-      ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1)))),
-    Effect.fail,
+  Effect.catchIf(effect, (e): e is ApiError => e instanceof ApiError, failed, Effect.fail).pipe(
+    Effect.tap(() =>
+      Effect.suspend(() => {
+        const message = lostOutput();
+        return message ? failed(new ApiError({ status: 1, message })) : Effect.void;
+      }),
+    ),
   );
+
+/** Prints text on stdout for whatever reads it, or for a terminal to show. */
+export const outText = (text: string) => Console.log(forStdout(text));
 
 /** Prints `data` as JSON with --json, else as `human()` says. */
 export const out = (data: unknown, human: () => string) =>
   Effect.flatMap(pad, ({ json: asJson }) =>
-    Console.log(asJson ? JSON.stringify(data, null, 2) : human()),
+    asJson ? Console.log(jsonForStdout(JSON.stringify(data, null, 2))) : outText(human()),
+  );
+
+/** Says something about the output to the person, on stderr; nothing with --json. */
+export const tell = (words: string) =>
+  Effect.flatMap(pad, ({ json: asJson }) =>
+    asJson ? Effect.void : Console.error(forStderr(words)),
+  );
+
+/**
+ * Prints a list, or says `none` on stderr when nothing is in it: a script would read those words as
+ * a result. --json has the empty list.
+ */
+export const outList = (data: unknown, lines: readonly string[], none: string, between = "\n") =>
+  Effect.flatMap(pad, ({ json: asJson }) =>
+    asJson || lines.length ? out(data, () => lines.join(between)) : tell(none),
   );
 
 /**
@@ -102,16 +130,14 @@ export const outSaved = (
 ) =>
   Effect.gen(function* () {
     yield* out(data, human);
-    if (!(yield* pad).json)
-      for (const problem of saved.problems ?? [])
-        yield* Console.error(`pad: ${problemText(problem)}`);
+    for (const problem of saved.problems ?? []) yield* tell(`pad: ${problemText(problem)}`);
   });
 
 /** Says on stderr what is wrong with a search: the notes it finds, or JSON of them, are stdout's. */
 export const tellSearch = (q: string | undefined) =>
   Effect.forEach(
     queryProblems(q ?? ""),
-    (problem) => Console.error(`pad: ${problemText(problem)}`),
+    (problem) => Console.error(forStderr(`pad: ${problemText(problem)}`)),
     { discard: true },
   );
 

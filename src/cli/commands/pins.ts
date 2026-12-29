@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { id } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { out, reported } from "@/cli/root";
+import { out, outList, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
 
@@ -13,7 +13,7 @@ export const pins = Command.make(
   {},
   Effect.fn(function* () {
     const notes = yield* (yield* Client).pins();
-    yield* out(notes, () => notes.map(line).join("\n") || "(no pinned notes)");
+    yield* outList(notes, notes.map(line), "(no pinned notes)");
   }, reported),
 ).pipe(Command.withDescription("List the pinned notes"));
 

@@ -8,7 +8,7 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, limit, tz } from "@/cli/flags";
 import { diffLines, writer, line } from "@/cli/format";
-import { out, outSaved, reported, usage } from "@/cli/root";
+import { outList, outSaved, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { revisionContent } from "@/modules/notes/domain/revisions";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
@@ -51,13 +51,13 @@ export const history = Command.make(
       const given = Object.entries(filters).find(([, value]) => value !== undefined);
       if (given) return yield* usage(`--${given[0]} needs --property.`);
       const revs = yield* client.revisions(a.id, { limit: Option.getOrUndefined(a.limit) });
-      return yield* out(revs, () =>
-        revs
-          .map(
-            (r) =>
-              `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${writer(r)}  ${r.title}`,
-          )
-          .join("\n"),
+      return yield* outList(
+        revs,
+        revs.map(
+          (r) =>
+            `${String(r.id).padStart(6)}  ${r.updated_at}  +${r.added} -${r.removed}  ${writer(r)}  ${r.title}`,
+        ),
+        "(no revisions)",
       );
     }
     const rows = yield* client.propertyHistory(a.id, property, {
@@ -65,15 +65,13 @@ export const history = Command.make(
       limit: Option.getOrUndefined(a.limit),
       tz: filters.tz ?? deviceTimeZone(),
     });
-    return yield* out(
+    return yield* outList(
       rows,
-      () =>
-        rows
-          .map(
-            (r) =>
-              `${r.date}  ${r.value ?? "(cleared)"}${r.delta === null ? "" : `  (${signed(r.delta)})`}  ${r.author}`,
-          )
-          .join("\n") || "(no changes)",
+      rows.map(
+        (r) =>
+          `${r.date}  ${r.value ?? "(cleared)"}${r.delta === null ? "" : `  (${signed(r.delta)})`}  ${r.author}`,
+      ),
+      "(no changes)",
     );
   }, reported),
 ).pipe(
@@ -95,7 +93,7 @@ export const diff = Command.make(
       to: Option.getOrUndefined(a.to),
       since: Option.getOrUndefined(a.since),
     });
-    yield* out(d, () => diffLines(d) || "(no changes)");
+    yield* outList(d, [diffLines(d)].filter(Boolean), "(no changes)");
   }, reported),
 ).pipe(Command.withDescription("What changed (default: the latest change)"));
 

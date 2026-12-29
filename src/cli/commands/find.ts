@@ -17,7 +17,7 @@ import {
   words,
 } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { pad, out, outSaved, tellSearch, reported, usage } from "@/cli/root";
+import { pad, out, outList, outSaved, tellSearch, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { formatResult, inputParams } from "@/modules/formulas/domain/formula";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
@@ -125,7 +125,7 @@ export const ls = Command.make(
         limit: Option.getOrUndefined(a.limit),
         ...(formula.length && { formula, input }),
       });
-      yield* out(notes, () => notes.map(line).join("\n") || "(no notes)");
+      yield* outList(notes, notes.map(line), "(no notes)");
     }
   }, reported),
 ).pipe(Command.withAlias("list"), Command.withDescription("List / search; `@<view>` runs a view"));
@@ -186,7 +186,11 @@ export const tags = Command.make(
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).tags();
-    yield* out(all, () => all.map((t) => `#${t.tag} (${t.count})`).join("\n") || "(no tags)");
+    yield* outList(
+      all,
+      all.map((t) => `#${t.tag} (${t.count})`),
+      "(no tags)",
+    );
   }, reported),
 ).pipe(Command.withDescription("List tags"));
 
@@ -195,15 +199,13 @@ export const properties = Command.make(
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).properties();
-    yield* out(
+    yield* outList(
       all,
-      () =>
-        all
-          .map(
-            (p) =>
-              `${p.name} (${p.types.join("/")}, ${p.notes} notes)${p.values.length ? `: ${p.values.map((v) => v.value).join(", ")}` : ""}`,
-          )
-          .join("\n") || "(no properties)",
+      all.map(
+        (p) =>
+          `${p.name} (${p.types.join("/")}, ${p.notes} notes)${p.values.length ? `: ${p.values.map((v) => v.value).join(", ")}` : ""}`,
+      ),
+      "(no properties)",
     );
   }, reported),
 ).pipe(Command.withDescription("List properties: each name, its types, its notes and values"));
@@ -269,7 +271,7 @@ export const views = Command.make(
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).views();
-    yield* out(all, () => all.map(viewLine).join("\n") || "(no views)");
+    yield* outList(all, all.map(viewLine), "(no views)");
   }, reported),
 ).pipe(
   Command.withDescription("List, save, rename or delete views"),

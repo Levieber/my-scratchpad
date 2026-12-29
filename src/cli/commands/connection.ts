@@ -4,6 +4,7 @@ import { rmSync } from "node:fs";
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -14,6 +15,7 @@ import { ApiError, Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
 import type { StoredOAuth } from "@/modules/access/domain/oauth";
+import { canBeToken } from "@/modules/access/domain/tokens";
 import { openCommand } from "@/shared/domain/platform";
 
 export const status = Command.make(
@@ -87,6 +89,10 @@ export const login = Command.make(
     if (a.tokenStdin) {
       const token = yield* Effect.map(readText(), chomp);
       if (token === "") return yield* usage("--token-stdin needs the token on stdin.");
+      if (!canBeToken(token))
+        return yield* usage(
+          "--token-stdin needs the token alone on stdin, and what came has spaces, more lines or other characters that no token has.",
+        );
       yield* check(Option.some(Redacted.make(token)));
       yield* save({ url, token });
       return yield* saved("");
@@ -167,7 +173,11 @@ export const serve = Command.make(
   Effect.fn(function* () {
     // Loaded only for this command: the rest of the CLI never needs the server's modules.
     const { main } = yield* Effect.promise(() => import("@/app/server/serve"));
-    return yield* Effect.mapError(main, (e) => usage(e.message));
+    return yield* main.pipe(
+      Effect.mapError((e) => usage(e.message)),
+      // Its stdout is a log, not an answer: a line that is lost doesn't end or fail the server.
+      Effect.provideService(Console.Console, console),
+    );
   }, reported),
 ).pipe(Command.withDescription("Run the API + PWA server"));
 
