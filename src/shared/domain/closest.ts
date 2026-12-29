@@ -46,4 +46,5 @@ export function among(given: string, accepted: readonly string[]) {
 }
 
 /** What someone wrote, short enough to say back. */
-export const clip = (text: string) => (text.length > 60 ? `${text.slice(0, 59)}…` : text);
+export const clip = (text: string) =>
+  text.length > 60 ? `${text.slice(0, 59).toWellFormed()}…` : text;
