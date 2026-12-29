@@ -60,7 +60,7 @@ It is enough by itself: an agent does the work without opening a doc or another 
 
 - **The description decides whether it is read.** What it does, then "Use when", in the words of someone asking. No two skills fit the same request.
 - **Steps, each with a way to tell it is done.** One that must not be skipped says so, and why.
-- **Practices, not the state of the code.** For each line, ask whether changing a value, moving a file or choosing another library would make it false. If so, remove it, or say how to find today's answer. No: "Pinned notes: 8". Yes: "Give every list a limit, as a named constant, and test one item past it."
+- **Practices, not the state of the code.** For each line, ask whether an ordinary change to the code would make it false without a test failing, such as a new value, a renamed helper or another library. If so, remove it, or say how to find today's answer. A file's path is fine, since a test fails when it is gone. What each file holds, and the names inside it, are for the reader to find there. No: "Pinned notes: 8". Yes: "Give every list a limit, as a named constant, and test one item past it."
 - **A rule tells the reader what to do.** Written as what the code does, it is false as soon as one file breaks it, and nobody can tell whether the file or the rule is wrong. No: "Settings are read in `src/config/`", or "some commands break this". Yes: "Read a setting in `src/config/` alone". How a tool works, which the reader needs to use it, is described as it is.
 - **Nothing that planned work will make false.** Would finishing work that an open issue already plans make the line false? Then it belongs in that issue, or beside the code it is about. When the work can't be done without it, such as how today's database is used, give the practice first, and keep what is only true of today's tool together in one part.
 - **Each rule has a source besides "the code does it":** a published standard, the maintainer's decision, a bug that happened, or safety. The code can be wrong. Check it against the rule before using it as an example.
@@ -91,6 +91,8 @@ const total = items.length;
 - It sends the reader to no further file, and repeats nothing in `SKILL.md`.
 
 Add it to `REFERENCES` in `test/docs.test.ts`, with the reason.
+
+**Read it once more, only for lines that say what the code does today.** Do this as a pass of its own, after the last edit and before anyone else reads it: whoever wrote such a line knows the code, and doesn't notice it while reading for something else. Look for a helper's name, what a file holds, and where to register something. Turn each into what to do, a test whose message says it, or nothing.
 
 Then try it: give an agent that hasn't seen this work a real task, without naming the skill. See whether it loads it, what it opens besides, and what it guesses. Fix the skill, not the prompt.
 

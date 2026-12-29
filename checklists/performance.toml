@@ -83,8 +83,8 @@ fix = "Write as it reads"
 area = "MCP: what an answer costs"
 when = ["src/mcp/**"]
 ask = "How much of an agent's context does one answer take, and how many calls does one task need?"
-try = "Count the characters of the answer on the busy workspace (about 4 to a token), and the calls from the question to the end"
-fix = "A short form first and the rest when asked; a tool that takes what the task has at hand"
+try = "Count the characters of the answer on the busy workspace and on a long note (about 4 to a token), after a small change to it too, and the calls from the question to the end"
+fix = "A short form first and the rest when asked; a change answers what it did, not the whole note; a tool that takes what the task has at hand"
 
 [[check]]
 area = "Server jobs"
