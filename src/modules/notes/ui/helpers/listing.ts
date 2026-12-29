@@ -67,14 +67,19 @@ export function cardBody(note: Note, lines = 12): string {
   if (start === -1) return "";
   if (same(stripLine(all[start]!), note.title)) start++;
   const kept = all.slice(start, start + lines);
-  return (
-    kept
-      .slice(0, unclosedFence(kept) ?? kept.length)
-      .join("\n")
-      // Not the first line's indent: without it, the items beside it would look nested in it.
-      .replace(/^(?:[^\S\n]*\n)+/, "")
-      .trimEnd()
-  );
+  const shown = kept
+    .slice(0, unclosedFence(kept) ?? kept.length)
+    .join("\n")
+    .replace(/^(?:[^\S\n]*\n)+/, "")
+    .split("\n");
+  // Without the indent they share, and not without the first line's alone: the items beside it
+  // would look nested in it.
+  const [first = "", ...rest] = shown.filter((line) => line.trim());
+  let shared = /^[ \t]*/.exec(first)![0];
+  for (const line of rest) while (!line.startsWith(shared)) shared = shared.slice(0, -1);
+  const [top = "", ...below] = shown.map((line) => line.slice(shared.length));
+  const isItem = /^\s*(?:[-*+]|\d+[.)])\s/.test(top);
+  return [isItem ? top : top.trimStart(), ...below].join("\n").trimEnd();
 }
 
 export type Group = { label: string; notes: Note[] };

@@ -167,9 +167,12 @@ describe("cardBody", () => {
     expect(cardBody(n, 7)).toBe(n.body);
   });
 
-  test("the first line keeps its indent, or the items beside it would look nested in it", () => {
-    const n = note({ title: "Groceries", body: "Groceries\n\n\t- milk\n\t- bread\n" });
-    expect(cardBody(n)).toBe("\t- milk\n\t- bread");
+  test("the lines lose the indent they share, so that items stay beside each other", () => {
+    const card = (body: string) => cardBody(note({ title: "Trip", body: `Trip\n\n${body}\n` }));
+    expect(card("\t- milk\n\t- bread")).toBe("- milk\n- bread");
+    expect(card("\t- milk\n\n\t\t- oat\n- bread")).toBe("\t- milk\n\n\t\t- oat\n- bread");
+    expect(card("\t## Day one\n\n\ttext")).toBe("## Day one\n\ntext");
+    expect(card("\t## Day one\n- a")).toBe("## Day one\n- a");
   });
 
   test("an empty body has nothing to show", () => {

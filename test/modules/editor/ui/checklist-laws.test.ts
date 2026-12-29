@@ -240,6 +240,8 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
       "\t\t\t\t- [x] i",
       "\t- sub",
       "-\ttab",
+      "-\t- ```",
+      "-\t```",
       "\ttext",
       "\t```",
       "\t```",

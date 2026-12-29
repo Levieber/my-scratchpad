@@ -123,6 +123,8 @@ function fenceWalker() {
   let codeIndent = 0;
   /** The column that a fence has to be near to close the one that is open. */
   let closesAt = 0;
+  /** Whether the fence opened on the line of an item's marker. */
+  let besideMarker = false;
   /** Whether the line is the text of code, or the fence that ends it. */
   let isText = false;
   const leaveFootnote = () => {
@@ -164,14 +166,18 @@ function fenceWalker() {
     }
     const { items, rest, end } = opensItems(text, isItem);
     const starts = STARTS_BLOCK.test(text) || RULE.test(text);
+    let left: Item | undefined;
     while (column < textColumn()) {
       // Plain text right below an item goes on with it, however little it is indented.
       if (!afterBlank && !items.length && !(starts && column - textColumn(2) < 4)) break;
-      around.pop();
+      left = around.pop();
       fence = null;
     }
     afterBlank = false;
     indent = placed(column);
+    // Beside the marker of the item it leaves, it is written beside it too.
+    if (left && column >= left.from)
+      indent = Math.min(column - left.without, left.to - left.without - 1);
     if (fence) {
       isText = true;
       const close = /^\s*(`{3,}|~{3,})\s*$/.exec(text)?.[1];
@@ -193,8 +199,13 @@ function fenceWalker() {
     if (fence) {
       opened = line;
       codeColumn = items.length ? end : Math.max(column, textColumn());
+      besideMarker = items.length > 0;
       closesAt = items.length ? end : textColumn();
-      codeIndent = items.length ? writtenText() : placed(codeColumn);
+      codeIndent = items.length
+        ? writtenText()
+        : codeColumn === column
+          ? indent
+          : placed(codeColumn);
     }
     goesOn = fence !== null || (!(starts && mayOpen) && rest !== "");
     return fence !== null;
@@ -205,6 +216,8 @@ function fenceWalker() {
       return read(text.replace(/\r$/, ""));
     },
     isText: () => isText,
+    /** Whether the line ends code that opened beside a marker. */
+    endsBesideMarker: () => isText && !fence && besideMarker,
     /** The column to write the line at. */
     indent: () => indent,
     /** Where the text of the code starts, and the column to write what is at `column` of it. */
@@ -240,7 +253,12 @@ export function tabsAsSpaces(body: string): string {
         for (; column < upTo && (text[taken] === "\t" || text[taken] === " "); taken++)
           column += text[taken] === "\t" ? 4 - (column % 4) : 1;
         const past = Math.max(0, column - upTo);
-        return " ".repeat(fences.codeAt(column) + past) + text.slice(taken);
+        const at = fences.codeAt(column) + past;
+        // Looking for definitions, the parser doesn't see a fence beside a marker open, and would
+        // take one less than four columns in for another that opens, and never ends.
+        const more = /^ */.exec(text.slice(taken))![0].length;
+        const least = fences.endsBesideMarker() && column >= 4 ? 4 - more : 0;
+        return " ".repeat(Math.max(at, least)) + text.slice(taken);
       }
       const [lead, space, markers] = LEAD.exec(text) as unknown as [string, string, string];
       if (!lead.includes("\t") && fences.indent() === space.length) return text;

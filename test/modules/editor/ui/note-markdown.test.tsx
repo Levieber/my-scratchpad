@@ -370,6 +370,23 @@ describe("a tab that indents a line counts as the columns up to the next multipl
     );
   });
 
+  test("footnotes and links defined below code that opens beside a marker are still found", () => {
+    for (const marker of ["-", "1."]) {
+      const code = `${marker}\t\`\`\`\n\tone\n\t\`\`\``;
+      const { children } = readNote(
+        `${code}\n\nsee[^1] and [x][r]\n\n[r]: https://e.com\n[^1]: foot`,
+      ).document;
+      expect(children.map(({ type }) => type)).toEqual(["list", "paragraph", "footnotes"]);
+      expect(JSON.stringify(children)).toContain('"value":"one"');
+    }
+  });
+
+  test("a task beside a marker that comes after another isn't in the code that one holds", () => {
+    expect(readNote("-\t- ```\n\t- [ ] t").editable).toBe(true);
+    const [list] = readNote("-\t- a\n\t- b").document.children;
+    expect(list).toMatchObject({ items: [{ children: [{ type: "list", items: [{}, {}] }] }] });
+  });
+
   test("another kind of space before a line isn't counted twice", () => {
     expect(readNote("\uFEFF# Title\n\n- a\n\t- b").document.children[0]?.type).toBe("heading");
     const spaces = "\u00A0".repeat(5);
