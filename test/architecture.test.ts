@@ -511,6 +511,39 @@ test("the reader of dates tells one that names its time zone from one that doesn
     expect([source, read(source)]).toEqual([source, []]);
 });
 
+test("the reader of dates takes a name for the one in its scope, not for another's zone", () => {
+  const worded = "new Intl.DateTimeFormat(locale, o)";
+  const zoned = 'const o = { timeZone: "UTC" };';
+  const read = (source: string) => zonelessDates("x.ts", source);
+  for (const source of [
+    `function a() { ${zoned} } function b(o) { ${worded}; }`,
+    `${zoned} const b = (o) => ${worded};`,
+    `${zoned} const b = ({ o }) => ${worded};`,
+    `${zoned} const b = ({ x: [o] = [], ...rest }) => ${worded};`,
+    `${zoned} const b = (o = {}) => ${worded};`,
+    `${zoned} const b = (...o) => ${worded};`,
+    `${zoned} function b() { const { o } = rest; ${worded}; }`,
+    `${zoned} function b() { const o = {}; ${worded}; }`,
+    `${zoned} for (const o of all) ${worded};`,
+    `${zoned} try { go(); } catch (o) { ${worded}; }`,
+    `{ ${zoned} } ${worded};`,
+    `import { o } from "x"; function a() { ${zoned} } ${worded};`,
+    `let o = { timeZone: "UTC" }; o = {}; ${worded};`,
+    `const o = { ...o }; ${worded};`,
+    // What a constant takes is looked up where the constant is, not where it is used.
+    `const p = {}; const o = { ...p }; function b() { const p = { timeZone }; ${worded}; }`,
+  ])
+    expect([source, read(source)]).toEqual([source, [worded]]);
+  for (const source of [
+    `${zoned} function b() { if (x) { ${worded}; } }`,
+    `${zoned} const b = ({ o: other }) => ${worded};`,
+    `function a(o) {} ${zoned} ${worded};`,
+    `function b() { const o = {}; } ${zoned} ${worded};`,
+    `const p = { timeZone }; const o = { ...p }; function b(p) { ${worded}; }`,
+  ])
+    expect([source, read(source)]).toEqual([source, []]);
+});
+
 // Settings has a time zone, and a date worded without one goes by the device's instead.
 test("the PWA names the time zone of every date it words", () => {
   const zoneless = filesFor(PWA_GLOBS).flatMap((file) =>
