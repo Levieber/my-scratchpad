@@ -76,6 +76,15 @@ raycast = "`getNote`"
 
 [[feature]]
 area = "Notes"
+name = "Read a long note in parts"
+api = ["GET /api/notes/{id}/outline", "GET /api/notes/{id}/part"]
+pwa.no = "a person scrolls the whole note, which the device also keeps to read offline"
+pad = "`pad show --outline`, `pad show --section`, `pad show --lines`"
+mcp = "`scratchpad_get` (sections in place of a long text, section, lines, full)"
+raycast.no = "shows the whole note, to a person"
+
+[[feature]]
+area = "Notes"
 name = "Update title, body, tags, or page"
 api = ["PATCH /api/notes/{id}"]
 pwa = "editor saves, checkboxes, Move under page"

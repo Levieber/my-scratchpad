@@ -1,0 +1,81 @@
+// `pad show` for a part of a note, as a script reads it: the text alone on stdout.
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { join } from "node:path";
+
+import { finished } from "@test/cli/support";
+import { apiOn, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
+
+import type { Note } from "@/shared/domain/domain";
+
+const BODY = "# Trip\nintro\n## Bags\nsocks\n## Bags\nhats";
+let server: TestServer;
+let id: string;
+let plain: string;
+
+const padAt = (url: string, ...args: string[]) =>
+  finished(
+    Bun.spawn([process.execPath, join(ROOT, "src/cli.ts"), "show", ...args], {
+      env: spawnEnv({ PAD_URL: url, XDG_CONFIG_HOME: "/nonexistent" }),
+      stdout: "pipe",
+      stderr: "pipe",
+    }),
+  );
+const show = (...args: string[]) => padAt(server.url.origin, ...args);
+
+beforeAll(async () => {
+  server = await testServer();
+  const make = async (body: string) =>
+    ((await apiOn(server.url)("POST", "/api/notes", { body })) as Note).id;
+  id = await make(BODY);
+  plain = await make("no headings\nhere");
+});
+afterAll(() => server.stop());
+
+test("the outline has a line for each section, whose name --section takes", async () => {
+  const { code, out, err } = await show(id, "--outline");
+  expect([code, err]).toEqual([0, ""]);
+  expect(out.split("\n")).toEqual([
+    "1-6  39 chars  Trip",
+    "3-4  13 chars    Bags (1)",
+    "5-6  12 chars    Bags (2)",
+  ]);
+  expect((await show(id, "--section", "bags (2)")).raw).toBe("## Bags\nhats\n");
+  expect((await show(id, "--lines", "2-3")).raw).toBe("intro\n## Bags\n");
+  const asked = JSON.parse((await show(id, "--lines", "4", "--json")).out);
+  expect(asked).toMatchObject({ id, part: "socks", from_line: 4 });
+});
+
+test("a note without headings prints nothing on stdout, and says how to read it", async () => {
+  expect(await show(plain, "--outline")).toMatchObject({
+    code: 0,
+    raw: "",
+    err: expect.stringContaining("--lines"),
+  });
+  expect(JSON.parse((await show(plain, "--outline", "--json")).out).sections).toEqual([]);
+});
+
+test("what can't be read exits 1 with nothing on stdout, never the whole note", async () => {
+  for (const [args, told] of [
+    [["--section", "Shoes"], '"Shoes": pad show'],
+    [["--section", "Bags"], "More than one section"],
+    [["--section", ""], "need a value"],
+    [["--lines", "9"], "ends at line 6"],
+    [["--lines", "2", "--section", "Trip"], "Pass one of"],
+    [["--outline", "--body"], "Pass one of"],
+    [["--outline", "--rev", "1"], "--rev"],
+  ] as const) {
+    const { code, raw, err } = await show(id, ...args);
+    expect([args, code, raw]).toEqual([args, 1, ""]);
+    expect(err).toContain(told);
+  }
+});
+
+test("a server from before notes were read in parts is named as older", async () => {
+  using older = Bun.serve({
+    port: 0,
+    fetch: () => Response.json({ error: "notFound", message: "No such endpoint" }, { status: 404 }),
+  });
+  const { code, err } = await padAt(older.url.origin, id, "--outline");
+  expect(code).toBe(1);
+  expect(err).toContain("server is older");
+});

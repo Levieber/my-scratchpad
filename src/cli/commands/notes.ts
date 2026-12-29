@@ -11,14 +11,16 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
-import { full, fullRevision, line } from "@/cli/format";
+import { full, fullRevision, line, sectionLine } from "@/cli/format";
 import { chomp, out, outSaved, pad, readText, reported, textArg, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { sameTitle } from "@/modules/notes/domain/links";
+import type { NoteOutline } from "@/modules/notes/domain/parts";
 import { localNow } from "@/modules/notes/domain/templates";
 import { deriveTitle } from "@/modules/notes/domain/title";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { editTags } from "@/modules/properties/domain/tags";
+import { clip } from "@/shared/domain/closest";
 import { defaultEditor } from "@/shared/domain/platform";
 
 // No --tag means "leave the tags alone", not "no tags".
@@ -69,6 +71,21 @@ export const add = Command.make(
   }, reported),
 ).pipe(Command.withAlias("new"), Command.withDescription("Create a note (text or stdin)"));
 
+/** A note's sections, one on each line, and on stderr what there is to say of them. */
+const outOutline = (outline: NoteOutline) =>
+  Effect.gen(function* () {
+    const { json } = yield* pad;
+    const { sections, left_out, lines } = outline;
+    if (json || sections.length) yield* out(outline, () => sections.map(sectionLine).join("\n"));
+    if (json) return;
+    if (!sections.length)
+      yield* Console.error(`(no headings: --lines reads a part of its ${lines} lines)`);
+    if (left_out)
+      yield* Console.error(
+        `${sections.length} of ${sections.length + left_out.sections} sections: --lines reads the others, up to line ${lines}`,
+      );
+  });
+
 export const show = Command.make(
   "show",
   {
@@ -81,13 +98,65 @@ export const show = Command.make(
       Flag.withDescription("Only its markdown body, raw: pad show --body <id> | … | pad set <id>"),
       Flag.withDefault(false),
     ),
+    outline: Flag.Boolean("outline").pipe(
+      Flag.withDescription("Its sections in place of its text: the lines, size and name of each"),
+      Flag.withDefault(false),
+    ),
+    section: Flag.String("section").pipe(
+      Flag.withDescription('Only this section, raw, by its name in --outline ("May > Tasks")'),
+      Flag.optional,
+    ),
+    lines: Flag.String("lines").pipe(
+      Flag.withDescription("Only these lines, raw, counted from 1: 12-40, 12, or 12- to the end"),
+      Flag.optional,
+    ),
   },
   Effect.fn(function* (a) {
+    const section = Option.getOrUndefined(a.section);
+    const lines = Option.getOrUndefined(a.lines);
+    const wantsPart = section !== undefined || lines !== undefined;
+    if (
+      [a.body, a.outline, section !== undefined, lines !== undefined].filter(Boolean).length > 1
+    ) {
+      yield* usage("Pass one of --body, --outline, --section and --lines.");
+      return;
+    }
+    if (Option.isSome(a.rev) && (a.outline || wantsPart)) {
+      yield* usage(
+        "--rev reads a past revision whole: leave out --outline, --section and --lines.",
+      );
+      return;
+    }
+    if (section?.trim() === "" || lines?.trim() === "") {
+      yield* usage("--section and --lines need a value: pad show <id> --outline lists both.");
+      return;
+    }
     if (a.body && (yield* pad).json) {
       yield* usage("--body prints the raw markdown; --json has it as body.");
       return;
     }
     const client = yield* Client;
+    if (a.outline) {
+      const outline = yield* client.outline(a.id);
+      yield* outOutline(outline);
+      return;
+    }
+    if (wantsPart) {
+      const found = yield* client.part(a.id, { section, lines }).pipe(
+        Effect.mapError((e) =>
+          e.code === "sectionNotFound"
+            ? new ApiError({
+                status: e.status,
+                code: e.code,
+                requestId: e.requestId,
+                message: `${e.details?.rule === "sectionRepeated" ? "More than one section has the heading" : "No section is named"} "${clip(section ?? "")}": pad show ${a.id} --outline lists the name of each`,
+              })
+            : e,
+        ),
+      );
+      yield* out(found, () => found.part);
+      return;
+    }
     if (Option.isSome(a.rev)) {
       const r = yield* client.revision(a.id, a.rev.value);
       yield* a.body ? Console.log(r.body) : out(r, () => fullRevision(r));

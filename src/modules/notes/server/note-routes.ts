@@ -6,6 +6,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import {
+  answered,
   answerNote,
   authorOf,
   ifMatchOf,
@@ -24,11 +25,13 @@ import {
   routeId,
   searchParams,
   together,
+  wholeNumber,
 } from "@/app/server/http";
 import { polledUser, type Resource, wholeAccount } from "@/app/server/resource";
 import { UserStore, type UserStoreShape } from "@/app/storage/store";
 import { readsDay } from "@/modules/formulas/domain/formula";
 import { linksById, targetsIn } from "@/modules/notes/domain/links";
+import { outlineOf, partOf } from "@/modules/notes/domain/parts";
 import { readClock, renderTemplate, templateOutgrows } from "@/modules/notes/domain/templates";
 import type { ListQuery } from "@/modules/notes/storage/note-search";
 import { dayIn } from "@/modules/properties/domain/properties";
@@ -40,6 +43,7 @@ import { ruled } from "@/shared/domain/rules";
 import { NoteTooLarge, RevisionNotFound } from "@/shared/storage/errors";
 
 import { noteDiff } from "./note-diff";
+import { readOutline, readPart } from "./part-operations";
 
 const request = HttpServerRequest.HttpServerRequest;
 
@@ -97,6 +101,26 @@ const searched = <E, R>(
     const query = yield* readListQuery(params);
     const day = query.today ?? (yield* formulaDay(params));
     return yield* polled(versionOn(store, day), read(store, query));
+  });
+
+/** An empty name is a mistake: read as none, it would answer the whole note. */
+const partNamed = (params: URLSearchParams, name: "section" | "lines") => {
+  const value = params.get(name) ?? undefined;
+  return value?.trim() === ""
+    ? Effect.fail(refuse("invalidParam", 400, ruled("emptyText", name)))
+    : Effect.succeed(value);
+};
+
+const partCount = (params: URLSearchParams, name: "from_char" | "max_chars") =>
+  wholeNumber(params, name, { least: 1, fallback: undefined, rule: "notCount" });
+
+/** Which part of a note a request asks for. */
+const readAsked = (params: URLSearchParams) =>
+  together({
+    section: partNamed(params, "section"),
+    lines: partNamed(params, "lines"),
+    from_char: partCount(params, "from_char"),
+    max_chars: partCount(params, "max_chars"),
   });
 
 export const noteRoutes = (resource: Resource) => [
@@ -243,6 +267,29 @@ export const noteRoutes = (resource: Resource) => [
       return yield* answerNote(
         yield* store.replace(yield* routeId, edits, authorOf(req), ifMatchOf(req)),
       );
+    }),
+  }),
+
+  resource("/api/notes/:id/outline", "notes:read:self", {
+    GET: Effect.gen(function* () {
+      const store = yield* UserStore;
+      const { body, ...note } = yield* store.get(yield* routeId);
+      return answered(readOutline, { ...note, ...outlineOf(body) });
+    }),
+  }),
+
+  resource("/api/notes/:id/part", "notes:read:self", {
+    GET: Effect.gen(function* () {
+      const store = yield* UserStore;
+      const id = yield* routeId;
+      const asked = yield* readAsked(searchParams(yield* request));
+      const { title, updated_at, body } = yield* store.get(id);
+      const found = partOf(body, asked);
+      if ("refused" in found)
+        return yield* found.missing
+          ? refuse("sectionNotFound", 404, found.refused)
+          : refuse("invalidParam", 400, found.refused);
+      return answered(readPart, { id, title, updated_at, ...found });
     }),
   }),
 

@@ -784,6 +784,61 @@ describe("MCP server", () => {
     expect(revs.data.revisions[0].author).toBe("claude-code");
   });
 
+  test("a long note answers its sections, then the one asked for, and whole only when asked", async () => {
+    const month = (name: string) => `## ${name}\n${"One more line of the log.\n".repeat(1300)}`;
+    const body = `# Log\nintro\n${month("May")}${month("June")}end`;
+    const { id } = (await call("scratchpad_create", { body })).data;
+
+    const outline = await call("scratchpad_get", { id });
+    expect(outline.text.length).toBeLessThan(1500);
+    expect(outline.data).not.toHaveProperty("body");
+    expect(outline.data).toMatchObject({
+      id,
+      sections: [{ name: "Log" }, { name: "May", from_line: 3 }, { name: "June" }],
+      left_out: { chars: body.length, next: expect.stringContaining("`section`") },
+    });
+
+    const lines = await call("scratchpad_get", { id, lines: "1-2" });
+    expect(lines.data).toMatchObject({ part: "# Log\nintro", updated_at: outline.data.updated_at });
+    expect(lines.data).not.toHaveProperty("left_out");
+
+    // Cut at what one answer may cost, and read to its end from what each answer says.
+    let june = "";
+    let next: { from_char?: number } = {};
+    do {
+      const { data, text } = await call("scratchpad_get", { id, section: "June", ...next });
+      expect(text.length).toBeLessThan(18_000);
+      expect(data).not.toHaveProperty("body");
+      june += data.part;
+      if (data.left_out) expect(data.left_out.next).toContain(`${data.left_out.from_char}`);
+      next = { from_char: data.left_out?.from_char };
+    } while (next.from_char);
+    expect(june).toBe(`${month("June")}end`);
+
+    expect((await call("scratchpad_get", { id, full: true })).data.body).toBe(body);
+    const both = await call("scratchpad_get", { id, full: true, section: "June" });
+    expect([both.isError, both.text]).toEqual([true, expect.stringContaining("`full`")]);
+    for (const args of [{ section: "" }, { lines: "" }, { from_char: 0 }])
+      expect((await call("scratchpad_get", { id, ...args })).failure.error).toBe(
+        "invalidArguments",
+      );
+    const missing = await call("scratchpad_get", { id, section: "July" });
+    expect(missing.failure.error).toBe("sectionNotFound");
+    expect(missing.text).toContain("scratchpad_get");
+    expect(missing.text).not.toContain("/api/");
+
+    const { notes } = (await call("scratchpad_search", { query: '"line of the log"' })).data;
+    expect(notes).toMatchObject([{ id, chars: body.length }]);
+  });
+
+  test("a long note without headings is told by its lines, even one of a single line", async () => {
+    const { id } = (await call("scratchpad_create", { title: "Dump", body: "x".repeat(40_000) }))
+      .data;
+    expect((await call("scratchpad_get", { id })).data).toMatchObject({ sections: [], lines: 1 });
+    const { part, left_out } = (await call("scratchpad_get", { id, lines: "1" })).data;
+    expect(part.length + left_out.chars).toBe(40_000);
+  });
+
   test("a note that isn't there is told with the id that was wrong and the tool that finds it", async () => {
     const asked: [name: string, args: Record<string, unknown>, next: string][] = [
       ["scratchpad_get", { id: "no-such-note" }, "scratchpad_search"],

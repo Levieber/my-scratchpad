@@ -1,6 +1,7 @@
 // How `pad` prints a note for a person. Pure, so it can be tested without a terminal.
 import { type Origin, originWords } from "@/modules/access/domain/author";
 import type { ListedFile, RemovedFile } from "@/modules/files/domain/schemas";
+import type { Section } from "@/modules/notes/domain/parts";
 import type { FullRevision, Note, NoteDiff, Space } from "@/shared/domain/domain";
 
 const ago = (iso: string) => {
@@ -33,6 +34,10 @@ export const full = (n: Note) =>
   `${n.title}\nid: ${n.id}${n.parent_id ? ` · under ${n.parent_id}` : ""} · by ${writer(n)} · updated ${n.updated_at}${
     n.tags.length ? " · #" + n.tags.join(" #") : ""
   }\n\n${n.body}`;
+
+/** One line per section, for `pad show --outline`: its name last, whole, to give to --section. */
+export const sectionLine = (s: Section) =>
+  `${s.from_line}-${s.to_line}  ${s.chars} chars  ${"  ".repeat(s.level - 1)}${s.name}`;
 
 /** One past revision with its header and body, for reading. */
 export const fullRevision = (r: FullRevision) =>
