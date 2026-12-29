@@ -1,12 +1,12 @@
 ---
 title: Entrada e senhas esquecidas
 summary: Como as pessoas entram no seu servidor, o que fazer com uma senha esquecida e como trazer de volta uma conta removida.
-english: "a1db42fb1254"
+english: "74f51c7911d3"
 ---
 
 Cada pessoa tem um nome de usuário, uma senha e notas só dela. Um navegador continua conectado até ficar 30 dias sem uso.
 
-- **Conta e acesso › Dispositivos** lista onde você está conectado, e desconecta qualquer um deles.
+- **Conta e acesso › Dispositivos** lista onde você está conectado e desde quando, e desconecta qualquer um deles.
 - **Conta e acesso › Conta** muda a sua senha. Seus outros navegadores são desconectados. Os apps conectados e os tokens de acesso continuam funcionando.
 
 ## Alguém esqueceu a senha

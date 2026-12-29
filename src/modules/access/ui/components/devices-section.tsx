@@ -2,7 +2,7 @@ import { TriangleAlertIcon } from "lucide-react";
 
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
 import { useSessions } from "@/modules/access/ui/hooks/sessions.hook";
-import { ago } from "@/modules/notes/ui/helpers/listing";
+import { ago, dateTime } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { Badge } from "@/shared/ui/components/content/badge";
 import { Button } from "@/shared/ui/components/controls/button";
@@ -41,6 +41,7 @@ export function DevicesSection() {
       <ul className="flex flex-col gap-2">
         {sessions.map((s) => {
           const name = nameOf(s.user_agent);
+          const since = dateTime(s.created_at);
           return (
             <li
               key={s.id}
@@ -52,14 +53,16 @@ export function DevicesSection() {
                   {s.current && <Badge variant="secondary">{t.settings.thisDevice}</Badge>}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t.settings.lastUsed(ago(s.last_used_at))}
+                  {t.settings.signedIn(since)} · {t.settings.lastUsed(ago(s.last_used_at))}
                 </span>
               </span>
               <Button
                 variant="outline"
                 disabled={!online || (busy && signingOut?.id !== s.id)}
                 pending={signingOut?.id === s.id}
-                aria-label={s.current ? t.settings.signOutThis : t.settings.signOutNamed(name)}
+                aria-label={
+                  s.current ? t.settings.signOutThis : t.settings.signOutNamed(name, since)
+                }
                 onClick={() => signOut(s)}
               >
                 {t.settings.signOut}

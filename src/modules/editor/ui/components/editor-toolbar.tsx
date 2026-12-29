@@ -48,7 +48,7 @@ export function EditorToolbar() {
           <ArrowLeftIcon />
         </IconButton>
         <Input
-          className="ml-1 h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 text-title font-bold shadow-none max-wide:text-base dark:bg-transparent"
+          className="ml-1 h-9 min-w-0 flex-1 border-transparent bg-transparent px-1 text-title font-bold text-ellipsis shadow-none max-wide:text-base dark:bg-transparent"
           aria-label={t.common.title}
           placeholder={t.common.title}
           value={draft.title}

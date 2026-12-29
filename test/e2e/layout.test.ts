@@ -130,6 +130,16 @@ describeE2E("layout", () => {
       // Every screen of the app, one after the other: past the default 5 s on a CI runner.
     }, 20_000);
 
+  test("a title too long for the header ends in a way that says there is more", async () => {
+    const title = "Everything to pack, book and check before the long trip north";
+    await app.api.create({ title });
+    const page = await app.open(320);
+    await openNote(page, title);
+    const field = page.getByPlaceholder("Title");
+    expect(await field.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await field.evaluate((el) => getComputedStyle(el).textOverflow)).toBe("ellipsis");
+  });
+
   test("on a phone the title keeps the toolbar's one row, and the actions work from its menu", async () => {
     const note = await app.api.create({ title: "Toolbar on a phone" });
     const page = await app.open(320, `/?note=${note.id}`);

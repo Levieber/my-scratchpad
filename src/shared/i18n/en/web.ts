@@ -218,6 +218,7 @@ export const web = {
     thisDevice: "This device",
     unknownDevice: "Unknown device",
     deviceOn: (browser: string, system: string) => `${browser} on ${system}`,
+    signedIn: (when: string) => `Signed in ${when}`,
     lastUsed: (when: string) => `Last used ${when}`,
     password: "Password",
     passwordDescription:
@@ -242,7 +243,7 @@ export const web = {
     leaveConfirm: "Delete my account",
     signOut: "Sign out",
     signOutThis: "Sign out this device",
-    signOutNamed: (device: string) => `Sign out ${device}`,
+    signOutNamed: (device: string, when: string) => `Sign out ${device}, signed in ${when}`,
     title: "Settings",
     appearance: "Appearance",
     appearanceDescription: "Theme on this device: its own setting, or always light or dark.",
