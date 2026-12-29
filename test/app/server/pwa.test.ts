@@ -143,6 +143,15 @@ describe("PWA icons", () => {
     expect([width, height]).toEqual([180, 180]);
   });
 
+  test("another site can show the app's icons, and nothing else of it", async () => {
+    const policy = async (path: string) =>
+      (await get(path)).headers.get("cross-origin-resource-policy");
+    for (const path of ["/favicon.ico", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png"])
+      expect([path, await policy(path)]).toEqual([path, "cross-origin"]);
+    for (const path of ["/", "/sw.js", "/manifest.webmanifest", "/api/health"])
+      expect([path, await policy(path)]).toEqual([path, "same-origin"]);
+  });
+
   test("the page links its tab icon, so what runs no JavaScript finds it too", async () => {
     const page = await (await get("/")).text();
     const href = /<link[^>]*rel="icon"[^>]*href="([^"]+)"/.exec(page)?.[1];
@@ -450,6 +459,14 @@ describe("building the PWA before serving it", () => {
         expect([res.status, res.headers.get("cache-control")]).toEqual([
           200,
           "public, max-age=31536000, immutable",
+        ]);
+        // The build gives the tab's icon a name of its own, and other sites can still show it.
+        const icon = /<link[^>]*rel="icon"[^>]*href="([^"]+)"/.exec(page)?.[1];
+        const policy = async (path: string) =>
+          (await fetch(new URL(path, builtServer.url))).headers.get("cross-origin-resource-policy");
+        expect([await policy(icon!), await policy(script!)]).toEqual([
+          "cross-origin",
+          "same-origin",
         ]);
         // Split: Settings, Shared, Trash, History, the table and the markdown renderer are chunks
         // of their own, prefetched and served.

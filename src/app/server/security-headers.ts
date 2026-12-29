@@ -20,10 +20,18 @@ export const DENIED_FEATURES = [
 ] as const;
 
 /**
- * Paths served cross-origin on purpose (OAuth discovery metadata read by browser-side clients),
- * exempted from `Cross-Origin-Resource-Policy: same-origin`.
+ * How the paths served cross-origin on purpose start: OAuth discovery metadata read by browser-side
+ * clients, and the app's icons, which another site shows beside its address (a dashboard, a list of
+ * links). Exempted from `Cross-Origin-Resource-Policy: same-origin`, so nothing of a person's may
+ * be at one.
  */
-export const CROSS_ORIGIN_RESOURCE_PATHS = ["/.well-known/"] as const;
+export const CROSS_ORIGIN_RESOURCE_PATHS = [
+  "/.well-known/",
+  "/favicon.ico",
+  "/icon.svg",
+  "/icon-",
+  "/apple-touch-icon",
+] as const;
 
 const isCrossOriginResource = (path: string | undefined) =>
   path !== undefined && CROSS_ORIGIN_RESOURCE_PATHS.some((prefix) => path.startsWith(prefix));
