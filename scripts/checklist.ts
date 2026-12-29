@@ -8,7 +8,8 @@
 // request. `--base` is what the branch is compared with, `origin/main` unless it is on top of another.
 //
 // The fields of a check: `area`, what it is about; `when`, the files it is about, always asked without
-// it; `ask`, the question; `try`, how to find out and what a good answer is; `fix`, what usually puts
+// it; `namedIn`, the documents it is about, asked when a part of one names a file that changed;
+// `ask`, the question; `try`, how to find out and what a good answer is; `fix`, what usually puts
 // it right; `test`, the tests that hold it; `run`, another command that helps.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,6 +25,7 @@ const OneOrMore = Schema.Union([Text, Texts]);
 const Check = Schema.Struct({
   area: Text,
   when: Schema.optionalKey(Texts),
+  namedIn: Schema.optionalKey(Texts),
   ask: Text,
   try: Text,
   fix: Schema.optionalKey(Text),
@@ -55,15 +57,60 @@ export function calledFor(check: Check, changed: readonly string[]): string[] | 
   return files.length ? files : undefined;
 }
 
-type Asked = { theme: Theme; check: Check; files: string[] };
+/**
+ * The parts of a document, by their headings, that name any of `changed`, each with those it names.
+ * Another document isn't one, since a link says nothing of what is in it. Nor is a file at the root,
+ * such as `package.json`, which nearly every change touches for a reason of its own.
+ */
+export function partsNaming(document: string, changed: readonly string[]) {
+  const parts: { part: string; files: string[] }[] = [];
+  let fenced = false;
+  for (const line of document.split("\n")) {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    const heading = fenced ? undefined : /^#+ (.+)$/.exec(line)?.[1];
+    if (heading !== undefined || !parts.length) parts.push({ part: heading ?? "", files: [] });
+    const { files } = parts.at(-1)!;
+    for (const [path] of line.matchAll(/[\w.@-]+(?:\/[\w.@-]+)+\.\w+/g))
+      if (!path.endsWith(".md") && changed.includes(path) && !files.includes(path))
+        files.push(path);
+  }
+  return parts.filter(({ files }) => files.length);
+}
+
+type Read = { file: string; part: string; files: string[] };
+type Asked = { theme: Theme; check: Check; files: string[]; read?: Read[] };
+
+/** What `check` is asked with for `changed`; undefined when it isn't about any of it. */
+function askedWith(
+  check: Check,
+  changed: readonly string[],
+): Pick<Asked, "files" | "read"> | undefined {
+  if (!check.namedIn) {
+    const files = calledFor(check, changed);
+    return files && { files };
+  }
+  const read = check.namedIn
+    .flatMap((glob) => [...new Glob(glob).scanSync({ cwd: REPOSITORY })].toSorted())
+    .flatMap((file) =>
+      partsNaming(readFileSync(join(REPOSITORY, file), "utf8"), changed).map((part) => ({
+        file,
+        ...part,
+      })),
+    );
+  return read.length ? { files: [], read } : undefined;
+}
 
 const why = ([first, ...others]: readonly string[]) =>
   first === undefined
     ? ""
     : ` _(\`${first}\`${others.length ? ` and ${others.length} more` : ""})_`;
 
-function item({ check, files }: Asked) {
-  const lines = [`- [ ] **${check.area}:** ${check.ask}${why(files)}`, `  - Try: ${check.try}.`];
+function item({ check, files, read = [] }: Asked) {
+  const lines = [
+    `- [ ] **${check.area}:** ${check.ask}${why(files)}`,
+    ...read.map(({ file, part, files: named }) => `  - Read: \`${file}\`, "${part}"${why(named)}`),
+    `  - Try: ${check.try}.`,
+  ];
   if (check.fix) lines.push(`  - Usual fix: ${check.fix}.`);
   return lines.join("\n");
 }
@@ -138,8 +185,8 @@ function main(args: string[]) {
   return printed(
     themes.flatMap((theme) =>
       readChecklist(theme).check.flatMap((check) => {
-        const files = changed ? calledFor(check, changed) : [];
-        return files ? [{ theme, check, files }] : [];
+        const asked = changed ? askedWith(check, changed) : { files: [] };
+        return asked ? [{ theme, check, ...asked }] : [];
       }),
     ),
   );

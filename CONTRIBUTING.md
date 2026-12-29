@@ -88,7 +88,7 @@ bun test test/e2e/<file>    # the browser tests of the area you changed; CI runs
 bun run checklist
 ```
 
-The last one prints what no test can tell, for the files you changed: security, performance and screens. Say in the pull request how you checked each one, or why it doesn't apply.
+The last one prints what no test can tell, for the files you changed: security, performance, screens, and the parts of the documents that name those files. Say in the pull request how you checked each one, or why it doesn't apply.
 
 `bun run lint:fix` fixes formatting and what the linter can fix itself. Fix findings rather than disabling rules. If you changed `.infra/`, the `Dockerfile`, a shell script or a workflow, run `bun run lint:iac` or `bun run lint:actions` too: `mise install` gets their tools.
 

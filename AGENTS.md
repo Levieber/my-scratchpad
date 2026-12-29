@@ -26,7 +26,7 @@ bun run rehearse     # a throwaway server to try a risky change on: two accounts
 bun run setup --agent <name>  # wire a real coding agent to this checkout (CONTRIBUTING.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
 bun run build:raycast # the Raycast extension as its Store takes it, in dist/raycast-store/ (docs/clients.md); needs Node
-bun run checklist [<theme>] # what to check by judgement in the files you changed: security, performance, screens
+bun run checklist [<theme>] # what to check by judgement in the files you changed: security, performance, screens, documents
 bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`; with --grow,
                      # each path's queries and their plans, in a small workspace, one ten times as large, and beside other accounts;
                      # --notes=<n> and --each=<n> size it, and --like=<shape> makes its notes like someone's (--describe)
