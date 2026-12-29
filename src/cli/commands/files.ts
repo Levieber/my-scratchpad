@@ -9,8 +9,9 @@ import * as Option from "effect/Option";
 
 import { id, words } from "@/cli/flags";
 import { fileLine, removedFileLine, size } from "@/cli/format";
-import { bytesForStdout, systemWords, writeOut } from "@/cli/output";
+import { bytesForStdout, writeOut } from "@/cli/output";
 import { out, outList, outSaved, reported, tell, usage } from "@/cli/root";
+import { saveBytes } from "@/cli/save-file";
 import { Client } from "@/client/client";
 import { connectionLost, download, upload } from "@/client/files";
 import { fileMarkdown, filesIn } from "@/modules/files/domain/files";
@@ -98,10 +99,7 @@ const get = Command.make(
       connectionLost(e, "nothing was saved. Run it again."),
     );
     if (to === "-") return yield* Effect.sync(() => writeOut(bytesForStdout(data)));
-    yield* Effect.tryPromise({
-      try: () => Bun.write(to, data),
-      catch: (e) => usage(`Can't write ${to}: ${systemWords(e)}.`),
-    });
+    yield* saveBytes(to, data);
     return yield* out(
       { id: fileId, name, file: resolve(to), bytes: data.byteLength },
       () => `saved ${to}`,

@@ -232,7 +232,8 @@ const inEditor = (file: string, text: string) => {
     try: async () => {
       await Bun.write(file, text);
       const editing = Bun.spawn([...editor.split(" "), file], {
-        stdio: ["inherit", "inherit", "inherit"],
+        // Its screen isn't the command's output: in `$(pad edit <id>)` it is drawn on stderr.
+        stdio: ["inherit", process.stdout.isTTY ? "inherit" : 2, "inherit"],
       });
       return { code: await editing.exited, edited: await Bun.file(file).text() };
     },

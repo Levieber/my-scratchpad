@@ -1,6 +1,17 @@
 // What `pad` prints where, as the next command, a full disk and a terminal find it.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -174,6 +185,9 @@ test("a link, or a note's id, is all that a command prints of what it made", asy
   });
   expect(edited).toMatchObject({ code: 0, raw: `${target}\n`, err: "updated links in 1 note" });
   const same = await pad(["edit", target], { VISUAL: "true" });
+  const drawn = await pad(["edit", target], { VISUAL: "echo a screen for" });
+  expect(drawn).toMatchObject({ code: 0, raw: `${target}\n` });
+  expect(drawn.err).toContain("a screen for");
   expect(same).toMatchObject({ code: 0, raw: `${target}\n`, err: "unchanged" });
 });
 
@@ -221,7 +235,6 @@ describe("output that can't be written", () => {
     for (const [file, why] of [
       ["/dev/full", "no space left on device"],
       ["/proc/x.json", "no such file or directory"],
-      ["missing/x.tar", "no such file or directory"],
       ["taken.tar", "director"],
     ] as const) {
       const { code, raw, err } = await pad(["export", file]);
@@ -263,6 +276,50 @@ onLinux(
   },
 );
 
+describe("a file that is saved", () => {
+  const mode = (path: string) => statSync(path).mode & 0o777;
+
+  test("makes its folder, whatever its kind", async () => {
+    for (const file of ["new-a/deep/x.json", "new-b/deep/x.tar"]) {
+      expect(await pad(["export", file])).toMatchObject({ code: 0, err: expect.any(String) });
+      expect(statSync(join(dir, file)).size).toBeGreaterThan(0);
+    }
+  });
+
+  onLinux("leaves the old one whole when the disk fills half way", async () => {
+    const file = join(dir, "limited.json");
+    for (const [path, args] of [
+      [file, `export ${file}`],
+      [`${file}.tar`, `export ${file}.tar`],
+    ] as const) {
+      await Bun.write(path, "a good one");
+      // A limit on a file's size is met half way through, as a full disk is.
+      const { code, err } = await shell(`trap '' XFSZ; ulimit -f 1; pad ${args}`);
+      expect([path, code]).toEqual([path, 1]);
+      expect(err).toContain(`Can't write ${path}: `);
+      expect(readFileSync(path, "utf8")).toBe("a good one");
+    }
+    expect(readdirSync(dir).filter((name) => name.endsWith(".part"))).toEqual([]);
+  });
+
+  test.skipIf(process.platform === "win32")(
+    "keeps a link a link and a private file private, and a device is written to",
+    async () => {
+      const real = join(dir, "private.json");
+      const link = join(dir, "link.json");
+      await Bun.write(real, "old");
+      chmodSync(real, 0o600);
+      symlinkSync(real, link);
+      expect((await pad(["export", link])).code).toBe(0);
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(mode(real)).toBe(0o600);
+      expect(JSON.parse(readFileSync(real, "utf8")).format).toBe("pad-export");
+      expect((await pad(["export", "/dev/null"])).code).toBe(0);
+      expect(statSync("/dev/null").isCharacterDevice()).toBe(true);
+    },
+  );
+});
+
 test("an archive whose last bytes are refused as it closes doesn't replace a good one", async () => {
   const file = join(dir, "kept.tar");
   await Bun.write(file, "a good one");
@@ -290,7 +347,7 @@ proto.close = async function () {
     err: `pad: Can't write ${file}: quota exceeded.`,
   });
   expect(readFileSync(file, "utf8")).toBe("a good one");
-  expect(existsSync(`${file}.part`)).toBe(false);
+  expect(readdirSync(dir).filter((name) => name.endsWith(".part"))).toEqual([]);
 });
 
 test("a reader that leaves early ends a command in silence, its work done", async () => {
