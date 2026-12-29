@@ -69,13 +69,20 @@ const VALUES: Record<string, string[]> = {
   body: ["--body"],
   "set body": ["--body", "text"],
   file: ["--file", "/nonexistent"],
+  formula: ["--formula", "Double = amount * 2"],
   from: ["--from", "1"],
+  input: ["--input", "rate=2"],
+  limit: ["--limit", "5"],
   lines: ["--lines", "2"],
+  note: ["--note", "any"],
+  offset: ["--offset", "5"],
   "remove-tag": ["--remove-tag", "b"],
   rev: ["--rev", "1"],
   section: ["--section", "May"],
   since: ["--since", "2026-01-01T00:00:00Z"],
+  sort: ["--sort", "title"],
   tag: ["--tag", "a"],
+  tz: ["--tz", "UTC"],
 };
 const TAKES_ID = new Set(["show", "set", "share", "diff"]);
 

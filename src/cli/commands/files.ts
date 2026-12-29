@@ -7,6 +7,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { describedApart, keptApart } from "@/cli/apart";
 import { id, words } from "@/cli/flags";
 import { fileLine, removedFileLine, size } from "@/cli/format";
 import { bytesForStdout, writeOut } from "@/cli/output";
@@ -133,23 +134,27 @@ export const files = Command.make(
       Flag.withDefault(false),
     ),
   },
-  Effect.fn(function* (a) {
-    const note = Option.getOrUndefined(a.note);
-    const all = yield* (yield* Client).files({ note });
-    const list = a.unused ? { ...all, files: all.files.filter((f) => f.remove_at) } : all;
-    const { removed } = list;
-    yield* outList(list, list.files.map(fileLine), "(no files)");
-    if (a.unused && removed.length)
+  Effect.fn(
+    function* (a) {
+      const note = Option.getOrUndefined(a.note);
+      const all = yield* (yield* Client).files({ note });
+      const list = a.unused ? { ...all, files: all.files.filter((f) => f.remove_at) } : all;
+      const { removed } = list;
+      yield* outList(list, list.files.map(fileLine), "(no files)");
+      if (a.unused && removed.length)
+        yield* tell(
+          ["Removed, and kept for the backups:", ...removed.map(removedFileLine)].join("\n"),
+        );
       yield* tell(
-        ["Removed, and kept for the backups:", ...removed.map(removedFileLine)].join("\n"),
+        list.enabled
+          ? `${size(list.used_bytes)} used of ${size(list.quota_bytes)}`
+          : "(uploading is off: the server has no bucket for files)",
       );
-    yield* tell(
-      list.enabled
-        ? `${size(list.used_bytes)} used of ${size(list.quota_bytes)}`
-        : "(uploading is off: the server has no bucket for files)",
-    );
-  }, reported),
+    },
+    keptApart("files"),
+    reported,
+  ),
 ).pipe(
-  Command.withDescription("List your files, newest first, or a note's with --note"),
+  describedApart("files", "List your files, newest first, or a note's with --note"),
   Command.withSubcommands([add, get, rm]),
 );

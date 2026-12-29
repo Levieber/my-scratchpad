@@ -12,15 +12,16 @@ const free = (...flags: string[]): Apart => Object.fromEntries(flags.map((flag) 
 
 /**
  * Each command with two or more flags of its own, by its full name. A flag that every command takes
- * (`--json`), or that only fits another's value, is refused where the command reads it. A pair that
- * was always taken, with one of the two ignored (`pad ls --count --limit 5`), isn't here: refusing
- * it would fail scripts that work.
+ * (`--json`), or that only fits another's value, is refused where the command reads it. One that
+ * would change nothing beside another can't go with it: whoever typed it takes the answer for
+ * what they asked.
  */
 export const APART = {
   add: free("title", "tag", "parent", "template"),
   ls: {
     ...free("tag", "author", "client", "caller", "parent", "space", "pages", "records", "limit"),
-    ...free("tz", "sort", "formula", "input", "count"),
+    ...free("tz", "sort", "formula", "input"),
+    count: ["limit", "sort", "formula", "input"],
     ids: ["count"],
   },
   show: {
@@ -43,17 +44,20 @@ export const APART = {
   },
   share: {
     ...free("embeds", "links", "address", "tz"),
-    preview: ["address"],
-    renew: ["embeds", "links", "preview"],
+    // It lists what each of the two would share, and shares nothing.
+    preview: ["embeds", "links", "address"],
+    renew: ["embeds", "links", "preview", "tz"],
   },
   history: free("limit", "property", "date", "since", "until", "author", "order", "tz"),
   diff: { since: [], from: ["since"], to: [] },
   activity: {
     ...free("author", "client", "caller", "since", "target", "reviewed"),
     unreviewed: ["reviewed"],
-    ...free("count", "limit", "offset"),
+    ...free("limit", "offset"),
+    count: ["limit", "offset"],
   },
-  files: free("note", "unused"),
+  // What a note uses is never unused.
+  files: { note: [], unused: ["note"] },
   "files add": free("note", "alt"),
   export: {
     ...free("query", "tag", "author", "client", "caller", "parent", "space", "tz"),
