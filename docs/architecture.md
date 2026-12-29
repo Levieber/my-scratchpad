@@ -1,52 +1,105 @@
 # Architecture
 
-Decisions and invariants that are not obvious from reading the code. Everything outside the PWA uses Effect 4 ([effect.md](effect.md)).
+The decisions that the code alone doesn't explain, and that someone would otherwise "fix". Everything outside the PWA is written with Effect ([effect.md](effect.md)).
 
-## Core decisions
+## Where code goes
 
-- **API-first.** The HTTP API is the only way in. Every client (PWA, `pad`, MCP, `curl`) calls the same endpoints so none gets a capability the others lack. Import boundaries are enforced by `test/architecture.test.ts`.
-- **Code is grouped by subject, then by where it runs.** `src/modules/<subject>/` (`notes`, `properties`, `blocks`, `formulas`, `views`, `search`, `access`, `sharing`, `activity`, `data`, `docs`, `editor`, `files`, `offline`) holds what one subject needs, in folders whose names say what may import them: `domain/` is pure, so the server and every client use it; `storage/` has the queries and knows nothing about HTTP; `server/` has the routes, and no client imports either; `ui/` is the PWA's part, with its `components/`, `hooks/` and `helpers/` (browser code outside React). What joins the modules is in `src/app/`: the server, the store, the migrations, and the page with its addresses, Home and the rail. `blocks` are the `pad-…` components inside a note, named so as not to read as React's. What no one subject owns is in `src/shared/`, which modules build on and which doesn't import them back; the few files that name every module's limits (the schemas, the errors, the translations), and the few controls that reach into a module, are listed in `test/architecture.test.ts`. Modules may import each other.
-- **What plugs into another program is under `integrations/`.** `integrations/apps/` has the connected apps (Raycast), and `integrations/agents/` what sets a coding agent up: a file for each agent in `adapters/`, what they share in `setup/`. Of `src/`, only `pad` imports from it, as the server's image is built from `src/` alone.
-- **A route's method is declared once.** `operation()` names what it takes and answers as schemas; from them come the check of the request, the type of the answer, the API's description and the clients' types, so none of them can disagree. Not Effect's `HttpApi`, whose errors have a shape of their own. Operations still described by hand are counted in `test/architecture.test.ts`, and the count only goes down.
-- **Decisions are plain functions.** In `domain/`, they take values and return values, such as the rule a request breaks; the route reads the clock, the store and the request around them. A rule that needs a search or a page's ancestors stays in SQL, in `storage/`: there are no repositories or aggregates in between.
-- **Error contract.** Every non-2xx body is `{ "error": "<code>", "message": "<english>" }`, with codes from `src/shared/domain/errors.ts`. What `message` says beyond the code is a rule of `src/shared/domain/rules.ts`, sent as `rule` and `params` so a client can say it in another language (for a formula, `within` holds the names that lead to the fault); `refuse` and `errorJson` (`src/app/server/http.ts`) take nothing else. A rule a person using the app can break goes in `USER_RULES`, which doesn't compile without every translation; the rest have English alone. Storage fails with tagged domain errors mapped in `src/app/server/resource.ts`; SQL failures are defects (`500 internal`).
-- **A mistake in a text is told, never refused.** What is wrong with something accepted all the same is a `Problem` (`src/shared/domain/problems.ts`): a `code`, the whole `message` in English, where it is, and what is accepted. `src/modules/blocks/domain/component-problems.ts` finds those of a note's blocks from the registry's own fields and names, and `src/modules/notes/domain/schedule.ts` those of a recurring template, as the server reads it to run it. `answerNote` (`src/app/server/http.ts`) puts them on every answer of one note, so no way of saving is a silent one. `src/modules/search/domain/query-problems.ts` finds those of a search: each client asks it, and the API's answer has them in a header ([http.md](http.md#what-is-accepted-all-the-same)). `test/mistakes.ts` lists what people and agents get wrong and what each client says of it; a row that leaves a client out doesn't compile.
-- **One home per failure in the PWA.** Rendering crashes → `ErrorBoundary` (`CrashScreen`, Reload only, typed text kept); uncaught errors/rejections → `shared/ui/helpers/uncaught.ts`; failed reads → `FailedNotice`; action errors → a toast (`handle`) or the screen that asked (`refusal`, both in `app/ui/helpers/failures.ts`); unknown paths → `NotFoundScreen` (server returns 404 HTML, zero API calls). `Unauthorized` and `Offline` are never crashes.
-- **Errors a person can read.** Each error is whole in one language. The app's controls shouldn't let a mistake through, so one that needs a technical explanation is a control to fix, not a text to translate. The PWA words an API error from its `rule` when it is in `USER_RULES` (`src/shared/domain/rules.ts`), else from its `code`. What someone writes by hand (a block's TOML, a formula, an edited export) is the advanced way, whose errors are in English with every detail (`src/modules/blocks/domain/authoring-errors.ts`). A refusal without a code comes from a proxy, so it is worded from the status alone, and a browser's exception is never quoted (`explain`, `shared/ui/helpers/api-error.ts`; `test/architecture.test.ts` finds a quoted one).
-- **One log for client errors.** Every failure goes through `logError` (`shared/ui/helpers/error-log.ts`), marked as shown to the person or in the background. It alone writes to the console (lint refuses `console` elsewhere in a `ui/` folder), and to whoever subscribed with `onErrorEvent`, which is where an exporter plugs in. An event holds only codes, statuses, type names and stack frames: messages can quote notes, so they are left out. Being offline or signed out is a state, not an error, and isn't logged.
-- **MCP answers are declared, not checked.** `src/mcp/answers.ts` has the schema of each tool's answer, an object always (a list is under a name), and a handler that doesn't fit it doesn't compile. At run time an answer passes as it came: an older `pad mcp` in front of a newer server would else drop the fields it doesn't know, or tell an agent that a note it saved failed. `test/mcp/handlers.test.ts` calls every tool and refuses a field its schema lacks. What a call got wrong is told by `src/mcp/calls.ts`, around each tool: arguments that don't fit, and those the tool doesn't take.
-- **Languages (`en`, `pt-BR`).** Server, `pad`, and MCP speak English; the PWA resolves one language at load (`shared/ui/helpers/lang.ts`), using whole-sentence entries in `shared/i18n/` and explicit `locale` for dates/numbers (checked by `i18n`, `hardcoded-text`, and `unused-text` tests).
-- **The user's documentation is served by the app** (`GET /api/docs`), from one markdown file per page and language in `src/modules/docs/server/manual/`. The part for the app's controls comes first, then `<!-- advanced -->` and how to write it by hand. What the code knows is never typed in a page: `<<component:pad-view>>`, `<<operators>>` a control's name (`<<ui:notes.pin>>`) or what this server's operator set (`<<setting:file-limit>>`, listed in `src/modules/docs/server/manual/settings.ts`) is filled in by `src/modules/docs/server/manual/render.ts`, which throws on one it can't find. `test/modules/docs/server/manual.test.ts` holds both languages to the same headings and examples, runs each example through the app's own parsers, and fails when an English text changes until its Portuguese is reviewed. Pages link to each other by file, and those about running a server have nothing to fill in, so whoever has no server can read them on GitHub. `docs/` is for contributors.
-- **A new account starts with notes to try things in** (`src/modules/docs/server/starter/`, one markdown file per note and language), written in the transaction that makes the account, by the server rather than the person. They are ordinary notes: `onboarding` only keeps their ids, so adding them again makes the missing ones and leaves the rest as the person has them. An account that holds notes already gets none.
-- **The checklist ticks itself off** (`src/modules/docs/storage/steps.ts`): a write to a note finishes the steps it shows (`stepsIn`, `src/modules/docs/domain/onboarding.ts`), in the write's transaction and only when its author is the person. Read from the write rather than the activity log, which folds quick edits together and loses what it held once a note is deleted for good. Following a link and searching write nothing, so the app reports those two. A finished step stays finished; the last one closes the checklist. An account without an `onboarding` row reads as closed.
-- **Note bodies are markdown byte-for-byte.** Nothing rewrites markdown on save; syntax extensions (`blocks/domain/markdown.ts`, `blocks/domain/components.ts`) are additive and degrade to plain text/code blocks when unknown. Raw HTML is escaped, `javascript:` links are dropped, and images render as links (never fetched).
-- **UI library isolation.** Feature screens import only `src/shared/ui/components/`; only `shared/ui/primitives/` imports `@base-ui/react`. Library state quirks stay inside `primitives/`/`shared/ui/components/` behind `pad-*` slots and our state attributes so swapping the primitive library leaves screens untouched.
-- **PWA state choices.** TanStack Query is used because it drops stale out-of-order answers; note writes go only through the offline outbox (`offline/ui/helpers/outbox.ts`; one list per account and tab, `offline/ui/helpers/outbox-lists.ts`) and merge three-way on `412`; files added to a note wait in IndexedDB until the server has them (`files/ui/helpers/uploads.ts`); what another app shares is kept by the service worker until the page makes a note of it (`files/ui/helpers/received.ts`); the last 100 images shown in notes are kept to show offline (`public/sw.js`), and go with the rest at sign-out; the open note uses synchronous `EditorSession.commit()` so `beforeunload` never drops typing. Smaller built-in helpers beat adding Router, Form, Virtual, Hotkeys, or Store libraries.
+**The HTTP API is the only way in.** Every client calls the same endpoints, so none has a power that the others lack.
 
-## Security & access
+**Code is grouped by subject, then by where it runs.** `src/modules/<subject>/` has what one subject needs, and the names of its folders say what may import them (`test/architecture.test.ts` holds it):
 
-What each part must hold, how to attack it, and its test: [`.agents/skills/security/SKILL.md`](../.agents/skills/security/SKILL.md).
+| Folder     | Holds                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| `domain/`  | Pure functions, for the server and every client                                                |
+| `storage/` | The queries, which know nothing about HTTP                                                     |
+| `server/`  | The routes. No client imports this or `storage/`                                               |
+| `ui/`      | The PWA's part: its `components/`, its `hooks/`, and `helpers/` for browser code outside React |
 
-- **Share links** rely solely on a 256-bit token, so a link is the whole credential.
-- **Sessions.** The browser's cookie is `HttpOnly` and stored as a SHA-256 hash. A non-secret `pad_signed_in` marker lets `session-gate.ts` show the sign-in screen before making any request, and start the page over when another account signs in.
-- **Observability.** Every response carries `x-request-id` and logs one JSON line in production, with the route's pattern, the client and the time spent in the database ([deployment.md](deployment.md#logs--builds)). `GET /api/health` is public, runs `Store.ping`, and returns `200` with commit SHA or `503 unavailable`.
+- **`src/app/`** joins the modules: the server, the store, the migrations, and the page with its addresses.
+- **`src/shared/`** has what no one subject owns. Modules build on it, and it doesn't import them back. The few exceptions are listed in the test, each with its reason.
+- **`integrations/`** has what plugs into another program: `integrations/apps/` for connected apps and `integrations/agents/` for setting a coding agent up. Only `pad` imports from it, since the server's image is built from `src/` alone.
+- **`blocks`** are the `pad-…` components inside a note, under a name that doesn't read as React's.
+
+**A decision is a plain function** in `domain/`, which takes values and returns values. The route reads the clock, the store and the request around it. A rule that needs a search or a page's ancestors stays in SQL, in `storage/`: there are no repositories in between.
+
+**A route's method is declared once,** with `operation()`. The check of the request, the type of the answer, the API's description and the clients' types come from it, so they can't disagree. Some are still described by hand. The architecture test counts them, and the count only goes down.
+
+## Errors
+
+**Every error is a code and a message in English.** The codes are in `src/shared/domain/errors.ts`. When the message says more than the code, it comes from a rule in `src/shared/domain/rules.ts`, sent with its values, so that a client can say it in another language. A rule that someone using the app can break has to be translated, or it doesn't compile.
+
+**The app's controls shouldn't let a mistake through.** An error there that needs a technical explanation is a control to fix, not a text to translate. What someone writes by hand, such as a formula or a block, is the advanced way: its errors are in English, with every detail.
+
+**A mistake in a text is told, never refused.** A block with a wrong field, a schedule or a search that can't be read is saved or answered all the same, with a list of what is wrong (`src/shared/domain/problems.ts`). Every answer with one note has it, so no way of saving is silent. `test/mistakes.ts` has what people and agents get wrong, and what each client says of it.
+
+**In the PWA, each kind of failure has one place:**
+
+- A crash while drawing goes to a page that offers to reload, and keeps what was typed.
+- A read that failed says so where its content would be. An action says so in the screen that asked, or in a toast.
+- Being offline or signed out is a state, and never an error.
+- A refusal without one of our codes comes from a proxy, so it is worded from its status alone. A browser's exception is never quoted.
+- Everything is logged through `src/shared/ui/helpers/error-log.ts`, without messages, since one can quote a note.
+
+## Notes
+
+**The text of a note is kept byte for byte.** Saving never rewrites Markdown. What we add to the language shows as plain text or code where it isn't known. HTML is escaped, and an image from another site is a link, since loading it would tell that site who is reading.
+
+**The app serves its own documentation,** from `src/modules/docs/server/manual/`, a file for each page and language. What the code knows is filled in and never typed. The pages about running a server have nothing to fill in, so that whoever has no server yet can read them on GitHub.
+
+**A new account has ordinary notes to try things in** (`src/modules/docs/server/starter/`). Adding them again makes only the missing ones. The checklist beside them ticks itself from what the person writes, in the same transaction, and never from what an agent does. It isn't read from the activity log, which joins quick edits and forgets a note deleted for good.
+
+## Security and access
+
+- **Every query is limited to its owner's account,** and so are the caches, the export, the backups and the links. An admin is no exception.
+- **A share link is the whole credential:** a long random token, with nothing else to check ([http.md](http.md#links-that-carry-a-secret)).
+- **The browser's session** is in a cookie that no script can read, stored as a hash. A second cookie holds no secret. It lets the page show the sign-in at once, and start over when another account signs in.
+
+**A limited credential reads only the notes with one tag.** A scope says what kind of data it uses, and the limit says which notes. One place holds it, `src/app/storage/limit.ts`: each statement starts with stand-ins that take the place of the tables, so no query needs to know, and a write fails. A new table goes in one of its lists. What shares a scope with notes and isn't one, such as history, is refused in its route before anything is looked up.
 
 ## Storage and migrations
 
-- SQLite + FTS5 behind `Store` (`src/app/storage/store.ts`, made of each module's `storage/`), with `PRAGMA foreign_keys = ON`.
-- Migrations in `src/app/storage/migrations.ts` are **append-only**, applied in one transaction at startup (never edit, rename, or reorder shipped migrations; only `0001`/`0002` use `IF NOT EXISTS`).
-- **Bytes are in a bucket, not in SQLite.** What a file is has a row; its bytes, and the backups, are in one S3 bucket, and images are converted in a process of their own ([storage.md](storage.md)).
-- **Soft deletes and account isolation.** Every read of notes/views filters `deleted_at IS NULL` (`ALIVE`), and every query, cache/ETag, export, import, and backup is scoped to `owner_id` — no endpoint (including admin tokens) reads or writes another account's notes or archives. Only purge or the 30-day hourly sweep removes rows.
-- **Limited credentials.** A permission (scope) says what kind of data a credential uses, and a limit says which notes: those with one tag now. The limit is held in one place, `src/app/storage/limit.ts`: while a limited credential is answered, each statement starts with stand-ins (`WITH notes AS (…)`) that take the place of the tables, so no query needs to know of it, and a write fails. A new table goes in one of its lists. Data that isn't a note or a file but shares a scope with them, such as history, is refused in its route (`wholeAccount`) before anything is looked up. Its ETags come from its own answers, since the account's version moves with notes it can't see.
-- **History & revert.** Content edits write `note_revisions` in the same transaction (folding edits from the same author/origin within 5 min, but never one that goes back to an earlier revision, so a restore keeps the text it replaces). `revert.ts` undoes entries via normal writes only while current state still matches; any new activity action needs an inverse there.
-- **Optimistic concurrency.** `updated_at` is the version `If-Match` compares (→ `412 noteChanged`; [http.md](http.md#conditional-requests-rfc-9110-13)); `POST` accepts client-chosen `id` (`409 noteExists`) for safe retries. Check-then-write runs in `sql.withTransaction`.
-- **Ids** are UUIDv7 (`newId`, `src/shared/domain/ids.ts`); shorter ones from before are as valid, and any client may choose its own (`NOTE_ID`). The server gives one through `freeId` (`src/shared/storage/free-id.ts`), which makes another when a row has it. A `409 noteExists` says only that a note has the id: the PWA writes over that note, or deletes it, only when it holds what an unanswered create sent, and otherwise saves the new one under another id (`offline/ui/helpers/new-note.ts`).
+**SQLite has everything but bytes,** and files and backups are in a bucket ([storage.md](storage.md)).
 
-## Tooling
+**Migrations only add,** in `src/app/storage/migrations.ts`. All run in one transaction when the server starts. One that has shipped is never edited, renamed or moved, since servers have already run it, and the version before must still work on the new database.
 
-- `bun run lint` runs `bun lint` (with Bun's built-in type check — no separate `tsc`, `oxlint`, or `tsrs`), `bun fmt`, and `knip` (`bun run lint:fix` fixes sequentially). Prefer fixing findings over inline disables (`// oxlint-disable-next-line <rule> -- <reason>`). If a finding looks wrong or differs after a Bun upgrade, revalidate against upstream tools (`bunx --package typescript@<ver> tsc --noEmit`, `bunx tsrs --noEmit`, `bunx oxlint`, or `bunx oxfmt`).
-- `bun run lint:iac` checks `.infra/`, `Dockerfile`, and `scripts/*.sh`; `bun run lint:actions` checks `.github/workflows/` (`mise.toml` pins those tools).
-- A test sits under `test/` where the code it covers sits under `src/`, down to the kind of folder: `src/modules/notes/domain/links.ts` has `test/modules/notes/domain/links.test.ts`. The checks that read the whole repository stay at the top, and `test/e2e/` drives the app in a browser.
-- Each test run saves how long every file took, out of git, and the next starts with the slowest (`scripts/run-tests.ts`). In CI the nightly run on `main` saves them, and a pull request splits its browser tests by those: nobody updates them by hand.
-- Browser tests run in the machine's Chrome. `E2E_BROWSER=firefox bun run test:e2e`, or `webkit` for Safari's engine, runs the ones where browsers differ (`ACROSS_BROWSERS` in `scripts/e2e-browser.ts`) in Playwright's build of it, which `bunx playwright-core install <name>` downloads; CI does both, in Playwright's image (`scripts/in-playwright-image.sh <command>`, which needs Docker and no browser here), and the nightly run (`.github/workflows/flakes.yml`) does each five times. A test that can't run in one says why above its `testIn`. Playwright's WebKit is not Safari: it shows no PDF and has none of a Mac's or an iPhone's own parts, such as the photo picker, so those are tried on a device.
-- Tests use `test/support.ts` (`testServer`, `testStore`, `spawnEnv`). Stateful modules and pure parsers/merges get `law()` property tests (`test/laws.ts`, example: `test/modules/offline/ui/outbox-laws.test.ts`, `test/modules/access/server/access-laws.test.ts`). State rules follow three named kinds inside `law()` — invariants (hold in every state), transitions (hold on every `before → command → after` step), and reachable branches (`states` + `constructed` + `reach()`, measurable with `PROPERTY_STATS=1` via `fast-check`'s `logStatistics`) — plus explicit rejection-path tests (`given` / `when` / `rejected`). We deliberately keep these checks on `fast-check` driving real code rather than adopting `@alchemy.run/domain`: separate model proofs duplicate server logic (violating API-first), `oxc-parser` versions conflict with `knip` under the single-copy lockfile guard, `z3-solver` adds heavy dependencies, and SMT path explosion slows multi-field checks. `repos/` holds vendored reference source and is ignored by tests and linters.
+**A delete is a mark.** Reads leave out what is marked, and only emptying the trash or its clean-up removes a row.
+
+**Edits check the version they were based on.** `updated_at` is what `If-Match` compares ([http.md](http.md#conditional-requests-rfc-9110-13)). A check and its write are in one transaction. A client may choose a note's id, so that trying again can't make it twice.
+
+**An id that is taken says only that a note has it.** The PWA writes over that note only when it holds what an unanswered create sent. Otherwise it saves the new one under another id.
+
+### History and undoing
+
+Each edit writes a version in the same transaction. Quick edits by one author through one program are one version, except an edit that goes back to an earlier one, so that restoring never loses the text it replaces. Undoing (`src/modules/activity/storage/revert.ts`) is an ordinary write, made only while the note is still as the change left it. A new kind of activity needs a way to undo it there.
+
+## The PWA
+
+- **Reads go through TanStack Query,** because it drops an answer that arrives after a newer one.
+- **Edits to notes go only through a list kept on the device** (`src/modules/offline/ui/helpers/outbox.ts`), one for each account and tab. It sends them when it can, and joins them with what changed meanwhile.
+- **Files, what another app shares and the last images shown** are kept on the device too, and go with the rest at sign-out.
+- **The open note saves in the same step as the key pressed,** so closing the page loses nothing.
+- **Small helpers of our own** take the place of libraries for routes, forms, long lists and shortcuts.
+- **Pages that most visits never open** are chunks of their own where the bundler splits. `Bun.serve` doesn't split an HTML import, so the server sends them in one.
+- **Languages:** one is chosen as the page loads. Texts are whole sentences in `src/shared/i18n/`, never put together from parts.
+
+## MCP answers
+
+`src/mcp/answers.ts` declares what each tool answers, and a tool that doesn't fit it doesn't compile. While running, an answer passes as it came. Checking it there would make an older `pad mcp` drop what a newer server adds, or tell an agent that a note it saved had failed.
+
+## Tests and tools
+
+**A test sits under `test/` where its code sits under `src/`.** Those that read the whole repository are at the top of `test/`, and those in `test/e2e/` use the app in a browser. `test/support.ts` starts a server or a store for one.
+
+**What changes in many orders, and what reads a text, has a law too** (`law()` in `test/laws.ts`): a sentence that has to hold, tried against the real code with made-up cases. It says what is true in every state, on every step, and what is refused. The laws drive the real code, and not a separate model of it, which would be a second copy of the server's rules.
+
+**Browser tests run in your Chrome.** Those where browsers differ run in Firefox and WebKit too:
+
+```sh
+bunx playwright-core install firefox      # once, or webkit
+E2E_BROWSER=firefox bun run test:e2e
+scripts/in-playwright-image.sh bun run test:e2e   # as CI does it: needs Docker, and no browser
+```
+
+A test that can't run in one says why. Playwright's WebKit isn't Safari: it has none of a Mac's or an iPhone's own parts, such as the photo picker, so those are tried on a device.
+
+**`bun run lint` checks types too,** so there is no `tsc` to run. When a finding looks wrong, or changes after an update of Bun, compare it with the tool Bun took it from (`bunx --package typescript tsc --noEmit`, `bunx oxlint`). `mise.toml` has the tools of `bun run lint:iac` and `bun run lint:actions`.

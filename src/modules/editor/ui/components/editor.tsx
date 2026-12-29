@@ -27,7 +27,7 @@ import { cn } from "@/shared/ui/helpers/utils";
 
 // Most visits never open a note's history: a chunk of its own, loaded when opened, wherever the
 // bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split yet, so the
-// server still sends it in the one chunk (docs/architecture.md, "State in the PWA").
+// server still sends it in the one chunk (docs/architecture.md, "The PWA").
 const History = lazy(() =>
   import("@/modules/editor/ui/components/history").then((m) => ({ default: m.History })),
 );

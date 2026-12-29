@@ -43,17 +43,17 @@ One HTTP API is the source of truth, and every client is a thin layer over it:
 
 It is written with Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP, SQL, config, CLI, MCP) and React 19 for the PWA; oxlint, oxfmt and knip check it.
 
-| To change                | Read                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| Anything on the server   | [architecture](docs/architecture.md): where code goes, errors, migrations, tests      |
-| The API, sign-in, tokens | [HTTP standards](docs/http.md)                                                        |
-| Effect code              | [why Effect, and how](docs/effect.md)                                                 |
-| A screen                 | [the design](docs/design.md)                                                          |
+| To change                | Read                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------------- |
+| Anything on the server   | [architecture](docs/architecture.md): where code goes, errors, migrations, tests        |
+| The API, sign-in, tokens | [HTTP standards](docs/http.md)                                                          |
+| Effect code              | [why Effect, and how](docs/effect.md)                                                   |
+| A screen                 | [the design](docs/design.md)                                                            |
 | `pad`, MCP, an app       | [how the clients work](docs/clients.md), and what [each can do](contracts/clients.toml) |
-| Formulas                 | [their limits and API](docs/formulas.md)                                              |
-| Files or backups         | [storage](docs/storage.md)                                                            |
-| Deploys or settings      | [deployment](docs/deployment.md)                                                      |
-| What a release holds     | [releases](docs/releases.md)                                                          |
+| Formulas                 | [their limits and API](docs/formulas.md)                                                |
+| Files or backups         | [storage](docs/storage.md)                                                              |
+| Deploys or settings      | [deployment](docs/deployment.md)                                                        |
+| What a release holds     | [releases](docs/releases.md)                                                            |
 
 ## Make a change
 

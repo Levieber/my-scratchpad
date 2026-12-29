@@ -5,6 +5,8 @@ import { tomlIn, VARIABLES } from "@integrations/agents/setup/formats";
 
 const folder = movable("CODEX_HOME", ".codex");
 
+// https://developers.openai.com/codex/mcp, https://developers.openai.com/codex/skills and
+// https://developers.openai.com/codex/config-reference
 export const codex: Adapter = {
   name: "codex",
   writes: { author: "codex", caller: "codex-cli" },

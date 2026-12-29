@@ -1,10 +1,10 @@
 # Configuration and deployment
 
-Environment variables, production runtime choices, security headers, and unified Railway + Cloudflare IaC.
+The settings, what production does differently, its log, and how Railway and Cloudflare are set up from code. Installing and updating a server is in the app's documentation, `src/modules/docs/server/manual/en/install-a-server.md`.
 
 ## Configuration
 
-Every env var is read in `src/config/` via Effect `Config` (malformed values fail startup; empty counts as unset; tokens are `Redacted`).
+Read a setting in `src/config/` alone. A wrong value stops the start with the reason, an empty one counts as unset, and a secret is never printed.
 
 | Var                    | Default                                         | Notes                                                                                                       |
 | ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -28,24 +28,23 @@ Every env var is read in `src/config/` via Effect `Config` (malformed values fai
 | `PAD_MODEL`            | –                                               | `pad` only: AI model id recorded on writes (`--model` wins)                                                 |
 | `NODE_ENV`             | –                                               | `production` disables HMR and uses prebuilt bundles                                                         |
 
-Clients use `pad login <url>` (OAuth + PKCE, stored `0600` in `~/.config/scratchpad/config.json`) or scoped personal access tokens (`pad token create`, passed via `PAD_TOKEN` / `--token-stdin`, never a CLI arg). `pad` never reads a `.env` file in cwd.
+`pad` never reads a `.env` file in the folder it runs in, which may be anyone's.
 
 ### Client IP & rate limiting
 
-- Without `PAD_TRUST_CF_PROXY`, `CF-Connecting-IP` is ignored so direct callers cannot spoof it.
-- `X-Forwarded-For` reads the **right-most** hop appended by the edge proxy (such as Railway), ignoring client-controlled left-most entries.
-- IPv6 addresses are masked to their `/64` prefix (IPv4-mapped `::ffff:a.b.c.d` unwraps to IPv4) so one host cannot rotate addresses inside its allocation.
+Attempts to sign in are counted by address, so an address that a caller can choose would undo the limit:
+
+- **`CF-Connecting-IP` is ignored** unless `PAD_TRUST_CF_PROXY` is set, since anyone who reaches the server directly can send it.
+- **Of `X-Forwarded-For`, only the last address counts:** the proxy in front adds it, and the caller writes the others.
+- **An IPv6 address counts as its `/64`,** the range that one host is given, so it can't change address inside it.
 
 ### Security headers
 
-`src/app/server/security-headers.ts` applies baseline headers across API routes, errors, HTML pages, and static assets (toggle any header individually in `SECURITY_POLICY`):
+`src/app/server/security-headers.ts` adds them to every answer, and `SECURITY_POLICY` there turns one off alone. Three choices aren't obvious:
 
-- `Strict-Transport-Security: max-age=31536000` (non-loopback HTTPS only; omits `includeSubDomains` and `preload` so sibling subdomains stay unaffected).
-- `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`.
-- `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` (`/.well-known/*` exempted as `cross-origin` for OAuth metadata), `Origin-Agent-Cluster: ?1`, `X-Frame-Options: DENY`, `X-Permitted-Cross-Domain-Policies: none`, `X-DNS-Prefetch-Control: off`, `X-XSS-Protection: 0`.
-- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on API/non-HTML responses (HTML shells keep their own policy in `src/app/server/pages.ts`).
-- `Server` and `X-Powered-By` are stripped. Authenticated `/api/*` responses default to `Cache-Control: private, no-store` when no explicit `Cache-Control` is already set.
-- `Cross-Origin-Embedder-Policy`, `X-Download-Options`, and `Expect-CT`/HPKP are intentionally not adopted.
+- **`Strict-Transport-Security` leaves out `includeSubDomains` and `preload`,** which would decide for the other sites of the same domain.
+- **`/.well-known/` may be read from other sites,** since programs in a browser look there for how to sign in.
+- **`Cross-Origin-Embedder-Policy`, `X-Download-Options` and `Expect-CT` are left out** on purpose.
 
 ## Logs & builds
 
@@ -90,35 +89,34 @@ railway observability query 'logs{level=error}' --since 1d
 
 `railway logs` suits following a request or a deploy: it reads one deployment, and only its last 500 lines unless `--lines` asks for more. Railway deletes logs after a time that depends on the plan: its [log retention](https://docs.railway.com/observability/logs#log-retention) has the current figures, so save a baseline before then.
 
-- **Prebuilt binaries** (`scripts/builds.ts`): `Dockerfile` and `scripts/start.sh` compile `dist/pad-server` and `dist/pad-services` so Bun's bundler and Tailwind never stay resident in the container.
-- **Single container process** (`src/services.ts`): API + remote MCP (`/mcp`) share one process and `PORT` to minimize Railway memory billing. Measure it with the container's `memory.current`, not the process's RSS, which leaves out what the kernel holds for it.
-- **Cheap polling & egress**: polled endpoints return weak `ETag`/`304` (SQLite version token); Railway's edge compresses responses; export runs non-streamed in one transaction so pages agree.
-- **Graceful shutdown**: SIGINT/SIGTERM exit `0` so redeploys don't look like crashes.
+### How it runs in production
+
+- **It is compiled before it starts** (`scripts/builds.ts`), so that the bundler and Tailwind never stay in the server's memory.
+- **One process serves the API and the remote MCP server,** on one port, since Railway charges for memory. Measure it with the container's `memory.current`: the process's own figure leaves out what the kernel holds for it.
+- **What clients ask for again and again answers `304`** when nothing changed, and Railway compresses the rest.
+- **It exits with `0` when told to stop,** so that a deploy doesn't look like a crash.
 
 ## Infrastructure as Code (Alchemy)
 
-Unified TypeScript IaC lives in `.infra/alchemy.run.ts` (isolated `package.json`, `bun.lock`, `bunfig.toml`, `tsconfig.json`), declaring both:
+`.infra/alchemy.run.ts` describes the server on Railway, with its disk and bucket, and its address and protection on Cloudflare. Setting one up from nothing, tokens included, is in the app's documentation: `src/modules/docs/server/manual/en/railway-and-cloudflare.md`.
 
-- **Railway** (`@alchemy.run/railway`): `scratchpad` project, `web` service (`Dockerfile`, `/app/pad-services`, `/api/health`, `publicDomain: false`), `/data` volume, `storage` backup bucket, and custom domain. `Project`, `Volume`, and `Bucket` carry `RemovalPolicy.protect()` so Alchemy refuses to plan a deletion or replacement.
-- **Cloudflare** (`@alchemy.run/cloudflare`): proxied CNAME (supports subdomains and apex via CNAME flattening) pointing at Railway's custom-domain target, plus host-scoped (`http.host eq "<domain>"`) WAF, rate-limit, and edge cache rulesets. Note: each Cloudflare Ruleset resource owns its zone phase entrypoint — review existing dashboard rules before deploying.
+- **The project, the disk and the bucket are protected:** Alchemy refuses a plan that deletes or replaces one.
+- **The server has no address of Railway's own,** since that one would go around Cloudflare.
+- **A set of Cloudflare rules replaces the whole of its phase** in the zone, so look at the rules made by hand before deploying.
 
-### Required tokens (least privilege)
-
-- **Railway** (`RAILWAY_API_TOKEN`): workspace or project API token scoped to the `scratchpad` project.
-- **Cloudflare** (`CLOUDFLARE_API_TOKEN`, with `CLOUDFLARE_ACCOUNT_ID`): API token scoped to the single target zone with `Zone:Read`, `DNS:Edit`, `Firewall Services:Edit`, `Zone WAF:Edit`, and `Cache Rules:Edit`.
-
-### Required environment variables
-
-| Var                                | Purpose                                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `SCRATCHPAD_DOMAIN`                | Public hostname (e.g. `pad.example.com` or apex `example.com`)                                    |
-| `SCRATCHPAD_CF_ZONE`               | Cloudflare zone name (defaults to `SCRATCHPAD_DOMAIN`)                                            |
-| `SCRATCHPAD_RAILWAY_REPO`          | GitHub repository (defaults to `Levieber/my-scratchpad`)                                          |
-| `SCRATCHPAD_RAILWAY_BRANCH`        | Branch to deploy (defaults to `main`)                                                             |
-| `SCRATCHPAD_RAILWAY_VOLUME_ID`     | Existing Railway volume UUID to reference read-only via `Volume.lookup` (never recreates `/data`) |
-| `SCRATCHPAD_RAILWAY_VOLUME_REGION` | Railway volume region for new volumes (defaults to `us-east4-eqdc4a`)                             |
-| `SCRATCHPAD_RAILWAY_BUCKET_REGION` | Railway backup bucket region (defaults to `iad`)                                                  |
-| `SCRATCHPAD_ORIGIN_CNAME`          | Optional bootstrap fallback if Railway has not returned a CNAME yet                               |
+| Var                                | What it says                                                                        |
+| ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `RAILWAY_API_TOKEN`                | A token of the workspace or the project                                             |
+| `CLOUDFLARE_API_TOKEN`             | A token of that zone alone                                                          |
+| `CLOUDFLARE_ACCOUNT_ID`            | The account of the zone                                                             |
+| `SCRATCHPAD_DOMAIN`                | The server's address, such as `pad.example.com` or `example.com`. It has no default |
+| `SCRATCHPAD_CF_ZONE`               | The Cloudflare zone, when it isn't the same as the address                          |
+| `SCRATCHPAD_RAILWAY_REPO`          | The GitHub repository to deploy                                                     |
+| `SCRATCHPAD_RAILWAY_BRANCH`        | Its branch                                                                          |
+| `SCRATCHPAD_RAILWAY_VOLUME_ID`     | A disk there is already. It is only read, so `/data` is never made again            |
+| `SCRATCHPAD_RAILWAY_VOLUME_REGION` | Where a new disk is made                                                            |
+| `SCRATCHPAD_RAILWAY_BUCKET_REGION` | Where the bucket is made                                                            |
+| `SCRATCHPAD_ORIGIN_CNAME`          | Where the address points, only until Railway has answered with it                   |
 
 ### Commands & safe adoption
 
@@ -133,4 +131,4 @@ bun --cwd .infra run drift         # detect out-of-band dashboard drift
 2. **Verify edge:** check `/api/health` on the custom domain, confirm `publicDomain: false` leaves no Railway-generated `*.up.railway.app` domain exposing the origin, and scan the live domain with MDN HTTP Observatory (target: **A+**).
 3. **Rollback:** set `publicDomain: true` (or restore the desired commit) and run `alchemy deploy` if the custom domain or edge rules need to be bypassed.
 
-Schema migrations run on startup ([architecture.md](architecture.md#storage-and-migrations)). Deploy changes are risky changes ([`.agents/skills/risky-change/SKILL.md`](../.agents/skills/risky-change/SKILL.md)).
+The database's migrations run as the server starts ([architecture.md](architecture.md#storage-and-migrations)). A change to the deploy is one that [could lose data](../CONTRIBUTING.md#a-change-that-could-lose-data).

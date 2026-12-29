@@ -1,5 +1,5 @@
 // Your own scheduled backups, listed, plus triggering a full server snapshot for admins
-// (docs/backups.md).
+// (docs/storage.md).
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 

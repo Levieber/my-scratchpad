@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // `bun run pad <arguments>`: tries the CLI without touching what the person developing it uses. It
 // runs from source (or compiled, with --built first), against the local server, with a home and
-// configuration of its own: not their notes, sign-in or agents (docs/agents.md).
+// configuration of its own: not their notes, sign-in or agents (CONTRIBUTING.md).
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 

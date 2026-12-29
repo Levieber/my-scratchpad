@@ -2,11 +2,11 @@
 
 SQLite holds everything but bytes: the notes, and what each file is. Bytes are in an S3 bucket, so the database stays small enough to back up whole every few hours. Backups and files share one unless files are given their own. On Railway it is the storage bucket `storage` (`.infra/alchemy.run.ts`); self-hosted, any S3 server works (setting one up: `src/modules/docs/server/manual/en/files-and-backups-bucket.md`).
 
-| Under                                  | What                                              | Who deletes there                      |
-| -------------------------------------- | ------------------------------------------------- | -------------------------------------- |
-| `backups/pad-<user_id>-<when>.json.gz` | Each account's backups ([backups.md](backups.md)) | `src/modules/data/server/backups.ts`   |
-| `uploads/<user_id>/<id>/<part>`        | Parts of files on their way                       | `src/modules/files/server/clean-up.ts` |
-| `files/<user_id>/<id>`                 | The files of each account's notes                 | `src/modules/files/server/clean-up.ts` |
+| Under                                  | What                                       | Who deletes there                      |
+| -------------------------------------- | ------------------------------------------ | -------------------------------------- |
+| `backups/pad-<user_id>-<when>.json.gz` | Each account's backups ([below](#backups)) | `src/modules/data/server/backups.ts`   |
+| `uploads/<user_id>/<id>/<part>`        | Parts of files on their way                | `src/modules/files/server/clean-up.ts` |
+| `files/<user_id>/<id>`                 | The files of each account's notes          | `src/modules/files/server/clean-up.ts` |
 
 None of them ever lists or deletes outside its own prefix. The bucket has no expiry rule of its own: one knows only an object's age, and would delete old files still in use.
 
@@ -83,4 +83,35 @@ An account erased for good loses its files at once, and a removed one that can s
 
 An upload cut off half way can leave one, and after a lost database every file is one until its backup is imported. A stray is deleted **30 days** after the server first sees it, unless a backup of its account lists it; an import or an upload that gives it its row back ends the wait. So a restore can come late and still find its files.
 
-After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([backups.md](backups.md#restore)). With the backups gone, the files go too.
+After a rebuild an invited account has a new id. The files under the old one stay for as long as its newest backup does, which is until someone removes it ([below](#restoring)). With the backups gone, the files go too.
+
+## Backups
+
+The data has to survive a bad deploy, a wrong delete and a lost disk, so the server backs itself up to its bucket (`src/modules/data/server/backups.ts`). Without a bucket there are none.
+
+**A backup is the export archive** ([export-format.md](../contracts/export-format.md)), trash and history included, and not the database's file. It is the one contract that every server reads, so it restores into any of them with `pad import`, and still does after the server moves to another database. It leaves out accounts, passwords, tokens, sign-ins and share links, which are made again after a restore.
+
+- **One for each account,** with the account's id in its name, so that nobody's backup holds another's notes and an account that leaves takes its own along.
+- **Files are listed, not copied.** Their bytes stay once in the bucket, for as long as a backup lists them. So a lost database costs no file, and a lost bucket costs what is in it.
+- **When** is counted from the newest one in the bucket and not from the server's start, so that deploys neither skip one nor pile them up. A failure is tried again soon, only for the accounts it left out.
+- **How long:** every one for some days, then one a day, then one a month (`KEEP_RULE`). An account's newest is never deleted, whatever its age, so that a wrong clock can't empty the bucket. The server deletes the others itself, since a bucket's own rules know only an object's age.
+- **So what was deleted for good** stays in backups until they expire.
+
+Everyone lists and downloads their own. An admin can start one for every account, and is told only how many there were and their size. No endpoint deletes one.
+
+### Restoring
+
+The steps are in the app's documentation, `src/modules/docs/server/manual/en/backups.md`. A restore is an import, so:
+
+- **It goes to the account that is signed in,** and skips the notes that account has. Never import someone's archive into another account.
+- **Two accounts may share a note's id** on a rebuilt server. The one that comes later gets another, with the links to it (`src/modules/data/storage/transfer.ts`), so neither overwrites the other.
+- **Files come back** where the bucket has them under the account's id. Elsewhere each is listed as failed, and the notes are imported without it.
+- **An invited account has a new id** after a rebuild. Its next backups are under that one, and the old id keeps its newest until someone removes it.
+
+To check a restore, compare what the backup holds with what the account exports after it. A rebuilt account also has the starter notes:
+
+```sh
+count='{notes: (.notes | length), deleted: ([.notes[] | select(.deleted_at != null)] | length), views: (.views | length), pins: (.pins | length), files: ((.files // []) | length), activity: ((.activity // []) | length)}'
+gunzip -c backup.json.gz | jq "$count"
+pad export --deleted - | jq "$count"
+```

@@ -7,6 +7,9 @@ import { ALLOW, ASK } from "./antigravity-settings";
 
 const folder: Where = ({ home }) => join(home, ".gemini");
 
+// https://antigravity.google/docs/mcp/, https://antigravity.google/docs/skills/ and
+// https://antigravity.google/docs/cli/reference/. On Windows its CLI matches a permission with the
+// whole command only.
 export const antigravity: Adapter = {
   name: "antigravity",
   writes: { author: "antigravity", caller: "antigravity" },

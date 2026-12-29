@@ -4,7 +4,7 @@ A release is a version number, a changelog entry and `pad` for four systems, pub
 
 ## How a release is made
 
-1. **Pull request titles are the changelog.** They are Conventional Commits ([`.agents/skills/ship-change/SKILL.md`](../.agents/skills/ship-change/SKILL.md)) and become the commits on `main`. [release-please](https://github.com/googleapis/release-please-action) reads them after each merge and keeps one **release pull request** open, holding the next version (in `package.json`, `.release-please-manifest.json`) and its notes (`CHANGELOG.md`). `always-update` has every merge refresh it, one that adds no line to the changelog too, so its checks are always those of the latest `main`.
+1. **Pull request titles are the changelog.** They are [Conventional Commits](../CONTRIBUTING.md#before-opening-a-pull-request) and become the commits on `main`. [release-please](https://github.com/googleapis/release-please-action) reads them after each merge and keeps one **release pull request** open, holding the next version (in `package.json`, `.release-please-manifest.json`) and its notes (`CHANGELOG.md`). `always-update` has every merge refresh it, one that adds no line to the changelog too, so its checks are always those of the latest `main`.
 2. **The changelog** lists `feat` (Features), `fix` (Bug Fixes) and `perf` (Performance), each as `**scope:** title` with a link to its pull request, so the part that changed (`web`, `cli`, `mcp`, `server`) shows. What someone has to do after updating comes first ([below](#release-notes-beyond-the-title)). `docs`, `test`, `ci`, `build`, `chore` and `refactor` stay out (`release-please-config.json`).
 3. **The maintainer merges the release pull request.** release-please tags `v<version>` and makes a _draft_ release with the notes.
 4. **`.github/workflows/release.yml` builds and checks it**, on each system's own runner: Linux x64 and arm64, macOS arm64, Windows x64. Each binary runs `scripts/smoke-release.ts`: `pad --version` says the release's version, then it adds, reads and lists a note on a `pad serve` of its own, and `pad mcp` lists its tools. One failure and nothing is published.
@@ -59,7 +59,7 @@ Hold off when:
 - **The latest deploy isn't verified healthy yet** — never tag a broken `main`.
 - **Only internal changes landed** (`docs`, `test`, `ci`, `chore`, `refactor`), which don't appear in the changelog or change `pad`.
 
-**README images** (`docs/images/`) are refreshed just before a release, in a `docs:` pull request of their own, so they match the version people download and feature pull requests carry no changed PNGs. Do it when a screen the README shows looks different; sooner when an image misleads (a control that is gone) or after a redesign. Skip it for a change nobody would see at the README's size. How: [`.agents/skills/capture/SKILL.md`](../.agents/skills/capture/SKILL.md).
+**README images** (`docs/images/`) are refreshed just before a release, in a `docs:` pull request of their own, so they match the version people download and feature pull requests carry no changed PNGs. Do it when a screen the README shows looks different; sooner when an image misleads (a control that is gone) or after a redesign. Skip it for a change nobody would see at the README's size. `bun run build:screenshots` takes them again.
 
 Only the maintainer merges the release pull request. When opening a pull request, agents note under `## Notes` whether this is a good point to merge the release PR once it lands (or why to hold off), and never merge or auto-merge the release PR themselves.
 
@@ -84,23 +84,20 @@ To force a version (the `1.0` the maintainer calls, say), put a `Release-As: 1.0
 
 ## How `pad update` works
 
-Installing and updating, for a person: `src/modules/docs/server/manual/en/install-pad.md`.
+Installing and updating, for a person, is in `src/modules/docs/server/manual/en/install-pad.md`.
 
-`pad` checks GitHub every 4 hours (retrying after 15 minutes on failure), caches the latest tag, and prints one line on stderr with its version and release page whenever a newer release is known. `PAD_NO_UPDATE_CHECK=1` turns it off. It never runs in `pad serve` or `pad mcp`, and never fails a command.
+**`pad` says that there is a newer release and never installs one by itself.** It looks a few times a day, prints one line on stderr, and never makes a command fail for it.
 
-`pad update` installs it, and only then; nothing replaces the program otherwise. It:
+**`pad update` checks what it downloads twice** before it takes the program's place, and any step that fails leaves `pad` as it was:
 
-1. reads the latest release and stops when `pad` is already current;
-2. downloads the file for this system and `SHA256SUMS`;
-3. checks each one's **GitHub artifact attestation**: a Sigstore signature, whose certificate must name this repository's `release.yml` running on `main` (pinned in `src/shared/domain/release.ts`, with the digest the attestation is about), checked by `sigstore` (`src/cli/attestation.ts`);
-4. checks the file against `SHA256SUMS`;
-5. replaces the running program (on Windows the old file is moved to `pad.exe.old`, since a running program can't be overwritten, or beside it while an agent's open session still runs that one; a later update removes them), and prints the release notes.
+- **Who built it:** the file's GitHub attestation has to name this repository's release workflow, running on `main` (`src/shared/domain/release.ts`). So a file put in a release by hand is refused.
+- **That it is whole:** its sum has to be the one in `SHA256SUMS`.
 
-Any step failing stops the update with the reason and leaves `pad` as it was.
+On Windows a program that runs can't be written over, so the old file is moved aside and a later update removes it.
 
 ## Between versions
 
-The steps for whoever runs a server: `src/modules/docs/server/manual/en/update-a-server.md`. `pad` and the server are separate: a `pad` newer than its server works with what the server's API has, and an unknown field is ignored. A server says its version in `GET /api/health` (the commit) and Settings › About.
+The steps for whoever runs a server are in `src/modules/docs/server/manual/en/update-a-server.md`. `pad` and the server don't have to be of the same version: a newer `pad` works with what the server has, and ignores a field it doesn't know.
 
 **What a `0.x` bump may break.** Any bump may change what a client or the API sends; a breaking one says so under **BREAKING CHANGES** in `CHANGELOG.md`. Read the entries between the version you run and the one you move to.
 

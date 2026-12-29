@@ -6,7 +6,7 @@ import { MultiChoiceItem } from "@/shared/ui/components/controls/choice";
 import { cn } from "@/shared/ui/helpers/utils";
 
 // The chips above the list (tags, operators, the board's columns): one shape, and Toggle's chosen look (a
-// solid fill), so a row of them reads as one control. docs/design-components.md, "Chips".
+// solid fill), so a row of them reads as one control.
 const chipVariants = cva("rounded-full font-normal", {
   variants: {
     size: {
