@@ -53,7 +53,10 @@ export function DevicesSection() {
                   {s.current && <Badge variant="secondary">{t.settings.thisDevice}</Badge>}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {t.settings.signedIn(since)} · {t.settings.lastUsed(ago(s.last_used_at))}
+                  {t.settings.signedIn(since)} ·{" "}
+                  <span className="whitespace-nowrap">
+                    {t.settings.lastUsed(ago(s.last_used_at))}
+                  </span>
                 </span>
               </span>
               <Button

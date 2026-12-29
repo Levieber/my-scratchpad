@@ -225,7 +225,7 @@ describeE2E("signing in", () => {
   });
 
   test("two sign-ins from the same browser are told apart by when each was", async () => {
-    const page = await signedIn();
+    const page = await signedIn("/notes", 320);
     await signedIn();
     const times = ["2026-03-02T09:30:00.000Z", "2026-03-02T18:45:00.000Z"];
     await page.route("**/api/sessions", async (route) => {
@@ -246,6 +246,9 @@ describeE2E("signing in", () => {
     for (const [i, when] of shown.entries()) {
       const row = devices.getByRole("listitem").nth(i);
       expect(await row.innerText()).toContain(`Signed in ${when}`);
+      // Short of room, the line breaks between the two facts and never inside one.
+      const used = row.getByText(/^Last used/);
+      expect(await used.evaluate((el) => el.getClientRects().length)).toBe(1);
       // A screen reader's list of buttons has no row around each to tell them apart.
       expect(await row.getByRole("button").getAttribute("aria-label")).toContain(when);
     }
