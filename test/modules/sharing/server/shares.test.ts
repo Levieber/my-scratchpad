@@ -1094,6 +1094,7 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     const example = '```pad-stat\nquery = "#x"\n```';
     const bodies = [
       "text[^1]\n\n[^1]: a note",
+      `text[^1]\n\n[^1]: note\n\n    \`\`\`\`md\n${example.replace(/^/gm, "    ")}\n    \`\`\`\``,
       `# Guide\n\n\`\`\`\`md\n${example}\n\`\`\`\`\n\nend`,
       `\`\`\`\`md\ntext[^1]\n\n[^1]: note\n${example.replace(/^/gm, "    ")}\n\`\`\`\`\n\nend`,
       `- item\n\n  \`\`\`\`md\n${example.replace(/^/gm, "  ")}\n  \`\`\`\``,
