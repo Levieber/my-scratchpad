@@ -1084,6 +1084,7 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
       `---\n1. ~~~\n${by("")}\n---\nhello`,
       '> ```pad-stat\n> label = "Open"\n\n> query = "#secret-tag"\n> ```',
       '```pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n```',
+      '````pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n````\n\n```pad-stat\nlabel = "Open"\n    ```\nquery = "#secret-tag"\n```',
       'text\n\n[^1]: note\n    ```pad-stat `x`\n    query = "#secret-tag"\n    ```',
     ];
     for (const body of bodies) {
@@ -1098,6 +1099,30 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
       (await post('before\n\n- ```pad-stat\n  label = "Open"\n- b')).id,
     );
     expect(((await visit(s.path)).data as SharedNote).body).toContain("before");
+  });
+
+  test("a block removed from where the page shows nothing leaves the rest of the note", async () => {
+    const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
+    const bodies = [
+      `---\n\n${block}\n\n---\n\nhello`,
+      `hello\n\n[^1]: note\n${block.replace(/^/gm, "    ")}\n\nbye`,
+      `hello\n\n| a |\n| - |\n| b | \`\`\`pad-stat\`\`\` |`,
+    ];
+    for (const body of bodies) {
+      const { share: s } = await share((await post(body)).id);
+      const seen = ((await visit(s.path)).data as SharedNote).body;
+      expect(seen).toContain("hello");
+      expect(seen).not.toContain("secret-tag");
+    }
+  });
+
+  test("a note with more footnotes than can be checked is given up when it has a block", async () => {
+    const notes = Array.from({ length: 5001 }, (_, i) => `[^${i}]: a`).join("\n");
+    const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
+    const body = async (text: string) =>
+      ((await visit((await share((await post(text)).id)).share.path)).data as SharedNote).body;
+    expect(await body(`${block}\n\n${notes}`)).toBe("");
+    expect(await body(`hello\n\n${notes}`)).toContain("hello");
   });
 
   test("nor is one left for the page to show, even an empty one", async () => {

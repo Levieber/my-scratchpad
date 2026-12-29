@@ -16,10 +16,16 @@ import { taskTextAsText } from "@/modules/notes/domain/task-text";
 
 const COMPONENT_LANGS: ReadonlySet<string> = new Set(COMPONENT_NAMES);
 
+const FENCED = String.raw`(?:\`{3,}|~{3,})[^\S\r\n]*(?:${COMPONENT_NAMES.join("|")})`;
+/** A line that could open a component, whatever quotes, items, boxes or footnotes it is in. */
 const OPENER = new RegExp(
-  String.raw`(?:(?<!\`)\`{3,}|(?<!~)~{3,})[^\S\r\n]*(?:${COMPONENT_NAMES.join("|")})`,
-  "g",
+  String.raw`^(?:[^\S\r\n]|>|[-*+]|\d+[.)]|\[[ xX]\]|\[\^[^\]\r\n]+\]:)*${FENCED}`,
+  "gm",
 );
+const MENTIONS = new RegExp(String.raw`(?<![\`~])${FENCED}`);
+/** With more than this and a component, a body is given up: each visit would read them all. */
+const MAX_FOOTNOTES = 5000;
+const FOOTNOTE = /^ {0,3}\[\^([^\]\r\n]+)\]:/gm;
 
 /** Every code block of a document, wherever it is. */
 function codeIn(blocks: readonly BlockNode[]): Extract<BlockNode, { type: "code" }>[] {
@@ -33,53 +39,78 @@ function codeIn(blocks: readonly BlockNode[]): Extract<BlockNode, { type: "code"
   });
 }
 
+/** A component block as a reader finds it: the line that opens it, from 0, and its code. */
+type Found = { line: number; code: string };
+
 /**
- * The code of each component block that a reader finds in a body, or null when what could open one
- * isn't shown at all, such as in a footnote nothing refers to: the visitor would still get it in
- * the answer. The body is read as the page reads it, and as it is written, for whoever reads the
- * answer without the page.
+ * The component blocks that a reader finds in a body, or null when what could open one isn't shown
+ * at all, such as in a footnote nothing refers to: the visitor would still get it in the answer.
+ * The body is read as the page reads it, and as it is written, for whoever reads the answer without
+ * the page. With `hidden`, what the page leaves out is read too.
  */
-function componentCode(body: string): string[] | null {
-  const found: string[] = [];
+function componentsRead(body: string, hidden: boolean): Found[] | null {
+  if (!MENTIONS.test(body)) return [];
   // Each opener gets a name of its own, to find it again in what is shown. It is random, so that no
   // note can hold it already.
   const mark = `x${crypto.randomUUID().replaceAll("-", "")}y`;
-  let openers = 0;
-  const marked = body.replace(OPENER, (opener) => `${opener}${mark}${openers++}z`);
-  for (const read of [(text: string) => text, taskTextAsText]) {
-    const { children } = parseMarkdown(read(body));
-    for (const { lang, value } of codeIn(children))
-      if (COMPONENT_LANGS.has(lang ?? "")) found.push(value);
-    if (!openers) continue;
-    const shown = JSON.stringify(parseMarkdown(read(marked)).children);
-    const seen = new Set(shown.match(new RegExp(`${mark}\\d+z`, "g")));
-    if (seen.size < openers) return null;
+  const lineOf: number[] = [];
+  const marked = body
+    .split("\n")
+    .map((text, line) =>
+      text.replace(OPENER, (opener) => `${opener}${mark}${lineOf.push(line) - 1}z`),
+    )
+    .join("\n");
+  const written = Array.from(new Set([marked, taskTextAsText(marked)]));
+  const texts = [...written];
+  if (hidden) {
+    // Referred to from the top, every footnote is shown, and front matter is no longer that.
+    const labels = new Set(Array.from(marked.matchAll(FOOTNOTE), ([, label]) => label));
+    if (labels.size > MAX_FOOTNOTES) return null;
+    const refs = Array.from(labels, (label) => `[^${label}]`).join(" ");
+    texts.push(...written.map((text) => `.${refs}\n\n${text.replace(/^\uFEFF/, "")}`));
   }
-  return found;
+  const marks = new RegExp(`${mark}(\\d+)z`, "g");
+  const found: Found[] = [];
+  const seen = new Set<string>();
+  for (const text of texts) {
+    const { children } = parseMarkdown(text);
+    for (const { lang = "", value } of codeIn(children)) {
+      if (!COMPONENT_LANGS.has(lang.replace(marks, ""))) continue;
+      const line = lineOf[Number([...lang.matchAll(marks)][0]?.[1])];
+      if (line === undefined) return null;
+      found.push({ line, code: value.replace(marks, "") });
+    }
+    for (const [, opener] of JSON.stringify(children).matchAll(marks)) seen.add(opener!);
+  }
+  return seen.size === lineOf.length ? found : null;
 }
 
-/** The text of some code, without what a quote or an item adds to its lines. */
-const bare = (code: string) =>
-  code
-    .split(/\r\n?|\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join("\n");
-
-/** More blocks than this that weren't removed as they are read, and the body is given up. */
-const MAX_UNLIKE = 50;
-
-/** Whether `text` has nothing left of the components of `body`, whose code in `removed` is gone. */
-function nothingLeft(body: string, removed: readonly string[], text: string): boolean {
-  const gone = removed.map(bare);
-  const same = new Set(gone);
-  const unlike = componentCode(body)
-    ?.map(bare)
-    .filter((code) => code && !same.has(code));
-  if (!unlike || unlike.length > MAX_UNLIKE) return false;
-  // A fence left open in an item ends with it for a reader, and more than that was removed.
-  const all = `\n${gone.join("\n")}\n`;
-  return unlike.every((code) => all.includes(`\n${code}\n`)) && componentCode(text)?.length === 0;
+/** Whether `text`, which is `lines` without those of `fences`, has nothing left of a component. */
+function nothingLeft(
+  lines: readonly string[],
+  fences: readonly { from: number; end: number }[],
+  text: string,
+): boolean {
+  const removedTo: number[] = [];
+  for (const { from, end } of fences) for (let i = from; i < end; i++) removedTo[i] = end;
+  // Each line of a block's code is looked for below the line that opens it, up to where it was
+  // removed. A fence left open in an item ends with it for a reader, so more may be gone than that.
+  const isGone = ({ line, code }: Found) => {
+    const end = removedTo[line] ?? 0;
+    let at = line;
+    for (const part of code.split("\n")) {
+      const wanted = part.trim();
+      if (!wanted) continue;
+      do at++;
+      while (at < end && !lines[at]!.trimEnd().endsWith(wanted));
+      if (at >= end) return false;
+    }
+    return end > 0;
+  };
+  return (
+    (componentsRead(lines.join("\n"), true)?.every(isGone) ?? false) &&
+    componentsRead(text, false)?.length === 0
+  );
 }
 
 /**
@@ -110,13 +141,7 @@ export function withPlaceholders(
   replaced.push(...lines.slice(next));
   const text = replaced.join("\n");
   return {
-    body: nothingLeft(
-      body,
-      fences.map(({ code }) => code),
-      text,
-    )
-      ? text
-      : "",
+    body: nothingLeft(lines, fences, text) ? text : "",
     components: parsed.map((p) => (p.status === "ok" ? p.component : null)),
   };
 }
