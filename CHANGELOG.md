@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.15.0](https://github.com/Levieber/my-scratchpad/compare/v0.14.2...v0.15.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** `scratchpad_get` answers a note over 16,000 characters with `sections` and `left_out`, without its `body`. An instruction or a script that reads the whole text of a long note has to pass `full: true`.
+* **mcp:** the MCP tools that save or restore a note answer its id, title, `updated_at` and `problems`, and no longer the whole note. A script or an instruction that reads the text, the tags or the author from that answer has to call `scratchpad_get` with the id.
+
+### After updating
+
+* if `PAD_URL` is always set in your terminal to a server other than your coding agent's, `pad` now refuses to run there, where it used to ignore the address and use the agent's server; unset `PAD_URL`, or run `env -u PAD_AGENT pad` to use your own sign-in ([2abb30d](https://github.com/Levieber/my-scratchpad/commit/2abb30ddc77e7c82075b78673091e3326852ef2a))
+* if two servers share a bucket, update the real one first, since the first to start takes it and the other stops; give the other a bucket of its own, or none ([9fd3417](https://github.com/Levieber/my-scratchpad/commit/9fd3417e58a16fc83d5b50c74ccf612c54b2fd68))
+
+
+### Features
+
+* **access:** limit an access token or an app to one tag ([#576](https://github.com/Levieber/my-scratchpad/issues/576)) ([9e79ad3](https://github.com/Levieber/my-scratchpad/commit/9e79ad39b131c23a34c12f0a304a11982a4464c0))
+* **data:** import a backup as it was downloaded ([#592](https://github.com/Levieber/my-scratchpad/issues/592)) ([ddd83b9](https://github.com/Levieber/my-scratchpad/commit/ddd83b9b9ef266239feea5107fb78f492f23eb10))
+* **docs:** every setting is on one page of the documentation, in both languages ([#635](https://github.com/Levieber/my-scratchpad/issues/635)) ([c5befa6](https://github.com/Levieber/my-scratchpad/commit/c5befa6b9063cc8195e31d2e3a5dc8c664940d8c))
+* **docs:** guides for pad, agents and access tokens ([#595](https://github.com/Levieber/my-scratchpad/issues/595)) ([eafa30b](https://github.com/Levieber/my-scratchpad/commit/eafa30be265c91fdcabc99b404c4d9d6fa99ba74))
+* **docs:** how to run your own server, in the app ([#593](https://github.com/Levieber/my-scratchpad/issues/593)) ([19b173c](https://github.com/Levieber/my-scratchpad/commit/19b173c5a87bd72ca8a38407552a139b8d5e2343))
+* **files:** a server changes only its own bucket ([9fd3417](https://github.com/Levieber/my-scratchpad/commit/9fd3417e58a16fc83d5b50c74ccf612c54b2fd68))
+* **mcp:** a change to a note answers what the next call needs, and every tool says its hints ([d7eadee](https://github.com/Levieber/my-scratchpad/commit/d7eadee7b3d2fbaf633a4a714eb2946087268299))
+* **mcp:** a long note is read in parts, by its sections or its lines ([1be3c59](https://github.com/Levieber/my-scratchpad/commit/1be3c59907abd6843ff2e0a37c2783e46886483a))
+* **pwa:** limit an app or an access token to one tag ([#579](https://github.com/Levieber/my-scratchpad/issues/579)) ([4698930](https://github.com/Levieber/my-scratchpad/commit/46989300fc225e7674a7f029bd47caf2ddad6377))
+
+
+### Bug Fixes
+
+* **access:** read a limit's tag the same with or without its # ([#585](https://github.com/Levieber/my-scratchpad/issues/585)) ([496038a](https://github.com/Levieber/my-scratchpad/commit/496038a9aeff8b8647df8bb4eb5c63dc4ebb4ff5))
+* **access:** refuse an approval with a field it doesn't know ([#582](https://github.com/Levieber/my-scratchpad/issues/582)) ([b3e6e92](https://github.com/Levieber/my-scratchpad/commit/b3e6e928bdad7ca81d960d909176990e76a898bd))
+* **cli:** pick a free port and report startup failures in release smoke test ([#578](https://github.com/Levieber/my-scratchpad/issues/578)) ([cf56e7a](https://github.com/Levieber/my-scratchpad/commit/cf56e7a284e508b006b250dea53c2757e0ca16c9))
+* **docs:** say how to restore a backup without naming a file of the repository ([#597](https://github.com/Levieber/my-scratchpad/issues/597)) ([11e0263](https://github.com/Levieber/my-scratchpad/commit/11e026329e21c9454e20f2d125a9aedb535c91d1))
+* **pad:** keep pad files rm and get to files, whatever the id holds ([#618](https://github.com/Levieber/my-scratchpad/issues/618)) ([4924952](https://github.com/Levieber/my-scratchpad/commit/49249525fab9aa51fc117b81428ea4fdbf50cb00))
+* **pad:** refuse an address that isn't the agent's server ([#594](https://github.com/Levieber/my-scratchpad/issues/594)) ([2abb30d](https://github.com/Levieber/my-scratchpad/commit/2abb30ddc77e7c82075b78673091e3326852ef2a))
+* **pwa:** keep account hub and access tokens form inside their card from 320px up ([#583](https://github.com/Levieber/my-scratchpad/issues/583)) ([a855476](https://github.com/Levieber/my-scratchpad/commit/a855476c4f10c20280e7668e264ff367678de235))
+* **pwa:** open a note whose left edit is being sent, and show one that comes late ([#584](https://github.com/Levieber/my-scratchpad/issues/584)) ([716e298](https://github.com/Levieber/my-scratchpad/commit/716e298a2a6fc052ef386fa02bb4f3c91c392c49))
+* tasks below indented backticks, or in a note with Windows line endings, are counted ([#639](https://github.com/Levieber/my-scratchpad/issues/639)) ([7c16fc5](https://github.com/Levieber/my-scratchpad/commit/7c16fc5b19a174280ce45cd4266b3febad9d12ac))
+* **web:** a shared page treats footnotes as it does the rest of the note ([#642](https://github.com/Levieber/my-scratchpad/issues/642)) ([d45a89e](https://github.com/Levieber/my-scratchpad/commit/d45a89e31a349f7a5c6217a3360ed1673cf3481e))
+
+
+### Performance
+
+* **web:** keep typing in search from redrawing the notes list ([#611](https://github.com/Levieber/my-scratchpad/issues/611)) ([1c5064e](https://github.com/Levieber/my-scratchpad/commit/1c5064ee22774dff7b4153438809f7f6b4e25451))
+
 ## [0.14.2](https://github.com/Levieber/my-scratchpad/compare/v0.14.1...v0.14.2) (2026-12-25)
 
 
