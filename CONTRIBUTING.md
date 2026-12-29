@@ -58,7 +58,7 @@ It is written with Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP, SQL, c
 ## Make a change
 
 1. **Start from an issue** for anything large, so that you don't build what won't be merged. A small fix needs none.
-2. **Branch from `main`.** One pull request does one thing, in about 400 changed lines at most.
+2. **Branch from `main`.** A pull request does one thing, small enough to review at once: about 400 changed lines is where to look for a place to split it.
 3. **Write a test that fails first.** It sits under `test/` where the code sits under `src/`.
 4. **Build the API first, then the clients:** a route, its entry in `src/modules/docs/server/api/openapi.ts` and its test, then the PWA, `pad`, MCP and Raycast. A client that goes without has its reason in `contracts/clients.toml`.
 5. **Update what describes it** in the same pull request: a comment, a page in `docs/`, or the app's own documentation in `src/modules/docs/server/manual/`, which is in English and Portuguese. When an English page changes, a test fails until someone reviews the Portuguese one, and the comment above that test says how to mark it.
@@ -104,7 +104,7 @@ Leave `version` in `package.json` alone: [the release does it](docs/releases.md#
 
 Open an issue with what you did, what you expected and what happened. For a security problem, don't put details in a public issue; contact the maintainer privately first.
 
-An idea or a planned change is an issue too: what someone can do once it is done, what exists today, and a "Done when" list that can be checked. One issue is about one pull request.
+An idea or a planned change is an issue too: what someone can do once it is done, what exists today, and a "Done when" list that can be checked. How many pull requests it takes is decided while building it.
 
 ## License
 

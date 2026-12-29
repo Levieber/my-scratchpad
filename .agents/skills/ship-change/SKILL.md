@@ -13,7 +13,7 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 - **It could lose data, show it to another account, or break the deploy,** a new way to delete included: load `risky-change` now, before any code.
 - **It says how a screen should look, and that is still open:** load `prototype`.
 - **Several decisions are the user's to make:** offer to go through them (`grill`).
-- **It is more than a small change:** write a short plan and wait for a yes. Say what changes for people, the API's shape, the files, and the pull requests, each about 400 lines at most and right by itself. Use a stack when merging only a part would leave `main` broken.
+- **It is more than a small change:** write a short plan and wait for a yes. Say what changes for people, the API's shape, the files, and what has to come first. Say whether it ends in pull requests, without how many.
 
 ## 2. Build it
 
@@ -32,7 +32,9 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 
 ## 4. Open the pull request
 
-Push and open one only when asked to, or when working on an issue. A plan the user approved with its pull requests counts.
+Push and open one only when asked to, or when working on an issue. A plan the user approved counts when it says that it ends in pull requests.
+
+**Decide how many while you build,** from what is done and what is left, even when an issue or a plan gives a number. As few as stay simple to review: what changes the same files for the same reason goes together, and what is right by itself and reviewed in another way goes apart. About 400 lines each is where to look for a place to cut. Use a stack when merging only a part would leave `main` broken.
 
 **The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`. The type follows who notices, not the kind of file:
 
@@ -40,7 +42,7 @@ Push and open one only when asked to, or when working on an issue. A plan the us
 - `docs`, `test`, `ci`, `build`, `chore` or `refactor` when nobody does. These stay out of the changelog.
 - `!` after it when someone's data, script or habit breaks.
 
-**The description** follows `.github/PULL_REQUEST_TEMPLATE.md`, starts with `Closes #<n>` for an issue, and is written for someone who wasn't here:
+**The description** follows `.github/PULL_REQUEST_TEMPLATE.md`, starts with `Closes #<n>` for an issue (`Part of #<n>` while some of it is left), and is written for someone who wasn't here:
 
 - What was wrong or missing, and what is different now, in two or three sentences.
 - `## Done when`: each line ticked, or why it is open.

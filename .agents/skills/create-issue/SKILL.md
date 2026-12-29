@@ -9,10 +9,11 @@ Open only for **bugs needing investigation** or **agreed implementation plans** 
 
 1. **Check context:** run `gh issue list --state all --search "<words>"` and read the touched files.
 2. **Settle choices:** ask about open behavior, data shape, or scope decisions first (for several, offer to go through them: `grill`); mark unanswered items `needs-decision` (not `ready`).
-3. **Draft outside repo** (e.g. `/tmp/issue-draft.md`), one issue = one PR:
+3. **Draft outside repo** (e.g. `/tmp/issue-draft.md`), one issue = one outcome:
    - **Title:** plain-language outcome (no `feat:`/`fix:`).
    - **Sections:** `## Objective` (1–2 sentences), `## Context` (paths/repro), `## Done when` (testable `- [ ]`; bugs start with failing test; new capabilities list API + clients), `## Decisions` (settled choices, deferred scope linked to existing issues, all-account migration/risk notes).
    - Optional: `## Prototype`, when the look is settled first: load `prototype`, and wait for approval before `bun run upload:images --issue <n> <png>...`.
+   - **Never fix how many pull requests it takes,** or say that a part is one of its own: whoever builds it decides, once they see what is simple to review together. Parts show an order and what stands alone. Say only what must be live before something else, and why.
    - Series footer: `---` + `Part of a planned series, in build order: #a → #b` (one line per series).
 4. **Confirm & create:** ask for priority (`P1`–`P3`) and milestone, show full draft + labels (`enhancement`/`bug`/`documentation`, `ready`/`needs-decision`/neither), then run `gh issue create --title "…" --body-file <file> --label …` only after approval.
    - **`ready`** is for what is settled and chosen for now: a bug, or an issue in an open milestone. A settled issue for later gets neither label, so `issue-order` stays short.
