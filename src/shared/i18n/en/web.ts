@@ -692,7 +692,7 @@ export const web = {
       `${count(n, "note", "notes")} ${linkedBy(linked, embedded)} ${n === 1 ? "isn't" : "aren't"} shared, so the page leaves ${n === 1 ? "it" : "them"} out.`,
     shareThem: "Share them too",
     textHidden:
-      "Whoever opens the link sees none of this note's text: a block in it can't be taken out safely.",
+      "Right now, whoever opens the link sees none of this note's text: a block in it can't be taken out safely.",
     textHiddenIn: (n: number, titles: string) =>
       `No visitor sees the text of ${count(n, "note", "notes")} it links to or shows: ${titles}`,
     textHiddenWhy: "See what to check",

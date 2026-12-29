@@ -13,7 +13,7 @@ Its images and files are shared with it, and only through the link: revoking it 
 
 <<ui:shell.shared>>, in the sidebar, lists every link. There, <<ui:share.revoke>> ends one at once, and <<ui:share.renew>> replaces it with a new link.
 
-A visitor sees what a component such as `pad-stat` shows, and never the search or formula in its block. When the app can't be sure that a block was taken out whole, it leaves out all the text of the note, and you are told so when you share it. Look at the note's blocks:
+A visitor sees what a component such as `pad-stat` shows, and never the search or formula in its block. When the app can't be sure that a block was taken out whole, it leaves out all the text of the note, and you are told so when you share it. Correct the note and the same link shows its text. Look at its blocks:
 
 - The fence that closes a block is indented by three spaces at most, counted from where the block is.
 - In a quote, each line of the block starts with `>`, empty ones too.
