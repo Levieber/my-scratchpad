@@ -449,6 +449,16 @@ describe("code that opens beside a list marker", () => {
     }
   });
 
+  test("nor those below a block that an item above it left open", () => {
+    for (const code of [
+      "- a\n  ```\n  code\n\n- ```\n  y\n  ```",
+      "- a\n  ```\n  code\n- ````md\n  ```\n  [a]: b\n  ````",
+    ]) {
+      const { children } = readNote(`${code}\n\n[r][]\n\n[r]: https://e.com`).document;
+      expect(JSON.stringify(children.at(-1))).toContain("https://e.com");
+    }
+  });
+
   // Once this one fails, the parser sees such a fence open: `hideCode` can go, and this with it.
   test.failing("is seen by the parser without help", () => {
     const [list] = parseMarkdown("- ```\n  [a]: b\n  ```").children;

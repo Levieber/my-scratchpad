@@ -27,26 +27,32 @@ export function taskTextAsText(body: string, code = inFences(body.split("\n"))) 
 
 // A character no note is written with, from the range Unicode leaves to programs.
 const HIDDEN = "\uE001";
-const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
 /**
  * Before it reads lists, the parser takes the definitions of links and footnotes out of the lines,
  * and doesn't see a fence open beside a marker. It would take lines like `[a]: b` out of that code,
  * and its closing fence for one that opens and hides every definition below. So those lines start
- * with a character that `shown` takes out of what was read, and the closing fence is
- * written further in.
+ * with a character that `shown` takes out of what was read, and the closing fence is written
+ * further in, which an item leaves room for. `open` is the fence that the parser has open there: one
+ * that an item above left open hides the lines by itself, and ends for it at the next fence.
  */
 function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | null)[]) {
   if (text.includes(HIDDEN)) return text;
-  let unseen = false;
+  let open = "";
+  let besideMarker = false;
   return text
     .split("\n")
     .map((line, i) => {
-      if (kinds[i] === "open") unseen = !FENCE.test(line);
-      else if (kinds[i] && unseen && (FENCE.test(line) || DEFINES.test(line)))
-        return kinds[i] === "close"
-          ? line.trimStart().padStart(line.trimStart().length + 4)
+      const [, fence, info = ""] = FENCE.exec(line) ?? [];
+      const kind = kinds[i];
+      if (kind === "open") besideMarker = !fence;
+      else if (kind && besideMarker && !open && (fence || DEFINES.test(line)))
+        return kind === "close"
+          ? `    ${line.trimStart()}`
           : line.replace(/^ */, (space) => space + HIDDEN);
+      if (!open) open = fence ?? "";
+      else if (fence?.startsWith(open) && !info.trim()) open = "";
       return line;
     })
     .join("\n");
