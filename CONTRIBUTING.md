@@ -8,10 +8,11 @@ You need [Bun](https://bun.sh), in the version `packageManager` in `package.json
 
 ```sh
 bun install
+bun install --cwd integrations/apps/raycast   # `bun run lint` checks the Raycast extension too
 PAD_DB="$(mktemp -d)/pad.db" bun run dev   # the server and the app, reloading as you save
 ```
 
-Open <http://127.0.0.1:7777> and enter the setup token that the server printed. `PAD_DB` gives it an empty database that you can throw away: without it, the server opens the one an installed Scratchpad uses on your computer.
+Open <http://127.0.0.1:7777> and enter the setup token that the server printed. `PAD_DB` gives it an empty database that you can throw away: without it, the server opens the one an installed Scratchpad uses on your computer. Any other `PAD_*` setting in your shell counts too, such as a port in `PAD_PORT`.
 
 Every other command is in [AGENTS.md](AGENTS.md#commands), which is for people as much as for agents.
 
@@ -25,7 +26,7 @@ bun run setup --agent codex                # connect a real agent on your comput
 bun run setup --uninstall                  # and take that away
 ```
 
-`bun run pad` has a home of its own, `.dev-home/`: it never reads your sign-in, your agents or your shell's `PAD_*` settings. Delete the folder to start over. `bun run setup` does change your own agent's configuration, and keeps a copy of each file beside it.
+`bun run pad` has a home of its own, `.dev-home/`: it never reads your sign-in, your agents or your shell's `PAD_*` settings. Delete the folder to start over. To try a command without a browser, on two accounts that already have notes, use `bun run rehearse` and then `bun run rehearse pad <command>`. `bun run setup` does change your own agent's configuration, and keeps a copy of each file beside it.
 
 To use your build as your `pad`, run `bun run build:pad` and link `dist/pad` into a folder on your `PATH`. Build it again after changing or pulling code.
 
@@ -61,7 +62,7 @@ It is written with Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP, SQL, c
 2. **Branch from `main`.** One pull request does one thing, in about 400 changed lines at most.
 3. **Write a test that fails first.** It sits under `test/` where the code sits under `src/`.
 4. **Build the API first, then the clients:** a route, its entry in `src/modules/docs/server/api/openapi.ts` and its test, then the PWA, `pad`, MCP and Raycast. A client that goes without has its reason in `contracts/clients.toml`.
-5. **Update what describes it** in the same pull request: a comment, a page in `docs/`, or the app's own documentation in `src/modules/docs/server/manual/`, which is in English and Portuguese.
+5. **Update what describes it** in the same pull request: a comment, a page in `docs/`, or the app's own documentation in `src/modules/docs/server/manual/`, which is in English and Portuguese. When an English page changes, a test fails until someone reviews the Portuguese one, and the comment above that test says how to mark it.
 
 ### Rules that apply to every change
 
@@ -92,9 +93,9 @@ The last one prints what no test can tell, for the files you changed: security, 
 
 `bun run lint:fix` fixes formatting and what the linter can fix itself. Fix findings rather than disabling rules. If you changed `.infra/`, the `Dockerfile`, a shell script or a workflow, run `bun run lint:iac` or `bun run lint:actions` too: `mise install` gets their tools.
 
-**The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`, such as `fix(web): keep the cursor where it was after a save`. Use `feat`, `fix` or `perf` when someone who uses the app, `pad` or the API notices, and `docs`, `test`, `ci`, `build`, `chore` or `refactor` when nobody does. Put `!` before the colon when someone's data, script or habit breaks. [Releases](docs/releases.md#release-notes-beyond-the-title) says how to tell them what to do.
+**The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`, such as `fix(web): keep the cursor where it was after a save`. Use `feat`, `fix` or `perf` when someone who uses the app, `pad` or the API notices, and `docs`, `test`, `ci`, `build`, `chore` or `refactor` when nobody does. The scope is the part that changed, as [the changelog](CHANGELOG.md) names it. Put `!` before the colon when someone's data, script or habit breaks. [Releases](docs/releases.md#release-notes-beyond-the-title) says how to tell them what to do.
 
-**The description** follows the template. Write it for someone who wasn't there, and say what you didn't try.
+**The description** follows `.github/PULL_REQUEST_TEMPLATE.md`. Write it for someone who wasn't there, and say what you didn't try.
 
 **A change to a screen** carries pictures of it before and after, on a phone and on a computer, with made-up notes. Take them by hand, or with `bun scripts/screenshots.ts <scenario.ts> <out-dir>`, whose fields are described in `scripts/screenshots.ts`.
 
