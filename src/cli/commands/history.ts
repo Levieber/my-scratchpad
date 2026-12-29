@@ -6,6 +6,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { describedApart, keptApart } from "@/cli/apart";
 import { id, ifMatch, limit, tz } from "@/cli/flags";
 import { diffLines, writer, line } from "@/cli/format";
 import { outList, outSaved, reported, usage } from "@/cli/root";
@@ -87,15 +88,19 @@ export const diff = Command.make(
     to: Flag.Int("to").pipe(Flag.withDescription("Revision id"), Flag.optional),
     since: Flag.String("since").pipe(Flag.withDescription("ISO time"), Flag.optional),
   },
-  Effect.fn(function* (a) {
-    const d = yield* (yield* Client).diff(a.id, {
-      from: Option.getOrUndefined(a.from),
-      to: Option.getOrUndefined(a.to),
-      since: Option.getOrUndefined(a.since),
-    });
-    yield* outList(d, [diffLines(d)].filter(Boolean), "(no changes)");
-  }, reported),
-).pipe(Command.withDescription("What changed (default: the latest change)"));
+  Effect.fn(
+    function* (a) {
+      const d = yield* (yield* Client).diff(a.id, {
+        from: Option.getOrUndefined(a.from),
+        to: Option.getOrUndefined(a.to),
+        since: Option.getOrUndefined(a.since),
+      });
+      yield* outList(d, [diffLines(d)].filter(Boolean), "(no changes)");
+    },
+    keptApart("diff"),
+    reported,
+  ),
+).pipe(describedApart("diff", "What changed (default: the latest change)"));
 
 export const revert = Command.make(
   "revert",

@@ -5,9 +5,10 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { describedApart, keptApart } from "@/cli/apart";
 import { author, caller, client as clientFlag, limit } from "@/cli/flags";
 import { diffLines, writer } from "@/cli/format";
-import { pad, out, outList, reported, usage } from "@/cli/root";
+import { pad, out, outList, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import {
   type ActivityChange,
@@ -82,36 +83,37 @@ export const activity = Command.make(
     limit,
     offset: Flag.Int("offset").pipe(Flag.withDescription("Skip this many entries"), Flag.optional),
   },
-  Effect.fn(function* (a) {
-    if (a.reviewed && a.unreviewed) {
-      yield* usage("Pass either --reviewed or --unreviewed, not both.");
-      return;
-    }
-    const client = yield* Client;
-    const query = {
-      author: Option.getOrUndefined(a.author),
-      client: Option.getOrUndefined(a.client),
-      caller: Option.getOrUndefined(a.caller),
-      model: Option.getOrUndefined((yield* pad).model),
-      since: Option.getOrUndefined(a.since),
-      target: Option.getOrUndefined(a.target),
-      reviewed: a.reviewed ? true : a.unreviewed ? false : undefined,
-    };
-    if (a.count) {
-      const found = yield* client.activityCount(query);
-      yield* out(found, () => `${found.count}`);
-      return;
-    }
-    const entries = yield* client.activity({
-      ...query,
-      limit: Option.getOrUndefined(a.limit),
-      offset: Option.getOrUndefined(a.offset),
-    });
-    const sessions = sessionsOf(entries);
-    yield* outList(sessions, sessions.map(formatSession), "(no activity)", "\n\n");
-  }, reported),
+  Effect.fn(
+    function* (a) {
+      const client = yield* Client;
+      const query = {
+        author: Option.getOrUndefined(a.author),
+        client: Option.getOrUndefined(a.client),
+        caller: Option.getOrUndefined(a.caller),
+        model: Option.getOrUndefined((yield* pad).model),
+        since: Option.getOrUndefined(a.since),
+        target: Option.getOrUndefined(a.target),
+        reviewed: a.reviewed ? true : a.unreviewed ? false : undefined,
+      };
+      if (a.count) {
+        const found = yield* client.activityCount(query);
+        yield* out(found, () => `${found.count}`);
+        return;
+      }
+      const entries = yield* client.activity({
+        ...query,
+        limit: Option.getOrUndefined(a.limit),
+        offset: Option.getOrUndefined(a.offset),
+      });
+      const sessions = sessionsOf(entries);
+      yield* outList(sessions, sessions.map(formatSession), "(no activity)", "\n\n");
+    },
+    keptApart("activity"),
+    reported,
+  ),
 ).pipe(
-  Command.withDescription(
+  describedApart(
+    "activity",
     "List writes to the scratchpad in sessions (one author's from one place, no gap over 30 minutes), newest first",
   ),
   Command.withSubcommands([

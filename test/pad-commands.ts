@@ -14,6 +14,10 @@ const hasHelpDoc = (
   readonly buildHelpDoc: (path: readonly string[]) => HelpDoc.HelpDoc;
 } => "buildHelpDoc" in command && typeof command.buildHelpDoc === "function";
 
+/** The flags a command takes of its own, by name: not those every command takes. */
+export const flagsOf = (command: Command.Command.Any) =>
+  hasHelpDoc(command) ? command.buildHelpDoc([]).flags.map((flag) => flag.name) : [];
+
 /**
  * Whether `pad <words> [--flag ...]` is a real command: each word before flags is a name or alias
  * under the one before, and every `--flag` exists on that command.
@@ -35,8 +39,7 @@ export function isPadCommand(line: string) {
   }
   if (!current) return false;
   if (flags.length === 0) return true;
-  if (!hasHelpDoc(current)) return false;
-  const knownFlags = new Set(current.buildHelpDoc([]).flags.map((f) => f.name));
+  const knownFlags = new Set(flagsOf(current));
   return flags.every((flag) => knownFlags.has(flag));
 }
 

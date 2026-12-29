@@ -60,8 +60,8 @@ test("what can't be read exits 1 with nothing on stdout, never the whole note", 
     [["--section", "Bags"], "More than one section"],
     [["--section", ""], "need a value"],
     [["--lines", "9"], "ends at line 6"],
-    [["--lines", "2", "--section", "Trip"], "Pass one of"],
-    [["--outline", "--body"], "Pass one of"],
+    [["--lines", "2", "--section", "Trip"], "can't go with"],
+    [["--outline", "--body"], "can't go with"],
     [["--outline", "--rev", "1"], "--rev"],
   ] as const) {
     const { code, raw, err } = await show(id, ...args);
