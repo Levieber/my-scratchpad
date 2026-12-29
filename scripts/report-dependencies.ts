@@ -108,12 +108,12 @@ type ParsedSemver = {
   pre: readonly (number | string)[];
 };
 
-/** Parses `v1.2.3`, `bun-v1.5.0`, `n9.1`, or `2.0.0-beta.88`; returns null for non-release tags. */
+/** Parses `v1.2.3`, `bun-v1.5.0`, `n9.1`, `7.1.0-rc.4`, or `1.2.3+build.1`; returns null for non-release tags. */
 export function parseSemver(raw: string, tagPrefix = ""): ParsedSemver | null {
   let s = raw.trim();
   if (tagPrefix && s.startsWith(tagPrefix)) s = s.slice(tagPrefix.length);
   s = s.replace(/^(?:bun-)?v/, "");
-  const match = /^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?$/.exec(s);
+  const match = /^(\d+)\.(\d+)(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(s);
   if (!match) return null;
   const pre = match[4]
     ? match[4].split(".").map((part) => (/^\d+$/.test(part) ? Number(part) : part))
@@ -140,14 +140,15 @@ export function compareSemver(aRaw: string, bRaw: string): number {
   return Bun.semver.order(a, b);
 }
 
-export type BumpKind = "major" | "minor" | "patch" | "prerelease";
+export type BumpKind = "major" | "minor" | "patch" | "prerelease" | "release";
 
 export function bumpKind(current: string, next: string): BumpKind {
   const a = parseSemver(current);
   const b = parseSemver(next);
   if (!a || !b) return "minor";
-  if (b.pre.length > 0 && a.major === b.major && a.minor === b.minor && a.patch === b.patch) {
-    return "prerelease";
+  if (a.major === b.major && a.minor === b.minor && a.patch === b.patch) {
+    if (b.pre.length > 0) return "prerelease";
+    if (a.pre.length > 0) return "release";
   }
   if (b.major !== a.major) return "major";
   if (b.minor !== a.minor) return "minor";
@@ -210,8 +211,10 @@ export function pickNpmUpdate(
   const cooldownMs = cooldownDays * 24 * 60 * 60 * 1000;
   const time = packument.time ?? {};
   const latestTag = packument["dist-tags"]?.["latest"];
+  const PRERELEASE_RANK: Readonly<Record<string, number>> = { alpha: 1, beta: 2, rc: 3 };
   const currentPreChannel = typeof cur.pre[0] === "string" ? cur.pre[0] : null;
-  const currentPreNumeric = cur.pre.length === 2 && typeof cur.pre[1] === "number";
+  const currentPreNumeric =
+    cur.pre.length > 1 && cur.pre.slice(1).every((s) => typeof s === "number");
   const allVersions = Object.keys(packument.versions ?? time).filter(
     (v) => v !== "created" && v !== "modified" && parseSemver(v) !== null,
   );
@@ -226,10 +229,20 @@ export function pickNpmUpdate(
           ? true
           : compareSemver(v, latestTag) <= 0;
       }
-      // Only suggest prereleases on the same channel, skipping ad-hoc branch tags (e.g.
-      // `2.0.0-beta.test-export-fix-4`) when the current pin is a numbered beta (`-beta.88`).
-      if (currentPreChannel === null || p.pre[0] !== currentPreChannel) return false;
-      if (currentPreNumeric && !(p.pre.length === 2 && typeof p.pre[1] === "number")) return false;
+      // Only suggest prereleases on the same channel (or a later standard stage: alpha → beta → rc),
+      // skipping ad-hoc branch tags (e.g. `2.0.0-beta.test-export-fix-4`) for numbered prereleases.
+      if (currentPreChannel === null || typeof p.pre[0] !== "string") return false;
+      const sameChannel = p.pre[0] === currentPreChannel;
+      const curRank = PRERELEASE_RANK[currentPreChannel];
+      const nextRank = PRERELEASE_RANK[p.pre[0]];
+      const laterStage = curRank !== undefined && nextRank !== undefined && nextRank > curRank;
+      if (!sameChannel && !laterStage) return false;
+      if (
+        currentPreNumeric &&
+        !(p.pre.length > 1 && p.pre.slice(1).every((s) => typeof s === "number"))
+      ) {
+        return false;
+      }
       return true;
     })
     .toSorted((a, b) => compareSemver(b, a));
