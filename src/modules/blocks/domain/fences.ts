@@ -56,7 +56,7 @@ export function fencesIn(lines: readonly string[]): Fence[] {
       }
       code.push(line);
     }
-    const [, lang = "", meta = ""] = /^(\S*)(.*)$/.exec(info.trim())!;
+    const [, lang = "", meta = ""] = /^(\S*)(.*)$/s.exec(info.trim())!;
     const said = meta.trim() || undefined;
     found.push({
       from,

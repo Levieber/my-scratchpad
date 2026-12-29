@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import type { ActivityEntry } from "@/modules/activity/domain/activity";
+import { withoutComponents } from "@/modules/sharing/server/shared-body";
 import type { Note, Share, SharedNote, SharePreview, ShareResult } from "@/shared/domain/domain";
 import { LINK_HEADER } from "@/shared/domain/pages";
 
@@ -1106,6 +1107,9 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     const bodies = [
       `---\n\n${block}\n\n---\n\nhello`,
       `hello\n\n[^1]: note\n${block.replace(/^/gm, "    ")}\n\nbye`,
+      `hello[^1]\n\n[^1]: one\n[^1]: two\n${block.replace(/^/gm, "    ")}\n\nend`,
+      `hello\n\n${block.replace('"\nquery', '"\rquery')}\n\nend`,
+      `hello\r\n\r\n${block.replaceAll("\n", "\r\n")}\r\n\r\nend`,
       `hello\n\n| a |\n| - |\n| b | \`\`\`pad-stat\`\`\` |`,
     ];
     for (const body of bodies) {
@@ -1116,6 +1120,15 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     }
   });
 
+  test("checking a long note doesn't hold the server up, whatever its lines are made of", () => {
+    const block = '```pad-stat\nlabel = "Open"\n```\n';
+    for (const part of ["[^\u2028", "\u2028", " \u2029", "[^a]:", "1", "\r", "> ", "``` "]) {
+      const start = performance.now();
+      withoutComponents(block + part.repeat(60_000));
+      expect(performance.now() - start).toBeLessThan(2000);
+    }
+  });
+
   test("a note with more footnotes than can be checked is given up when it has a block", async () => {
     const notes = Array.from({ length: 5001 }, (_, i) => `[^${i}]: a`).join("\n");
     const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
@@ -1123,6 +1136,14 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
       ((await visit((await share((await post(text)).id)).share.path)).data as SharedNote).body;
     expect(await body(`${block}\n\n${notes}`)).toBe("");
     expect(await body(`hello\n\n${notes}`)).toContain("hello");
+  });
+
+  test("a block whose first line has a carriage return alone in it is still removed", async () => {
+    const body = 'hello\n\n```pad-stat\rlabel = "Open"\rquery = "#secret-tag"\n```';
+    const { share: s } = await share((await post(body)).id);
+    const { status, data } = await visit(s.path);
+    expect(status).toBe(200);
+    expect(JSON.stringify(data)).not.toContain("secret-tag");
   });
 
   test("nor is one left that is empty, or an example that the page doesn't show", async () => {
