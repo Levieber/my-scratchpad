@@ -81,6 +81,8 @@ And for each of these:
 
 ## Rules, costliest first
 
+**Keep it simple to change later, without building for a future that isn't here yet.** A schema, a module boundary or a use case's rule stays easy to evolve when each decision lives in one place, a stored shape can grow without moving or rewriting existing rows, and today's limits aren't baked into callers that another use case would have to undo. Leave a clean seam instead of a speculative layer.
+
 **Expect a field to be missing from the answer.** The server and its clients are updated apart, and the web app keeps answers offline. The type says that the field is there, so the compiler doesn't warn. Try each client with an answer that lacks it.
 
 ```tsx
