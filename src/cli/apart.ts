@@ -12,7 +12,9 @@ const free = (...flags: string[]): Apart => Object.fromEntries(flags.map((flag) 
 
 /**
  * Each command with two or more flags of its own, by its full name. A flag that every command takes
- * (`--json`), or that only fits another's value, is refused where the command reads it.
+ * (`--json`), or that only fits another's value, is refused where the command reads it. A pair that
+ * was always taken, with one of the two ignored (`pad ls --count --limit 5`), isn't here: refusing
+ * it would fail scripts that work.
  */
 export const APART = {
   add: free("title", "tag", "parent", "template"),
