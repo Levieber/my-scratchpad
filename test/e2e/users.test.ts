@@ -277,6 +277,7 @@ describeE2E("account and access", () => {
     await signInScreen(page).waitFor({ state: "detached" });
     const region = page.getByRole("region", { name: "Access tokens" });
     await region.waitFor();
+    await region.getByRole("button", { name: "New token" }).click();
     await region.locator("form").waitFor();
     const widths = [320, 720, 721, 800, 900, 1024, 1055, 1056, 1080, 1280];
     const overflows: string[] = [];

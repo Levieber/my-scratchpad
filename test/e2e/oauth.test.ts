@@ -249,6 +249,7 @@ describeE2E("signing an app in", () => {
       await route.fulfill({ json: [] });
     });
     await signIn(page, TEST_OWNER.password);
+    await page.getByRole("button", { name: "New token" }).click();
     await page.getByRole("combobox", { name: "Only notes with this tag (optional)" }).fill("blog");
     const unused = page.getByText("No note has this tag, so it reads nothing until one does.");
     expect(await unused.count()).toBe(0);
@@ -266,6 +267,7 @@ describeE2E("signing an app in", () => {
     const page = await app.open(1280, "/account/tokens");
     await signIn(page, TEST_OWNER.password);
     const section = page.getByRole("region", { name: "Access tokens" });
+    await section.getByRole("button", { name: "New token" }).click();
     await section.getByRole("textbox", { name: "Token name" }).fill("Blog reader");
     const writes = section.getByRole("checkbox", { name: /Create and edit notes/ });
     await writes.click();

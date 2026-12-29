@@ -1,6 +1,5 @@
 import { PageNav } from "@/app/ui/components/rail/page-nav";
-import { opensElsewhere } from "@/app/ui/helpers/routes";
-import { go } from "@/app/ui/hooks/route.hook";
+import { AccountLinks, AccountMenu } from "@/modules/access/ui/components/account-links";
 import { useAccountNavGroups } from "@/modules/access/ui/components/account-nav";
 import { AccountSection } from "@/modules/access/ui/components/account-section";
 import { AppsSection } from "@/modules/access/ui/components/apps-section";
@@ -17,15 +16,13 @@ import { useRoles } from "@/modules/access/ui/hooks/users.hook";
 import { BackupsSection } from "@/modules/data/ui/components/backups-section";
 import { DataSection } from "@/modules/data/ui/components/data-section";
 import { FilesSection } from "@/modules/files/ui/components/files-section";
-import { type AccountPage, PAGES } from "@/shared/domain/pages";
-import { Row } from "@/shared/ui/components/content/row";
+import type { AccountPage } from "@/shared/domain/pages";
 import { Page, PageHeader } from "@/shared/ui/components/frame/page";
 import { t } from "@/shared/ui/helpers/lang";
-import { cn } from "@/shared/ui/helpers/utils";
 
 /**
  * Unified Account & access hub (`/account` and sub-pages): personal auth settings and admin access
- * management, with their links beside them, or wrapping above where the rail leaves too little room.
+ * management, with their links beside them, or in a menu above where the rail leaves too little room.
  */
 export function AccountPageView({ active }: { active: AccountPage }) {
   const groups = useAccountNavGroups();
@@ -42,50 +39,12 @@ export function AccountPageView({ active }: { active: AccountPage }) {
       className="@container"
     >
       <div className="flex min-w-0 flex-col gap-6 @3xl:flex-row @3xl:items-start @3xl:gap-8">
-        <nav
-          aria-label={t.accountNav.nav}
-          className="flex min-w-0 flex-none flex-col gap-4 @3xl:sticky @3xl:top-0 @3xl:w-52"
-        >
-          {groups.map((group) => (
-            <div key={group.id} className="flex flex-col gap-1">
-              <span className="px-2 text-label font-semibold uppercase tracking-wide text-muted-foreground @max-3xl:px-0">
-                {group.label}
-              </span>
-              <div className="flex flex-col gap-0.5 @max-3xl:flex-row @max-3xl:flex-wrap @max-3xl:gap-1.5">
-                {group.items.map((item) => {
-                  const isCurrent = item.page === current;
-                  const link = {
-                    href: PAGES[item.page],
-                    "aria-current": isCurrent ? ("page" as const) : undefined,
-                    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
-                      if (opensElsewhere(event)) return;
-                      event.preventDefault();
-                      go(item.page);
-                    },
-                  };
-                  return (
-                    <Row
-                      key={item.page}
-                      current={isCurrent}
-                      render={<a {...link} />}
-                      className={cn(
-                        "focus-ring flex min-h-8 items-center gap-2 px-2.5 text-sm data-current:font-semibold @max-3xl:border-border @max-3xl:bg-card @max-3xl:data-current:border-input",
-                      )}
-                    >
-                      <span
-                        aria-hidden
-                        className="flex flex-none text-muted-foreground group-data-current/row:text-primary [&_svg]:size-4"
-                      >
-                        {item.icon}
-                      </span>
-                      <span className="min-w-0 truncate">{item.label}</span>
-                    </Row>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+        <AccountMenu groups={groups} current={current} className="@3xl:hidden" />
+        <AccountLinks
+          groups={groups}
+          current={current}
+          className="flex-none @max-3xl:hidden @3xl:sticky @3xl:top-0 @3xl:w-52"
+        />
 
         <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6 @3xl:flex-1">
           {current === "account" && (
