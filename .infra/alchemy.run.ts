@@ -1,6 +1,6 @@
 // Unified Alchemy IaC stack declaring both the Railway origin (project, web service, SQLite
-// volume, backup bucket, custom domain) and the Cloudflare edge (proxied DNS, WAF, rate limits,
-// cache rules).
+// volume, backup bucket, custom domain) and the Cloudflare edge (proxied DNS, TLS settings, WAF,
+// rate limits, cache rules).
 //
 // Zero hardcoded domains, zone IDs, or secrets: every value comes from environment variables.
 // Every zone-level Cloudflare rule filters strictly on `http.host eq "<hostname>"`.
@@ -16,10 +16,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
-const requireEnv = (name: string): string => {
+const requireEnv = (name: string, hint: string): string => {
   const value = process.env[name]?.trim();
   if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
+    throw new Error(
+      `Missing ${name} (${hint}). Copy .infra/.env.example to .infra/.env or export it in your shell.`,
+    );
   }
   return value;
 };
@@ -29,8 +31,21 @@ const optionalEnv = (name: string): string | undefined => {
   return value ? value : undefined;
 };
 
-const hostname = requireEnv("SCRATCHPAD_DOMAIN").toLowerCase();
-const zoneName = (optionalEnv("SCRATCHPAD_CF_ZONE") ?? hostname).toLowerCase();
+const parseHost = (name: string, raw: string): string => {
+  const host = raw.toLowerCase();
+  if (host.includes("://") || host.includes("/") || /\s/.test(host)) {
+    throw new Error(
+      `${name} must be a bare hostname without scheme or path (e.g. notes.example.com); got "${raw}".`,
+    );
+  }
+  return host;
+};
+
+const hostname = parseHost(
+  "SCRATCHPAD_DOMAIN",
+  requireEnv("SCRATCHPAD_DOMAIN", "public hostname, e.g. notes.example.com"),
+);
+const zoneName = parseHost("SCRATCHPAD_CF_ZONE", optionalEnv("SCRATCHPAD_CF_ZONE") ?? hostname);
 const railwayRepo = optionalEnv("SCRATCHPAD_RAILWAY_REPO") ?? "Levieber/my-scratchpad";
 const railwayBranch = optionalEnv("SCRATCHPAD_RAILWAY_BRANCH") ?? "main";
 const volumeId = optionalEnv("SCRATCHPAD_RAILWAY_VOLUME_ID");
@@ -173,6 +188,20 @@ export default Alchemy.Stack(
       content: txtRecord.pipe(Output.map((record) => record.value)),
       ttl: "1",
       comment: `Managed by Alchemy (scratchpad verify ${hostname})`,
+    });
+
+    // Pin TLS 1.3 (which carries Cloudflare's default X25519MLKEM768 hybrid post-quantum key
+    // exchange) and drop deprecated TLS 1.0/1.1 across the zone.
+    yield* Cloudflare.Zone.Setting("tls13", {
+      zoneId: zone.zoneId,
+      settingId: "tls_1_3",
+      value: "on",
+    });
+
+    yield* Cloudflare.Zone.Setting("minTlsVersion", {
+      zoneId: zone.zoneId,
+      settingId: "min_tls_version",
+      value: "1.2",
     });
 
     const wafRules = yield* Cloudflare.Ruleset.Ruleset("wafRules", {

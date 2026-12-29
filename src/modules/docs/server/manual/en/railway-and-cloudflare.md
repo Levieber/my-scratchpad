@@ -19,8 +19,8 @@ bun install --cwd .infra
 
 3. Make a token on each side:
    - **Railway:** a token for your workspace.
-   - **Cloudflare:** a token for your domain alone, with Zone: Read, DNS: Edit, Firewall Services: Edit, Zone WAF: Edit and Cache Rules: Edit.
-4. Say what is yours. Each `read` waits for you to paste a token and press Enter, without showing it or keeping it in the terminal's history. The account id is on your domain's page in Cloudflare:
+   - **Cloudflare:** a token for your domain alone, with Zone: Read, Zone Settings: Edit, DNS: Edit, Firewall Services: Edit, Zone WAF: Edit and Cache Rules: Edit.
+4. Say what is yours. Copy `.infra/.env.example` to `.infra/.env` (Git ignores it, and `bun --cwd .infra run` loads it on its own), or enter the values for this terminal alone. Each `read` waits for you to paste a token and press Enter, without showing it or keeping it in the terminal's history. The account id is on your domain's page in Cloudflare:
 
 ```sh
 read -rs RAILWAY_API_TOKEN && export RAILWAY_API_TOKEN
