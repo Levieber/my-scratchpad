@@ -38,27 +38,30 @@ A misspelled parameter or field, or a search with a condition or an operator tha
 
 ## Authentication
 
-All routes except `/api/health`, public shares, invites, password reset links, first-run setup, and sign-in require one of:
+Every route needs one of these, but for the few that someone without an account opens, such as a shared note, an invite and signing in:
 
-- **Personal access token (`Authorization: Bearer padpat_…`):** scripts/webhooks/headless (`pad token create` or **Account & access › Access tokens**); scoped (capped by role), optional bound `(author, client, caller)`, expiry and [limit](#limited-to-a-tag).
-- **OAuth access token (`Authorization: Bearer padat_…`):** OAuth-approved app/agent; scoped (capped by role), bound author, 1 h lifetime with rotating refresh token.
-- **Session cookie (`pad_session`):** PWA (`POST /api/session` → `204`, host-only `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` off loopback). Idle expiry 30 days (`GET /api/session`), cleared on `DELETE /api/session` or **Account & access › Devices** (`DELETE /api/sessions/{id}`). Paired with non-`HttpOnly` `pad_signed_in` (`<hash>.<account id>`) so the PWA detects auth state, stale `401`s and a change of account without probing.
+- **A personal access token** (`Authorization: Bearer padpat_…`), for scripts. It has scopes, may expire, may be [limited to a tag](#limited-to-a-tag), and may say who its writes are by.
+- **An OAuth access token** (`Authorization: Bearer padat_…`), for an app or an agent that someone approved. It is short-lived, and its refresh token changes at each use.
+- **The browser's session,** a cookie that no script can read. A second one, `pad_signed_in`, holds no secret: it tells the page whether someone is signed in and which account it is, without asking the server.
 
-`Authorization` is authoritative when present. Cookie writes (and browser-originated public auth writes) pass `checkCsrf` (`src/modules/access/server/session.ts` via `src/app/server/resource.ts`): if `Sec-Fetch-Site` is present, only `same-origin`/`none` pass; else `Origin` must match `PAD_PUBLIC_URL` or `Host` exactly. Safe methods, bearer requests, and OAuth client endpoints skip CSRF. Body limits default to `2 MiB` (`DEFAULT_MAX_BODY_BYTES`, `src/app/server/http.ts`; `16 KiB` auth/token; `PAD_MAX_IMPORT_BYTES`, default `64 MiB`, import). Cookies/tokens are stored SHA-256 hashed and omitted from exports.
+Whatever its scopes say, a credential does no more than its owner's role allows. When `Authorization` is there, it alone counts. The server keeps the hash of each secret, and an export has none.
+
+**A write with the cookie has to come from the app's own page** (`checkCsrf` in `src/modules/access/server/session.ts`). `Sec-Fetch-Site` decides when the browser sends it, and `Origin` otherwise. Requests with a token skip this, since no browser adds one by itself.
 
 ### Who and where from
 
-Notes, revisions, and activity record `author`, `client` (`pwa`, `pad`, `mcp`, or app name), `caller` (program driving the client, e.g. `claude-code`; `null` for person), and optional `model` (`claude-opus-5-5`). Server writes (recurring notes) record none. No backfill.
+Notes, versions and activity record the `author`, the `client` it was written through, the `caller`, which is the program that drove that client, and the AI `model`. What the server writes by itself, such as a recurring note, has no origin.
 
-| Credential            | `author`                | `client`                                                   | `caller`                |
-| --------------------- | ----------------------- | ---------------------------------------------------------- | ----------------------- |
-| Session cookie        | `human`                 | `pwa`                                                      | `null`                  |
-| OAuth access token    | approved author         | grant's single client, or `X-Pad-Client` if several/`null` | grant's caller          |
-| Personal access token | bound or `X-Pad-Author` | bound or `X-Pad-Client` (`null` without)                   | bound or `X-Pad-Caller` |
+| Credential            | `author`                   | `client`                                                 | `caller`                   |
+| --------------------- | -------------------------- | -------------------------------------------------------- | -------------------------- |
+| Session cookie        | `human`                    | `pwa`                                                    | none                       |
+| OAuth access token    | the approved one           | the approved one, or `X-Pad-Client` if there are several | the approved one           |
+| Personal access token | its own, or `X-Pad-Author` | its own, or `X-Pad-Client`                               | its own, or `X-Pad-Caller` |
 
-`X-Pad-Operation` names the `pad` command or MCP tool a request is for, only for the request log ([deployment.md](deployment.md#logs--builds)): it is recorded on no note.
-
-Headers normalize like author names (lowercase, non-alnum → `-`, max 40). **`model`** comes from `X-Pad-Model` on bearer requests (ignored on cookies; lowercase with `.`, `/`, `:`, max 80; never vouched for by sign-in). Filter via `client=`, `caller=`, `model=` (or `client:mcp`, `-client:mcp`). Revisions/sessions fold only when all four match. `author:claude` also matches `claude-code` and `claude-ai` (`authorNames`, `src/modules/access/domain/author.ts`).
+- **The credential's own always wins,** so a program can't write as another.
+- **The model is only what the program says** (`X-Pad-Model`), since it can change between two writes. Nothing is decided by it.
+- **Names are made alike** before they are kept: lower case, with dashes (`src/modules/access/domain/author.ts`).
+- **`X-Pad-Operation`** names the `pad` command or the MCP tool, for [the log](deployment.md#logs--builds) alone.
 
 ## Signing apps in with OAuth
 
@@ -74,13 +77,12 @@ Headers normalize like author names (lowercase, non-alnum → `-`, max 40). **`m
 | `GET /api/oauth/grants`, `DELETE …/{id}`            | Connected apps & revocation (`grants:manage:self`)                                                                                                                                                                                                            |
 | `GET`, `POST /api/oauth/redirects`, `DELETE …/{id}` | `env` (`PAD_OAUTH_REDIRECTS`) and `user` (`user_oauth_redirects`) redirect URIs (`grants:manage:self`)                                                                                                                                                        |
 
-Rules:
-
-- **PKCE `S256` mandatory** for all clients; codes last 5 min, single use.
-- **Exact redirects:** registration blocks fragments, non-loopback `http:`, and browser-only schemes. Consent/token allow only loopback `http://`, `PAD_OAUTH_REDIRECTS` (defaults to Claude's callbacks when unset), or account-trusted `user_oauth_redirects` (removing one invalidates pending codes immediately).
-- **Bounded scopes:** unset `scope` requests note read/write. `sessions:manage:self`, `grants:manage:self`, `oauth:approve:self`, `tokens:manage:self`, `users:reset:all`, and `:public` are never grantable. Invalid requests display errors on the consent screen without redirecting.
-- **Author & attribution (`attributionOf`, `src/modules/access/domain/oauth.ts`):** user confirms author at consent. RFC 8707 `resource` `<origin>/mcp` records `client: mcp` and `caller` = host (`claude.ai` → `claude-ai`) or local app name. Loopback clients may pass `pad_author`, `pad_caller`, and `pad_clients` (`mcp pad` only). Non-loopback apps may only pre-select `pad_author=human`, and none may impersonate `pwa`/`mcp`/`pad`.
-- **Registration & storage:** max 500 clients (unapproved evicted after 1 day or LRU past cap); no CORS. Codes, tokens, and secrets stored SHA-256 hashed; refresh tokens rotate and reuse revokes the grant.
+- **PKCE with `S256` is required** of every client, and a code works once, for a few minutes.
+- **An address to return to has to match exactly.** Any app with a valid one may register. The person can approve only one on their own computer (`http://` on loopback), one in `PAD_OAUTH_REDIRECTS`, or one that their account trusts. Taking one out ends the codes on their way, and not the tokens already given: disconnect the app for that.
+- **Some scopes are never given to an app:** managing sessions, connected apps and tokens, approving another app, and resetting a password (`GRANTABLE_SCOPES` in `src/modules/access/domain/oauth.ts`). A wrong request is explained on the approval page, and never sent back to the app's address.
+- **The person confirms who the app writes as.** An app on their computer may suggest an author. One elsewhere may only suggest `human`, and none may pass for the PWA, `pad` or MCP. For the remote MCP server, the caller is the name of the app's site.
+- **Clients that nobody approved are removed** after a time, and there is a limit to how many are kept. There is no CORS.
+- **A refresh token used twice ends the whole sign-in,** since one of the two may be a thief's.
 
 ## Scopes
 
@@ -103,6 +105,20 @@ A scope says what kind of data a credential uses; a limit (`{ "tag": "status:pub
 - **The text of a note is whole:** a link in it still shows the title of a note it can't open.
 - **Stored** as JSON, the secret's hash marked `limited:`, so a version of the server that doesn't know of limits finds no such credential. A limit this version can't read reaches nothing.
 
+## Choosing a credential for a client
+
+- **Someone is there to approve it in a browser:** OAuth, as a public client with PKCE. It is narrow, shows in **Connected apps**, and ends alone.
+- **A script or a webhook:** a personal access token, with a limit to one tag when it needs only some of the notes.
+
+**Ask only for the scopes the client uses.** Those that delete, share, export or undo are apart, so that reading and saving never brings them along. When the client grows and gets a `403`, the message names the missing scope: show it, and let the person approve again.
+
+**Keep it in** a file that only the person can read, replaced in one step, or in the system's store of secrets. **Never in** the browser's storage, an address, a note, an agent's configuration, a command's arguments, a commit or a log.
+
+### `401` and `403`
+
+- **`401`:** renew an OAuth token once and try again once. On `invalid_grant`, ask to sign in, and never loop. A refresh token works once, and using it twice ends the grant, so programs that share a sign-in take turns (`renewSignIn` in `src/client/oauth-file.ts`, `renewHeld` in `src/client/oauth.ts`).
+- **`403`:** the credential is good and lacks a scope. Renewing doesn't help, and falling back to a wider credential is never right.
+
 ## Conditional requests (RFC 9110 §13)
 
 - **Note ETags:** strong `ETag: "<updated_at>~<hash>"`. `updated_at` is the note's version (+≥1 ms per change; unchanged on no-op), and all that `If-Match` compares, so the ETag or `updated_at` alone both work. The hash covers what changes without the note: `parent_id`, `space_id`, `subpages` and `problems`.
@@ -110,15 +126,23 @@ A scope says what kind of data a credential uses; a limit (`{ "tag": "status:pub
 - **`If-None-Match`:** weak comparison (quoted, `W/"…"`, lists, `*`) on `GET /api/notes/{id}` and polled collections (`notes`, `notes/named`, `backlinks`, `links`, `properties/{name}/history`, `activity`, `activity/count`, `tags`, `views`, `trash`, `pins`, `spaces`, `templates`, `recurring`, `shares`) → `304` + `ETag` + `Cache-Control: private, no-cache`.
 - **`Cache-Control: no-store`:** `GET /api/shared/note`, `GET /api/shared/files/{id}`, `GET /api/export`, `GET /api/backups/{name}`, and the page of a share link with a preview.
 - **`Cache-Control: private, max-age=31536000, immutable`:** `GET /api/files/{id}`, since a file's id never names other bytes.
-- **Link secrets:** a share, invite or password reset link is `/s#<token>` (a private address, the default), `/invite#<token>` or `/reset#<token>`, and a browser sends no server what follows `#`; the page passes the secret to the API in `X-Pad-Link` (`LINK_HEADER`, `src/shared/domain/pages.ts`), because a host's request log keeps addresses. A share link's owner may choose a standard address, `/s/<token>` (`address` in `shares.options`, `src/modules/sharing/storage/shares.ts`): the server then knows the note as it answers the page, and names it in its `<title>` and OpenGraph tags (`linkPreview`), with `Cache-Control: no-store`. Either form opens any link, so going from private to standard keeps the secret; going back takes a new one (`409 shareExposed`), since hosts may have logged it. A link in the path that nobody chose to have there has `address: null` and no preview. `/invite/<token>` is not served. A share link names a heading to open at after a `~`, which no token has: `/s#<token>~<heading>` (`shareHeadingOf`), so neither reaches a server. At a standard address it is `/s/<token>#<heading>`. Links the author wrote inside the note are buttons that scroll without changing the address (`goToPart`, `src/modules/editor/ui/components/markdown-elements.tsx`).
-- **Shared files:** `GET /api/shared/files/{id}` answers only a file the text a visitor is served mentions, with the link's secret in `X-Pad-Link`; any other is `404 fileNotFound`, as if it didn't exist. An address can't carry that secret, so the shared page reads each file and shows it from memory (`sharedFiles`, `src/modules/sharing/ui/helpers/shared-note.ts`).
-- **Shared redaction:** `GET /api/shared/note` replaces blocks with `pad-shared` refs and returns only shared notes (filtered before limit) and displayed tags — owner queries, formulas (unnamed totals), unshared history, and authors/revisions never leave the server.
+
+## Links that carry a secret
+
+The link to a shared note, an invite or a password reset is the whole credential, so the secret is kept out of what a host's log records:
+
+- **A private address,** the default, has it after the `#`: `/s#<token>`, `/invite#<token>`, `/reset#<token>`. A browser sends no server that part, and the page passes it to the API in `X-Pad-Link` (`src/shared/domain/pages.ts`).
+- **A standard address,** `/s/<token>`, is the owner's choice for a shared note alone. The server then knows the note as it answers the page, and gives its title and a preview to whoever shows the link.
+- **Either form opens any link,** so going from private to standard keeps the secret. Going back takes a new one (`409 shareExposed`), since hosts may have logged it.
+- **A heading to open at** comes after a `~` in a private address, and after the `#` in a standard one, so it reaches no server either.
+
+**A visitor is served only what is shared.** Blocks come without their searches and formulas, figures count shared notes alone, and authors and versions are left out. A file opens only when the text the visitor is served mentions it, and any other is `404`, as if it didn't exist. Its address can't carry the secret, so the page reads each file and shows it from memory.
 
 ## Media types & PATCH (RFC 9110 §8.3, RFC 6839, RFC 5789, RFC 7396)
 
 - JSON endpoints accept `application/json` and `*/*+json` (incl. `application/merge-patch+json`); unknown types return `415 unsupportedMediaType`.
 - `PATCH /api/notes/{id}` accepts JSON or `text/plain` (`Accept-Patch: application/json, text/plain`).
-- `PATCH /api/views/{id}` accepts `application/merge-patch+json` and `application/json` (`Accept-Patch` lists both); `options` merges per RFC 7396 except `groupBy` below.
+- `PATCH /api/views/{id}` accepts `application/merge-patch+json` and `application/json` (`Accept-Patch` lists both); `options` merges per RFC 7396 except `groupBy` ([clients.md](clients.md#notes-and-views)).
 - `POST /api/files?name=…` and `PUT /api/files/uploads/{id}/parts/{part}` take the bytes themselves, whatever `Content-Type` says: the name's ending decides the type. `GET /api/files/{id}` answers an image or a PDF to show and anything else as an attachment, so nothing uploaded runs as a page of this site: a PDF opens in the browser's own viewer, and `nosniff` keeps one that is really HTML from being read as a page.
 
 ## Exceptions

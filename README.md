@@ -92,7 +92,7 @@ pad ls '#ideas'
 pad files add photo.jpg --note <id>
 ```
 
-`pad --help` lists every command. There is also a [Raycast extension](integrations/apps/raycast/README.md), which you [install from source](docs/clients.md#raycast-integrationsappsraycast).
+`pad --help` lists every command. There is also a [Raycast extension](integrations/apps/raycast/README.md), which you [install from source](integrations/apps/raycast/README.md#from-the-source).
 
 ## Documentation
 

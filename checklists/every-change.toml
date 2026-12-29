@@ -1,7 +1,7 @@
 # What to ask of a change whatever it touches: what a list of files can't foresee.
 #
-# `bun run checklist` prints the checks that a branch's files call for. A check without `when` is
-# always asked. Fields: `scripts/checklist.ts`.
+# `bun run checklist` prints the checks that a branch's files call for. A check without `when` or
+# `namedIn` is always asked. Fields: `scripts/checklist.ts`.
 
 [[check]]
 area = "Accounts"
@@ -31,3 +31,17 @@ when = [
 ]
 ask = "Did a count of exceptions go up, a rule get looser, or a file join a list of exceptions?"
 try = "Read each changed number and list against `main`: one that got worse is fixed in the code instead, or its reason is in the pull request"
+
+[[check]]
+area = "Documents"
+namedIn = ["CONTRIBUTING.md", "docs/*.md", "contracts/*.md"]
+ask = "Is what they say about the files you changed still true?"
+try = "Read each part against the code as it is now, not against the diff: a value, a limit, an order, what happens when it fails. Then search for what describes it without naming the file"
+fix = "Correct it on this branch, or take the sentence out when the code or a test already says it"
+
+[[check]]
+area = "Skills"
+when = [".agents/skills/**"]
+ask = "Does a line you wrote say what the code does today, instead of what to do?"
+try = "Read each changed line alone, and imagine an ordinary change to the code, such as a new value, a renamed helper or another library: the line stays true, or a test fails"
+fix = "Write the rule and its reason, or how to find today's answer"

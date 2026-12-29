@@ -9,6 +9,8 @@ import { ALLOW_OP } from "./claude-settings";
 
 const folder = movable("CLAUDE_CONFIG_DIR", ".claude");
 
+// https://code.claude.com/docs/en/mcp, https://code.claude.com/docs/en/skills and
+// https://code.claude.com/docs/en/settings
 export const claudeCode: Adapter = {
   name: "claude-code",
   writes: { author: "claude", caller: "claude-code" },

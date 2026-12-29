@@ -10,6 +10,7 @@ import {
   changedFiles,
   type Check,
   listed,
+  partsNaming,
   printed,
   readChecklist,
   THEMES,
@@ -31,6 +32,13 @@ describe("checklists/", () => {
       (check.when ?? [])
         .filter((when) => !tracked.some((file) => new Glob(when).match(file)))
         .map((when) => `${theme}, ${check.area}: ${when}`),
+    );
+    expect(empty).toEqual([]);
+  });
+
+  test("every `namedIn` is about a document there is", () => {
+    const empty = all.flatMap(({ check }) =>
+      (check.namedIn ?? []).filter((glob) => !tracked.some((file) => new Glob(glob).match(file))),
     );
     expect(empty).toEqual([]);
   });
@@ -99,6 +107,44 @@ describe("bun run checklist", () => {
     expect(calledFor(about, ["src/a/storage/x.ts", "docs/a.md"])).toEqual(["src/a/storage/x.ts"]);
     expect(calledFor(about, ["docs/a.md"])).toBeUndefined();
     expect(calledFor(check({}), ["docs/a.md"])).toEqual([]);
+  });
+
+  test("a document is asked about by the part that names a changed file, and by no other", () => {
+    const text = [
+      "# Storage",
+      "Read `src/a.ts` first.",
+      "## Backups",
+      "Taken by `src/backups.ts`, and by nobody else (src/backups.ts).",
+      "```sh",
+      "# not a heading",
+      "bun src/run.ts",
+      "```",
+      "## Restoring",
+      "Not `src/backups.tsx`, nor `lib/src/backups.ts`.",
+    ].join("\n");
+    expect(partsNaming(text, ["src/backups.ts", "src/run.ts"])).toEqual([
+      { part: "Backups", files: ["src/backups.ts", "src/run.ts"] },
+    ]);
+    expect(partsNaming(text, ["src/a.ts"])).toEqual([{ part: "Storage", files: ["src/a.ts"] }]);
+    expect(partsNaming(text, ["src/b.ts"])).toEqual([]);
+    // A link to another document, and a file at the root, say nothing that a change makes false.
+    expect(
+      partsNaming("See `docs/a.md` and `package.json`.", ["docs/a.md", "package.json"]),
+    ).toEqual([]);
+  });
+
+  test("a question about documents says which parts to read, and why", () => {
+    const text = printed([
+      {
+        theme: "every-change",
+        check: check({ namedIn: ["docs/*.md"] }),
+        files: [],
+        read: [{ file: "docs/a.md", part: "Backups", files: ["src/b.ts", "src/c.ts"] }],
+      },
+    ]);
+    expect(text).toContain(
+      '- [ ] **A:** Is it?\n  - Read: `docs/a.md`, "Backups" _(`src/b.ts` and 1 more)_\n  - Try: Look.',
+    );
   });
 
   test("the tests come first, each once, then the questions with what called for them", () => {

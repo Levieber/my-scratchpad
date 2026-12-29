@@ -1,65 +1,78 @@
 # How the clients work
 
-Every client uses the HTTP API and shares the logic in the server, `src/modules/*/domain/` and `src/shared/`: PWA (`src/app/ui/` and each `ui/` folder), `pad` (`src/cli/`), MCP (`src/mcp/`), connected apps (Raycast in `integrations/apps/raycast/`, see [Apps](#apps)), and `pad-view` blocks (`src/modules/blocks/domain/embeds.ts` v1, `src/modules/blocks/domain/components.ts` v2 TOML).
+The PWA (`src/app/ui/` and each module's `ui/`), `pad` (`src/cli/`), MCP (`src/mcp/`) and the connected apps (`integrations/apps/`) all call the HTTP API, and share its logic in `src/modules/*/domain/` and `src/shared/`.
 
-What each one can do, feature by feature, and why one can't: [contracts/clients.toml](../contracts/clients.toml). What sets each option of a view: [contracts/view-options.toml](../contracts/view-options.toml). This page is how they behave beyond those lists.
+What each one can do, and why one can't, is in [contracts/clients.toml](../contracts/clients.toml). What sets each option of a view is in [contracts/view-options.toml](../contracts/view-options.toml). This page has the differences in how they behave, which someone would otherwise "fix".
 
-## Notes
+## Notes and views
 
-- **Roles (`src/modules/access/domain/roles.ts`):** `kind:space` = Space (bare `#space` is just a tag); `kind:template` = template (`{{date}}`, `{{time}}`, `{{datetime}}`, `{{title}}`; checkboxes show no progress); `kind:records` = records page (descendants hidden from everyday lists/trees/recent/counts unless searched with words/tag/author/`in:`, saved view, or `records=true`; totals and export always include them). PWA menus toggle `kind:template` and `kind:records`; Properties drawer edits `kind`.
-- **Components:** without a name, `scratchpad_components` answers only what each component is for, so an agent's context isn't filled with fields it won't use; the API and `pad components` answer the whole catalog.
-- **Time zone (`tz`):** relative dates (`#due<today`) and formulas use client `tz` — device zone (overridable in Settings › Dates or `--tz` on `pad ls`/`export`/`share`), or MCP `tz` (default UTC).
-- **`If-Match` (`updated_at`):** guards live-note writes everywhere (`if_match` in MCP, `--if-match` in `pad`, always on `pad edit`, always on Raycast `updateNote`/`deleteNote`/`renameLinks`). No-op `PATCH`/`replace` keeps `updated_at` and adds no revision. PWA omits `If-Match` on delete so offline outbox deletes move to Trash without `412`.
-- **CLI helpers:** `pad set --add-tag`/`--remove-tag` uses `editTags` (`src/modules/properties/domain/tags.ts`) with `If-Match` (MCP sends whole tag list via `scratchpad_update`). `pad show --body` prints raw markdown for pipes.
+- **Dates such as `today`** are read in the client's time zone: the device's, `--tz` in `pad`, or `tz` in MCP, which is UTC without one. A block's own `tz` comes first, for visitors too.
+- **`If-Match` guards an edit in every client,** since another may have changed the note. The PWA leaves it out of a delete: one made offline should still reach the trash later, instead of being refused.
+- **Tags:** `pad set --add-tag` changes one, while MCP sends the whole list.
+- **A page marked `kind:records`** hides what is under it from everyday lists and counts. A search with words, a tag, an author or `in:` finds it, and totals and the export always have it.
+- **A saved view's layout:** the PWA's picker changes it for that device alone, while `pad` and MCP change the view. Clearing it gives the choice back to each device.
+- **Options are merged,** as JSON Merge Patch does (RFC 7396), but for a `groupBy` with `by`, which is replaced whole: the fields of one shape mean nothing in another.
+- **Links by id:** the PWA's picker and MCP write `[[id|Title]]`, which outlives a rename. `pad` saves the text as it was typed.
+- **Components:** `scratchpad_components` without a name answers only what each is for, so that an agent's context isn't filled with fields it won't use.
 
 ## History
 
-- Restoring writes back `title`, `body`, `tags` (`revisionContent`, `src/modules/notes/domain/revisions.ts`), keeps `parent_id`, and records a new revision.
-- Attribution (`client`, `caller`, `model`; [http.md](http.md#who-and-where-from)) filters via `client:`/`caller:`/`model:` (plus `--client`/`--caller`/`--model` on `pad ls`/`export`/`activity` and matching MCP args). Agents set model via `--model`/`PAD_MODEL` or MCP `model`.
-- Sessions group one author + client + caller + model with ≤30 min gaps (`sessionsOf`, `src/modules/activity/domain/activity.ts`). CLI/MCP group the fetched slice; PWA fetches the full session before reviewing/undoing.
-
-## Signing in
-
-PWA uses a session cookie; `pad`, MCP, scripts, and apps send bearer tokens (OAuth or `PAD_TOKEN`). Local agents use narrow OAuth grants in `~/.config/scratchpad/agents/<name>.json` ([agents.md](agents.md#each-agents-own-sign-in)); credential rules: [tokens.md](tokens.md). Grants/tokens are capped to the owner's role (`scopes ∩ role.scopes`). Migrating instances: `pad export` → `pad import` (or Account & access › Data & backups) → reconnect clients.
+- **Restoring a version** brings back the title, the body and the tags, and leaves the note under the page it is in now.
+- **A session** is what one author wrote through one client, program and model without a long pause. `pad` and MCP group only the entries they fetched. The PWA fetches the whole session first, since it can undo it.
 
 ## Shares
 
-- A link's address (`private` or `standard`) is chosen with `address` in sharing and renewing: **Link previews** in the PWA (and **Keep link**, on an older one), `--address` in `pad`, `address` in MCP. Raycast doesn't ask, so its links are private.
+The PWA, `pad` and MCP offer both kinds of address ([http.md](http.md#links-that-carry-a-secret)). Raycast doesn't ask, so its links are private.
 
-## Views
+## Errors and waiting
 
-- Clear layout everywhere: "Each device's choice" (PWA), `pad views set --layout none`, `layout: null` (MCP).
-- PWA's layout picker overrides layout locally per device (and `?view=…&layout=…`); `pad`/MCP update the saved view itself.
+- **Every client stops waiting for a slow answer,** the PWA soonest, since a person is looking at it. It then says that the action may still finish, and doesn't undo it on the screen. Edits to notes are sent again by themselves.
+- **A failure of the server's (`5xx`) shows its request's id** in every client, which finds it in [the log](deployment.md#logs--builds). `pad` and MCP show it on a refusal too.
+- **`pad` and MCP say everything that is wrong,** for a script or an agent to correct: every field, and the place in a formula. The PWA words the first one, in the person's language. `test/mistakes.ts` has what each client tells of the same mistakes.
+- **Languages:** the PWA is in English and Portuguese, and everything else in English.
 
-## View options
+## Agents
 
-`LAYOUT_OPTIONS` (`src/shared/domain/domain.ts`); `pad` (`--options`) and MCP (`options`) merge via `mergeViewOptions` (`src/modules/views/domain/layouts.ts`: `groupBy` with `by` replaces wholesale per Kubernetes `retainKeys`; else RFC 7396).
+`pad agent add <name>` connects a coding agent on someone's computer: a sign-in, the MCP server, a skill, a block of instructions and, where the agent has such a list, what it may do without asking. Each agent is a file in `integrations/agents/adapters/`, over what they share in `integrations/agents/setup/`. It works from an installed `pad`, with no checkout. Using it is in the app's documentation, `src/modules/docs/server/manual/en/connect-an-agent.md`.
 
-- TOML-only options (v1 `key: value` is closed): `table_columns`, `table_narrow` (`list`/`scroll`/`stacked` below 721 px), `properties`, `[[highlight]]` (`when`, `tone` `danger`|`warning`|`success`, `label`, optional `style` `chip`|`text`, `icon` `calendar`|`clock`|`alert`|`check`|`flag`; first match wins; skipped for `inDoneGroup`), `totals`, `formulas` (inputs live in `pad-input` blocks; see [formulas.md](formulas.md)).
-- `groupBy` with `by: "month"` + date `property` writes `group = "month(date)"`. Block `tz` is not a view option: it pins relative-date zone for owners and visitors.
+**Each agent has a sign-in of its own, and can't widen it:**
 
-## Data and the server
+- It is a file that only the person can read, named by `pad mcp --agent <name>` or `PAD_AGENT`. The secret is never in the agent's own configuration, in an argument or in the environment.
+- By default it reads and saves notes, and can't delete, share, export or manage sign-ins (`AGENT_SCOPES` in `src/modules/access/domain/oauth.ts`). The person widens it with `--scope`, which replaces what it had. An agent connected before a default was added gets a `403` for it until it is set up again.
+- `pad agent add` and `remove`, `pad login` and `logout` refuse to run as an agent.
 
-- **Timeouts (`src/client/client.ts`):** `pad`/MCP abort after 30 s (10 min export/import); PWA has none (local cache + outbox retries).
-- **Request id:** a failure of the server's (`5xx`) ends with the id that finds it in the log ([deployment.md](deployment.md#logs--builds)) in every client; `pad` and MCP show it on refusals too. `test/clients.test.ts` has each client in `CLIENTS` (`src/shared/domain/operations.ts`) show it.
-- **What an error says beyond its message** (`ErrorDetails`, `src/shared/domain/errors.ts`): `pad` prints every field that is wrong and points at the place in a formula, and with `--json` answers them beside `code` (`error` is the message there); MCP answers the message, then the API's JSON of the error as a second text; Raycast's toast has every field; the PWA words the first. `test/mistakes.ts` holds what each client tells of the same mistakes, or why it can't meet one.
-- **Locale:** PWA is `en` or `pt-BR` (incl. errors); `pad` is English (CLI keywords, Effect help, agent usage).
-- **Links by id (`[[id|Title]]`):** PWA picker and MCP (`?links=id`) store ids; `pad` and manual typing store raw body text.
+**An agent's `pad` never falls back to acting as the person.** It ignores `PAD_TOKEN`, `PAD_TOKEN_FILE`, `PAD_AUTHOR` and the person's sign-in, and fails when its own file is missing. It refuses to run when `PAD_URL` names another server, so that nothing meant for one reaches the other. `pad mcp` inherits that variable from whatever shell started it, so there it is only ignored. `--token-file` keeps a program without an adapter apart in the same way.
 
-## The program itself
+**What it changes in someone's files:**
 
-`pad` alone has commands that work on its own machine, with no endpoint: connecting an agent, running the MCP server and updating itself (`[[program]]` in [contracts/clients.toml](../contracts/clients.toml)).
+- A file is copied beside itself before the first change, and put back whole when the agent is removed, if nothing else changed it.
+- It owns its own entries, such as the MCP server named `scratchpad`, and replaces them. Everything else is merged: permissions one by one, and instructions between two markers.
+- It refuses what it can't edit safely, such as JSON with comments or a table that is already in Codex's TOML, and says what to write by hand. It never replaces a `scratchpad` skill that the person wrote.
+- Claude Code's MCP server is changed through its own command, so it has no copy.
 
-## Apps
+**The skill says how to reach the scratchpad and what is safe.** What a feature does is a page that the agent looks up, so that it can't go out of date on someone's computer.
 
-Connected apps live under `integrations/apps/<name>/` (own `package.json` and lockfile). Like the PWA, they act as the person (`author: human`, `pad_author=human`, `client:` normalized app name, no `caller`), expose the subset in [contracts/clients.toml](../contracts/clients.toml), and open everything else in the PWA.
+**Who a local MCP server writes as** is the agent whose sign-in it uses. Without one of those, it is `PAD_AUTHOR`, then the name that the program gives itself (`src/mcp/author.ts`).
 
-- **Integration rules:** import only `src/shared/` and `src/client/oauth.ts` (`test/architecture.test.ts`; tests in `test/integrations/`). Use `discover`/`register`/`exchangeCode`/`renewHeld`/`revoke` (`src/client/oauth.ts`, [http.md](http.md#signing-apps-in-with-oauth)), `ifMatchHeader` (`src/modules/notes/domain/versions.ts`), `readError` (`src/shared/domain/errors.ts`) with `withRequestId` (`src/shared/domain/operations.ts`), and only used scopes ([tokens.md](tokens.md#pick-the-narrowest-scopes)).
-- **Errors & renewal:** `401` refreshes once under an app lock via `renewHeld` (re-auth on `invalid_grant`/`invalid_client`); `403` surfaces the missing scope and keeps input; `412` reloads the note. Custom redirect schemes require exact trust in **Account & access › Connected apps › Trusted redirect URIs** or `PAD_OAUTH_REDIRECTS` (loopback always works).
+### Remote MCP
 
-### Raycast (`integrations/apps/raycast/`)
+Claude and ChatGPT on the web can't start a program, so they connect to `/mcp` (`src/mcp/http.ts`). It runs in the API's process and on its address, and **holds no credential of its own**: it passes on the token that the person approved, so the API judges each call. It takes only a token from that sign-in, never a personal access token, and asks for nothing that imports, exports or reads backups.
 
-Listed as **Scratchy** (macOS/Windows; US English only — Raycast has no localization). Restoring an older version and the trash open in the PWA. Commands, widget, and preferences: `integrations/apps/raycast/manifest.ts`; `SCOPES`, `CLIENT_NAME`, and `DEFAULT_URL`: `integrations/apps/raycast/src/helpers/client.ts`; `REDIRECT_URI` and Raycast OAuth/storage: `integrations/apps/raycast/src/helpers/api.ts`.
+To try it on your computer:
 
-- **Dev install:** trust `REDIRECT_URI` (`raycast://oauth?package_name=Extension`) in **Connected apps › Trusted redirect URIs**, run `bun install` at root then `cd integrations/apps/raycast && bun install && bun run dev`, set **Scratchpad URL** in preferences, and approve consent in **Search Notes** as **You**. (`ray` CLI requires Node — the repo's sole exception to Bun-only tooling.)
-- **Changing and publishing it:** the steps, and what the Store takes, are in `.agents/skills/client-apps/SKILL.md`.
+```sh
+bun src/services.ts                      # the API and /mcp
+bunx @modelcontextprotocol/inspector     # "Streamable HTTP", at http://127.0.0.1:7777/mcp
+```
+
+A program on the internet needs HTTPS and an address that is trusted ([http.md](http.md#signing-apps-in-with-oauth)).
+
+## Connected apps
+
+An app such as Raycast acts as the person, not as an agent: its notes are by `human`. It does a part of what the app does and opens the PWA for the rest.
+
+- It has its own `package.json` and lockfile, and imports only what `test/architecture.test.ts` lets it from `src/`: types, error codes and signing in.
+- It asks only for the scopes it uses. On a `403` it says which is missing and keeps what was typed. On a `401` it renews once ([http.md](http.md#401-and-403)).
+- An address with a scheme of its own, such as `raycast://`, has to be trusted by the person or by the server's settings before anyone can sign in.
+
+Raycast's is in `integrations/apps/raycast/`, with how to run it in its README. It is in US English alone, since Raycast has no translations, and its `ray` command needs Node.js, the one exception to Bun here.

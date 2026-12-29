@@ -46,7 +46,7 @@ const frame = fc
 law<Picture, void, "odd-place" | "see-through" | "cleared" | "kept-gif">("an animated GIF", {
   statement:
     "As WebP it shows in each frame exactly what the GIF did, for as long and as many times; one it can't show so stays the same GIF.",
-  authority: "docs/architecture.md, Images are converted in a process of their own",
+  authority: "docs/storage.md, Images are converted in a process of their own",
   limits: "Small canvases of eight colours; a colour table of a frame's own is an example below.",
   inputs: fc.record({
     width: fc.constant(SIDE),

@@ -1,49 +1,41 @@
 # Effect
 
-Everything outside the PWA is written with [Effect](https://effect.website) 4 (`effect`, `@effect/platform-bun`, `@effect/sql-sqlite-bun`). For idiomatic usage, read the vendored source in `repos/effect/` (start at `LLMS.md` and `ai-docs/`), not the web. It is a read-only reference: don't edit it, and don't import from it (the code imports the normal packages).
+Everything outside the PWA is written with [Effect](https://effect.website) 4. To write it well, read the copy of its guides and source in `repos/effect/`, from `LLMS.md`: it is of the version in use, and the web may not be. Don't edit that copy or import from it.
 
 ## Why
 
-Effect gives one mechanism, checked by the compiler, for what would otherwise be written by hand each time:
+The compiler checks what would otherwise be written by hand each time:
 
-- **Failures in the type** (`Effect<A, E, R>`): a handler that forgets a store outcome doesn't compile, since `guard` (`app/server/resource.ts`) lists every failure it maps to a response.
-- **Dependencies as services provided by layers**: tests provide an in-memory store, a `TestClock` or a `ConfigProvider` instead of mutating `process.env`.
-- **Schema at every boundary**: one schema validates the API body, the import file and the MCP tool's input, and the TypeScript type derives from it.
-- **Structured concurrency**: timeouts, and a shutdown that closes the database on SIGINT/SIGTERM.
-- **Config that fails loudly**: a malformed value stops startup with the reason; tokens are `Redacted`.
-
-`effect` carries no runtime dependencies of its own, keeping the dependency tree minimal.
+- **Failures are in the type.** A handler that forgets what the store can answer doesn't compile.
+- **What a function needs is given to it.** A test gives it a database in memory, a clock it moves or other settings, without touching `process.env`.
+- **One schema checks each thing that comes in,** such as a request, an imported file or a tool's arguments, and is its TypeScript type.
+- **Work that takes long has a time limit,** and stopping the server closes the database.
+- **A wrong setting stops the start,** with the reason.
 
 ## Decisions
 
-**`HttpRouter`, not `HttpApi`.** `HttpApi` would derive `/openapi.json` and a typed client from one definition, but its defaults don't produce this API's contract: `{ error, message }` bodies with our codes, `invalidJson` vs `invalidBody`, `text/plain` bodies taken as the note, `405` with `Allow`, `If-Match`/`ETag`. Every client depends on that contract, and `HttpRouter` keeps it byte for byte. `HttpApi` is the next step if the contract is ever allowed to move.
+**`HttpRouter`, not `HttpApi`.** `HttpApi` would give the API's description and a typed client from one definition, but its errors, its status codes and its way of reading a body aren't this API's, and every client depends on ours. It is worth another look if that contract may ever change.
 
-**One `*` route per path.** Each path is one route that dispatches on the method and answers the others with `405` + `Allow` (`resource()`), rather than relying on how the router ranks per-method routes against `*`.
+**Each path is one route,** which chooses by method and answers the others with `405` and `Allow`, instead of depending on how the router orders them.
 
-**Our migrator, not `effect/sql`'s.** `Migrator` keeps numeric ids in its own table; this database records string ids (`0001.notes`) in `schema_migrations`.
+**Our own migrator.** Effect's keeps numbers in a table of its own, and this database already records names.
 
-**SQL failures are defects.** A `SqlError` means the database is broken and no caller can do better than `internal`. The store turns them into defects (`run` in `shared/storage/sql.ts`), so its signatures list only domain outcomes; the server logs a defect and answers `500 internal`.
+**A failure of SQL is a defect.** It means that the database is broken, and no caller can do better than `500 internal`. So the store's types have only what can really be answered.
 
-**Check-then-write in a transaction.** Requests run as concurrent fibers, so If-Match, append and create-with-id check and write in one `sql.withTransaction`, which holds the single connection. `test/app/server/api.test.ts` races parallel appends and If-Match writes to hold it.
+**A check and its write are in one transaction,** since requests run at the same time. `test/app/server/api.test.ts` races them.
 
-**Responses aren't decoded.** The client trusts response shapes (typed, not validated): the CLI and the deployed server are often different versions, and a field one side doesn't know must not become a failure. Requests, rows and imports are decoded.
+**A client doesn't check answers.** `pad` and the server are often of different versions, and a field that one doesn't know must not become a failure. Requests, rows and imports are checked.
 
-**Validation messages are ours.** Schema names the innermost failure (`Expected string at ["tags"][0]`); `inputProblem` maps it to the field's one-line rule (`tags must be an array of strings`), for the API's errors and `pad import`.
+**Messages about a wrong field are ours,** as one line that says what the field takes, and not Effect's.
 
-**The PWA has no Effect.** Its state is React's and TanStack Query's, and the outbox is already explicit; Effect would only grow the bundle. `test/architecture.test.ts` keeps `web/` from importing it, and `test/app/ui/bundle.test.ts` checks the built bundle, since one runtime value taken from a Schema module (`shared/domain/domain.ts`) pulls Schema in with it: such a value lives in a module without Effect (`shared/domain/ids.ts`).
+**The PWA has no Effect,** which would only make it larger. One value imported from a file with a schema brings all of Schema into the page, so what the page needs is in a file without Effect. `test/app/ui/bundle.test.ts` looks for it in what is built.
 
-**Modules by path, never a barrel.** `import { Effect } from "effect"` loads every module Effect has, because Bun doesn't tree-shake at runtime; `import * as Effect from "effect/Effect"` loads one. The architecture test refuses barrels.
+**Import a module by its path,** as in `import * as Effect from "effect/Effect"`. From `"effect"`, Bun loads all of them at each start.
 
-**Tests stay on `bun test`.** No `@effect/vitest`: `test/support.ts` builds the production layers into a `ManagedRuntime` per test and runs effects with `runPromise`; time is a `TestClock` the test moves.
+**Tests stay on `bun test`,** without `@effect/vitest`. `test/support.ts` gives each one the parts that production has.
 
 ## Living with it
 
-- **Startup.** Run from source, Bun transpiles every module on each run, which a tight loop of `pad` calls feels. So `pad` is compiled ahead of time (`bun run build:pad`), and must be rebuilt after a code change ([agents.md](agents.md)).
-- **A young major.** Some modules (`http`, `cli`, `ai`) are marked unstable; versions are pinned exactly, and `repos/effect` follows the release in use ([repos/README.md](../repos/README.md)).
-- **The CLI's parser.** Text starting with `-` needs `--` (`pad append <id> -- "- [ ] item"`, `pad ls -- -#log`). `pad --help` lists Effect's own flags too.
-
-## Where to go next
-
-- `HttpApi` for a generated `/openapi.json` and a typed client, if the contract may move.
-- Decode responses in the client if client and server versions ever move in lockstep.
-- Spans (`Effect.fn("name")` on the request path, an OpenTelemetry exporter) if the logs stop being enough.
+- **`pad` is compiled ahead of time,** since loading every module at each start is slow when an agent calls it many times.
+- **Some modules are marked unstable** (`http`, `cli`, `ai`), so the version is exact, and `repos/effect/` follows it ([repos/README.md](../repos/README.md)).
+- **Text that starts with `-` comes after `--`** in `pad`, as in `pad append <id> -- "- [ ] item"`.

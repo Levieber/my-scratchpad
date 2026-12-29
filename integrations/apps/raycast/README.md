@@ -23,3 +23,15 @@ There is no token to copy. To disconnect, use the **Sign out** action in **Searc
 ## Privacy
 
 The extension only talks to the server you set. Raycast keeps your sign-in in its encrypted storage.
+
+## From the source
+
+You need [Bun](https://bun.sh), and [Node.js](https://nodejs.org) for Raycast's own command:
+
+```sh
+git clone https://github.com/Levieber/my-scratchpad && cd my-scratchpad
+bun install
+cd integrations/apps/raycast && bun install && bun run dev
+```
+
+The commands appear in Raycast while this runs, and stay after you stop it. Then follow **Set up** above.

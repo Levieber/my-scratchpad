@@ -1,6 +1,6 @@
 ---
 name: Task (docs, workflow, refactor)
-about: Work with no new capability: docs, skills, tooling, cleanup (.agents/skills/create-issue/SKILL.md)
+about: Work with no new capability: docs, skills, tooling, cleanup
 labels: documentation
 ---
 

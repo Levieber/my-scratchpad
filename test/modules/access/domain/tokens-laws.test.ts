@@ -22,7 +22,7 @@ const works = ({ scopes, expiresAt }: Reach, scope: Scope, moment: string) =>
 law("a token never does more than what makes it", {
   statement:
     "A token is refused exactly when it holds a scope, or lives at a moment, that what makes it doesn't",
-  authority: "docs/tokens.md",
+  authority: "docs/http.md, Authentication",
   limits: "That the server passes the scopes and expiry of the request is the API's tokens test.",
   inputs: fc.record({ asked: reach, maker: reach }),
   states: ["allowed", "scope", "outlives"],
