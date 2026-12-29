@@ -1,6 +1,6 @@
 // The text beside a checkbox, kept as text. The Read view and what a visitor is given of a shared note
 // (sharing/server/shared-body.ts) read a body through this, so that both see the same blocks in it.
-import { DEFINES, fenceLines, inFences, tabsAsSpaces } from "./checklist";
+import { DEFINES, fenceLines, frontMatterLines, inFences, tabsAsSpaces } from "./checklist";
 
 const TASK_LINE = /^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+)(.*)$/;
 const ORDERED_START = /^(\d{1,9})([.)])(?=\s|$)/;
@@ -51,7 +51,8 @@ const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
 function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | null)[]) {
   if (text.includes(HIDDEN)) return text;
   const lines = text.split("\n");
-  const read: string[] = [];
+  const front = frontMatterLines(lines);
+  const read = lines.slice(0, front);
   let open = "";
   let unseen = false;
   let textAt = 0;
@@ -65,6 +66,7 @@ function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | nul
     return DEFINES.test(line) || (line.includes("|") && TABLE_RULE.test(lines[i + 1] ?? ""));
   };
   for (const [i, line] of lines.entries()) {
+    if (i < front) continue;
     const [, fence, info = ""] = FENCE.exec(line) ?? [];
     const kind = kinds[i];
     const lineAbove = above;

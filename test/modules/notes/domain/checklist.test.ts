@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { progress, tasks } from "@/modules/notes/domain/checklist";
+import { frontMatterLines, progress, tabsAsSpaces, tasks } from "@/modules/notes/domain/checklist";
 
 describe("progress", () => {
   test("counts ticked and total checkboxes in any list style", () => {
@@ -36,6 +36,34 @@ describe("tasks", () => {
       { line: 2, done: true },
       { line: 6, done: false },
     ]);
+  });
+
+  // The page skips what a note starts with between two `---`, so a box there would shift the rest.
+  describe("front matter is not read", () => {
+    const lines = (body: string) => tasks(body).map((t) => t.line);
+
+    test("a fence in it hides no task below", () => {
+      expect(lines("---\ncmd: |\n  ```\n---\n- [ ] real")).toEqual([4]);
+      expect(lines("\uFEFF---\r\n```\r\n---\r\n- [ ] real")).toEqual([3]);
+    });
+
+    test("no lines have none", () => {
+      expect(frontMatterLines([])).toBe(0);
+    });
+
+    test("a checkbox in it is no task", () => {
+      expect(lines("---\n- [ ] fake\n---\n- [ ] real")).toEqual([3]);
+    });
+
+    test("its tabs stay, since one before a rule keeps it from ending there", () => {
+      expect(tabsAsSpaces("---\n\t---\n---\n-\ta")).toBe("---\n\t---\n---\n- a");
+    });
+
+    test("without a second rule, below another line or beside a space, a rule starts none", () => {
+      expect(lines("---\n- [ ] real")).toEqual([1]);
+      expect(lines("\n---\n- [ ] real\n---")).toEqual([2]);
+      expect(lines("--- \n- [ ] real\n---")).toEqual([1]);
+    });
   });
 
   // The Read view maps its Nth rendered box to the Nth of these, so a fence must close where
