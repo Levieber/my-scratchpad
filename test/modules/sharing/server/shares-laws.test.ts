@@ -64,7 +64,7 @@ type Link = { token: string; via: Slot | null; address: ShareAddress };
 
 law<Op[], void, State>("shares: which links open which notes", {
   statement:
-    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; ending only what it brought in keeps its own, and every link shared apart; renewing one ends its old secret alone. A new address keeps the secret, so one that hosts may have logged never becomes private. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
+    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; ending only what it brought in keeps its own, and every link that was there before it; renewing one ends its old secret alone. A new address keeps the secret, so one that hosts may have logged never becomes private. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
   authority: "src/modules/sharing/storage/shares.ts; docs/architecture.md, Security and access",
   limits:
     "What the public page shows of a note, and links made with the secret in the path, are test/modules/sharing/server/shares.test.ts.",
@@ -108,6 +108,15 @@ law<Op[], void, State>("shares: which links open which notes", {
         { do: "share", on: 3, with: [] },
         { do: "share", on: 0, with: [1, 3] },
         { do: "share", on: 1, with: [2] },
+        { do: "unshare-along", on: 0 },
+      ],
+    },
+    {
+      name: "a link asked for again still ends with the one that brought it in",
+      enters: ["brought-in", "own-kept"],
+      input: [
+        { do: "share", on: 0, with: [1] },
+        { do: "share", on: 1, with: [] },
         { do: "unshare-along", on: 0 },
       ],
     },

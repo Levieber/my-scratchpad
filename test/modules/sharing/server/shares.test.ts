@@ -1189,6 +1189,22 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     expect((await share(host.id)).text_hidden).toEqual(told);
   });
 
+  test("a note isn't shared when what a visitor would see of it can't be worked out", async () => {
+    const old = await post("# Old", ["v"]);
+    await share(old.id);
+    await post("# Newer", ["v"]);
+    const host = await post("# Host\n\n```pad-view\nquery: #v\nlimit: 1\n```");
+    await server!.run(
+      Effect.flatMap(
+        SqlClient.SqlClient,
+        (sql) => sql`UPDATE notes SET tags = '["v", 1]' WHERE id = ${old.id}`,
+      ),
+    );
+    expect((await call("POST", `/api/notes/${host.id}/share`)).status).toBe(500);
+    const shares = (await call("GET", "/api/shares")).data as Share[];
+    expect(shares.map((s) => s.note_id)).toEqual([old.id]);
+  });
+
   test("a note with more footnotes than can be checked is given up when it has a block", async () => {
     const notes = Array.from({ length: 5001 }, (_, i) => `[^${i}]: a`).join("\n");
     const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';

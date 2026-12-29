@@ -209,8 +209,9 @@ export const makeShares = (sql: SqlClient.SqlClient, userId: string, activity: A
     unshare: (id: string, author = "human") => revoke(id, sql`note_id = ${id}`, author),
 
     /**
-     * Revokes the links that the note's brought in, theirs included, and keeps its own. A note
-     * shared on its own, or brought in by another, stays shared.
+     * Revokes the links that the note's brought in, theirs included, and keeps its own. A note that
+     * had a link already, its own or from another, stays shared. One keeps being brought in when
+     * its link is asked for again: revoking the first then still ends all that it made public.
      */
     unshareAlong: (id: string, author = "human") => revoke(id, sql`via = ${id}`, author),
 

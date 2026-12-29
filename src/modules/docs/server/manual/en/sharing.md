@@ -5,7 +5,7 @@ summary: Give anyone a link that reads one note, and end it when you want.
 
 Open the note and choose <<ui:common.share>>, then <<ui:share.create>>. Whoever has the link reads the latest version of the note, without signing in. They can't change it, and don't see its tags, author or history.
 
-Notes it links to or shows in a list aren't shared with it. You can include them when you make the link, or later with <<ui:share.shareThem>>. <<ui:share.onlyThis>> ends the links they got that way and keeps the one of this note. A note you shared by itself stays shared.
+Notes it links to or shows in a list aren't shared with it. You can include them when you make the link, or later with <<ui:share.shareThem>>. <<ui:share.onlyThis>> ends the links they got that way and keeps the one of this note. A note that already had a link stays shared. One that got its link this way loses it, even if you have sent that link to someone.
 
 Its images and files are shared with it, and only through the link: revoking it closes them too.
 

@@ -21,6 +21,7 @@ import type { ShareResult } from "@/shared/domain/domain";
 import type { Bucket } from "@/shared/server/bucket";
 
 import {
+  candidates,
   embeddedNotes,
   linkedNotes,
   sharedFile,
@@ -73,6 +74,9 @@ export const shareRoutes = (
           const zone = yield* readTimeZone(searchParams(req));
           const embedded = asked.embeds ? yield* embeddedNotes(store, id, zone) : [];
           const linked = asked.links ? yield* linkedNotes(store, id) : [];
+          // Read before anything is public: slow or failing after that, whoever asked would be told
+          // that it wasn't shared.
+          const hidden = yield* textHidden(store, id, [...embedded, ...linked], zone);
           const result = yield* store.share(
             id,
             [...embedded, ...linked].map((n) => n.id),
@@ -90,7 +94,7 @@ export const shareRoutes = (
               share: shareOf(result.share, at),
               embedded: membersOf(embedded),
               linked: membersOf(linked),
-              text_hidden: yield* textHidden(store, id, [...embedded, ...linked], zone),
+              text_hidden: yield* candidates(store, hidden),
             } satisfies ShareResult,
             result.created ? 201 : 200,
             result.created ? { location: `/api/notes/${encodeURIComponent(id)}/share` } : undefined,

@@ -420,7 +420,8 @@ export const linkedNotes = (store: Shares, id: string) =>
     return yield* Effect.forEach(ids, store.get);
   });
 
-const candidates = (store: Shares, notes: readonly Note[]) =>
+/** What an answer says of notes that are shared, or could be. */
+export const candidates = (store: Shares, notes: readonly Note[]) =>
   Effect.map(store.linksOf(notes), (links) =>
     notes.map((n) => ({ id: n.id, title: n.title, shared: links.has(n.id) })),
   );
@@ -434,10 +435,9 @@ export const textHidden = (store: Shares, id: string, others: readonly Note[], t
     const found = yield* embeddedNotes(store, id, timeZone, true);
     const notes = new Map([yield* store.get(id), ...others, ...found].map((n) => [n.id, n]));
     // Each is read as a visitor's page is, so others are answered in between.
-    const hidden = yield* Effect.filter([...notes.values()], (note) =>
+    return yield* Effect.filter([...notes.values()], (note) =>
       Effect.as(Effect.yieldNow, hidesText(note.body)),
     );
-    return yield* candidates(store, hidden);
   });
 
 /** `GET /api/notes/:id/share`: its link, if any, and what sharing its embeds and links would add. */
@@ -450,7 +450,10 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
       share: share._tag === "Some" ? shareOf(share.value, origin) : null,
       embedded: yield* candidates(store, shown),
       linked: yield* candidates(store, linked),
-      text_hidden: yield* textHidden(store, id, [...shown, ...linked], timeZone),
+      text_hidden: yield* candidates(
+        store,
+        yield* textHidden(store, id, [...shown, ...linked], timeZone),
+      ),
     } satisfies SharePreview;
   });
 
