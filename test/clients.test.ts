@@ -103,10 +103,10 @@ function pwaEndpoints(): Set<string> {
   for (const m of sharedSrc.matchAll(/fetch\(\s*`(\/api\/[^`]+)`/g))
     found.add(`GET ${normalize(m[1]!)}`);
   const backupsSrc = readFileSync(
-    join(ROOT, "src/modules/data/ui/components/backups-section.tsx"),
+    join(ROOT, "src/modules/data/ui/components/backup-days.tsx"),
     "utf8",
   );
-  for (const m of backupsSrc.matchAll(/href=\{`(\/api\/[^`]+)`\}/g))
+  for (const m of backupsSrc.matchAll(/href: `(\/api\/[^`]+)`/g))
     found.add(`GET ${normalize(m[1]!)}`);
   return found;
 }

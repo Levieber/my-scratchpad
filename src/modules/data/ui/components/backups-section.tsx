@@ -1,9 +1,7 @@
-import { DownloadIcon } from "lucide-react";
-
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
 import { useSessionUser } from "@/modules/access/ui/hooks/session-user.hook";
+import { BackupDays } from "@/modules/data/ui/components/backup-days";
 import { useBackups } from "@/modules/data/ui/hooks/backups.hook";
-import { dateTime } from "@/modules/notes/ui/helpers/listing";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { formatBytes } from "@/shared/domain/format-bytes";
 import { Button } from "@/shared/ui/components/controls/button";
@@ -74,34 +72,7 @@ export function BackupsSection() {
             <p className="text-sm text-muted-foreground">{t.backups.empty}</p>
           )}
           {!loading && !error && data?.enabled && data.backups.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {data.backups.map((b) => (
-                <li
-                  key={b.name}
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-card p-3.5 max-wide:p-3"
-                >
-                  <span className="flex min-w-0 flex-1 basis-52 flex-col gap-0.5">
-                    <span className="truncate font-mono text-sm font-medium">{b.name}</span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {dateTime(b.taken_at)} · {formatBytes(b.bytes)}
-                    </span>
-                  </span>
-                  <Button
-                    variant="outline"
-                    render={
-                      <a
-                        href={`/api/backups/${encodeURIComponent(b.name)}`}
-                        download={b.name}
-                        aria-label={t.backups.downloadNamed(b.name)}
-                      />
-                    }
-                  >
-                    <DownloadIcon aria-hidden />
-                    {t.backups.download}
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            <BackupDays backups={data.backups} />
           )}
         </div>
       )}

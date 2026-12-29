@@ -23,7 +23,7 @@ It has your notes, their history, views and pins, and a `.tar` has their files t
 
 Do this when notes are gone from the trash too.
 
-1. In **Account & access › Data & backups**, download the backup from before they were lost.
+1. In **Account & access › Data & backups**, download the backup from before they were lost. **Go to a day** finds the ones of a date.
 2. Choose **Import…** in the same place, and pick that file.
 
 Only what is missing comes back. A note that still exists stays as it is, so nothing you wrote since is lost. A note that is in the trash isn't touched either: restore it there.

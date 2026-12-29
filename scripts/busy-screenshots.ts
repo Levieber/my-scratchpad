@@ -201,7 +201,7 @@ const PAGE_SHOTS: Record<AppPage, ((seeded: Seeded) => Shot[]) | { leftOut: stri
   apps: () => list("apps", /^App: /),
   tokens: () => list("tokens", /^Token: /),
   files: () => list("files", /^Garden \d+/),
-  backups: () => list("backups", /^pad-/),
+  backups: () => list("backups", "By day"),
   members: () => list("members", /^Member: /),
   invites: () => list("invites", /^Used$/),
   roles: { leftOut: "the server's own roles, which nobody can add to" },
