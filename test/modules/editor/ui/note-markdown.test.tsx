@@ -422,3 +422,35 @@ describe("a tab that indents a line counts as the columns up to the next multipl
     expect(parseMarkdown("- a\n\t- b").children).toHaveLength(1);
   });
 });
+
+describe("code that opens beside a list marker", () => {
+  test("keeps the lines that look like a definition, with spaces or tabs", () => {
+    const text = "[section]: value\n[^1]: note\n~~~\nend";
+    for (const [marker, indent] of [
+      ["1. ", "   "],
+      ["- ", "  "],
+      ["-\t", "\t"],
+      ["- - ", "    "],
+    ]) {
+      const lines = `${text}\n\`\`\``.replace(/^/gm, indent!);
+      const { document } = readNote(`${marker}\`\`\`yaml\n${lines}`);
+      expect(JSON.stringify(document.children)).toContain(JSON.stringify(text));
+    }
+  });
+
+  test("doesn't hide the links and footnotes defined below it", () => {
+    for (const code of ["- ```\n  x\n  ```", "- ````md\n  ```\n  ````", "1. ~~~\n   ```\n   ~~~"]) {
+      const { children } = readNote(
+        `${code}\n\nsee [r][] and[^1]\n\n[r]: https://e.com\n[^1]: foot`,
+      ).document;
+      expect(children.map(({ type }) => type)).toEqual(["list", "paragraph", "footnotes"]);
+      expect(JSON.stringify(children[1])).toContain("https://e.com");
+    }
+  });
+
+  // Once this one fails, the parser sees such a fence open: `hideCode` can go, and this with it.
+  test.failing("is seen by the parser without help", () => {
+    const [list] = parseMarkdown("- ```\n  [a]: b\n  ```").children;
+    expect(JSON.stringify(list)).toContain("[a]: b");
+  });
+});

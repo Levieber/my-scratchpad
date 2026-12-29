@@ -29,9 +29,9 @@ import {
 } from "@/modules/blocks/domain/shared-placeholders";
 import { filesIn } from "@/modules/files/domain/files";
 import { inputParams, type TotalsAnswer } from "@/modules/formulas/domain/formula";
-import { tabsAsSpaces } from "@/modules/notes/domain/checklist";
 import { sameTitle, targetsIn, withoutIds } from "@/modules/notes/domain/links";
 import { spaceDescription } from "@/modules/notes/domain/spaces";
+import { asPageReads } from "@/modules/notes/domain/task-text";
 import {
   dayIn,
   parseWhen,
@@ -125,7 +125,8 @@ export function componentsIn(body: string): ParsedComponent[] {
         walk(block.children);
     }
   };
-  walk(parseMarkdown(tabsAsSpaces(body)).children);
+  const { text, shown } = asPageReads(body);
+  walk(shown(parseMarkdown(text).children));
   return found;
 }
 

@@ -1,6 +1,6 @@
 // The text beside a checkbox, kept as text. The Read view and what a visitor is given of a shared note
 // (sharing/server/shared-body.ts) read a body through this, so that both see the same blocks in it.
-import { inFences, tabsAsSpaces } from "./checklist";
+import { DEFINES, fenceLines, inFences, tabsAsSpaces } from "./checklist";
 
 const TASK_LINE = /^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+)(.*)$/;
 const ORDERED_START = /^(\d{1,9})([.)])(?=\s|$)/;
@@ -25,9 +25,47 @@ export function taskTextAsText(body: string, code = inFences(body.split("\n"))) 
     .join("\n");
 }
 
+// A character no note is written with, from the range Unicode leaves to programs.
+const HIDDEN = "\uE001";
+const FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+
 /**
- * A body as the page has the parser read it. What is code is found once, in the body as written:
- * with its tabs turned into spaces, a line of code that keeps one could look like the end of it.
+ * Before it reads lists, the parser takes the definitions of links and footnotes out of the lines,
+ * and doesn't see a fence open beside a marker. It would take lines like `[a]: b` out of that code,
+ * and its closing fence for one that opens and hides every definition below. So those lines start
+ * with a character that `shown` takes out of what was read, and the closing fence is
+ * written further in.
  */
-export const asPageReads = (body: string) =>
-  taskTextAsText(tabsAsSpaces(body), inFences(body.split("\n")));
+function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | null)[]) {
+  if (text.includes(HIDDEN)) return text;
+  let unseen = false;
+  return text
+    .split("\n")
+    .map((line, i) => {
+      if (kinds[i] === "open") unseen = !FENCE.test(line);
+      else if (kinds[i] && unseen && (FENCE.test(line) || DEFINES.test(line)))
+        return kinds[i] === "close"
+          ? line.trimStart().padStart(line.trimStart().length + 4)
+          : line.replace(/^ */, (space) => space + HIDDEN);
+      return line;
+    })
+    .join("\n");
+}
+
+/**
+ * A body as the page has the parser read it, and what takes out of the result what was only for the
+ * parser. What is code is found once, in the body as written: with its tabs turned into spaces, a
+ * line of code that keeps one could look like the end of it.
+ */
+export function asPageReads(body: string): { text: string; shown: <T>(read: T) => T } {
+  const kinds = fenceLines(body.split("\n"));
+  const inCode = kinds.map((kind) => kind !== null);
+  const written = taskTextAsText(tabsAsSpaces(body), inCode);
+  const text = hideCode(written, kinds);
+  const hides = text !== written && text.includes(HIDDEN);
+  return {
+    text,
+    shown: (read) =>
+      hides ? (JSON.parse(JSON.stringify(read).replaceAll(HIDDEN, "")) as typeof read) : read,
+  };
+}

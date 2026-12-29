@@ -241,7 +241,7 @@ function fenceWalker() {
 }
 
 /** What the parser takes out of the text, wherever it is, as the definition of a link or footnote. */
-const DEFINES = /^ {0,3}\[[^\]]+\]:/;
+export const DEFINES = /^ {0,3}\[[^\]]+\]:/;
 
 /** What a line starts with that says which list item it is in: spaces, tabs and markers. */
 const LEAD = /^([^\S\r]*)((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)/;
@@ -283,6 +283,16 @@ export function tabsAsSpaces(body: string): string {
       return DEFINES.test(line) && !DEFINES.test(text) ? line.replace("[", "\\[") : line;
     })
     .join("\n");
+}
+
+/** What each of `lines` is to a code block: the fence that opens or closes it, its text, or null. */
+export function fenceLines(lines: readonly string[]): ("open" | "text" | "close" | null)[] {
+  const fences = fenceWalker();
+  return lines.map((text) => {
+    if (!fences.isCode(text)) return null;
+    if (!fences.isText()) return "open";
+    return fences.unclosed() === null ? "close" : "text";
+  });
 }
 
 /** Whether each of `lines` is a fence or inside one. */
