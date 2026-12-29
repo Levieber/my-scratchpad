@@ -28,45 +28,71 @@ export function taskTextAsText(body: string, code = inFences(body.split("\n"))) 
 // A character no note is written with, from the range Unicode leaves to programs.
 const HIDDEN = "\uE001";
 const FENCE = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
+const FOOTNOTE = /^ {0,3}\[\^[^\]]+\]:/;
 /** What is before a fence beside a marker, a task's box aside: as far in as the item's text. */
 const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
 
 /**
- * Before it reads lists, the parser takes the definitions of links and footnotes out of the lines,
- * and doesn't see a fence open beside a marker. It would take lines like `[a]: b` out of that code,
- * and its closing fence for one that opens and hides every definition below. So those lines start
- * with a character that `shown` takes out of what was read, and the closing fence is written
- * further in, which an item leaves room for. `open` is the fence that the parser has open there: one
- * that an item above left open hides the lines by itself, and ends for it at the next fence. A
- * definition further out than the item's text isn't code that was left open, but one to read.
+ * Before it reads lists, the parser takes the definitions of links and footnotes out of the lines.
+ * It doesn't see there that a fence opens beside a marker, or that an item ends one it left open.
+ * It would take lines like `[a]: b` out of that code, or read no definition below it. So:
+ *
+ * - A line of code that it would misread starts with a character that `shown` takes out again. A
+ *   definition further out than the item's text isn't code that was left open, but one to read.
+ * - The closing fence is written further in, which an item leaves room for. Not below a footnote,
+ *   which it would then be the text of.
+ * - Code that its item ends gets a closing fence.
+ *
+ * `open` is the fence that the parser has open there.
  */
 function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | null)[]) {
   if (text.includes(HIDDEN)) return text;
+  const lines = text.split("\n");
+  const read: string[] = [];
   let open = "";
   let besideMarker = false;
   let textAt = 0;
-  return text
-    .split("\n")
-    .map((line, i) => {
-      const [, fence, info = ""] = FENCE.exec(line) ?? [];
-      const kind = kinds[i];
-      if (kind === "open") {
-        besideMarker = !fence;
-        textAt = BEFORE_FENCE.exec(line)?.[1]!.length ?? 0;
-      } else if (
-        kind &&
-        besideMarker &&
-        !open &&
-        (fence || (DEFINES.test(line) && line.search(/\S/) >= textAt))
-      )
-        return kind === "close"
-          ? `    ${line.trimStart()}`
-          : line.replace(/^ */, (space) => space + HIDDEN);
-      if (!open) open = fence ?? "";
-      else if (fence?.startsWith(open) && !info.trim()) open = "";
-      return line;
-    })
-    .join("\n");
+  let inFootnote = false;
+  /** Where to write the fence that is missing, and that fence. */
+  let missing: { below: number; fence: string } | undefined;
+  for (const [i, line] of lines.entries()) {
+    const [, fence, info = ""] = FENCE.exec(line) ?? [];
+    const kind = kinds[i];
+    const indent = line.search(/\S/);
+    const belowFootnote = inFootnote;
+    inFootnote = !open && (FOOTNOTE.test(line) || (inFootnote && indent >= 4));
+    if (kind === "open") {
+      besideMarker = !fence;
+      textAt = BEFORE_FENCE.exec(line)?.[1]!.length ?? 0;
+      if (fence && !open) {
+        let end = i + 1;
+        while (kinds[end] === "text") end++;
+        if (end < lines.length && kinds[end] !== "close") {
+          while (!lines[end - 1]!.trim()) end--;
+          missing = { below: end - 1, fence: line.slice(0, indent) + fence };
+        }
+      }
+    }
+    if (kind === "close" && besideMarker && !open && fence && !belowFootnote) {
+      read.push(`    ${line.trimStart()}`);
+      continue;
+    }
+    const misread = fence || (DEFINES.test(line) && indent >= textAt);
+    if (kind === "text" && besideMarker && !open && misread) {
+      read.push(line.replace(/^ */, (space) => space + HIDDEN));
+      inFootnote = false;
+      continue;
+    }
+    if (!open) open = fence ?? "";
+    else if (fence?.startsWith(open) && !info.trim()) open = "";
+    read.push(line);
+    if (missing?.below === i) {
+      read.push(missing.fence);
+      missing = undefined;
+      open = "";
+    }
+  }
+  return read.join("\n");
 }
 
 /**

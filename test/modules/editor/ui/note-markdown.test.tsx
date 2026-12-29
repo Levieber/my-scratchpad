@@ -465,10 +465,23 @@ describe("code that opens beside a list marker", () => {
     for (const code of [
       "- a\n  ```\n  code\n\n- ```\n  y\n  ```",
       "- a\n  ```\n  code\n- ````md\n  ```\n  [a]: b\n  ````",
+      "- ```\n  ```\n  ```",
+      "- a\n  ```\n  code",
+      "- ```\n  y\n  ```\n- b\n  ```\n  z",
     ]) {
       const { children } = readNote(`${code}\n\n[r][]\n\n[r]: https://e.com`).document;
       expect(JSON.stringify(children.at(-1))).toContain("https://e.com");
     }
+  });
+
+  test("doesn't take in the text below it when a footnote is right above its end", () => {
+    const { children } = readNote("see[^n]\n\n- ```\n  x\n[^n]: q\n  ```\n  after\n\nend").document;
+    expect(JSON.stringify(children[1])).toContain('{"type":"text","value":"after"}');
+  });
+
+  test("ends with its item as before, with a closing fence or without", () => {
+    const [list] = readNote("- a\n  ```\n    in\n  out\n\n- b").document.children;
+    expect(list).toMatchObject({ items: [{ children: [{}, { value: "  in\nout" }] }, {}] });
   });
 
   // Once this one fails, the parser sees such a fence open: `hideCode` can go, and this with it.
