@@ -96,6 +96,8 @@ A theory read from the code, before the bug can be repeated, is the usual way to
 6. **Say what the cause is, and show it:** turning it on and off turns the failure on and off. Asked only why, report this with the smallest fix, take out what you added, and stop.
 7. **To fix it,** turn the small case into a test that fails where a real caller comes in. Then fix, look for the same mistake elsewhere, and run the first command again. If no test can reach it, report that: the design is part of the problem.
 
+**The cause is in a library or a tool, not in our code?** Load `dependencies` now: it says how to leave a test that notices the fix, and how to report it.
+
 **Can't repeat it?** Say what you tried and what would help, such as a log line or a recording. A guess isn't a fix.
 
 _"Find the cause" is adapted from `diagnosing-bugs` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, © 2026 Matt Pocock)._

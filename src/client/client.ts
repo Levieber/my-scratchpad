@@ -32,6 +32,7 @@ import type { PlaygroundInput, PlaygroundResult } from "@/modules/docs/domain/pl
 import { filePath } from "@/modules/files/domain/files";
 import type { FileList, NewUpload, StoredFile, Upload } from "@/modules/files/domain/schemas";
 import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
+import type { NoteOutline, NotePart, PartAsked } from "@/modules/notes/domain/parts";
 import type { Edit } from "@/modules/notes/domain/replace";
 import type { Trash } from "@/modules/notes/domain/trash";
 import { ifMatchHeader } from "@/modules/notes/domain/versions";
@@ -380,6 +381,20 @@ const make = Effect.fnUntraced(function* ({
     });
   };
 
+  /** A server from before notes were read in parts has no such endpoint, which says little. */
+  const inParts = <T>(read: Effect.Effect<T, ApiError>) =>
+    Effect.mapError(read, (e) =>
+      e.code === "notFound"
+        ? new ApiError({
+            status: e.status,
+            code: e.code,
+            requestId: e.requestId,
+            message:
+              "This server is older and can't read a note in parts: read the whole note, or update the server",
+          })
+        : e,
+    );
+
   return {
     /** The live note `name` is the id of, and those titled it: what `pageFor` chooses from. */
     pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named${query({ name })}`),
@@ -390,6 +405,11 @@ const make = Effect.fnUntraced(function* ({
     /** The totals of a search: each `Name = formula` over every match, overall and per group. */
     totals: (q: TotalsParams) => req<TotalsAnswer>("GET", `/api/totals${query(q)}`),
     get: (id: string) => req<AnsweredNote>("GET", note(id)),
+    /** The note with its sections in place of its text. */
+    outline: (id: string) => inParts(req<NoteOutline>("GET", `${note(id)}/outline`)),
+    /** One section or range of its lines, as the outline names and numbers them. */
+    part: (id: string, asked: PartAsked) =>
+      inParts(req<NotePart>("GET", `${note(id)}/part${query(asked)}`)),
     /** The notes linking to it with `[[its title]]` or `[[its id]]`. */
     backlinks: (id: string) => req<Note[]>("GET", `${note(id)}/backlinks`),
     /** Its own `[[links]]` in order, each with the note it names or null. */

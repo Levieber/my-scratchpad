@@ -1,7 +1,7 @@
 ---
 title: Planos e registros com agentes
 summary: Combine um plano com um agente de IA em uma nota, acompanhe o trabalho dele e confira o que ele mudou.
-english: "ba0a016a4507"
+english: "06630db67547"
 ---
 
 Um agente como o Claude Code lê e escreve as mesmas notas que você.
@@ -31,6 +31,7 @@ Imports show a preview before anything is saved.
 ```
 
 - Marque um passo trocando só a linha dele (`scratchpad_replace`, `pad replace`), nunca enviando a nota inteira, para que uma mudança feita pela pessoa nesse meio-tempo continue lá.
+- De um plano ou registro que ficou longo, leia só a seção necessária (`scratchpad_get` com `section`, `pad show --section`). Sem dizer uma, `scratchpad_get` lista as seções de uma nota longa, como faz `pad show --outline`.
 - Antes de continuar, leia o que mudou desde a última leitura (`scratchpad_diff` com `since`, `pad diff --since`).
 - Escreva uma decisão no plano quando ela for tomada, com o motivo.
 

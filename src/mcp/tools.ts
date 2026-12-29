@@ -152,7 +152,7 @@ const searchFilters = {
 
 const Search = read(
   "scratchpad_search",
-  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a column or a property. Answers `notes`, as previews, and `problems` when something in the query can't be read as an operator or a condition (it then finds less than was meant); use scratchpad_get for the full body.",
+  "List or full-text search the user's scratchpad notes. Most recently updated first, unless `sort` names a column or a property. Answers `notes`, as previews with the length of each (`chars`), and `problems` when something in the query can't be read as an operator or a condition (it then finds less than was meant); use scratchpad_get to read one.",
   {
     query: Schema.optional(
       described(
@@ -216,14 +216,46 @@ const Totals = read(
   },
 ).annotate(Tool.Title, "Totals of a search");
 
+/**
+ * What a note's text may cost an agent before it asks for it: about 4,000 tokens, paid again on
+ * every turn after. A longer one answers its outline, and a part of it is cut here.
+ */
+export const LONG_NOTE_CHARS = 16_000;
+
 const SAVED =
   "Answers the note's id, title and new `updated_at`, not its text (scratchpad_get reads it).";
 const TELLS = `${SAVED} Mistakes in the text don't refuse it: read \`problems\` in the answer, and fix what it names.`;
 
 const Get = read(
   "scratchpad_get",
-  "Get one scratchpad note with its full markdown body, and `problems`: what is wrong in its component blocks and its schedule.",
-  { id },
+  `Read one scratchpad note: its markdown \`body\`, and \`problems\`, what is wrong in its component blocks and its schedule. A note over ${LONG_NOTE_CHARS} characters answers \`sections\` in place of \`body\`, each with its \`name\`, lines and size: call again with \`section\` or \`lines\` for what you need of it, or with \`full\` for all of it. A part comes in \`part\`, at most ${LONG_NOTE_CHARS} characters at a time. \`left_out\` says what is missing from an answer and how to read it. Change a part with scratchpad_replace, never by saving it as the body with scratchpad_update, which loses the rest.`,
+  {
+    id,
+    section: Schema.optional(
+      described(
+        Schema.NonEmptyString,
+        "Only this section, by its `name` in `sections` (`May > Tasks`), with the deeper ones in it",
+      ),
+    ),
+    lines: Schema.optional(
+      described(
+        Schema.NonEmptyString,
+        "Only these lines, counted from 1: `12-40`, `12`, or `12-` to the end. Not with `section`",
+      ),
+    ),
+    from_char: Schema.optional(
+      described(
+        Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+        "To go on with a part that was cut: the `from_char` in its `left_out`, with the same `section` or `lines`",
+      ),
+    ),
+    full: Schema.optional(
+      described(
+        Schema.Boolean,
+        "true: the whole `body`, however long. Only when the task needs all of it",
+      ),
+    ),
+  },
 ).annotate(Tool.Title, "Read note");
 
 const Links = read(
@@ -282,7 +314,7 @@ const Append = change(
 const Update = change(
   "scratchpad_update",
   { destructive: true, idempotent: true, openWorld: false },
-  `Replace a note's title, body or tags, or move it under another page. Omitted fields are unchanged. To change a few lines of a long body, prefer scratchpad_replace. [[Title]] links in a body are stored as [[id|Title]]. ${TELLS}`,
+  `Replace a note's title, body or tags, or move it under another page. Omitted fields are unchanged. \`body\` is the whole new text: to change a part, or a note you read only in part, use scratchpad_replace. [[Title]] links in a body are stored as [[id|Title]]. ${TELLS}`,
   {
     id,
     title: Schema.optional(Schema.String),

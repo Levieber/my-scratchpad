@@ -41,6 +41,7 @@ Send \`Authorization: Bearer <token>\`: an OAuth access token (\`padat_…\`, di
 ## Writing safely
 
 - Search before creating, and add to a note that exists rather than making a second one.
+- Read a long note by its \`GET /api/notes/{id}/outline\`, then one section or range of lines with \`GET /api/notes/{id}/part\`. Never save a part as the body: the rest is lost.
 - Change a few lines with \`POST /api/notes/{id}/replace\`, and add to a log with \`POST /api/notes/{id}/append\`, rather than sending a whole body.
 - Send the \`updated_at\` you read as \`If-Match\`: \`412 noteChanged\` means someone wrote meanwhile, so read the note again and redo the edit.
 - Choose an \`id\` when creating, so a retry is refused (\`409 noteExists\`) instead of making the note twice.

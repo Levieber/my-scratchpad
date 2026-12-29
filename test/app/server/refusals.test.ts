@@ -71,6 +71,19 @@ const REFUSED: [
     { edits: [{ old: "", new: "" }] },
   ],
   [
+    "sectionMissing",
+    "No section of the note has this name; GET /api/notes/{id}/outline lists their names",
+    "GET",
+    "/api/notes/:id/part?section=absent",
+  ],
+  ["linesPastEnd", "The note ends at line 1", "GET", "/api/notes/:id/part?lines=2-"],
+  [
+    "charPastEnd",
+    "from_char is past the end: there are 9 characters",
+    "GET",
+    "/api/notes/:id/part?from_char=10",
+  ],
+  [
     "editMissing",
     "edits[0]: its old text isn't in the note",
     "POST",

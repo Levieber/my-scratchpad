@@ -133,6 +133,15 @@ const DETAIL_RULES = {
   notCount: (field: string) => `${field} must be a whole number, 1 or more`,
   notOffset: (field: string) => `${field} must be a whole number, 0 or more`,
   linksById: () => "links must be id",
+  sectionOrLines: () => "Pass either section or lines, not both",
+  sectionMissing: () =>
+    "No section of the note has this name; GET /api/notes/{id}/outline lists their names",
+  sectionRepeated: (count: string) =>
+    `${count} sections of the note have this heading; GET /api/notes/{id}/outline lists a name for each`,
+  linesParam: () =>
+    "lines must be a line's number, counted from 1, or a range: 12-40, or 12- to the end",
+  linesPastEnd: (total: string) => `The note ends at line ${total}`,
+  charPastEnd: (total: string) => `from_char is past the end: there are ${total} characters`,
   notDateTime: (field: string) => `${field} must be an ISO date-time`,
   contentType: (type: string, ...accepted: string[]) =>
     `Unsupported Content-Type "${type}"; send ${oneOf(accepted, "or")}`,

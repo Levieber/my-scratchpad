@@ -17,6 +17,13 @@ describe("progress", () => {
     expect(progress("- [ ] real\n```md\n- [x] example\n```")).toEqual({ done: 0, total: 1 });
   });
 
+  test("counts them with Windows line endings too", () => {
+    expect(progress("- [ ] one\r\n- [x] two\r\n- [ ]\r\n- [ ] three")).toEqual({
+      done: 1,
+      total: 3,
+    });
+  });
+
   test("a note without checkboxes has none", () => {
     expect(progress("just text")).toEqual({ done: 0, total: 0 });
   });
@@ -54,6 +61,54 @@ describe("tasks", () => {
 
     test("a fence inside a list item or an indented fence still counts", () => {
       expect(lines("- item\n  ```\n  - [ ] fake\n  ```\n- [ ] real")).toEqual([4]);
+    });
+
+    test("backticks indented by four spaces or more are text, and hide no task below them", () => {
+      const body = "- [x] one\n\ntext\n    ```\n\n- [ ] two\n- [ ] three";
+      expect(lines(body)).toEqual([0, 5, 6]);
+      expect(progress(body)).toEqual({ done: 1, total: 3 });
+      expect(lines("```\n    ```\n- [ ] fake\n```\n- [ ] real")).toEqual([4]);
+    });
+
+    test("inside a list they are counted from the item's text, with spaces or a tab", () => {
+      expect(lines("1. step\n    ```\n    - [ ] fake\n    ```\n- [ ] real")).toEqual([4]);
+      expect(lines("- a\n  - b\n\n    ```\n    - [ ] fake\n    ```\n- [ ] real")).toEqual([6]);
+      expect(lines("- a\n\t```\n\t- [ ] fake\n\t```\n- [ ] real")).toEqual([4]);
+      expect(lines("- a\n\ntext\n    ```\n- [ ] real")).toEqual([4]);
+    });
+
+    test("what holds the fence is found however it is written", () => {
+      const held = (above: string, by: number) => {
+        const code = ["```", "- [ ] fake", "```"].map((text) => " ".repeat(by) + text);
+        return lines([above, ...code, "- [ ] real"].join("\n"));
+      };
+      expect(held("10. step", 4)).toEqual([4]);
+      expect(held("10.", 4)).toEqual([4]);
+      expect(held("- - - a", 6)).toEqual([4]);
+      expect(held("[^1]: note", 4)).toEqual([4]);
+      expect(lines("10.\r\n    ```\r\n    - [ ] fake\r\n    ```\r\n- [ ] real")).toEqual([4]);
+    });
+
+    test("a definition is apart from the lines around it, and a footnote may start with code", () => {
+      const step = "10. ten\n    ```\n    - [ ] fake\n    ```\n- [ ] real";
+      expect(lines(`[r]: https://example.com\n${step}`)).toEqual([5]);
+      expect(lines(`[^1]: note\n${step}`)).toEqual([5]);
+      expect(lines("[^1]: note\n    ```\n2. two\n   ```\n- [ ] real")).toEqual([4]);
+      expect(lines("[^1]: ```\n    - [ ] fake\n    ```\n- [ ] real")).toEqual([3]);
+      const inItem = " ".repeat(8);
+      expect(
+        lines(`[^1]: 10. a\n${inItem}\`\`\`\n${inItem}- [ ] fake\n${inItem}\`\`\`\n- [ ] real`),
+      ).toEqual([4]);
+    });
+
+    test("a rule, or a number inside a paragraph, is no item for a fence to end with", () => {
+      expect(lines("* * *\n  ```\n- [ ] fake\n  ```\n- [ ] real")).toEqual([4]);
+      expect(lines("in\n2024. Then\n   ```\n- [ ] fake\n   ```\n- [ ] real")).toEqual([5]);
+    });
+
+    test("a fence may open beside the item's marker, and ends with its item", () => {
+      expect(lines("- ```\n  - [ ] fake\n  ```\n- [ ] real")).toEqual([3]);
+      expect(lines("- item\n  ```\n  - [ ] fake\n- [ ] real")).toEqual([3]);
     });
   });
 });

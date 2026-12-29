@@ -46,6 +46,7 @@ export const ERROR_MESSAGES = {
   matchNotFound: "An edit's old text isn't in the note; nothing was changed",
   ambiguousMatch:
     "An edit's old text is in the note more than once; add context to it, or send replace_all: true",
+  sectionNotFound: "The note has no section with this name; its outline lists them",
   revisionNotFound: "Revision not found",
   activityNotFound: "No activity entry has this id; nothing was changed",
   viewNotFound: "View not found",

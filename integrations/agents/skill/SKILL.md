@@ -36,6 +36,7 @@ The app documents itself. Read the page you need, not all of them:
 
 ## Changing a note the user may be editing
 
+- Read only the part of a long note that you need: `scratchpad_get` lists its sections, then takes a `section` or `lines` (`pad show <id> --outline`, then `--section` or `--lines`).
 - Change only the lines you mean to, with `scratchpad_replace` (`pad replace`). To add at the end, use `scratchpad_append` (`pad append`). Don't send a whole body to change a part.
 - Pass `if_match`, the `updated_at` you read. If it is refused, the user changed the note: read it again and redo the edit.
 - `scratchpad_diff` with `since` shows what changed since you last read it.

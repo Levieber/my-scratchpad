@@ -345,6 +345,32 @@ describe("MCP handlers (in-process)", () => {
     expect((await call("scratchpad_get", { id })) as Note).toMatchObject({ title: "After" });
   });
 
+  test("a long note comes whole from a server too old to give its sections", async () => {
+    const body = "a line\n".repeat(3000);
+    const { id } = (await call("scratchpad_create", { body })) as Note;
+    using older = Bun.serve({
+      port: 0,
+      fetch: (req) => {
+        const { pathname } = new URL(req.url);
+        return pathname.endsWith("/outline")
+          ? Response.json({ error: "notFound", message: "No such endpoint" }, { status: 404 })
+          : fetch(new URL(pathname, server.url), { headers: req.headers });
+      },
+    });
+    const behind = Handlers.pipe(
+      Layer.provide(Client.layerWith({ url: older.url.origin, author: "tester" })),
+    );
+    const [answer] = await Effect.runPromise(
+      Effect.gen(function* () {
+        const handlers = yield* Notes;
+        return yield* handlers
+          .handle("scratchpad_get", { id })
+          .pipe(Effect.flatMap(Stream.runCollect));
+      }).pipe(Effect.provide(behind)),
+    );
+    expect(answer?.result).toMatchObject({ id, body });
+  });
+
   test("submit_form turns answers into a note under the form's note, or names each wrong field", async () => {
     const form = [
       "```pad-form",
@@ -443,6 +469,12 @@ describe("MCP handlers (in-process)", () => {
     await call("scratchpad_replace", { id, edits: [{ old: "more", new: "less" }] });
     await call("scratchpad_update", { id, tags: ["whole:2"], title: "Wh", update_links: true });
     await call("scratchpad_get", { id });
+    const long = (await call("scratchpad_create", {
+      body: `# Long\n## A\n${"a line\n".repeat(3000)}## B`,
+    })) as Note;
+    await call("scratchpad_get", { id: long.id });
+    await call("scratchpad_get", { id: long.id, section: "A" });
+    await call("scratchpad_get", { id: long.id, lines: "1" });
     await call("scratchpad_links", { id });
     await call("scratchpad_files", { note: id });
     await call("scratchpad_search", { parent: id, formula: ["x = 1", "y = usd 2"] });

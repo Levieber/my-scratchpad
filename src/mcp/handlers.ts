@@ -7,13 +7,14 @@ import { type Origin, originOf } from "@/modules/access/domain/author";
 import { sessionsOf } from "@/modules/activity/domain/activity";
 import { componentsIndex } from "@/modules/blocks/domain/components";
 import { sameTitle } from "@/modules/notes/domain/links";
+import type { PartAsked } from "@/modules/notes/domain/parts";
 import { revisionContent } from "@/modules/notes/domain/revisions";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { queryProblems } from "@/modules/search/domain/query-problems";
 import type { AnsweredNote, ListedNote } from "@/shared/domain/domain";
 
 import { modelApart, reporting, worded } from "./calls";
-import { Notes } from "./tools";
+import { LONG_NOTE_CHARS, Notes } from "./tools";
 
 // Links an agent writes name their notes by id, so a rename leaves them pointing at them.
 const byId = { links: "id" } as const;
@@ -31,6 +32,7 @@ const summary = (n: ListedNote) => ({
   author: n.author,
   ...knownOrigin(originOf(n)),
   updated_at: n.updated_at,
+  chars: n.body.length,
   preview: n.body.length > 200 ? n.body.slice(0, 200) + "…" : n.body,
 });
 
@@ -41,6 +43,58 @@ const knownOrigin = <T extends Partial<Origin>>({ client, caller, model, ...rest
   ...(caller && { caller }),
   ...(model && { model }),
 });
+
+/**
+ * A note, or what an agent can choose from when it is long: told only after it has the whole text,
+ * it would have paid for it. The words of `next` are ours alone, never the note's.
+ */
+const readNote = (
+  client: Client["Service"],
+  { id, full, ...asked }: PartAsked & { id: string; full?: boolean | undefined },
+) =>
+  Effect.gen(function* () {
+    const wantsPart = Object.values(asked).some((value) => value !== undefined);
+    if (full && wantsPart)
+      return yield* new ApiError({
+        status: 400,
+        code: "invalidParam",
+        message:
+          "`full` reads the whole note: leave it out to read a part, or leave out `section`, `lines` and `from_char`.",
+      });
+    if (wantsPart) {
+      const { left_out, ...part } = yield* client.part(id, {
+        ...asked,
+        max_chars: LONG_NOTE_CHARS,
+      });
+      return {
+        ...part,
+        ...(left_out && {
+          left_out: {
+            ...left_out,
+            next: `Call again with the same arguments and from_char: ${left_out.from_char}. If \`updated_at\` is another by then, start over.`,
+          },
+        }),
+      };
+    }
+    const note = yield* client.get(id);
+    if (full || note.body.length <= LONG_NOTE_CHARS) return note;
+    // An older server has no outline: the whole note is what it can answer.
+    const outline = yield* Effect.catchIf(
+      client.outline(id),
+      (e) => e.code === "notFound",
+      () => Effect.succeed(undefined),
+    );
+    if (!outline) return note;
+    return {
+      ...outline,
+      ...(note.problems?.length > 0 && { problems: note.problems }),
+      left_out: {
+        chars: outline.chars,
+        ...outline.left_out,
+        next: "The text isn't here. Call again with `section` (a name in `sections`) or `lines`, or with `full` for all of it.",
+      },
+    };
+  });
 
 /**
  * What a change to a note answers: what the next call needs, and what to fix. The agent just sent
@@ -137,7 +191,7 @@ export const Handlers = Notes.toLayer(
           client.totals({ q: query, total, group, tz, formula, input, sort }),
           (answer) => ({ ...answer, ...told(query) }),
         ),
-      scratchpad_get: ({ id }) => client.get(id),
+      scratchpad_get: (args) => readNote(client, args),
       scratchpad_links: ({ id }) =>
         Effect.all(
           {

@@ -315,3 +315,22 @@ describe("merge conflict blocks in Read view", () => {
     expect(html).toContain("Meet at 11:30 at Praça do Comércio.");
   });
 });
+
+// The parser doesn't count a tab as indentation, where CommonMark moves to the next multiple of four
+// columns. These fail as soon as it does: then make them ordinary tests, and let the law in
+// checklist-laws.test.ts have tabs too.
+describe("a tab inside a list, which the parser doesn't count as indentation", () => {
+  test.failing("an item nested with a tab is inside the one above it", () => {
+    const { children } = readNote("- a\n\t- b").document;
+    expect(children).toHaveLength(1);
+  });
+
+  test.failing(
+    "an example task in code indented with a tab gets no box, as it isn't a task",
+    () => {
+      const body = "- [ ] real\n\n\t```\n\t- [ ] example\n\t```";
+      expect(tasks(body)).toHaveLength(1);
+      expect(readNote(body).editable).toBe(true);
+    },
+  );
+});
