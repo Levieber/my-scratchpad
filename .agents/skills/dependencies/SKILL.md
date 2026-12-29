@@ -1,6 +1,6 @@
 ---
 name: dependencies
-description: Decide whether this project should use a library, tool or service, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, when comparing two tools that do the same work, and when upgrading a package, Bun, an action or a tool, answering a Dependabot pull request, fixing a known vulnerability, or when test/dependencies.test.ts fails.
+description: Decide whether this project should use a library, tool or service, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, when comparing two tools that do the same work, and when upgrading a package, Bun, an action or a tool, answering a Dependabot pull request, fixing a known vulnerability, when a bug or a gap turns out to be in one of them and not in our code, to report it to its project, or when test/dependencies.test.ts fails.
 ---
 
 # Dependencies
@@ -10,6 +10,7 @@ Each one is code that nobody here wrote or watches, and that everyone who runs S
 - **Should we use it, or do we need one?** "Choose" below.
 - **A newer version, or a Dependabot pull request?** "Upgrade".
 - **`bun audit` found something?** "Fix a known vulnerability".
+- **It does something wrong, or lacks something?** "When the mistake is theirs".
 
 ## Choose
 
@@ -133,3 +134,23 @@ Look with every change of a dependency, and before a release.
 3. **Fix it:** `bun audit fix --dry-run`, then `bun audit fix`. It takes the lowest safe version that everyone who asks for it accepts. `--latest` goes past that: treat it as an upgrade, with the steps above.
 4. **No fix yet?** Upgrade or replace what brings it in, or stop using the part. If we do reach it, tell the user at once, with what limits the harm meanwhile. If the fix was released today, the age limit holds it: say so, and let the user decide.
 5. **In a pull request of its own,** with each package, both versions, what brings it in and whether we reached it.
+
+## When the mistake is theirs
+
+Leave two things behind: a test that says when it is fixed, and a report that helps them fix it.
+
+1. **Show that it is theirs.** Run the smallest input against the package alone, in an empty folder, on its latest version. Compare the answer with the standard and with another tool that follows it. Fixed in the latest already? Go to "Upgrade".
+2. **See whether they know, and whether they want it:** their open and closed issues, their open pull requests, and what their documentation says they leave out on purpose. Read a pull request before you count on it, since a search also finds words that only look alike.
+3. **Weigh it for us:** who meets it, what they see, and whether anything is lost. Then live with it, work around it in one place, or change the tool, and say which in the pull request.
+4. **Write what should happen as a test marked `test.failing`,** beside the tests of what uses it. It passes while they are wrong, and fails once they are right, so whoever upgrades finds out. Its comment says what to do then, such as which workaround goes. Check that it would notice: give it an input that they do get right, and see it fail.
+5. **Draft the report,** in the form their contributing guide or issue template asks for. With neither, follow a report of theirs that was accepted, and say that you found no guide. One problem in each report:
+   - what happens and what should, the version, and the few lines that show it;
+   - a table of the cases when there are several, one that works among them;
+   - the part of the standard it departs from, and what you did **not** check;
+   - a link to our test, at a commit that is pushed, when it would help them;
+   - that an AI agent helped, and with what. Claim nothing for a person that they didn't do.
+
+   Use made-up data. **A security problem is never a public issue:** follow their security policy.
+
+6. **Show the user the whole text, and post it only after they say yes.** It is public, and in their name.
+7. **Link the report** from the test and from the workaround. Add its project to `OUTSIDE_ISSUES` in `test/docs.test.ts` if it isn't there.
