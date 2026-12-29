@@ -22,6 +22,21 @@ try = "Take the field out of the answer and look at the PWA, `pad`, MCP and Rayc
 test = "test/clients.test.ts"
 
 [[check]]
+area = "Rules in one place"
+when = [
+  "src/cli.ts",
+  "src/cli/**",
+  "src/client/**",
+  "src/mcp/**",
+  "src/app/ui/**",
+  "src/modules/*/ui/**",
+  "integrations/apps/*/src/**",
+]
+ask = "Does a client decide something about the data by itself, such as what a token, an id or a tag can look like?"
+try = "Read each new constant, pattern and condition: would the server or another client have to agree with it? What is only about this client's screen or terminal stays"
+fix = "Move it to the subject's `domain/`, as a function with a name, or have the API answer it"
+
+[[check]]
 area = "Limits that only go down"
 when = [
   "test/architecture.test.ts",

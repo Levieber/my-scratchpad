@@ -15,6 +15,7 @@ import { ApiError, Client } from "@/client/client";
 import { NoOAuth, revoke } from "@/client/oauth";
 import { type ClientFile, ClientConfig, readClientFile, writeClientFile } from "@/config/client";
 import type { StoredOAuth } from "@/modules/access/domain/oauth";
+import { canBeToken } from "@/modules/access/domain/tokens";
 import { openCommand } from "@/shared/domain/platform";
 
 export const status = Command.make(
@@ -48,9 +49,6 @@ export const status = Command.make(
     );
   }, reported),
 ).pipe(Command.withDescription("Show which server is in use"));
-
-// What fits in the header that carries it: anything else would fail as if the server were gone.
-const ONE_TOKEN = /^[\x21-\x7e]+$/;
 
 export const login = Command.make(
   "login",
@@ -91,7 +89,7 @@ export const login = Command.make(
     if (a.tokenStdin) {
       const token = yield* Effect.map(readText(), chomp);
       if (token === "") return yield* usage("--token-stdin needs the token on stdin.");
-      if (!ONE_TOKEN.test(token))
+      if (!canBeToken(token))
         return yield* usage(
           "--token-stdin needs the token alone on stdin, and what came has spaces, more lines or other characters that no token has.",
         );

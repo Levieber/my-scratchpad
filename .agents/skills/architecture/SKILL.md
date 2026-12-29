@@ -93,7 +93,7 @@ And for each of these:
 <td>{label.renamed_at ? new Date(label.renamed_at).toLocaleDateString(locale) : "–"}</td>
 ```
 
-**Work a thing out in one place, for every client.** A copy in one of them gives a different answer the day the rule changes. It goes in the API's answer when it needs the data, else in `domain/`.
+**Work a thing out in one place, for every client.** A copy in one of them gives a different answer the day the rule changes. It goes in the API's answer when it needs the data, else in `domain/`. What a value can look like, such as a token or an id, is a rule too, even while only one client checks it.
 
 ```ts
 // Wrong: the web app's own idea of "unused", which pad and agents don't share

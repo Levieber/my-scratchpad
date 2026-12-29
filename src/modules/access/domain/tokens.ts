@@ -19,6 +19,12 @@ export const expiryIso = (expiry: TokenExpiry, nowMs: number): string | null =>
 export const isTokenExpiry = (value: unknown): value is TokenExpiry =>
   typeof value === "string" && (TOKEN_EXPIRIES as readonly string[]).includes(value);
 
+/**
+ * Whether `text` could be a token of any kind: visible ASCII with no space, which is what the
+ * `Authorization: Bearer` header that carries it can hold.
+ */
+export const canBeToken = (text: string) => /^[\x21-\x7e]+$/.test(text);
+
 type Reach = { scopes: readonly Scope[]; expiresAt: string | null };
 
 /** Why a token can't be made: it may do no more than what makes it, for no longer. */
