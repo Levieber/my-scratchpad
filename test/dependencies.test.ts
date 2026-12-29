@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
   familyOf,
   MISE_REPOS,
+  normalizeVersion,
   parseMiseTools,
+  parseWorkflowActions,
   TRUSTED_DEPENDENCIES,
   WORKSPACES,
 } from "@scripts/report-dependencies";
@@ -52,6 +54,21 @@ describe.each(WORKSPACES)("%s", (dir) => {
       .filter(([, version]) => !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version))
       .map(([name, version]) => `${name}@${version}`);
     expect(ranged).toEqual([]);
+  });
+
+  test("every declared version parses with the report's semver parser and Bun.semver", () => {
+    const bad = Object.entries(declared(manifest(dir)))
+      .filter(([, version]) => {
+        const normalized = normalizeVersion(version);
+        if (normalized !== version) return true;
+        try {
+          return Bun.semver.order(normalized, normalized) !== 0;
+        } catch {
+          return true;
+        }
+      })
+      .map(([name, version]) => `${name}@${version}`);
+    expect(bad).toEqual([]);
   });
 
   // A family member bumped alone leaves a second copy of what the family shares, nested under the
@@ -164,10 +181,33 @@ test("CI, the image, and @types/bun run the same Bun", () => {
   expect(types).toBe(pinned);
 });
 
-test("every tool in mise.toml is tracked by the dependency report", () => {
-  const tools = Object.keys(parseMiseTools(read("mise.toml")));
-  const missing = tools.filter((tool) => !(tool in MISE_REPOS));
-  expect(missing).toEqual([]);
+test("every tool in mise.toml and every pinned GitHub Action parses and is tracked by the report", () => {
+  const tools = parseMiseTools(read("mise.toml"));
+  expect(Object.keys(tools).filter((tool) => !(tool in MISE_REPOS))).toEqual([]);
+  const badTools = Object.entries(tools)
+    .filter(([, version]) => {
+      const normalized = normalizeVersion(version);
+      return !normalized || Bun.semver.order(normalized, normalized) !== 0;
+    })
+    .map(([name, version]) => `${name}@${version}`);
+  expect(badTools).toEqual([]);
+
+  const workflowDir = join(ROOT, ".github/workflows");
+  const workflows = new Map(
+    readdirSync(workflowDir)
+      .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+      .map((f) => [f, readFileSync(join(workflowDir, f), "utf8")] as const),
+  );
+  const actions = parseWorkflowActions(workflows);
+  expect(actions.length).toBeGreaterThan(0);
+  const badActions = actions
+    .flatMap((a) => a.versions.map((v) => [a.repo, v] as const))
+    .filter(([, version]) => {
+      const normalized = normalizeVersion(version);
+      return !normalized || Bun.semver.order(normalized, normalized) !== 0;
+    })
+    .map(([repo, version]) => `${repo}@${version}`);
+  expect(badActions).toEqual([]);
 });
 
 test("CI's Firefox and WebKit are those of the playwright-core in use", () => {
