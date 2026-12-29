@@ -11,9 +11,11 @@ export const ALLOW = [
 ];
 
 // `pad trash` lists, but a rule for it also matches what follows it. The regex is for a flag in
-// between; the plain rules hold whether or not a regex matches a longer command.
+// between; the plain rules hold whether or not a regex matches a longer command. `pad api` sends
+// any request, a delete for good included.
 export const ASK = PADS.flatMap((pad) => [
   `command(${pad} trash purge)`,
   `command(${pad} trash restore)`,
   `command(regex:${pad} trash .*)`,
+  `command(${pad} api)`,
 ]);

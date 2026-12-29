@@ -68,6 +68,8 @@ export const marked = (text: string) =>
 const markedJson = (json: string) =>
   json.replace(CONTROL, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
+/** Whether someone reads stdout on a screen, and no program does. */
+export const onScreen = () => isatty(STDOUT);
 /** Text for stdout: safe for a terminal, and as it is through a pipe. */
 export const forStdout = (text: string) => (isatty(STDOUT) ? marked(text) : text);
 export const jsonForStdout = (json: string) => (isatty(STDOUT) ? markedJson(json) : json);

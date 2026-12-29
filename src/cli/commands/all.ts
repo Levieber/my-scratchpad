@@ -2,6 +2,7 @@
 // pad can do is readable without running it (test/clients.test.ts checks contracts/clients.toml by it).
 import { activity } from "./activity";
 import { agent } from "./agent";
+import { api } from "./api";
 import { backups } from "./backups";
 import { components } from "./components";
 import { login, logout, open, serve, status } from "./connection";
@@ -67,6 +68,7 @@ export const commands = [
   logout,
   token,
   agent,
+  api,
   mcp,
   serve,
   open,

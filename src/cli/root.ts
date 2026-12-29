@@ -198,12 +198,19 @@ export const tellSearch = (q: string | undefined) =>
     { discard: true },
   );
 
-/** The file's text, or stdin's without a path; refused, naming it, when it can't be read. */
-export const readText = (path?: string) =>
-  Effect.tryPromise({
-    try: () => (path === undefined ? Bun.stdin : Bun.file(path)).text(),
-    catch: () => usage(`Can't read ${path ?? "stdin"}.`),
-  });
+const readAs =
+  <A>(read: (from: Blob) => Promise<A>) =>
+  (path?: string) =>
+    Effect.tryPromise({
+      try: () => read(path === undefined ? Bun.stdin : Bun.file(path)),
+      catch: () => usage(`Can't read ${path ?? "stdin"}.`),
+    });
+
+/** The file's bytes, or stdin's without a path; refused, naming it, when it can't be read. */
+export const readBytes = readAs((from) => from.bytes());
+
+/** The same as text: Bun's `text()` also reads the UTF-16 that PowerShell's `>` may write. */
+export const readText = readAs((from) => from.text());
 
 /** A file's or a pipe's last newline ends the input, not the note's text. */
 export const chomp = (text: string) => text.replace(/\r?\n$/, "");

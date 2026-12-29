@@ -311,6 +311,14 @@ describe("contracts/clients.toml: API parity", () => {
     }
   });
 
+  test("no feature counts as in pad because `pad api` reaches its endpoint", () => {
+    for (const { name: feature, pad } of features)
+      expect([feature, namesIn(pad).some((name) => /^pad api\b/.test(name))]).toEqual([
+        feature,
+        false,
+      ]);
+  });
+
   test("every MCP tool is in a feature", () => {
     const documentedTools = new Set(features.flatMap(({ mcp }) => namesIn(mcp)));
     expect([...documentedTools].toSorted()).toEqual(Object.keys(Notes.tools).toSorted());

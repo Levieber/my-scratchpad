@@ -249,6 +249,8 @@ describe("what each adapter writes", () => {
     expect(ask).toContain("command(pad --agent antigravity trash purge)");
     expect(ask).toContain("command(pad trash purge)");
     expect(ask).toContain("command(regex:pad trash .*)");
+    expect(ask).toContain("command(pad --agent antigravity api)");
+    expect(ask).toContain("command(pad api)");
   });
 
   test("antigravity keeps the person's rules and their order, adding only what is missing", () => {

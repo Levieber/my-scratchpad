@@ -962,7 +962,7 @@ area = "Data and the server"
 name = "Download backup"
 api = ["GET /api/backups/{name}"]
 pwa = "Data & backups: Download"
-pad.no = "download via PWA, `curl`, or `aws s3` (the documentation page `backups`)"
+pad.no = "download via PWA, `pad api`, or `aws s3` (the documentation page `backups`)"
 mcp.no = "agents never download backups"
 raycast.no = "opens in PWA"
 
@@ -984,7 +984,14 @@ pad = "`pad status`"
 mcp.no = "use `pad status` or HTTP"
 raycast.no = "opens in PWA"
 
-# What a program does on its own machine, with no endpoint: only `pad` has these.
+# What a program does that is no endpoint's: only `pad` has these.
+
+[[program]]
+name = "Send any request to the API"
+pwa.no = "a screen for each thing"
+pad = "`pad api`, for scripts and trying things: it counts for no feature above"
+mcp.no = "each tool has a scope and says what it does, which the person approves"
+raycast.no = "a command for each thing"
 
 [[program]]
 name = "Connect coding agent"

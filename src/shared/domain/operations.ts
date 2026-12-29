@@ -90,6 +90,7 @@ export const PAD_OPERATIONS = [
   "agent add",
   "agent remove",
   "agent list",
+  "api",
   "mcp",
   "serve",
   "open",
