@@ -555,13 +555,16 @@ describe("compiled pad", () => {
     const preview = await run(["share", id, "--preview"]);
     expect([preview.out, preview.err]).toEqual([
       "(not shared)",
-      expect.stringContaining("sees none of this note's text"),
+      expect.stringContaining("sees none of its text"),
     ]);
     const made = await run(["share", id]);
     expect([made.code, made.out]).toEqual([0, expect.stringMatching(/\/s#[\w-]{43}$/)]);
     expect(made.err).toContain("pad docs show sharing");
     const asJson = await run(["share", id, "--json"]);
-    expect([JSON.parse(asJson.out).text_hidden, asJson.err]).toEqual([true, ""]);
+    expect([JSON.parse(asJson.out).text_hidden, asJson.err]).toEqual([
+      [expect.objectContaining({ id })],
+      "",
+    ]);
     await run(["unshare", id]);
   });
 

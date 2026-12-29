@@ -10,8 +10,8 @@ import { out, pad, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
-import { TEXT_HIDDEN } from "@/modules/sharing/domain/text-hidden";
-import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
+import { textHidden } from "@/modules/sharing/domain/text-hidden";
+import type { NamedNote, Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
 
 const shareLine = (s: Share) =>
   `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}` +
@@ -31,10 +31,11 @@ const previewLines = (p: SharePreview) =>
     ...candidateLines("links", p.linked),
   ].join("\n");
 
-/** Says on stderr that a visitor sees no text: the link is stdout's, and --json has the field. */
-const tellHidden = Effect.fn(function* (answer: { text_hidden?: boolean }) {
-  if (answer.text_hidden && !(yield* pad).json)
-    yield* Console.error(`pad: ${TEXT_HIDDEN} See what to check with: pad docs show sharing`);
+/** Says on stderr what a visitor sees no text of: links are stdout's, and --json has the field. */
+const tellHidden = Effect.fn(function* ({ text_hidden = [] }: { text_hidden?: NamedNote[] }) {
+  if (!text_hidden.length || (yield* pad).json) return;
+  for (const { title } of text_hidden) yield* Console.error(`pad: ${textHidden(title)}`);
+  yield* Console.error("pad: See what to check with: pad docs show sharing");
 });
 
 export const shares = Command.make(

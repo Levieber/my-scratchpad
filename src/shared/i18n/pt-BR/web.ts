@@ -690,6 +690,8 @@ export const web: typeof en = {
     shareThem: "Compartilhar também",
     textHidden:
       "Quem abrir o link não vê nada do texto desta nota: não dá para retirar um bloco dela com segurança.",
+    textHiddenIn: (n, titles) =>
+      `Quem visita não recebe o texto de ${count(n, "nota", "notas")} que ela liga ou mostra, por um bloco que não dá para retirar com segurança: ${titles}.`,
     textHiddenWhy: "Veja o que conferir",
     offline: "Compartilhar precisa do servidor.",
     stop: "Parar de compartilhar",

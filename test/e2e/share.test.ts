@@ -672,7 +672,34 @@ describeE2E("share links", () => {
     expect(await page.evaluate(wide)).toBe(false);
     await dialog.getByRole("link", { name: "See what to check" }).click();
     await page.getByRole("heading", { name: "Sharing a note", exact: true }).waitFor();
+    await page.getByText("The fence that closes a block").waitFor();
     await dialog.waitFor({ state: "detached" });
+  }, 25_000);
+
+  test("what a visitor sees is told of what was just typed, not of what was saved before", async () => {
+    const body = '```pad-stat\nquery = "#a"\n    ```\n\nhello';
+    await app.api.create({ title: "Being fixed", body });
+    const page = await app.open();
+    await openNote(page, "Being fixed");
+    const open = page.getByRole("button", { name: "Share", exact: true });
+    const notice = page.getByText("sees none of this note's text");
+    await open.click();
+    await notice.waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Write" }).click();
+    // Saved only after the dialog has read what a visitor gets, as on a slow connection.
+    const { promise: read, resolve: hasRead } = Promise.withResolvers<void>();
+    await page.route(/\/api\/notes\/[^/]+$/, async (route) => {
+      if (route.request().method() !== "GET") await read;
+      await route.fallback();
+    });
+    await page.getByRole("textbox", { name: "Body" }).fill("hello");
+    const answered = page.waitForResponse(/\/share\?/);
+    await open.click();
+    await answered;
+    await notice.waitFor();
+    hasRead();
+    await notice.waitFor({ state: "detached" });
   }, 25_000);
 
   test("the owner finds an older link on /shared and renews it, ending the old one", async () => {

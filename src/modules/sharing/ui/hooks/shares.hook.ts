@@ -5,8 +5,10 @@ import { toast } from "sonner";
 import { api, isRefusal, type Note, Offline, type Share, unlessGone } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
+import { session } from "@/modules/editor/ui/helpers/session";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
+import { usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
 import type { ShareInput } from "@/shared/domain/domain";
 import { t } from "@/shared/ui/helpers/lang";
@@ -17,7 +19,11 @@ const EMPTY: Share[] = [];
 /** The note whose link the person is looking at (share-dialog.tsx). */
 export const sharing = new Store<Note | null>(null);
 
-export const shareNote = (note: Note) => sharing.set(note);
+export const shareNote = (note: Note) => {
+  // What was just typed is part of what the dialog says a visitor gets.
+  session.flush();
+  sharing.set(note);
+};
 
 const useSharesQuery = () =>
   useQuery({ queryKey: keys.shares, queryFn: api.shares, refetchInterval: POLL_MS });
@@ -73,9 +79,17 @@ export function useShareOf() {
   return useCallback((id: string | undefined) => (id ? byNote.get(id) : undefined), [byNote]);
 }
 
-/** A note's link and the notes its embedded views show, read while its dialog is open. */
-export const useSharePreview = (id: string) =>
-  useQuery({ queryKey: keys.sharePreview(id), queryFn: () => api.sharePreview(id) });
+/**
+ * A note's link, the notes its embedded views show and what a visitor gets no text of, read while
+ * its dialog is open, and again once an edit that was on its way is saved.
+ */
+export const useSharePreview = (id: string) => {
+  const saving = usePending().some((p) => p.op === "save" && p.id === id);
+  return useQuery({
+    queryKey: [...keys.sharePreview(id), saving],
+    queryFn: () => api.sharePreview(id),
+  });
+};
 
 // Both settle into the list and every preview: a set shared or revoked changes other notes too.
 const settled = () => queryClient.invalidateQueries({ queryKey: keys.shares });

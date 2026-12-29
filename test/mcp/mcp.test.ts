@@ -556,13 +556,13 @@ describe("MCP server", () => {
       embedded: [],
       linked: [{ id: linked.data.id, title: "Linked target", shared: false }],
     });
-    expect(preview.data.text_hidden).toBe(false);
+    expect(preview.data.text_hidden).toEqual([]);
     const hidden = await call("scratchpad_create", {
       body: '```pad-stat\nquery = "#a"\n    ```\n\nText',
     });
-    expect((await call("scratchpad_share_preview", { id: hidden.data.id })).data.text_hidden).toBe(
-      true,
-    );
+    expect(
+      (await call("scratchpad_share_preview", { id: hidden.data.id })).data.text_hidden,
+    ).toMatchObject([{ id: hidden.data.id }]);
     // Previewing must not create any share link.
     const shares = (await call("scratchpad_shares", {})).data.shares as { note_id: string }[];
     expect(shares.map((s) => s.note_id)).not.toContain(parent.data.id);

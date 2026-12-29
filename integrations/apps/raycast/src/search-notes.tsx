@@ -17,7 +17,7 @@ import {
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 
-import { TEXT_HIDDEN } from "@/modules/sharing/domain/text-hidden";
+import { textHidden } from "@/modules/sharing/domain/text-hidden";
 
 import { AppendForm } from "./components/append-text";
 import { EditNoteForm, offerLinkUpdate } from "./components/edit-note";
@@ -351,7 +351,7 @@ async function share(note: Note) {
     await Clipboard.copy(made.url);
     toast.style = Toast.Style.Success;
     toast.title = "Share link copied";
-    toast.message = text_hidden ? TEXT_HIDDEN : made.url;
+    toast.message = text_hidden?.length ? textHidden(note.title) : made.url;
     toast.primaryAction = {
       title: "Stop Sharing",
       onAction: () =>

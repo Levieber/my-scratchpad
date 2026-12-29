@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { shareSet } from "@/modules/sharing/ui/helpers/share-set";
+import { shareSet, textHiddenOf } from "@/modules/sharing/ui/helpers/share-set";
 import { leavesOut, linkPaths } from "@/modules/sharing/ui/helpers/shared-note";
 import type { SharedNote, SharePreview } from "@/shared/domain/domain";
 
@@ -8,7 +8,7 @@ const preview = (over: Partial<SharePreview>): SharePreview => ({
   share: null,
   embedded: [],
   linked: [],
-  text_hidden: false,
+  text_hidden: [],
   ...over,
 });
 
@@ -38,6 +38,22 @@ describe("what sharing a note brings along", () => {
       flags: { embeds: false, links: true },
     });
     expect(shareSet(undefined).count).toBe(0);
+  });
+});
+
+describe("what a visitor gets no text of", () => {
+  test("tells the note itself from the others, and names only the first of many", () => {
+    const named = (id: string) => ({ id, title: id.toUpperCase() });
+    const of = (...ids: string[]) => textHiddenOf("a", preview({ text_hidden: ids.map(named) }));
+    expect(of()).toMatchObject({ any: false, own: false, named: "" });
+    expect(of("a")).toMatchObject({ any: true, own: true, others: [] });
+    expect(of("b")).toMatchObject({ any: true, own: false, named: "B" });
+    expect(of("a", "b", "c", "d", "e")).toMatchObject({ own: true, named: "B, C, D…" });
+  });
+
+  test("says nothing for a server that doesn't tell", () => {
+    const { text_hidden: _, ...older } = preview({});
+    expect(textHiddenOf("a", older as SharePreview).any).toBe(false);
   });
 });
 

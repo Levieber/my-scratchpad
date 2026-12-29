@@ -6,7 +6,7 @@ import { opensElsewhere } from "@/app/ui/helpers/routes";
 import { openDoc } from "@/app/ui/hooks/route.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { PreviewsSwitch, SharePreviews } from "@/modules/sharing/ui/components/share-previews";
-import { shareSet } from "@/modules/sharing/ui/helpers/share-set";
+import { shareSet, textHiddenOf } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
   sharing,
@@ -60,6 +60,7 @@ function ShareBody({ note }: { note: Note }) {
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
   const set = shareSet(preview);
+  const hidden = textHiddenOf(note.id, preview);
   const disabled = !online || busy || !preview;
 
   return (
@@ -83,9 +84,11 @@ function ShareBody({ note }: { note: Note }) {
         </div>
       )}
 
-      {preview?.text_hidden && (
+      {hidden.any && (
         <Notice tone="warning">
-          {t.share.textHidden}{" "}
+          {hidden.own && `${t.share.textHidden} `}
+          {hidden.others.length > 0 &&
+            `${t.share.textHiddenIn(hidden.others.length, hidden.named)} `}
           <QuietLink
             href={docsPath(HELP)}
             onClick={(event) => {
