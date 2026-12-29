@@ -130,9 +130,8 @@ const placeFiles = (blocks: BlockNode[]): BlockNode[] =>
 const autolinks = autolinksExtension();
 
 export function readNote(body: string): ReadNote {
-  const document = parseMarkdown(asPageReads(body), {
-    extensions: [autolinks, noteLinks],
-  });
+  const { text, shown } = asPageReads(body);
+  const document = shown(parseMarkdown(text, { extensions: [autolinks, noteLinks] }));
   const rendered: boolean[] = [];
   numberTasks(document.children, rendered);
   embedComponents(document.children);

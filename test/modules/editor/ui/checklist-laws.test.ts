@@ -6,7 +6,8 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
-import { progress, tabsAsSpaces, tasks } from "@/modules/notes/domain/checklist";
+import { progress, tasks } from "@/modules/notes/domain/checklist";
+import { asPageReads } from "@/modules/notes/domain/task-text";
 
 /** A line of a body, and what it is outside a code fence. */
 type Row =
@@ -199,8 +200,8 @@ type Fenced = "task-in-code" | "indented-backticks-are-text" | "fence-in-item";
 
 law("checklists: the tasks counted are the boxes the Read view shows", {
   statement:
-    "tasks() finds as many tasks as the Read view's parser finds boxes, ticked alike and in the same order, wherever a code fence is indented.",
-  authority: "src/modules/notes/domain/checklist.ts",
+    "tasks() finds as many tasks as the Read view's parser finds boxes in the text it is given, ticked alike and in the same order, wherever a code fence is indented.",
+  authority: "src/modules/notes/domain/checklist.ts, src/modules/notes/domain/task-text.ts",
   limits:
     "Bodies of up to 8 lines from a fixed set, without definitions, which the parser finds in code too, or lists that start past 1, which it reads in its own way right below code left open: checklist.test.ts has examples of both.",
   inputs: fc.array(
@@ -266,11 +267,11 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
       input: ["1. step", "    ```", "    - [x] d", "    ```", "- [ ] a"],
     },
   ],
-  model: (lines) => boxes(parseMarkdown(tabsAsSpaces(lines.join("\n"))).children),
+  model: (lines) => boxes(parseMarkdown(asPageReads(lines.join("\n")).text).children),
   run: (lines, reach: (state: Fenced) => void) => {
     const body = lines.join("\n");
     const found = tasks(body);
-    const { children } = parseMarkdown(tabsAsSpaces(body));
+    const { children } = parseMarkdown(asPageReads(body).text);
     if (found.length < lines.filter((text) => text.includes("[")).length) reach("task-in-code");
     if (lines.includes("    ```") && !JSON.stringify(children).includes('"code"'))
       reach("indented-backticks-are-text");

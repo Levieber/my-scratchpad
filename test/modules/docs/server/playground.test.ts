@@ -152,6 +152,24 @@ describe("the playground", () => {
     expect(runs.map((r) => r.found!.map((n) => n.title))).toEqual([["a"], ["b"], ["c"], ["d"]]);
   });
 
+  test("counts each component that a run works out, wherever it is written", async () => {
+    const stat = (prefix: string, inner: string) =>
+      `${prefix}\`\`\`pad-stat\n${inner}label = "A"\n${inner}query = "#a"\n${inner}\`\`\``;
+    const places = [
+      stat("", ""),
+      stat("- ", "  "),
+      stat("> ", "> "),
+      `[^1]: x\n\n${stat("    ", "    ")}`,
+    ];
+    for (const place of places) {
+      const of = (count: number) => `a[^1]\n\n${Array(count).fill(place).join("\n\n")}`;
+      const over = await post("/api/playground", { body: of(PLAYGROUND_LIMITS.components + 1) });
+      expect([place, over.status]).toEqual([place, 400]);
+      const within = await post("/api/playground", { body: of(PLAYGROUND_LIMITS.components) });
+      expect([place, within.status]).toEqual([place, 200]);
+    }
+  });
+
   test("refuses what isn't a run, and what is over a limit, saying which", async () => {
     const { notes, components, characters } = PLAYGROUND_LIMITS;
     const stat = block("pad-stat", 'label = "A"', 'query = "#a"');

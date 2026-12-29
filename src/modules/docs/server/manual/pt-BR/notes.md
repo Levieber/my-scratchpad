@@ -1,7 +1,7 @@
 ---
 title: Escrevendo notas
 summary: Escreva, formate e ligue notas, marque tarefas e volte a uma versão anterior.
-english: "84147cc548cf"
+english: "1f7ac8bea615"
 ---
 
 <<ui:shell.newNote>> abre uma nota vazia, que é salva enquanto você digita, mesmo sem conexão. <<ui:editor.write>> é onde você digita, e <<ui:editor.read>> mostra o resultado.
@@ -28,11 +28,8 @@ Uma nota é markdown, guardada exatamente como foi escrita:
 - Um bloco cercado com o nome de um componente, como `pad-view`, aparece vivo.
 - Quatro espaços ou uma tabulação colocam a linha dentro do item de lista acima dela.
 
-Parte do markdown aparece em <<ui:editor.read>> de um jeito diferente de outros aplicativos. A nota em si guarda cada caractere:
+Em uma citação, use espaços depois do `>`: <<ui:editor.read>> não conta uma tabulação ali como recuo. A nota em si guarda cada caractere.
 
-- **Tabulações em uma citação** não recuam o que vem depois. Use espaços depois do `>`.
-- **Código em um item de lista** fica mais seguro com a cerca de abertura em uma linha própria, recuada com quatro espaços ou uma tabulação, como as linhas abaixo dela. Com a cerca ao lado do marcador do item, uma linha de código como `[nome]: valor` pode não aparecer, porque é lida como o endereço de um link.
-
-Algum desses casos atrapalha você, ou falta outra coisa? [Abra uma issue](https://github.com/Levieber/my-scratchpad/issues) e conte o que estava escrevendo.
+Isso atrapalha você, ou outra coisa aparece diferente do que você espera? [Abra uma issue](https://github.com/Levieber/my-scratchpad/issues) e conte o que estava escrevendo.
 
 Ao renomear uma nota, os links para o título antigo podem ser atualizados: o aplicativo oferece isso, e `pad set --update-links` ou `update_links` fazem o mesmo de fora.
