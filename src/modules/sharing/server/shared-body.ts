@@ -12,44 +12,60 @@ import {
 } from "@/modules/blocks/domain/components";
 import { continued, fencesIn } from "@/modules/blocks/domain/fences";
 import { SHARED_FENCE } from "@/modules/blocks/domain/shared-placeholders";
+import { taskTextAsText } from "@/modules/notes/domain/task-text";
 
 const COMPONENT_LANGS: ReadonlySet<string> = new Set(COMPONENT_NAMES);
 
-/** Whether the parser still reads a component block anywhere in the body. */
-function hasComponent(blocks: readonly BlockNode[]): boolean {
-  return blocks.some((block) => {
-    if (block.type === "code") return COMPONENT_LANGS.has(block.lang ?? "");
-    if (block.type === "list") return block.items.some((item) => hasComponent(item.children));
-    return (
-      (block.type === "blockquote" || block.type === "callout" || block.type === "component") &&
-      hasComponent(block.children)
-    );
-  });
-}
+// A line that could open a component block, whatever quotes, items, boxes or footnotes it is in.
+const OPENS_COMPONENT = new RegExp(
+  String.raw`^(?:\s|>|[-*+]|\d+[.)]|\[[ xX]\]|\[\^[^\]]+\]:)*(?:` +
+    String.raw`\`{3,}(?=[^\`]*$)|~{3,})\s*(?:${COMPONENT_NAMES.join("|")})(?![\w-])`,
+);
 
-const FOOTNOTE = /^ {0,3}\[\^[^\]]+\]:[ \t]*(.*)$/;
-const FOOTNOTE_LINE = /^(?: {4}|\t)/;
+const openersIn = (text: string) =>
+  text.split(/\r\n?|\n/).filter((line) => OPENS_COMPONENT.test(line)).length;
+
+/** How many lines that could open a component are shown as text of code, or null if one opens. */
+function examplesIn(blocks: readonly BlockNode[]): number | null {
+  let found = 0;
+  for (const block of blocks) {
+    if (block.type === "code") {
+      if (COMPONENT_LANGS.has(block.lang ?? "")) return null;
+      found += openersIn(block.value);
+      continue;
+    }
+    const inside =
+      block.type === "list" || block.type === "footnotes"
+        ? block.items.map((item) => item.children)
+        : block.type === "blockquote" || block.type === "callout" || block.type === "component"
+          ? [block.children]
+          : [];
+    for (const children of inside) {
+      const examples = examplesIn(children);
+      if (examples === null) return null;
+      found += examples;
+    }
+  }
+  return found;
+}
 
 /**
- * What each footnote of a body holds, as the parser reads it. The document has only those the text
- * refers to, and the first of two with one name, but the body that goes out has them all.
+ * Whether every line left that could open a component is only an example, which the page shows in
+ * code. One that the page leaves out, such as in a footnote nothing refers to, isn't: the visitor
+ * would still get it in the answer. The body as it is written has to agree, for whoever reads the
+ * answer without the page.
  */
-function footnotesIn(body: string): string[] {
-  const found: string[][] = [];
-  let open: string[] | null = null;
-  for (const line of body.split(/\r\n?|\n/)) {
-    const [, first] = FOOTNOTE.exec(line) ?? [];
-    if (first !== undefined) found.push((open = [first]));
-    else if (open && FOOTNOTE_LINE.test(line)) open.push(line.replace(FOOTNOTE_LINE, ""));
-    else open = null;
-  }
-  return found.map((lines) => lines.join("\n"));
-}
+const onlyExamples = (body: string) => {
+  const openers = openersIn(body);
+  return [body, taskTextAsText(body)].every(
+    (text) => examplesIn(parseMarkdown(text).children) === openers,
+  );
+};
 
 /**
  * The body with each component fence replaced by `placeholder`'s lines (none: removed), and the
- * components each held. A body the parser still finds a component in, which the line scan
- * missed, is given up whole: nothing of the owner's searches goes out on a guess.
+ * components each held. A body that may still hold one, which the line scan missed, is
+ * given up whole: nothing of the owner's searches goes out on a guess.
  */
 export function withPlaceholders(
   body: string,
@@ -73,11 +89,8 @@ export function withPlaceholders(
   });
   replaced.push(...lines.slice(next));
   const text = replaced.join("\n");
-  const ok = ![text, ...footnotesIn(text)].some((part) =>
-    hasComponent(parseMarkdown(part).children),
-  );
   return {
-    body: ok ? text : "",
+    body: onlyExamples(text) ? text : "",
     components: parsed.map((p) => (p.status === "ok" ? p.component : null)),
   };
 }

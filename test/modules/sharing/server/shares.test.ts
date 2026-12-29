@@ -1065,25 +1065,44 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     expect(seen.body).toContain("# Home");
   });
 
-  test("nor one in a footnote, whether or not the text refers to it", async () => {
+  test("nor one that only the page's own reading of the note finds, or that it leaves out", async () => {
     const block = ["```pad-stat", 'label = "Open"', 'query = "#secret-tag"', "```"];
-    const under = block.map((line) => `    ${line}`).join("\n");
+    const by = (indent: string) => block.map((line) => indent + line).join("\n");
+    const open = "1. ~~~\n   code\n\n";
     const first = `[^1]: ${block.join("\n    ")}`;
     const bodies = [
       `text[^1]\n\n${first}`,
       `text\n\n${first}`,
       `text[^1]\n\n[^1]: one\n${first}`,
       `text[^1]\n\n${first.replaceAll("\n", "\r\n")}`,
-      `1. ~~~\n   code\n\ntext[^1]\n\n[^1]: note\n${under}`,
-      `1. ~~~\n   code\n\ntext[^1]\n\n[^1]: note\n${under.replaceAll("    ", "\t")}`,
+      `\uFEFF${first}\n\ntext[^1]`,
+      `${open}text[^1]\n\n[^1]: note\n${by("    ")}`,
+      `${open}text[^1]\n\n[^1]: note\n${by("\t")}`,
+      `${open}text[^1]\n\n[^1]: - item\n    [^2]: x\n${by("        ")}`,
+      `${open}text[^1]\n\n[^1]: ---\n${by("    ")}\n    ---`,
+      `${open}- [ ] ~~~\n${by("  ")}`,
+      `---\n1. ~~~\n${by("")}\n---\nhello`,
     ];
     for (const body of bodies) {
       const { share: s } = await share((await post(body)).id);
       const seen = (await visit(s.path)).data as SharedNote;
       expect(JSON.stringify(seen)).not.toContain("secret-tag");
     }
-    const { share: plain } = await share((await post("text[^1]\n\n[^1]: a note")).id);
-    expect(((await visit(plain.path)).data as SharedNote).body).toContain("[^1]: a note");
+  });
+
+  test("a footnote and an example of a block in code are shown as written", async () => {
+    const example = '```pad-stat\nquery = "#x"\n```';
+    const bodies = [
+      "text[^1]\n\n[^1]: a note",
+      `# Guide\n\n\`\`\`\`md\n${example}\n\`\`\`\`\n\nend`,
+      `\`\`\`\`md\ntext[^1]\n\n[^1]: note\n${example.replace(/^/gm, "    ")}\n\`\`\`\`\n\nend`,
+      `- item\n\n  \`\`\`\`md\n${example.replace(/^/gm, "  ")}\n  \`\`\`\``,
+      "Write ```pad-stat``` for a number.",
+    ];
+    for (const body of bodies) {
+      const { share: s } = await share((await post(body)).id);
+      expect(((await visit(s.path)).data as SharedNote).body).toBe(body);
+    }
   });
 
   test("a note an embedded view lists comes without its component blocks", async () => {
