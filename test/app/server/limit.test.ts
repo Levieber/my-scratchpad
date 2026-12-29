@@ -63,15 +63,17 @@ test("a note is there while it has the tag, and gone from every answer once it d
   const id = await make({ title: "Launch", tags: ["status:draft"] });
   const found = async () => [
     (await call("published", `/api/notes/${id}`)).status,
+    (await call("published", `/api/notes/${id}/outline`)).status,
+    (await call("published", `/api/notes/${id}/part`)).status,
     (await (await call("published", "/api/notes?q=Launch")).json()).length,
     (await (await call("published", "/api/notes/count?q=Launch")).json()).count,
   ];
-  expect(await found()).toEqual([404, 0, 0]);
+  expect(await found()).toEqual([404, 404, 404, 0, 0]);
   await send(WHOLE, "PATCH", `/api/notes/${id}`, { tags: ["status:published"] });
-  expect(await found()).toEqual([200, 1, 1]);
+  expect(await found()).toEqual([200, 200, 200, 1, 1]);
   const etag = (await call("published", `/api/notes/${id}`)).headers.get("etag")!;
   await send(WHOLE, "PATCH", `/api/notes/${id}`, { tags: ["status:draft"] });
-  expect(await found()).toEqual([404, 0, 0]);
+  expect(await found()).toEqual([404, 404, 404, 0, 0]);
   const again = await call("published", `/api/notes/${id}`, { headers: { "if-none-match": etag } });
   expect(again.status).toBe(404);
 });

@@ -20,6 +20,7 @@ import { LEGACY_KINDS, REFERENCE_TAG } from "@/modules/notes/domain/reference";
 import { SPACE_TAG } from "@/modules/notes/domain/spaces";
 import { TEMPLATE_TAG } from "@/modules/notes/domain/templates";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
+import { partPaths } from "@/modules/notes/server/part-operations";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import {
@@ -2410,6 +2411,7 @@ export const openapi = {
         },
       },
     },
+    ...partPaths,
     "/api/notes/{id}/backlinks": {
       parameters: [idParam],
       get: {

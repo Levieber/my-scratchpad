@@ -610,12 +610,12 @@ export const positiveInt = (p: URLSearchParams, name: string) =>
 export const authorOf = (req: Request) =>
   req.headers["x-pad-author"]?.trim().slice(0, 64) || "human";
 
-const wholeNumber = (
+export const wholeNumber = <const F extends number | undefined>(
   p: URLSearchParams,
   name: string,
-  { least, fallback, rule }: { least: number; fallback: number; rule: RuleName },
-) =>
-  Effect.suspend(() => {
+  { least, fallback, rule }: { least: number; fallback: F; rule: RuleName },
+): Effect.Effect<number | F, HttpError> =>
+  Effect.suspend((): Effect.Effect<number | F, HttpError> => {
     const value = p.get(name);
     if (value === null) return Effect.succeed(fallback);
     const n = /^\d+$/.test(value) ? Number(value) : -1;

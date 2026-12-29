@@ -35,6 +35,7 @@ const errors: Dictionary["errors"] = {
   matchNotFound: "O texto antigo de uma edição não está na nota; nada foi mudado",
   ambiguousMatch:
     "O texto antigo de uma edição aparece mais de uma vez na nota; acrescente contexto ou envie replace_all: true",
+  sectionNotFound: "A nota não tem seção com esse nome; a estrutura dela lista todas",
   revisionNotFound: "Revisão não encontrada",
   activityNotFound: "Nenhum registro de atividade tem este id; nada foi mudado",
   ambiguousTemplate: "Mais de um modelo tem esse título; use o id do que você quer",

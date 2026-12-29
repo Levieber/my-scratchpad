@@ -13,6 +13,7 @@ What each one can do, and why one can't, is in [contracts/clients.toml](../contr
 - **A saved view's layout:** the PWA's picker changes it for that device alone, while `pad` and MCP change the view. Clearing it gives the choice back to each device.
 - **Options are merged,** as JSON Merge Patch does (RFC 7396), but for a `groupBy` with `by`, which is replaced whole: the fields of one shape mean nothing in another.
 - **Links by id:** the PWA's picker and MCP write `[[id|Title]]`, which outlives a rename. `pad` saves the text as it was typed.
+- **A long note:** `scratchpad_get` answers its sections in place of its text and cuts a part that is too long, since an agent pays for all it reads. `pad show` prints whole what it is asked for, since a script would take a cut text for all of it.
 - **Components:** `scratchpad_components` without a name answers only what each is for, so that an agent's context isn't filled with fields it won't use.
 
 ## History

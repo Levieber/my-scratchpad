@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 
 import { ONBOARDING_STEPS, STARTER_NAMES } from "@/modules/docs/domain/onboarding";
 import { FileList } from "@/modules/files/domain/schemas";
+import { NoteOutline, NotePart } from "@/modules/notes/domain/parts";
 import {
   FullRevision,
   Note,
@@ -71,6 +72,7 @@ const Preview = Schema.Struct({
   author: Text,
   ...origin,
   updated_at: Text,
+  chars: maybe(Count),
   preview: Text,
 });
 
@@ -78,6 +80,13 @@ const Named = Schema.Struct({ id: Text, title: Text });
 const Totals = listOf(Schema.Struct({ name: Text, value: Result }));
 
 const note = answer(Note.fields);
+/** What an answer lacks of the note, and in words the call that reads it. */
+const LeftOut = Schema.Struct({
+  chars: Count,
+  sections: maybe(Count),
+  from_char: maybe(Count),
+  next: Text,
+});
 const savedNote = { id: Text, title: Text, updated_at: Text };
 const saved = answer(savedNote);
 const view = answer(View.fields);
@@ -163,7 +172,11 @@ export const ANSWERS = {
     totals: Totals,
     groups: listOf(Schema.Struct({ key: orNull(Text), totals: Totals })),
   }),
-  scratchpad_get: note,
+  scratchpad_get: Schema.Union([
+    note,
+    answer({ ...NoteOutline.fields, left_out: LeftOut }),
+    answer({ ...NotePart.fields, left_out: maybe(LeftOut) }),
+  ]),
   scratchpad_links: answer({
     backlinks: listOf(Preview),
     links: listOf(Schema.Struct({ target: Text, text: Text, note: orNull(Named) })),

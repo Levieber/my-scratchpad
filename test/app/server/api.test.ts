@@ -397,6 +397,56 @@ describe("notes API", () => {
     expect(doc.paths["/api/notes/{id}/links"].get.operationId).toBe("listLinks");
   });
 
+  test("a note read in parts: its outline without the text, then a section, lines or a piece of one", async () => {
+    const body = "# Trip\nintro\n## Bags\nsocks\n## Bags\nhats";
+    const { id, updated_at } = (await call("POST", "/api/notes", { body, tags: ["trip"] })).data;
+    const outline = await call("GET", `/api/notes/${id}/outline`);
+    expect(outline.data).toMatchObject({ id, title: "Trip", tags: ["trip"], updated_at, lines: 6 });
+    expect(outline.data).not.toHaveProperty("body");
+    expect(outline.data.sections.map((s: { name: string }) => s.name)).toEqual([
+      "Trip",
+      "Bags (1)",
+      "Bags (2)",
+    ]);
+
+    const part = async (asked: Record<string, string>) =>
+      call("GET", `/api/notes/${id}/part?${new URLSearchParams(asked)}`);
+    expect((await part({ section: "Bags (2)" })).data).toEqual({
+      id,
+      title: "Trip",
+      updated_at,
+      section: "Bags (2)",
+      from_line: 5,
+      to_line: 6,
+      note_lines: 6,
+      part: "## Bags\nhats",
+    });
+    expect((await part({ lines: "2-3", max_chars: "7" })).data).toMatchObject({
+      part: "intro\n",
+      left_out: { chars: 7, from_char: 7 },
+    });
+    expect((await part({ lines: "2-3", from_char: "7" })).data.part).toBe("## Bags");
+    expect((await part({})).data.part).toBe(body);
+
+    for (const [asked, status, error] of [
+      [{ section: "Bags" }, 404, "sectionNotFound"],
+      [{ section: "Shoes" }, 404, "sectionNotFound"],
+      // Read as no name, it would answer the whole note.
+      [{ section: " " }, 400, "invalidParam"],
+      [{ lines: "" }, 400, "invalidParam"],
+      [{ lines: "9" }, 400, "invalidParam"],
+      [{ section: "Trip", lines: "1" }, 400, "invalidParam"],
+      [{ from_char: "0" }, 400, "invalidParam"],
+      [{ max_chars: "x" }, 400, "invalidParam"],
+    ] as const) {
+      const refused = await part(asked);
+      expect([asked, refused.status, refused.data.error]).toEqual([asked, status, error]);
+    }
+    await call("DELETE", `/api/notes/${id}`);
+    for (const path of ["outline", "part"])
+      expect((await call("GET", `/api/notes/${id}/${path}`)).data.error).toBe("noteNotFound");
+  });
+
   test("renaming a note's links rewrites live notes, records revisions by author, and skips shared titles", async () => {
     const post = async (body: string, title?: string) =>
       (await call("POST", "/api/notes", title ? { title, body } : { body })).data as Note;

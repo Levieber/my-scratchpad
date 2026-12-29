@@ -84,6 +84,10 @@ const inWords = (tool: string, args: Record<string, unknown>, error: ApiError) =
     return tool === "scratchpad_restore"
       ? `No note in the trash has the id "${id}" (scratchpad_trash lists them).`
       : `No note has the id "${id}" (scratchpad_search finds one by its words, and scratchpad_trash lists the deleted ones).`;
+  if (error.code === "sectionNotFound")
+    return error.details?.rule === "sectionRepeated"
+      ? "More than one section has this heading. Call scratchpad_get with only the `id`: a long note answers `sections`, with a name for each, and a short one its whole text."
+      : "No section has this name. Call scratchpad_get with only the `id`: a long note answers `sections`, with their names, and a short one its whole text.";
   return error.message;
 };
 
