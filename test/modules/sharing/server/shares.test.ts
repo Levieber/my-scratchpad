@@ -1094,8 +1094,15 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
   });
 
   test("a block left open in an item doesn't take the rest of the note with it", async () => {
-    const { share: s } = await share((await post("before\n\n- ```pad-stat\n- b")).id);
+    const { share: s } = await share(
+      (await post('before\n\n- ```pad-stat\n  label = "Open"\n- b')).id,
+    );
     expect(((await visit(s.path)).data as SharedNote).body).toContain("before");
+  });
+
+  test("nor is one left for the page to show, even an empty one", async () => {
+    const { share: s } = await share((await post("- ~~~\ntext\n```pad-stat")).id);
+    expect(((await visit(s.path)).data as SharedNote).body).not.toContain("pad-stat");
   });
 
   test("a footnote and an example of a block in code are shown as written", async () => {
