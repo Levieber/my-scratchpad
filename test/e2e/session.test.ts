@@ -224,6 +224,36 @@ describeE2E("signing in", () => {
     expect(await page.context().cookies()).toEqual([]);
   });
 
+  test("two sign-ins from the same browser are told apart by when each was", async () => {
+    const page = await signedIn("/notes", 320);
+    await signedIn();
+    const times = ["2026-03-02T09:30:00.000Z", "2026-03-02T18:45:00.000Z"];
+    await page.route("**/api/sessions", async (route) => {
+      const response = await route.fetch();
+      const sessions = (await response.json()) as { created_at: string }[];
+      await route.fulfill({
+        response,
+        json: sessions.slice(0, 2).map((s, i) => ({ ...s, current: false, created_at: times[i] })),
+      });
+    });
+    await page.goto("/account/devices");
+    const devices = page.getByRole("region", { name: "Signed-in devices" });
+    await devices.getByRole("listitem").nth(1).waitFor();
+    const shown = await page.evaluate(
+      (all) => all.map((time) => new Date(time).toLocaleString("en")),
+      times,
+    );
+    for (const [i, when] of shown.entries()) {
+      const row = devices.getByRole("listitem").nth(i);
+      expect(await row.innerText()).toContain(`Signed in ${when}`);
+      // Short of room, the line breaks between the two facts and never inside one.
+      const used = row.getByText(/^Last used/);
+      expect(await used.evaluate((el) => el.getClientRects().length)).toBe(1);
+      // A screen reader's list of buttons has no row around each to tell them apart.
+      expect(await row.getByRole("button").getAttribute("aria-label")).toContain(when);
+    }
+  });
+
   test("a session revoked mid-edit keeps the edit, and signing in returns to the note", async () => {
     const note = await app.api.create({ title: "Waiting" });
     const page = await signedIn();

@@ -217,6 +217,7 @@ export const web: typeof en = {
     thisDevice: "Este dispositivo",
     unknownDevice: "Dispositivo desconhecido",
     deviceOn: (browser: string, system: string) => `${browser} no ${system}`,
+    signedIn: (when: string) => `Conectado em ${when}`,
     lastUsed: (when: string) => `Último uso ${when}`,
     password: "Senha",
     passwordDescription:
@@ -241,7 +242,7 @@ export const web: typeof en = {
     leaveConfirm: "Excluir minha conta",
     signOut: "Sair",
     signOutThis: "Sair neste dispositivo",
-    signOutNamed: (device: string) => `Desconectar ${device}`,
+    signOutNamed: (device: string, when: string) => `Desconectar ${device}, conectado em ${when}`,
     title: "Configurações",
     appearance: "Aparência",
     appearanceDescription: "O tema neste aparelho: o dele, ou sempre claro ou escuro.",

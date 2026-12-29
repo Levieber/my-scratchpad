@@ -5,7 +5,7 @@ summary: How people sign in to your server, what to do about a forgotten passwor
 
 Each person has a username, a password and notes of their own. A browser stays signed in until it goes 30 days without use.
 
-- **Account & access › Devices** lists where you are signed in, and signs any of them out.
+- **Account & access › Devices** lists where you are signed in and since when, and signs any of them out.
 - **Account & access › Account** changes your password. Your other browsers are signed out. Connected apps and access tokens go on working.
 
 ## Someone forgot their password
