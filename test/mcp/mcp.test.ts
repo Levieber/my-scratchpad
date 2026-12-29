@@ -6,6 +6,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Tool from "effect/ai/Tool";
 
+import { APART } from "@/mcp/apart";
 import { Notes } from "@/mcp/tools";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 
@@ -859,7 +860,7 @@ describe("MCP server", () => {
 
     expect((await call("scratchpad_get", { id, full: true })).data.body).toBe(body);
     const both = await call("scratchpad_get", { id, full: true, section: "June" });
-    expect([both.isError, both.text]).toEqual([true, expect.stringContaining("`full`")]);
+    expect([both.isError, both.failure.error]).toEqual([true, "invalidParam"]);
     for (const args of [{ section: "" }, { lines: "" }, { from_char: 0 }])
       expect((await call("scratchpad_get", { id, ...args })).failure.error).toBe(
         "invalidArguments",
@@ -967,6 +968,98 @@ describe("MCP server", () => {
     expect(missing.failure).toMatchObject({
       error: "noteNotFound",
       problems: [{ code: "requestUnknown", field: "rev" }],
+    });
+  });
+
+  test("each argument that may be left out says which others it can't go with, if any", async () => {
+    const { tools } = await mcp.listTools();
+    const optional = tools.flatMap(
+      ({ name, inputSchema: { properties, required }, annotations }) => {
+        const names = Object.keys(properties ?? {}).filter(
+          (arg) => !required?.includes(arg) && (annotations?.readOnlyHint || arg !== "model"),
+        );
+        return names.length > 1 ? [[name, names.toSorted()]] : [];
+      },
+    );
+    const declared = Object.entries(APART).map(([name, apart]) => [
+      name,
+      Object.keys(apart).toSorted(),
+    ]);
+    expect(Object.fromEntries(declared), "Say it in src/mcp/apart.ts").toEqual(
+      Object.fromEntries(optional),
+    );
+    for (const [name, apart] of Object.entries(APART))
+      for (const [arg, others] of Object.entries(apart))
+        for (const other of others) {
+          expect(Object.keys(apart), `${name}: ${arg}`).toContain(other);
+          expect(other, `${name}: ${arg}`).not.toBe(arg);
+        }
+  });
+
+  test("arguments that can't go together are told in the description, and refused by name", async () => {
+    // One value for each argument that can't go with another.
+    const values: Record<string, unknown> = {
+      section: "May",
+      lines: "1-2",
+      from_char: 1,
+      full: true,
+      since: "2026-01-01T00:00:00Z",
+      from: 1,
+      query: "tags",
+      page: "search",
+    };
+    const { tools } = await mcp.listTools();
+    const pairs = Object.entries(APART).flatMap(([name, apart]) =>
+      Object.entries(apart).flatMap(([arg, others]) =>
+        others.map((other) => [name, arg, other] as const),
+      ),
+    );
+    expect(pairs.length).toBeGreaterThan(0);
+    const since = server.logs.length;
+    for (const [name, arg, other] of pairs) {
+      const { description } = tools.find((t) => t.name === name)!;
+      const said = description!.slice(description!.indexOf(`\`${arg}\` can't go with `));
+      expect(said, `${name}: ${arg}`).toContain(`\`${other}\``);
+      expect(said, `${name}: ${arg}`).toStartWith(`\`${arg}\``);
+      expect([arg, other].filter((a) => values[a] === undefined)).toEqual([]);
+      const both = await call(name, { id: "any", [arg]: values[arg], [other]: values[other] });
+      expect(both.failure?.error, `${name}: ${arg} with ${other}`).toBe("invalidParam");
+      expect(both.text).toContain(`\`${arg}\``);
+      expect(both.text).toContain(`\`${other}\``);
+    }
+    expect(server.logs).toHaveLength(since);
+    const { id } = (await call("scratchpad_create", { body: "# Short\ntext" })).data;
+    expect((await call("scratchpad_get", { id, full: false, lines: "2" })).data.part).toBe("text");
+  });
+
+  // `pad mcp` is updated apart from the server, so a number of the server's may be wrong here.
+  test("a description has no number the server decides: the answer or the refusal gives it", async () => {
+    const { tools } = await mcp.listTools();
+    const numbers: Record<string, string[]> = {};
+    for (const { name, description = "", inputSchema } of tools) {
+      const told = [description];
+      JSON.stringify(inputSchema, (key, value) => {
+        if (key === "description" && typeof value === "string") told.push(value);
+        return value;
+      });
+      const found = told.flatMap(
+        (text) => text.replaceAll(/`[^`]*`|'[^']*'/g, "").match(/\b\d[\d.,:TZ-]*\b/g) ?? [],
+      );
+      if (found.length) numbers[name] = found;
+    }
+    expect(
+      numbers,
+      "Allowed: what an argument takes, or what the tool itself does. Not how long or how many the server keeps",
+    ).toEqual({
+      scratchpad_activity: ["30", "20"],
+      scratchpad_count: ["0"],
+      scratchpad_create: ["8-64", "2026-03-02T09:30:00-03:00"],
+      scratchpad_get: ["16000", "16000", "1"],
+      scratchpad_history: ["20"],
+      scratchpad_property_history: ["20"],
+      scratchpad_search: ["0", "20", "100", "100"],
+      scratchpad_try: ["50", "20", "50000"],
+      scratchpad_update: ["20"],
     });
   });
 

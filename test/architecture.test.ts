@@ -528,6 +528,59 @@ test("the PWA names the time zone of every date it words", () => {
   ]);
 });
 
+/** The names under which a file that uses the browser's stores keeps something in them. */
+const keptNames = (source: string) => {
+  if (!/\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(source)) return [];
+  return [
+    ...source.matchAll(/(?<!slot=)["'`]((?:pad|scratchpad)-[a-z0-9-]+)/g),
+    ...source.matchAll(/\b(?:setItem|open)\(\s*["'`]([^"'`]+)/g),
+    ...source.matchAll(/\b(?:\w*KEY|PREFIX)\s*=\s*["'`]([^"'`]+)/g),
+  ].map((match) => match[1]!);
+};
+
+test("the reader of what the browser keeps finds a name however it is given", () => {
+  for (const source of [
+    'localStorage.setItem("mine", v)',
+    'const KEY = "mine"; localStorage.getItem(KEY)',
+    "const VIEW_KEY = `mine`; sessionStorage.setItem(VIEW_KEY, v)",
+    'indexedDB.open("mine", 1)',
+    'await caches.open("mine")',
+  ])
+    expect([source, keptNames(source)]).toEqual([source, ["mine"]]);
+  expect(keptNames('const KEY = "mine"')).toEqual([]);
+});
+
+// Someone else may sign in on the same browser: what is an account's has to go, or wait for it.
+test("everything the browser keeps is the device's, or says what keeps it to its account", () => {
+  const device = "how this device likes the app: no text, title or id of a note";
+  const kept = {
+    "pad-editor-font": device,
+    "pad-editor-mode": device,
+    "pad-files": "account: each file has its account's name on it, and only that one sends it",
+    "pad-in-app": device,
+    "pad-lang": device,
+    "pad-last-currency": device,
+    "pad-layout": device,
+    "pad-outbox": "account: a list has its account's name on it, and only that one sends it",
+    "pad-rail-collapsed": device,
+    "pad-records": device,
+    "pad-theme": device,
+    "pad-time-zone": device,
+    "pad-view-layouts": "device: a layout for each saved view, by the view's id and never its name",
+    "scratchpad-images": "account: erased when it signs out or its session ends",
+    "scratchpad-received": "nobody's yet: the next page that opens signed in takes it out",
+    "scratchpad-v4":
+      "account: what the API answered is erased when it signs out or its session ends",
+  };
+  const found = [...filesFor(PWA_GLOBS), "public/sw.js"].flatMap((file) =>
+    keptNames(readFileSync(join(ROOT, file), "utf8")),
+  );
+  expect(
+    [...new Set(found)].toSorted(),
+    "Say whose it is here. An account's has its name on it or is erased when it signs out (test/e2e/session.test.ts)",
+  ).toEqual(Object.keys(kept));
+});
+
 // bun's own `test` leaves nothing behind when a browser test fails.
 test("browser tests take `test` from test/e2e/support", () => {
   const own = [...new Glob("test/e2e/*.test.ts").scanSync({ cwd: ROOT })].filter((file) =>
