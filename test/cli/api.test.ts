@@ -222,6 +222,14 @@ describe("the request", () => {
   test("carries the headers it was given", async () => {
     const sent = await sentBy(["/x", "-H", 'If-Match: "a:b"', "-H", "Accept: text/plain"]);
     expect(sent.headers).toMatchObject({ "if-match": '"a:b"', accept: "text/plain" });
+    // Its name is like those `pad` sets, but it opens a shared link.
+    expect((await sentBy(["/x", "-H", "X-Pad-Link: abc"])).headers["x-pad-link"]).toBe("abc");
+  });
+
+  test("has the text of a file as PowerShell writes it, in UTF-16", async () => {
+    const utf16 = file("utf16.md", Buffer.from("\ufeffhi\u00e9", "utf16le"));
+    const { body } = await sentBy(["/x", "-F", `body=@${utf16}`]);
+    expect(JSON.parse(body)).toEqual({ body: "hi\u00e9" });
   });
 
   test("that can't be made is refused before anything is sent", async () => {
@@ -332,8 +340,25 @@ describe("the sign-in goes to its server alone", () => {
     const on = (url: string, path: string) => Effect.runPromise(pathOn(url, path));
     const under = "https://example.com/notes";
     expect(await on(under, "/api/notes")).toBe("/api/notes");
-    for (const path of ["/../mail", "/%2e%2e/mail", "/api/..\\../../mail", "/..", "/../notes-2/x"])
+    for (const path of [
+      "/../mail",
+      "/%2e%2e/mail",
+      "/api/..\\../../mail",
+      "/..",
+      "/../notes-2/x",
+    ].concat(
+      // As a proxy may read them: it decodes a slash, or makes one of two, before it looks for `..`.
+      [
+        "/..%2fmail",
+        "/api/..%2F..%5cmail",
+        "/%2e%2e%2fmail",
+        "/api//../../mail",
+        "/a/\t/../../mail",
+      ],
+    ))
       await expect(on(under, path)).rejects.toThrow("leads out of");
+    for (const path of ["/api/notes/a%2Fb", "/api/files/a..b", "/api/notes?q=a//../../b"])
+      expect(await on(under, path)).toBe(path);
     await expect(on(under, "C:/Program Files/Git/api/notes")).rejects.toThrow("api/notes");
   });
 
@@ -369,6 +394,9 @@ describe("the sign-in goes to its server alone", () => {
       "Host",
       "X-Pad-Author",
       "x-pad-client",
+      "x-pad-caller",
+      "x-pad-model",
+      "x-pad-operation",
       "Content-Length",
       "Transfer-Encoding",
     ];

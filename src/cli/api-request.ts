@@ -24,10 +24,19 @@ export const pathOn = (url: string, typed: string) => {
     );
   const path = typed.startsWith("/") ? typed : `/${typed}`;
   if (!URL.canParse(url)) return usage(`${url} isn't a server's address: check PAD_URL.`);
-  const base = new URL(url);
-  const asked = new URL(url + path);
-  const root = base.pathname.replace(/\/$/, "");
-  return asked.origin === base.origin && asked.pathname.startsWith(`${root}/`)
+  const { origin, pathname } = new URL(url);
+  const root = `${pathname.replace(/\/$/, "")}/`;
+  // As it is, and as a proxy in front may read it: with an encoded slash decoded, and two as one.
+  const loose = path
+    .replace(/\?.*/s, "")
+    .replace(/[\t\r\n]/g, "")
+    .replace(/%2f|%5c/gi, "/")
+    .replace(/[\\/]+/g, "/");
+  const staysIn = [path, loose].every((one) => {
+    const asked = new URL(url + one);
+    return asked.origin === origin && asked.pathname.startsWith(root);
+  });
+  return staysIn
     ? Effect.succeed(path)
     : usage(`${typed} leads out of ${url}, the server your sign-in is for.`);
 };
@@ -38,7 +47,10 @@ const KEPT: readonly (readonly [RegExp, string])[] = [
     /^(proxy-)?authorization$|^cookie$/,
     "pad sends its own sign-in. Choose another with --agent, or PAD_TOKEN",
   ],
-  [/^x-pad-/, "pad says who writes. Use --agent, --model or PAD_AUTHOR"],
+  [
+    /^x-pad-(author|client|caller|model|operation)$/,
+    "pad says who writes. Use --agent, --model or PAD_AUTHOR",
+  ],
   [
     // A proxy picks the site by `Host`: with another, the sign-in would reach that one.
     /^(host|connection|content-length|transfer-encoding|upgrade)$/,
