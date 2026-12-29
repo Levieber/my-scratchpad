@@ -67,7 +67,7 @@ It is enough by itself: an agent does the work without opening a doc or another 
 - **Another skill is a step with its condition:** "Changes a route: load `security` now". The rule that can't be missed is written there too.
 - **A rule of up to three lines may be repeated** in each skill that needs it. A longer procedure is in one, loaded at that step.
 - **Costliest mistake first,** in a list of rules. Each says what to do in its first words, so that a reader who stops there still does it right.
-- **Show a rule about code as a pair,** when agents get it wrong or words alone leave doubt: why it matters in a sentence, the wrong code, then the right code, each a few lines. Name what is wrong in the first. Use made-up names, so that it stays true when the code changes. A rule that is clear without one has none, and neither does a step of a workflow.
+- **Show a rule about code as a pair,** when agents get it wrong or words alone leave doubt: why it matters in a sentence, the wrong code, then the right code, each a few lines. Name what is wrong in the first. Use made-up names, so that it stays true when the code changes. Begin the halves with `// Wrong` and `// Right`, as a test reads each on its own. A rule that is clear without one has none, and neither does a step of a workflow.
 
 ````md
 **Work out what follows from other values while rendering.** An effect shows the old value first, and the two can disagree.
@@ -100,4 +100,4 @@ Then try it: give an agent that hasn't seen this work a real task, without namin
 3. **When you remove a passage,** give each fact in it a home, or say in the pull request that it is gone and why.
 4. **When the code and a guideline disagree,** follow the guideline in what you write, and report the difference. Don't copy the code beside it, and don't fix that code in the same change unless asked.
 5. **Read it back without the diff,** as someone who never saw what was there before.
-6. **Check it:** `bun test test/docs.test.ts test/http.test.ts test/clients.test.ts test/modules/docs && bun run lint`.
+6. **Check it:** `bun test test/docs.test.ts test/examples.test.ts test/http.test.ts test/clients.test.ts test/modules/docs && bun run lint`.
