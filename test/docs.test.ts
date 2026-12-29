@@ -1,7 +1,7 @@
 // Keeps internal documentation links and the OpenAPI route list from drifting apart.
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 import { ROOT } from "@test/support";
 import { Glob } from "bun";
@@ -9,6 +9,7 @@ import { parseSync } from "oxc-parser";
 
 import { openapi } from "@/modules/docs/server/api/openapi";
 import { GROUP_BY_SHAPES } from "@/shared/domain/domain";
+import { CLIENTS } from "@/shared/domain/operations";
 import { readFrontmatter } from "@/shared/server/yaml";
 
 const DOC_GLOBS = [
@@ -46,6 +47,21 @@ function withoutFences(markdown: string): string {
 function withoutCode(markdown: string): string {
   return withoutFences(markdown).replace(/`[^`\n]+`/g, "");
 }
+
+const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
+
+const headings = (file: string) =>
+  [...withoutFences(read(file)).matchAll(/^#+ (.+)$/gm)].map(([, title]) => title!);
+
+/** The part of an address that GitHub gives a heading. */
+const anchor = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replaceAll(" ", "-");
+
+/** The clients that run inside another program: one skill is for all of them. */
+const CONNECTED_APPS = new Set<string>(["raycast"]);
 
 describe("documentation links", () => {
   const files = [
@@ -124,6 +140,44 @@ describe("documentation links", () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  test("every link to a part of a document leads to a heading it has", () => {
+    const broken = files.flatMap((file) =>
+      [...withoutCode(read(file)).matchAll(/\]\(([^)\s#]*)#([^)\s]+)\)/g)].flatMap(
+        ([, path, part]) => {
+          if (/^\w+:/.test(path!)) return [];
+          const target = path ? relative(ROOT, resolve(dirname(join(ROOT, file)), path)) : file;
+          if (!target.endsWith(".md") || headings(target).map(anchor).includes(part!)) return [];
+          return [`${file} -> ${path}#${part}`];
+        },
+      ),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  test("what a developer reads is enough without a skill, which is written for agents", () => {
+    const naming = [
+      ...files.filter((file) => /^(docs\/|README|CONTRIBUTING)/.test(file)),
+      ...new Glob(".github/**/*.md").scanSync({ cwd: ROOT, dot: true }),
+    ].filter((file) => /\.(agents|claude)\/skills/.test(read(file)));
+    expect(naming).toEqual([]);
+  });
+
+  test("every skill that a step says to load exists", () => {
+    const missing = files.flatMap((file) =>
+      [...read(file).matchAll(/\bload(?:ing)? (?:the )?`([a-z-]+)`/gi)]
+        .filter(([, name]) => !skills.includes(name!))
+        .map(([, name]) => `${file} -> ${name}`),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  test("every client has a skill that says how to build it", () => {
+    const without = CLIENTS.filter(
+      (client) => !skills.includes(CONNECTED_APPS.has(client) ? "client-apps" : `client-${client}`),
+    );
+    expect(without).toEqual([]);
   });
 
   test("every backticked repo path resolves to an existing file or directory", () => {
@@ -209,6 +263,40 @@ describe("documentation links", () => {
     );
     expect(broken).toEqual([]);
   });
+});
+
+test("every part of a document that code names is there, as a heading or a phrase in bold", () => {
+  const broken = [
+    "{src,test,scripts,integrations}/**/*.{ts,tsx,sh}",
+    ".github/**/*.yml",
+    ".infra/*.ts",
+    "Dockerfile",
+  ]
+    .flatMap((glob) => [...new Glob(glob).scanSync({ cwd: ROOT, dot: true })])
+    .filter((file) => !file.includes("node_modules/"))
+    // Its cases are made-up paths.
+    .filter((file) => file !== "test/docs.test.ts" && file !== "test/scripts/checklist.test.ts")
+    .flatMap((file) =>
+      // `docs/a.md#part`, `docs/a.md, "Part"` or `docs/a.md, Part`, also across two lines of a comment.
+      [
+        ...read(file)
+          .replace(/\n\s*(?:\/\/|\*|#) ?/g, " ")
+          .matchAll(
+            /\b(docs\/[\w-]+\.md)(?:#([\w-]+)|, (?:"([^"]+)"|([A-Z][^";:()]*[^";:().,\s])))?/g,
+          ),
+      ].flatMap(([cited, doc, part, quoted, plain]) => {
+        if (!existsSync(join(ROOT, doc!))) return [`${file} -> ${doc}`];
+        const titles = headings(doc!);
+        const title = quoted ?? plain;
+        const there =
+          (!part || titles.map(anchor).includes(part)) &&
+          (!title ||
+            titles.some((heading) => heading.startsWith(title)) ||
+            read(doc!).includes(`**${title}`));
+        return there ? [] : [`${file} -> ${cited}`];
+      }),
+    );
+  expect(broken).toEqual([]);
 });
 
 // Whoever uses the app, the API, `pad` or an agent has no checkout to open: they have the app's

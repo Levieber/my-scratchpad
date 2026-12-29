@@ -124,7 +124,7 @@ const NOTE = { links: [], tags: [], visible: true, parent: null, pinned: false, 
 
 law("A limited credential", {
   statement: "reads the same as an account that only holds the notes it reaches",
-  authority: "docs/architecture.md, Limited credentials",
+  authority: "docs/architecture.md, A limited credential",
   limits: "HTTP answers, files and history, which limit.test.ts covers",
   inputs: fc.array(sample, { minLength: 1, maxLength: 8 }),
   states: ["hidden page", "hidden title", "hidden in trash"],

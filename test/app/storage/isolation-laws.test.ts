@@ -118,7 +118,7 @@ const lists = (s: UserStoreShape) =>
 law<Step[], void, "refused" | "own-changed">("accounts: two people in one database", {
   statement:
     "Whatever one person does, on their own notes, views and log or on the other's by id, everything of the other's stays as it was, their version included, and no answer holds a word of theirs.",
-  authority: "docs/architecture.md, Storage and migrations: soft deletes and account isolation",
+  authority: "docs/architecture.md, Security and access",
   limits:
     "The store alone: which account a request acts for is test/modules/access/server/auth.test.ts and oauth.test.ts. That an id is taken can be learned by creating a note with it.",
   inputs: fc.array(
