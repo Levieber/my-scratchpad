@@ -4,6 +4,7 @@
 // Imported as files rather than read from public/ at run time, so `pad` compiled into one
 // executable carries them too.
 import appleTouchIcon from "@public/apple-touch-icon.png" with { type: "file" };
+import favicon from "@public/favicon.ico" with { type: "file" };
 import icon192 from "@public/icon-192.png" with { type: "file" };
 import icon512 from "@public/icon-512.png" with { type: "file" };
 import iconMaskable from "@public/icon-maskable-512.png" with { type: "file" };
@@ -42,6 +43,9 @@ export const pwaRoutes = [
   HttpRouter.route("GET", "/icon-192.png", staticFile(icon192, "image/png", daily)),
   HttpRouter.route("GET", "/icon-512.png", staticFile(icon512, "image/png", daily)),
   HttpRouter.route("GET", "/icon-maskable-512.png", staticFile(iconMaskable, "image/png", daily)),
+  // What asks for a site's icon without reading its page, such as a dashboard, a feed reader or an
+  // older browser, asks here.
+  HttpRouter.route("GET", "/favicon.ico", staticFile(favicon, "image/x-icon", daily)),
   // iOS asks for this path by itself when a page has no apple-touch-icon link it can use.
   HttpRouter.route("GET", "/apple-touch-icon.png", staticFile(appleTouchIcon, "image/png", daily)),
 ];

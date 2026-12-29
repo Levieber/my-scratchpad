@@ -101,6 +101,7 @@ describe("PWA icons", () => {
       "/icon-512.png",
       "/icon-maskable-512.png",
       "/apple-touch-icon.png",
+      "/favicon.ico",
     ])
       expect([path, (await get(path)).headers.get("cache-control")]).toEqual([
         path,
@@ -140,6 +141,26 @@ describe("PWA icons", () => {
     // Whatever address the bundler gave it, it has to answer with the icon.
     const { width, height } = await png(new URL(href!, new URL("/", server.url)).pathname);
     expect([width, height]).toEqual([180, 180]);
+  });
+
+  test("the page links its tab icon, so what runs no JavaScript finds it too", async () => {
+    const page = await (await get("/")).text();
+    const href = /<link[^>]*rel="icon"[^>]*href="([^"]+)"/.exec(page)?.[1];
+    expect(href).toBeDefined();
+    const icon = await get(new URL(href!, new URL("/", server.url)).pathname);
+    expect([icon.status, icon.headers.get("content-type")]).toEqual([200, "image/svg+xml"]);
+    expect(await icon.text()).toBe(await (await get("/icon.svg")).text());
+  });
+
+  test("what asks for a site's icon without reading its page gets one at /favicon.ico", async () => {
+    const icon = await get("/favicon.ico");
+    expect([icon.status, icon.headers.get("content-type")]).toEqual([200, "image/x-icon"]);
+    const bytes = Buffer.from(await icon.arrayBuffer());
+    // An icon file with one image, which starts where the file says and is a PNG.
+    expect([bytes.readUInt16LE(2), bytes.readUInt16LE(4)]).toEqual([1, 1]);
+    const [length, start] = [bytes.readUInt32LE(14), bytes.readUInt32LE(18)];
+    expect(start + length).toBe(bytes.length);
+    expect(bytes.subarray(start + 1, start + 4).toString()).toBe("PNG");
   });
 });
 
