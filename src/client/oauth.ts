@@ -17,6 +17,8 @@ export type Endpoints = {
   token_endpoint: string;
   registration_endpoint: string;
   revocation_endpoint: string;
+  /** The scopes this server knows, when it says: asking for another refuses the whole sign-in. */
+  scopes_supported?: readonly string[];
 };
 
 /** The server has no OAuth sign-in (it asks for no token), or isn't a scratchpad. */
@@ -76,7 +78,11 @@ export const discover = async (url: string): Promise<Endpoints> => {
   };
   if (Object.values(endpoints).some((value) => typeof value !== "string"))
     throw new NoOAuth(`${url} has no OAuth sign-in`);
-  return endpoints as Endpoints;
+  const scopes = meta["scopes_supported"];
+  return {
+    ...(endpoints as Endpoints),
+    ...(Array.isArray(scopes) && { scopes_supported: scopes.map(String) }),
+  };
 };
 
 export const pkce = () => {

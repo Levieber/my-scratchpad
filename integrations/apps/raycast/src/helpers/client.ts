@@ -1,7 +1,7 @@
 // The scratchpad's HTTP API as this extension calls it, kept apart from Raycast so a test drives it
 // against a real server. Raycast's side (preferences, its OAuth overlay, its storage) is api.ts.
-import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
-import type { StoredOAuth } from "@/modules/access/domain/oauth";
+import { type Endpoints, renewHeld, revoke, type SignInStore } from "@/client/oauth";
+import { isLoopbackRedirect, type StoredOAuth } from "@/modules/access/domain/oauth";
 import type { Scope } from "@/modules/access/domain/scopes";
 import { deriveTitle } from "@/modules/notes/domain/title";
 import { ifMatchHeader } from "@/modules/notes/domain/versions";
@@ -19,7 +19,7 @@ import type {
   Template,
   View,
 } from "@/shared/domain/domain";
-import { isErrorCode, readError } from "@/shared/domain/errors";
+import { type ErrorCode, isErrorCode, readError } from "@/shared/domain/errors";
 import { REQUEST_ID_HEADER, withRequestId } from "@/shared/domain/operations";
 import { notePath, PAGES } from "@/shared/domain/pages";
 import { type Problem, problemText } from "@/shared/domain/problems";
@@ -44,6 +44,27 @@ export const SCOPES: readonly Scope[] = [
   "views:read:self",
   "shares:write:self",
 ];
+
+/**
+ * What to ask this server for. It refuses a whole sign-in over one scope it doesn't know, so the
+ * command that needs that one says so instead, and the others work.
+ */
+export const askedScopes = ({ scopes_supported = [] }: Endpoints): readonly Scope[] => {
+  const known = SCOPES.filter((scope) => scopes_supported.includes(scope));
+  return known.length > 0 ? known : SCOPES;
+};
+
+/** What the person reads before they sign in to `url`; the warning first, where it isn't cut. */
+export const connectWords = (url: string, redirect: string) =>
+  [
+    /^http:/i.test(url) &&
+      !isLoopbackRedirect(url) &&
+      "This sign-in isn't encrypted, because the address has no https: others on the network could read it and your notes.",
+    `Connect Raycast to ${url}.`,
+    `If the server says the address isn't trusted, add ${redirect} under Account & access › Connected apps › Trusted redirect URIs, then connect again.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 /** The server's address as typed, without the trailing slashes a path would be joined after. */
 export const serverUrl = (typed: string | undefined) =>
@@ -128,6 +149,9 @@ async function readText(res: Response, heard: () => void) {
   }
 }
 
+/** How a server without a route answers, or without what is asked of it: a note that is gone has its own code. */
+const NOT_THERE: ReadonlySet<string> = new Set<ErrorCode>(["notFound", "methodNotAllowed"]);
+
 const parsed = (text: string): unknown => {
   try {
     return JSON.parse(text);
@@ -158,6 +182,25 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
       if (kept) await auth.clear();
       const fresh = await auth.signIn();
       await auth.write(fresh);
+      return fresh;
+    })().finally(() => {
+      signingIn = undefined;
+    }));
+
+  /**
+   * A new sign-in in place of one that works but lacks a permission. The old one stays until the
+   * person approves, and is then ended at the server. Kept under the lock, or a renewal under way
+   * in another process would put the old one back.
+   */
+  const signInAgain = () =>
+    (signingIn ??= (async () => {
+      const fresh = await auth.signIn();
+      const old = await auth.withLock(async () => {
+        const kept = await auth.read();
+        await auth.write(fresh);
+        return kept;
+      });
+      if (old) await revoke(url, old);
       return fresh;
     })().finally(() => {
       signingIn = undefined;
@@ -231,6 +274,8 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
       // Without a code of the API's, a proxy answered for a server that may have saved.
       if (!isErrorCode(code) && res.status >= 500 && doubt !== undefined)
         throw new ScratchpadError("unconfirmed", doubt, res.status);
+      if (code !== undefined && NOT_THERE.has(code))
+        throw new ScratchpadError(code, "Update your server to use this", res.status);
       // A refusal says what to change; for a failure of the server's, its id is what helps.
       const id = res.status >= 500 ? res.headers.get(REQUEST_ID_HEADER) : null;
       throw new ScratchpadError(
@@ -254,7 +299,7 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
     if (kept) await revoke(url, kept);
   }
 
-  return { url, request, signOut };
+  return { url, request, signOut, signInAgain };
 }
 
 export type Connection = ReturnType<typeof connect>;
@@ -373,6 +418,10 @@ export type Api = ReturnType<typeof createApi>;
 export const isUnconfirmed = (error: unknown) =>
   error instanceof ScratchpadError && error.code === "unconfirmed";
 
+/** Whether the sign-in lacks a permission, which a new one can have. A proxy's own refusal isn't that. */
+export const isForbidden = (error: unknown) =>
+  error instanceof ScratchpadError && error.code === ("forbidden" satisfies ErrorCode);
+
 /** A failure as a toast or an empty view says it. */
 export function describeError(error: unknown): { title: string; message?: string } {
   if (!(error instanceof ScratchpadError))
@@ -381,8 +430,11 @@ export function describeError(error: unknown): { title: string; message?: string
       message: error instanceof Error ? error.message : String(error),
     };
   if (error.status === 401) return { title: "Signed out", message: error.message };
-  // The message names the scope the sign-in lacks: signing in again can ask for it.
-  if (error.status === 403) return { title: "Not allowed", message: error.message };
+  if (isForbidden(error))
+    return {
+      title: "Your sign-in lacks a permission",
+      message: `Sign in again to add it. ${error.message}`,
+    };
   if (error.status === 412)
     return { title: "The note changed since you opened it", message: "Reload and try again" };
   // The doubt is the title, and what to do comes first: Raycast cuts a message that doesn't fit.
@@ -411,6 +463,34 @@ export function describeSaved(
 
 /** What is wrong with a search, or undefined: the notes it finds are shown all the same. */
 export const describeSearch = (query: string) => inLines(queryProblems(query)) || undefined;
+
+/** Whether a view is a board; a layout this version doesn't know is shown as a plain list. */
+export const isBoard = ({ layout }: Pick<View, "layout">) => layout === "board";
+
+type MaybeDate = string | null | undefined;
+
+const time = (iso: MaybeDate) => {
+  const ms = Date.parse(iso ?? "");
+  return Number.isNaN(ms) ? undefined : ms;
+};
+
+/** A date and time as this computer writes them, or nothing when the server gave none that reads. */
+export const dateTime = (iso: MaybeDate) => {
+  const ms = time(iso);
+  return ms === undefined ? undefined : new Date(ms).toLocaleString();
+};
+
+/** "now", "5m", "3h", "2d", then the date: a widget row has little room. */
+export function ago(iso: MaybeDate) {
+  const ms = time(iso);
+  if (ms === undefined) return undefined;
+  const minutes = Math.floor((Date.now() - ms) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`;
+  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
 
 // The body as one line of plain text, its lines joined by " · ", for a widget or a subtitle: the API's list has no
 // preview of its own.

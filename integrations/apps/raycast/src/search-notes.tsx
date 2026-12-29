@@ -21,11 +21,12 @@ import { hiddenFirst, textHidden } from "@/modules/sharing/domain/text-hidden";
 
 import { AppendForm } from "./components/append-text";
 import { EditNoteForm, offerLinkUpdate } from "./components/edit-note";
+import { FailedList } from "./components/failed-list";
 import { History } from "./components/history";
 import { CreateNoteForm } from "./create-note";
 import {
+  dateTime,
   deleteNote,
-  describeError,
   describeSaved,
   describeSearch,
   getNote,
@@ -39,14 +40,13 @@ import {
   pinNote,
   updateNote,
   restoreNote,
-  ScratchpadError,
   shareNote,
   signOut,
   trashUrl,
   unpinNote,
   unshareNote,
 } from "./helpers/api";
-import type { Reload } from "./helpers/failed-save";
+import { failed, failedSave, type Reload } from "./helpers/failures";
 
 // `initialSearch` from a saved view: the list opens on its search, still editable.
 // `focusNoteId` from the widget's "Open in Raycast": that note comes first, so it's selected, until the search changes.
@@ -61,7 +61,7 @@ export function NotesList({
 }) {
   const [search, setSearch] = useState(initialSearch);
   const quiet = useRef(false);
-  const failed = (title: string) => (e: Error) =>
+  const sayFailed = (title: string) => (e: Error) =>
     quiet.current
       ? undefined
       : void showFailureToast(e, {
@@ -86,14 +86,14 @@ export function NotesList({
       async ({ page }: { page: number }) =>
         pageOf(await listNotes(q, PAGE_SIZE, page * PAGE_SIZE)),
     [search],
-    { onError: failed("Could not list notes") },
+    { onError: sayFailed("Could not list notes") },
   );
   const {
     data: focused,
     isLoading: isLoadingFocused,
     revalidate: revalidateFocused,
   } = usePromise(async (id: string | undefined) => (id ? getNote(id) : undefined), [focusNoteId], {
-    onError: failed("Could not open the note"),
+    onError: sayFailed("Could not open the note"),
   });
   // A list still loading when a form opens would say it failed over what the form says of the save.
   const hush = () => {
@@ -135,14 +135,14 @@ export function NotesList({
       toast.style = Toast.Style.Success;
       toast.title = pin ? "Note pinned" : "Note unpinned";
     } catch (e) {
-      Object.assign(toast, { style: Toast.Style.Failure, ...describeError(e) });
+      Object.assign(toast, failed(e, reload));
     }
   }
 
   async function remove(note: Note) {
     const confirmed = await confirmAlert({
       title: `Delete "${note.title || "Untitled"}"?`,
-      message: "It stays in the trash for 30 days.",
+      message: "It goes to the trash, where you can restore it.",
       primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
@@ -166,17 +166,16 @@ export function NotesList({
                 if (wasFocused) setFocusDismissed(false);
                 reload();
               },
-              (e: unknown) => showToast({ style: Toast.Style.Failure, ...describeError(e) }),
+              (e: unknown) => showToast(failed(e, reload)),
             ),
       };
     } catch (e) {
       if (wasFocused) setFocusDismissed(false);
-      Object.assign(toast, { style: Toast.Style.Failure, ...describeError(e) });
+      Object.assign(toast, failed(e, reload));
     }
   }
 
   const mistakes = describeSearch(search);
-  const unauthorized = error instanceof ScratchpadError && error.status === 401;
 
   return (
     <List
@@ -194,26 +193,7 @@ export function NotesList({
       }}
     >
       {error && data.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.Warning}
-          title={describeError(error).title}
-          description={describeError(error).message}
-          actions={
-            <ActionPanel>
-              {/* Signed out, trying again opens the consent screen. */}
-              <Action
-                title={unauthorized ? "Sign in" : "Try Again"}
-                icon={unauthorized ? Icon.Person : Icon.ArrowClockwise}
-                onAction={() => reload()}
-              />
-              <Action
-                title="Change Server…"
-                icon={Icon.Gear}
-                onAction={() => void openExtensionPreferences()}
-              />
-            </ActionPanel>
-          }
-        />
+        <FailedList error={error} onRetry={reload} />
       ) : isLoading || isLoadingFocused ? null : (
         <List.EmptyView
           title={search ? "No results" : "No notes yet"}
@@ -250,10 +230,12 @@ export function NotesList({
                       </List.Item.Detail.Metadata.TagList>
                     )}
                     <List.Item.Detail.Metadata.Label title="Author" text={note.author} />
-                    <List.Item.Detail.Metadata.Label
-                      title="Updated"
-                      text={new Date(note.updated_at).toLocaleString()}
-                    />
+                    {dateTime(note.updated_at) && (
+                      <List.Item.Detail.Metadata.Label
+                        title="Updated"
+                        text={dateTime(note.updated_at)}
+                      />
+                    )}
                   </List.Item.Detail.Metadata>
                 }
               />
@@ -301,7 +283,7 @@ export function NotesList({
                       macOS: { modifiers: ["cmd", "shift"], key: "l" },
                       Windows: { modifiers: ["ctrl", "shift"], key: "l" },
                     }}
-                    onAction={() => void share(note)}
+                    onAction={() => void share(note, reload)}
                   />
                   <ActionPanel.Submenu
                     title="Copy ID or Title…"
@@ -373,7 +355,7 @@ export function NotesList({
 }
 
 // Copies the note's public link, making it if it has none.
-async function share(note: Note) {
+async function share(note: Note, signedIn: () => void) {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Creating share link…" });
   try {
     const { share: made, text_hidden } = await shareNote(note.id);
@@ -387,11 +369,11 @@ async function share(note: Note) {
       onAction: () =>
         void unshareNote(note.id).then(
           () => showToast({ style: Toast.Style.Success, title: "Stopped sharing" }),
-          (e: unknown) => showToast({ style: Toast.Style.Failure, ...describeError(e) }),
+          (e: unknown) => showToast(failed(e, signedIn)),
         ),
     };
   } catch (e) {
-    Object.assign(toast, { style: Toast.Style.Failure, ...describeError(e) });
+    Object.assign(toast, failed(e, signedIn));
   }
 }
 
@@ -428,7 +410,10 @@ function RenameForm({ note, onRenamed }: { note: Note; onRenamed: Reload }) {
       onRenamed();
       pop();
     } catch (e) {
-      Object.assign(toast, { style: Toast.Style.Failure, ...describeError(e) });
+      Object.assign(
+        toast,
+        failedSave(e, [title], () => onRenamed({ quiet: true })),
+      );
       if (isUnconfirmed(e)) onRenamed({ quiet: true });
     }
   }

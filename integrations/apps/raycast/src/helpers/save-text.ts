@@ -1,7 +1,7 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 
 import { createNote, describeError } from "./api";
-import { failedSave } from "./failed-save";
+import { failedSave } from "./failures";
 
 /**
  * Makes a note of a text, for a command without a screen. As its `body`, its first line is the
@@ -24,6 +24,10 @@ export async function saveText(
     await showToast({ style: Toast.Style.Failure, title: nothing });
     return;
   }
+  await save(text, as);
+}
+
+async function save(text: string, as: "title" | "body") {
   // Without a screen nothing else says that it is under way, and pressing again makes a second note.
   const toast = await showToast({ style: Toast.Style.Animated, title: "Creating note…" });
   try {
@@ -33,6 +37,7 @@ export async function saveText(
   } catch (error) {
     // Another toast, not this one changed: over a closed window that shows no message and no action.
     await toast.hide();
-    await showToast(failedSave(error, text));
+    // Refused for a permission, nothing was saved: signed in again, it is, with nothing to type.
+    await showToast(failedSave(error, [text], () => save(text, as)));
   }
 }
