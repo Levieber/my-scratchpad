@@ -33,7 +33,7 @@ Before you start, find the nearest capability and read it from its route to its 
    - **The web app:** load `client-pwa`. A component reads and writes through a hook, a note is saved through the offline outbox, a failed request says so, and every text is in both languages.
    - **`pad`:** load `client-pad`. Stdout has only what the next command reads. Everything said about it goes to stderr, and a failure never exits 0.
    - **MCP:** load `client-mcp`. The tool's description says when to use it, and its hints say whether it changes or destroys something. A field added to an answer is optional in the tool's schema: an agent's program refuses the whole answer of an older server when a required one is missing.
-   - **A connected app:** it asks for no more scopes than it uses.
+   - **A connected app:** load `client-apps`. It asks for no more scopes than it uses, and works with an older or a newer server.
 7. **See it work** in each client you changed, against `bun run dev`.
 
 A departure from an HTTP standard goes in `contracts/http-exceptions.toml`, with its reason.
