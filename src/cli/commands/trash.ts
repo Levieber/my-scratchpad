@@ -4,7 +4,7 @@ import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
 import { day } from "@/cli/format";
-import { doEach, outList, reported } from "@/cli/root";
+import { doEach, outList, reported, usage } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { type Trash, TRASH_DAYS } from "@/modules/notes/domain/trash";
 
@@ -30,6 +30,32 @@ const inTrash = Effect.fn(function* (trash: Trash, target: string) {
   });
 });
 
+const asTyped = (name: string) => name.trim().replace(/^@/, "").replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Refuses names that together, side by side, are the name of one view in the trash: someone left
+ * out its quotes, and each word alone may be another thing there, to be deleted for good.
+ */
+const quoted = (trash: Trash, targets: readonly string[], command: "restore" | "purge") => {
+  const words = targets.map(asTyped);
+  const view = trash.views.find(({ name }) => {
+    const whole = asTyped(name);
+    return words.some((word, start) => {
+      let joined = word;
+      for (let next = start + 1; next < words.length && joined.length < whole.length; next++) {
+        joined += ` ${words[next]}`;
+        if (joined === whole) return true;
+      }
+      return false;
+    });
+  });
+  return view
+    ? usage(
+        `"${view.name}" is the name of one view in the trash, and without quotes it reads as several names. Nothing was changed. For that view: pad trash ${command} "${view.name}". For things with those names, give each a command of its own.`,
+      )
+    : Effect.void;
+};
+
 const targets = Argument.String("id-or-view-name").pipe(Argument.atLeast(1));
 
 export const trash = Command.make(
@@ -48,6 +74,7 @@ export const trash = Command.make(
       Effect.fn(function* (a) {
         const client = yield* Client;
         const held = yield* client.trash();
+        yield* quoted(held, a.targets, "restore");
         yield* doEach(
           a.targets,
           Effect.fnUntraced(function* (target) {
@@ -66,6 +93,7 @@ export const trash = Command.make(
       Effect.fn(function* (a) {
         const client = yield* Client;
         const held = yield* client.trash();
+        yield* quoted(held, a.targets, "purge");
         yield* doEach(
           a.targets,
           Effect.fnUntraced(function* (target) {

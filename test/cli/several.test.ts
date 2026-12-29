@@ -117,6 +117,31 @@ test("one that fails doesn't stop the others, and exits 1", async () => {
   expect(await trashed()).not.toContain(last);
 });
 
+test("a view's name without quotes is never read as other things to delete", async () => {
+  for (const name of ["My", "view", "My view"]) {
+    await pad("views", "add", name, "#x");
+    await pad("views", "rm", name);
+  }
+  const views = async () =>
+    ((await api("GET", "/api/trash")) as { views: { name: string }[] }).views.map((v) => v.name);
+  const [note] = await notes(1);
+  await pad("rm", note!);
+  for (const command of ["purge", "restore"]) {
+    const { code, raw, err } = await pad("trash", command, note!, "@my", "view");
+    expect([command, code, raw]).toEqual([command, 1, ""]);
+    expect(err).toContain(`pad trash ${command} "My view"`);
+    expect(err).toContain("Nothing was changed");
+  }
+  expect((await views()).toSorted()).toEqual(["My", "My view", "view"]);
+  expect(await trashed()).toContain(note!);
+
+  // Quoted it is that view, and once it is gone the two names mean only themselves.
+  expect((await pad("trash", "purge", "My view")).code).toBe(0);
+  expect((await views()).toSorted()).toEqual(["My", "view"]);
+  expect((await pad("trash", "purge", "My", "view")).code).toBe(0);
+  expect(await views()).toEqual([]);
+}, 20_000);
+
 test("the same id twice is done once", async () => {
   const [id] = await notes(1);
   expect(await pad("rm", id!, id!)).toMatchObject({ code: 0, err: "" });
