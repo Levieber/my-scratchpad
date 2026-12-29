@@ -18,7 +18,16 @@ describe("a block that doesn't read", () => {
     ["pad-row", "", "Needs at least one [[items]] entry."],
     ["pad-row", '[[items]]\ntype = "pad-stat"', 'Item 1 is missing "label".'],
     ["pad-row", '[[items]]\ntype = "pad-row"', "Item 1: pad-row can't nest another pad-row."],
-    ["pad-row", '[[items]]\ntype = "pad-x"', 'Item 1: unknown component "pad-x".'],
+    [
+      "pad-row",
+      '[[items]]\ntype = "pad-stats"',
+      'Item 1: a row can\'t hold "pad-stats". Did you mean "pad-stat"?',
+    ],
+    [
+      "pad-row",
+      '[[items]]\ntype = "calendar"',
+      'Item 1: a row can\'t hold "calendar". There are: pad-view, pad-stat, pad-total, pad-progress, pad-history, pad-chart, pad-input.',
+    ],
     [
       "pad-view",
       "query = #todo",

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { type TestServer, testServer } from "@test/support";
+import { apiOn, type TestServer, testServer } from "@test/support";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -9,7 +9,7 @@ import * as Stream from "effect/Stream";
 import { Client, WritingAs } from "@/client/client";
 import { ANSWERS, type ToolName } from "@/mcp/answers";
 import { Handlers } from "@/mcp/handlers";
-import { Notes } from "@/mcp/tools";
+import { Notes, UPDATED_LINKS_SHOWN } from "@/mcp/tools";
 import type { ActivitySession } from "@/modules/activity/domain/activity";
 import { COMPONENT_DOCS, componentsCatalog } from "@/modules/blocks/domain/components";
 import type {
@@ -304,6 +304,31 @@ describe("MCP handlers (in-process)", () => {
     const { updated_at } = last as Note;
     const again = await call("scratchpad_append", { id, text: "end", if_match: updated_at });
     expect(again).toEqual({ id, title: "Longest", updated_at: expect.any(String) });
+  });
+
+  test("a rename that many notes link to names some of them, and says how many more", async () => {
+    const { id } = (await call("scratchpad_create", { title: "Hub" })) as Note;
+    // Through the API, as a person types them: MCP stores a link by id, and a rename leaves it be.
+    const api = apiOn(server.url);
+    const link = (n: number, to: string) =>
+      api("POST", "/api/notes", { title: `Spoke ${n}`, body: `See [[${to}]]` });
+    const rename = (title: string) =>
+      call("scratchpad_update", { id, title, update_links: true }) as Promise<{
+        updated_links: { id: string }[];
+        left_out?: { notes: number; next: string };
+      }>;
+    for (let n = 1; n <= UPDATED_LINKS_SHOWN; n++) await link(n, "Hub");
+    const all = await rename("Hub 2");
+    expect(all.updated_links).toHaveLength(UPDATED_LINKS_SHOWN);
+    expect(all).not.toHaveProperty("left_out");
+
+    await link(UPDATED_LINKS_SHOWN + 1, "Hub 2");
+    const cut = await rename("Hub 3");
+    expect(cut.updated_links).toHaveLength(UPDATED_LINKS_SHOWN);
+    expect(cut.left_out).toEqual({ notes: 1, next: expect.stringContaining("scratchpad_links") });
+    // Only the answer is cut: the note it doesn't name has its link rewritten too.
+    const { backlinks } = (await call("scratchpad_links", { id })) as { backlinks: Note[] };
+    expect(backlinks).toHaveLength(UPDATED_LINKS_SHOWN + 1);
   });
 
   test("a rename whose links weren't rewritten says that it was saved, and how to fix them", async () => {

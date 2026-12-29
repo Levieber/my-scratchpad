@@ -283,7 +283,14 @@ describe("component registry", () => {
       status: "error",
       name: "pad-row",
       version: 1,
-      errors: [{ kind: "unknownItemType", item: 1, itemType: "pad-pie" }],
+      errors: [
+        {
+          kind: "unknownItemType",
+          item: 1,
+          itemType: "pad-pie",
+          accepted: COMPONENT_DOCS.filter((doc) => doc.nestable).map((doc) => doc.name),
+        },
+      ],
     });
 
     const emptyRow = parseComponentBlock("pad-row", undefined, "items = []");

@@ -1,4 +1,5 @@
 import type { FormulaError } from "@/modules/formulas/domain/formula";
+import { among, clip } from "@/shared/domain/closest";
 import type { Problem, ProblemCode } from "@/shared/domain/problems";
 
 // What is wrong with what someone writes by hand: a block's TOML, or a formula. Writing those is
@@ -33,7 +34,7 @@ const describe = (error: Exclude<ComponentError, { kind: "toml" }>): string => {
       return `Item ${error.item}: pad-row can't nest another pad-row.`;
     case "unknownItemType":
     default:
-      return `Item ${error.item}: unknown component "${error.itemType}".`;
+      return `Item ${error.item}: a row can't hold "${clip(error.itemType)}". ${among(error.itemType, error.accepted).hint}`;
   }
 };
 

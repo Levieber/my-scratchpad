@@ -898,6 +898,20 @@ describe("MCP server", () => {
     }
   });
 
+  test("a component or a page that isn't there is told with the name that was wrong and the tool that lists them", async () => {
+    const asked: [name: string, args: Record<string, unknown>, code: string][] = [
+      ["scratchpad_components", { name: "pad-stats" }, "componentNotFound"],
+      ["scratchpad_docs", { page: "pad-stats" }, "docsPageNotFound"],
+    ];
+    for (const [name, args, code] of asked) {
+      const { isError, text, failure } = await call(name, args);
+      expect([name, isError, failure.error]).toEqual([name, true, code]);
+      expect(text).toContain('"pad-stats"');
+      expect(text).toContain(name);
+      expect(text).not.toContain("/api/");
+    }
+  });
+
   test("a note that changed meanwhile is told with the tool's own argument and what to do next", async () => {
     const { id, updated_at } = (await call("scratchpad_create", { body: "# Raced" })).data;
     await call("scratchpad_append", { id, text: "someone else's" });

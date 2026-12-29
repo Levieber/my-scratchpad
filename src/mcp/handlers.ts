@@ -14,7 +14,7 @@ import { queryProblems } from "@/modules/search/domain/query-problems";
 import type { AnsweredNote, ListedNote } from "@/shared/domain/domain";
 
 import { modelApart, reporting, worded } from "./calls";
-import { LONG_NOTE_CHARS, Notes } from "./tools";
+import { LONG_NOTE_CHARS, Notes, UPDATED_LINKS_SHOWN } from "./tools";
 
 // Links an agent writes name their notes by id, so a rename leaves them pointing at them.
 const byId = { links: "id" } as const;
@@ -214,9 +214,18 @@ export const Handlers = Notes.toLayer(
                     .renameLinks(id, before.title, { ifMatch: updated.updated_at })
                     .pipe(Effect.mapError((e) => linksLeft(e, before.title, updated)))
                 : [];
+              const more = linked.length - UPDATED_LINKS_SHOWN;
               return {
                 ...saved(updated),
-                updated_links: linked.map((n) => ({ id: n.id, title: n.title })),
+                updated_links: linked
+                  .slice(0, UPDATED_LINKS_SHOWN)
+                  .map((n) => ({ id: n.id, title: n.title })),
+                ...(more > 0 && {
+                  left_out: {
+                    notes: more,
+                    next: "Their links are rewritten too. scratchpad_links lists every note that links to this one.",
+                  },
+                }),
               };
             })
           : Effect.map(client.update(id, patch, { ifMatch: if_match, ...byId }), saved),
