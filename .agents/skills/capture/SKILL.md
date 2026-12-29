@@ -18,7 +18,7 @@ Write one sentence for each picture before you take any: "this shows that…". W
 - **Movement, dragging, or several steps:** a video. One picture of the end doesn't show how it got there.
 - **States:** those the change touches, such as empty, full, failed, or seen by someone who isn't the owner.
 
-The sizes are in `checklists/screens.toml`: a phone and a computer at least, and dark too when a color changes. When the change is to anything that shows more as the app is used, such as a list, a toolbar, a header or the navigation, run `bun run screenshots:busy` as well. It takes every page with a year of use in it, into `dist/busy-screenshots/`; with names, as in `bun run screenshots:busy files trash`, only the pictures that start with one of them. `--notes=2000` and `--each=400` make it busier, with the same workspace `bun run measure` times. A new page goes in its list with data and a picture, or with the reason it has none.
+The sizes are in `checklists/screens.toml`: a phone and a computer at least, for each state the change touches, and dark too when a color changes. When the change is to anything that shows more as the app is used, such as a list, a toolbar, a header or the navigation, run `bun run screenshots:busy` as well. It takes every page with a year of use in it, into `dist/busy-screenshots/`; with names, as in `bun run screenshots:busy files trash`, only the pictures that start with one of them. `--notes=2000` and `--each=400` make it busier, with the same workspace `bun run measure` times. A new page goes in its list with data and a picture, or with the reason it has none.
 
 ## 2. Take them
 

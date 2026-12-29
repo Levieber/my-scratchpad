@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 
 import { propertyReads } from "@test/property-reads";
 import { PWA_GLOBS } from "@test/pwa-files";
+import { zonelessDates } from "@test/zoneless-dates";
 import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "..");
@@ -485,6 +486,45 @@ test("the PWA words a failure with `explain`, never with an exception's own mess
   expect(quoting).toEqual([
     "src/modules/access/ui/components/sign-in-screen.tsx",
     "src/shared/ui/helpers/api-error.ts",
+  ]);
+});
+
+test("the reader of dates tells one that names its time zone from one that doesn't", () => {
+  const read = (source: string) => zonelessDates("x.ts", source);
+  for (const source of [
+    "at.toLocaleDateString()",
+    "at.toLocaleTimeString(locale)",
+    'at?.toLocaleString(locale, { dateStyle: "medium" })',
+    "new Intl.DateTimeFormat(locale, options)",
+    "at.getHours()",
+    "at.toDateString()",
+  ])
+    expect([source, read(source)]).toEqual([source, [source]]);
+  for (const source of [
+    "at.toLocaleDateString(locale, { timeZone })",
+    'at.toLocaleString(locale, { ...options, timeZone: "UTC" })',
+    "const day = { timeZone: zone } as const; new Intl.DateTimeFormat(locale, { ...day })",
+    "at.getUTCHours()",
+    "new Intl.NumberFormat(locale)",
+    "// at.toLocaleDateString()",
+  ])
+    expect([source, read(source)]).toEqual([source, []]);
+});
+
+// Settings has a time zone, and a date worded without one goes by the device's instead.
+test("the PWA names the time zone of every date it words", () => {
+  const zoneless = filesFor(PWA_GLOBS).flatMap((file) =>
+    zonelessDates(file, readFileSync(join(ROOT, file), "utf8")).map((call) => `${file}: ${call}`),
+  );
+  expect(
+    zoneless,
+    "Pass `timeZone`: the zone chosen in Settings for a moment, UTC for a day that has no time. A number is worded with Intl.NumberFormat",
+  ).toEqual([
+    // A number.
+    "src/modules/blocks/ui/components/stat-card.tsx: count.toLocaleString(locale)",
+    // Only when no zone is chosen in Settings, which means the device's.
+    "src/modules/notes/ui/helpers/listing.ts: at.toLocaleString(locale)",
+    "src/modules/notes/ui/helpers/listing.ts: at.toLocaleDateString(locale)",
   ]);
 });
 
