@@ -8,7 +8,6 @@ You need [Bun](https://bun.sh), in the version `packageManager` in `package.json
 
 ```sh
 bun install
-bun install --cwd integrations/apps/raycast   # `bun run lint` checks the Raycast extension too
 PAD_DB="$(mktemp -d)/pad.db" bun run dev   # the server and the app, reloading as you save
 ```
 

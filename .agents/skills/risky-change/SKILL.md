@@ -147,7 +147,7 @@ env -i PATH="$(dirname "$(bun -e 'console.log(process.execPath)')"):/usr/bin:/bi
 **The infrastructure** is all in `.infra/alchemy.run.ts`. Nothing is changed on a provider's site, or in a file of the provider's own.
 
 - Protect what holds data from being deleted or replaced, and never take that off to make a plan pass.
-- `bun install --cwd .infra && bun run lint:iac` checks it.
+- `bun run lint:iac` checks it.
 - `bun --cwd .infra run plan` changes nothing. Ask the user to run it and show you the result. It needs their `SCRATCHPAD_…` settings (`.infra/alchemy.run.ts` reads them at its top) and the tokens of both providers. It also needs the checkout they deploy from: what was already made is remembered in an `.alchemy/` folder beside that file, which isn't in Git, so a new worktree doesn't know of it.
 - A line of the plan that creates, replaces or deletes a disk, a bucket or a project that already exists is a reason to stop.
 - Deploy only the part that the change is about, when the plan shows more than that: `--include '<name>'` takes the resource with that name in the file and what it depends on, and `--exclude '<name>'` leaves one out. Give `plan` the same options first, so that what was read is what is applied.
