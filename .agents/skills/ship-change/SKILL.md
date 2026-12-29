@@ -21,7 +21,7 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 2. **Read the checks first:** `bun run checklist <theme> --all` (`security`, `performance` or `screens`) shows what this will be asked, so it is built right.
 3. **Start from a test that fails.** For state that changes in many orders, or a parser, write a law too (`test/laws.ts`): what holds in every state, on every step, and what is refused, against the real code.
 4. **Build the API first, then every client.** Load `architecture` when a file, a route or a capability is new, or when you split or join modules. A client that goes without has its reason in `contracts/clients.toml`.
-5. **Keep it to what was asked.** Report what else you find instead of fixing it here.
+5. **Keep it to what was asked.** Report what else you find instead of fixing it here. When it is worth fixing now, it goes apart (step 4).
 6. **Change what describes it** on the same branch: load `writing-docs`.
 
 ## 3. Check it
@@ -36,7 +36,7 @@ Push and open one only when asked to, or when working on an issue. A plan the us
 
 **Decide how many while you build,** from what is done and what is left, even when an issue or a plan gives a number. As few as stay simple to review: what changes the same files for the same reason goes together, and what is right by itself and reviewed in another way goes apart. About 400 lines each is where to look for a place to cut. Use a stack when merging only a part would leave `main` broken.
 
-**A guideline you fix on the way** goes with the change only when it is about the same thing. Otherwise it gets a branch from `main` and a pull request of its own, so that neither waits for the other's review.
+**What you fix on the way,** such as a flaky test, a bug that was already there, a tool or a guideline, goes with the change only when it is about the same thing, or the change can't be right without it. Otherwise it gets a branch from `main` and a pull request of its own, so that neither waits for the other's review.
 
 **The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`. The type follows who notices, not the kind of file:
 
