@@ -42,6 +42,8 @@ Run `bun run checklist` (`--base=<branch>` in a stack) and the tests it names. A
 
 **Start your own review tool first, if you have one:** in Claude Code, the `code-review` skill at the `high` level. Don't skip it because you mean to read the diff yourself: the two find different things. If you can't start it, ask the user to, and go on.
 
+**Commit first, and change nothing in that folder until it ends.** It reads the files as they are, so an edit half way mixes what it reviewed with what it didn't. Meanwhile, read, answer the checklist, or work in another worktree.
+
 It doesn't know what follows, so look for this either way:
 
 - **Read each changed function whole, and its callers.** Read the removed lines as closely as the added ones: what did they guard?

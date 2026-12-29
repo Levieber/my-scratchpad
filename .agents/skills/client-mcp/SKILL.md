@@ -89,6 +89,7 @@ const AddLabel = change("labels_add", "Add a label to a note.", { note_id: id, n
 - **What can grow without end can be read in parts:** its outline with the size of each part, then one part by name, or a range. A part is found again by what the outline called it.
 - **An answer that was cut says so in a field of its own:** what is missing, how much, and the call that reads it. An agent that takes a part for the whole writes it back as the whole, and the rest is lost. So a part never comes in the field that holds the whole, and both the tool that reads it and the one that replaces everything say which tool changes a part.
 - **Leave out what is empty or unknown,** and what no other tool takes.
+- **Before you take something out of an answer, ask what the agent was learning from it** besides what it asked for. A note that came back whole also showed what someone else had written in it meanwhile. Say that in another way, such as a field, a refusal or a line in the description, and test the case.
 - **To make an existing answer shorter, look at who reads it first.** Add the short form as an argument, and say in the description when to use it. A shorter default, or a field that goes, is a change that breaks: ask the user.
 
 **A failure is an answer the agent can act on.** Return it as the tool's error (`isError`), never as an error of the protocol, which may not reach the model. It names what was wrong, what is accepted, and the tool to call next.

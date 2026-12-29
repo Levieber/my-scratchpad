@@ -13,7 +13,7 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 - **It could lose data, show it to another account, or break the deploy,** a new way to delete included: load `risky-change` now, before any code.
 - **It says how a screen should look, and that is still open:** load `prototype`.
 - **Several decisions are the user's to make:** offer to go through them (`grill`).
-- **It is more than a small change:** write a short plan and wait for a yes. Say what changes for people, the API's shape, the files, and the pull requests, each about 400 lines at most and right by itself. Use a stack when merging only a part would leave `main` broken.
+- **It is more than a small change:** write a short plan and wait for a yes. Say what changes for people, the API's shape, the files, and what has to come first. Say whether it ends in pull requests, without how many.
 
 ## 2. Build it
 
@@ -21,7 +21,7 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 2. **Read the checks first:** `bun run checklist <theme> --all` (`security`, `performance` or `screens`) shows what this will be asked, so it is built right.
 3. **Start from a test that fails.** For state that changes in many orders, or a parser, write a law too (`test/laws.ts`): what holds in every state, on every step, and what is refused, against the real code.
 4. **Build the API first, then every client.** Load `architecture` when a file, a route or a capability is new, or when you split or join modules. A client that goes without has its reason in `contracts/clients.toml`.
-5. **Keep it to what was asked.** Report what else you find instead of fixing it here.
+5. **Keep it to what was asked.** Report what else you find instead of fixing it here. When it is worth fixing now, it goes apart (step 4).
 6. **Change what describes it** on the same branch: load `writing-docs`.
 
 ## 3. Check it
@@ -32,7 +32,11 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 
 ## 4. Open the pull request
 
-Push and open one only when asked to, or when working on an issue. A plan the user approved with its pull requests counts.
+Push and open one only when asked to, or when working on an issue. A plan the user approved counts when it says that it ends in pull requests.
+
+**Decide how many while you build,** from what is done and what is left, even when an issue or a plan gives a number. As few as stay simple to review: what changes the same files for the same reason goes together, and what is right by itself and reviewed in another way goes apart. About 400 lines each is where to look for a place to cut. Use a stack when merging only a part would leave `main` broken.
+
+**What you fix on the way,** such as a flaky test, a bug that was already there, a tool or a guideline, goes with the change only when it is about the same thing, or the change can't be right without it. Otherwise it gets a branch from `main` and a pull request of its own, so that neither waits for the other's review.
 
 **The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`. The type follows who notices, not the kind of file:
 
@@ -40,7 +44,7 @@ Push and open one only when asked to, or when working on an issue. A plan the us
 - `docs`, `test`, `ci`, `build`, `chore` or `refactor` when nobody does. These stay out of the changelog.
 - `!` after it when someone's data, script or habit breaks.
 
-**The description** follows `.github/PULL_REQUEST_TEMPLATE.md`, starts with `Closes #<n>` for an issue, and is written for someone who wasn't here:
+**The description** follows `.github/PULL_REQUEST_TEMPLATE.md`, starts with `Closes #<n>` for an issue (`Part of #<n>` while some of it is left), and is written for someone who wasn't here:
 
 - What was wrong or missing, and what is different now, in two or three sentences.
 - `## Done when`: each line ticked, or why it is open.
