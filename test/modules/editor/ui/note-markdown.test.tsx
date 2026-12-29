@@ -449,6 +449,18 @@ describe("code that opens beside a list marker", () => {
     }
   });
 
+  test("nor those of a note with Windows line endings, or right below code left open", () => {
+    const below = "\n\n[r][]\n\n[r]: https://e.com";
+    for (const body of [
+      `- \`\`\`\n  [a]: b\n  \`\`\`${below}`.replaceAll("\n", "\r\n"),
+      "[r][]\n\n- ```\n  x\n[r]: https://e.com",
+      "[r][]\n\n- [ ] ```\n  x\n[r]: https://e.com",
+    ]) {
+      const { children } = readNote(body).document;
+      expect(JSON.stringify(children)).toContain('"href":"https://e.com"');
+    }
+  });
+
   test("nor those below a block that an item above it left open", () => {
     for (const code of [
       "- a\n  ```\n  code\n\n- ```\n  y\n  ```",

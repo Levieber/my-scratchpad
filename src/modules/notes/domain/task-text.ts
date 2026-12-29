@@ -27,7 +27,9 @@ export function taskTextAsText(body: string, code = inFences(body.split("\n"))) 
 
 // A character no note is written with, from the range Unicode leaves to programs.
 const HIDDEN = "\uE001";
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
+/** What is before a fence beside a marker, a task's box aside: as far in as the item's text. */
+const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
 
 /**
  * Before it reads lists, the parser takes the definitions of links and footnotes out of the lines,
@@ -35,19 +37,28 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
  * and its closing fence for one that opens and hides every definition below. So those lines start
  * with a character that `shown` takes out of what was read, and the closing fence is written
  * further in, which an item leaves room for. `open` is the fence that the parser has open there: one
- * that an item above left open hides the lines by itself, and ends for it at the next fence.
+ * that an item above left open hides the lines by itself, and ends for it at the next fence. A
+ * definition further out than the item's text isn't code that was left open, but one to read.
  */
 function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | null)[]) {
   if (text.includes(HIDDEN)) return text;
   let open = "";
   let besideMarker = false;
+  let textAt = 0;
   return text
     .split("\n")
     .map((line, i) => {
       const [, fence, info = ""] = FENCE.exec(line) ?? [];
       const kind = kinds[i];
-      if (kind === "open") besideMarker = !fence;
-      else if (kind && besideMarker && !open && (fence || DEFINES.test(line)))
+      if (kind === "open") {
+        besideMarker = !fence;
+        textAt = BEFORE_FENCE.exec(line)?.[1]!.length ?? 0;
+      } else if (
+        kind &&
+        besideMarker &&
+        !open &&
+        (fence || (DEFINES.test(line) && line.search(/\S/) >= textAt))
+      )
         return kind === "close"
           ? `    ${line.trimStart()}`
           : line.replace(/^ */, (space) => space + HIDDEN);
