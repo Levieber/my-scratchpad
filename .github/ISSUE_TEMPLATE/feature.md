@@ -1,6 +1,6 @@
 ---
 name: Feature or change
-about: An outcome a person should be able to get (.agents/skills/create-issue/SKILL.md)
+about: An outcome a person should be able to get
 labels: enhancement
 ---
 
@@ -18,4 +18,4 @@ labels: enhancement
 
 ## Decisions
 
-<!-- What is settled, with reasons. "Needs a migration" makes it a risky change (.agents/skills/risky-change/SKILL.md). -->
+<!-- What is settled, with reasons. Say so when it needs a migration, deletes something or changes who sees what: CONTRIBUTING.md, "A change that could lose data". -->
