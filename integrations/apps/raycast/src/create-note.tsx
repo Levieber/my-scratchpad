@@ -10,7 +10,8 @@ import {
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
 
-import { createNote, describeError, describeSaved, listTags, Note, noteUrl } from "./helpers/api";
+import { createNote, describeSaved, listTags, Note, noteUrl } from "./helpers/api";
+import { failedSave } from "./helpers/failed-save";
 
 type Values = { title: string; body: string; tags: string[] };
 
@@ -52,7 +53,8 @@ export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void
         return true;
       } catch (error) {
         // The form stays open with what was typed, to try again.
-        Object.assign(toast, { style: Toast.Style.Failure, ...describeError(error) });
+        const text = [values.title.trim(), values.body].filter(Boolean).join("\n\n");
+        Object.assign(toast, failedSave(error, text));
         return false;
       }
     },

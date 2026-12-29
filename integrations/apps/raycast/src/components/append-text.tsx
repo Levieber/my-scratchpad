@@ -1,9 +1,5 @@
-import {
-  appendNote,
-  describeError,
-  describeSaved,
-  Note,
-} from "@integrations/apps/raycast/src/helpers/api";
+import { appendNote, describeSaved, Note } from "@integrations/apps/raycast/src/helpers/api";
+import { failedSave } from "@integrations/apps/raycast/src/helpers/failed-save";
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
 
@@ -26,7 +22,7 @@ export function AppendForm({ note, onAppended }: { note: Note; onAppended: () =>
         return true;
       } catch (error) {
         // The form stays open with what was typed, to try again.
-        Object.assign(toast, { style: Toast.Style.Failure, ...describeError(error) });
+        Object.assign(toast, failedSave(error, text));
         return false;
       }
     },

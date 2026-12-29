@@ -7,6 +7,7 @@ import {
   renameLinks,
   updateNote,
 } from "@integrations/apps/raycast/src/helpers/api";
+import { failedSave } from "@integrations/apps/raycast/src/helpers/failed-save";
 import {
   Action,
   ActionPanel,
@@ -78,7 +79,7 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
         pop();
         return true;
       } catch (error) {
-        Object.assign(toast, { style: Toast.Style.Failure, ...describeError(error) });
+        Object.assign(toast, failedSave(error, values.body));
         return false;
       }
     },

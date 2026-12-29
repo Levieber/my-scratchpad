@@ -71,8 +71,38 @@ export type Auth = SignInStore & {
 // An access token is renewed this long before it ends, so a request doesn't race its clock.
 const EARLY_MS = 60_000;
 
+/** How long an answer may take, whole: someone is looking at the screen. */
+const ANSWER_MS = 15_000;
+
+// How a connection that was never made fails: nothing was sent, so nothing can have been saved.
+const NEVER_SENT = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+/** Node tells it in the error's cause, and Bun in the error itself. */
+const neverSent = (error: unknown) => {
+  const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
+  return [code, cause?.code].some((c) => typeof c === "string" && NEVER_SENT.has(c));
+};
+
+/**
+ * A request that got no answer of the server's. A write may have reached it all the same, and
+ * sending it again would then save it twice: `doubt` says what may have happened.
+ */
+const unanswered = (why: string, doubt: string | undefined) =>
+  doubt === undefined
+    ? new ScratchpadError("unreachable", why, 0)
+    : new ScratchpadError("unconfirmed", doubt, 0);
+
+/** What a write that got no answer may have done all the same, unless the call says it better. */
+const MAY_BE_DONE = "The change may have been made";
+
 /** Requests to the API at `url`, signed in through `auth`. */
-export function connect(url: string, auth: Auth) {
+export function connect(url: string, auth: Auth, { answerMs = ANSWER_MS } = {}) {
   // One renewal at a time in this process; renewHeld's lock keeps the other processes out.
   let renewing: Promise<StoredOAuth | undefined> | undefined;
   const renew = (held: string) =>
@@ -111,25 +141,37 @@ export function connect(url: string, auth: Auth) {
     if (init.body) headers.set("content-type", "application/json");
     headers.set("authorization", `Bearer ${held.access_token}`);
     headers.set("x-pad-client", "raycast");
-    try {
-      return await fetch(`${url}${path}`, { ...init, headers });
-    } catch (cause) {
-      throw new ScratchpadError("unreachable", `Could not reach ${url}: ${String(cause)}`, 0);
-    }
+    return fetch(`${url}${path}`, { ...init, headers, signal: AbortSignal.timeout(answerMs) });
+  };
+
+  const failure = (error: unknown, doubt: string | undefined) => {
+    if (error instanceof Error && error.name === "TimeoutError")
+      return unanswered(`${url} didn't answer in ${answerMs / 1000} seconds`, doubt);
+    return unanswered(
+      `Could not reach ${url}: ${String(error)}`,
+      neverSent(error) ? undefined : doubt,
+    );
   };
 
   // A 401 renews the sign-in once and tries again once: a second refusal is the server's answer.
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function request<T>(
+    path: string,
+    init: RequestInit = {},
+    doubt = init.method === undefined ? undefined : MAY_BE_DONE,
+  ): Promise<T> {
+    const ask = (as: StoredOAuth) =>
+      send(path, init, as).catch((error: unknown) => {
+        throw failure(error, doubt);
+      });
     const held = await tokens();
-    let res = await send(path, init, held);
+    let res = await ask(held);
     if (res.status === 401)
-      res = await send(
-        path,
-        init,
-        (await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)),
-      );
+      res = await ask((await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)));
     if (!res.ok) {
       const { code, message, problems } = readError(await res.json().catch(() => null));
+      // The API's failures have a code: without one, a proxy answered for a server that may have saved.
+      if (code === undefined && res.status >= 500 && doubt !== undefined)
+        throw new ScratchpadError("unconfirmed", doubt, res.status);
       // A refusal says what to change; for a failure of the server's, its id is what helps.
       const id = res.status >= 500 ? res.headers.get(REQUEST_ID_HEADER) : null;
       throw new ScratchpadError(
@@ -139,7 +181,11 @@ export function connect(url: string, auth: Auth) {
         problems,
       );
     }
-    return (res.status === 204 ? undefined : await res.json()) as T;
+    if (res.status === 204) return undefined as T;
+    // Cut on the way, or a page of something in between: either way, not what the server answered.
+    return (await res.json().catch((error: unknown) => {
+      throw failure(error, doubt);
+    })) as T;
   }
 
   /** Ends the grant at the server too, so it leaves Account & access › Connected apps. */
@@ -181,7 +227,11 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
     },
     getNote: (id: string) => request<Note>(at(id)),
     createNote: (input: NewNote) =>
-      request<AnsweredNote>("/api/notes", { method: "POST", body: JSON.stringify(input) }),
+      request<AnsweredNote>(
+        "/api/notes",
+        { method: "POST", body: JSON.stringify(input) },
+        "The note may have been saved",
+      ),
     updateNote: (note: Note, patch: NoteInput) =>
       request<AnsweredNote>(at(note.id), {
         method: "PATCH",
@@ -190,7 +240,11 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
       }),
     /** At the end of the note as it is now: nothing is overwritten, so it needs no version. */
     appendNote: (id: string, text: string) =>
-      request<AnsweredNote>(`${at(id)}/append`, { method: "POST", body: JSON.stringify({ text }) }),
+      request<AnsweredNote>(
+        `${at(id)}/append`,
+        { method: "POST", body: JSON.stringify({ text }) },
+        "The text may have been appended",
+      ),
     deleteNote: (note: Note) =>
       request<void>(at(note.id), {
         method: "DELETE",
@@ -246,6 +300,12 @@ export function describeError(error: unknown): { title: string; message?: string
   if (error.status === 403) return { title: "Not allowed", message: error.message };
   if (error.status === 412)
     return { title: "The note changed since you opened it", message: "Reload and try again" };
+  // The doubt is the title: a message over a closed window shows nothing else.
+  if (error.code === "unconfirmed")
+    return {
+      title: error.message,
+      message: "The server's answer didn't arrive. Look before you try again.",
+    };
   if (error.code === "unreachable") return { title: "Server unavailable", message: error.message };
   const others = error.problems.filter((p) => p.message !== error.message);
   return { title: error.message, ...(others.length > 0 && { message: inLines(others) }) };
