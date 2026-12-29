@@ -25,6 +25,13 @@ read -rs TOKEN
 echo "$TOKEN" | pad login https://notes.example.com --token-stdin
 ```
 
+Is `pad` on this machine signed in with a token that has <<ui:oauth.scopes.tokens:manage:self>>? Then it can make the other machine's token and hand it over at once, with nobody seeing it. `pad` prints the token alone for the next command to read, and its id and expiry beside it for you:
+
+```sh
+pad token create --name server --scope notes:read:self |
+  ssh server pad login https://notes.example.com --token-stdin
+```
+
 In a script, give it for each command, with the token from where the script keeps its secrets:
 
 ```sh

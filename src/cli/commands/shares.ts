@@ -1,12 +1,11 @@
 // Read-only links to notes, for people without the token.
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
-import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, tz } from "@/cli/flags";
-import { out, pad, reported, usage } from "@/cli/root";
+import { out, outList, reported, tell, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
@@ -33,9 +32,9 @@ const previewLines = (p: SharePreview) =>
 
 /** Says on stderr what a visitor sees no text of: links are stdout's, and --json has the field. */
 const tellHidden = Effect.fn(function* ({ text_hidden = [] }: { text_hidden?: ShareCandidate[] }) {
-  if (!text_hidden.length || (yield* pad).json) return;
-  for (const { title } of text_hidden) yield* Console.error(`pad: ${textHidden(title)}`);
-  yield* Console.error("pad: See what to check with: pad docs show sharing");
+  if (!text_hidden.length) return;
+  for (const { title } of text_hidden) yield* tell(`pad: ${textHidden(title)}`);
+  yield* tell("pad: See what to check with: pad docs show sharing");
 });
 
 export const shares = Command.make(
@@ -43,7 +42,7 @@ export const shares = Command.make(
   {},
   Effect.fn(function* () {
     const all = yield* (yield* Client).shares();
-    yield* out(all, () => all.map(shareLine).join("\n") || "(no shared notes)");
+    yield* outList(all, all.map(shareLine), "(no shared notes)");
   }, reported),
 ).pipe(Command.withDescription("List the notes shared by link"));
 
@@ -112,9 +111,11 @@ export const share = Command.make(
     });
     // A note both linked and shown by a view is listed once.
     const members = new Map([...result.embedded, ...result.linked].map((s) => [s.note_id, s]));
-    yield* out(result, () =>
-      [result.share.url, ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
-    );
+    yield* out(result, () => result.share.url);
+    if (members.size)
+      yield* tell(
+        ["Shared with it:", ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
+      );
     yield* tellHidden(result);
   }, reported),
 ).pipe(

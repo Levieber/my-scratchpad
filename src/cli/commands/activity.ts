@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 
 import { author, caller, client as clientFlag, limit } from "@/cli/flags";
 import { diffLines, writer } from "@/cli/format";
-import { pad, out, reported, usage } from "@/cli/root";
+import { pad, out, outList, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import {
   type ActivityChange,
@@ -108,7 +108,7 @@ export const activity = Command.make(
       offset: Option.getOrUndefined(a.offset),
     });
     const sessions = sessionsOf(entries);
-    yield* out(sessions, () => sessions.map(formatSession).join("\n\n") || "(no activity)");
+    yield* outList(sessions, sessions.map(formatSession), "(no activity)", "\n\n");
   }, reported),
 ).pipe(
   Command.withDescription(

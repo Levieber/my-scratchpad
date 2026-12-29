@@ -51,7 +51,7 @@ const TIED: Record<string, string[]> = {
   "src/cli.ts": ["@effect/platform-bun"],
   "src/cli/browser-login.ts": ["Bun.serve"],
   "src/cli/commands/connection.ts": ["Bun.spawn"],
-  "src/cli/commands/files.ts": ["Bun.CryptoHasher", "Bun.file", "Bun.stdout", "Bun.write"],
+  "src/cli/commands/files.ts": ["Bun.CryptoHasher", "Bun.file", "Bun.write"],
   "src/cli/commands/notes.ts": ["Bun.file", "Bun.spawn", "Bun.write"],
   "src/cli/commands/transfer.ts": ["Bun.file", "Bun.stdin", "Bun.write"],
   "src/cli/program.ts": ["Bun.main", "Bun.which"],

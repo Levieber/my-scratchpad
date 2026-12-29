@@ -9,7 +9,8 @@ import * as Option from "effect/Option";
 
 import { id, words } from "@/cli/flags";
 import { fileLine, removedFileLine, size } from "@/cli/format";
-import { out, outSaved, reported, usage } from "@/cli/root";
+import { bytesForStdout, systemWords, writeOut } from "@/cli/output";
+import { out, outList, outSaved, outText, pad, reported, tell, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { connectionLost, download, upload } from "@/client/files";
 import { fileMarkdown, filesIn } from "@/modules/files/domain/files";
@@ -96,10 +97,10 @@ const get = Command.make(
     const data = yield* Effect.mapError(download(fileId), (e) =>
       connectionLost(e, "nothing was saved. Run it again."),
     );
-    if (to === "-") return yield* Effect.promise(() => Bun.write(Bun.stdout, data));
+    if (to === "-") return yield* Effect.sync(() => writeOut(bytesForStdout(data)));
     yield* Effect.tryPromise({
       try: () => Bun.write(to, data),
-      catch: () => usage(`Can't write ${to}.`),
+      catch: (e) => usage(`Can't write ${to}: ${systemWords(e)}.`),
     });
     return yield* out(
       { id: fileId, name, file: resolve(to), bytes: data.byteLength },
@@ -139,16 +140,15 @@ export const files = Command.make(
     const all = yield* (yield* Client).files({ note });
     const list = a.unused ? { ...all, files: all.files.filter((f) => f.remove_at) } : all;
     const { removed } = list;
-    yield* out(list, () =>
-      [
-        ...(list.files.length ? list.files.map(fileLine) : ["(no files)"]),
-        ...(a.unused && removed.length
-          ? ["Removed, and kept for the backups:", ...removed.map(removedFileLine)]
-          : []),
-        list.enabled
-          ? `${size(list.used_bytes)} used of ${size(list.quota_bytes)}`
-          : "(uploading is off: the server has no bucket for files)",
-      ].join("\n"),
+    yield* outList(list, list.files.map(fileLine), "(no files)");
+    if (a.unused && removed.length && !(yield* pad).json) {
+      yield* tell("Removed, and kept for the backups:");
+      yield* outText(removed.map(removedFileLine).join("\n"));
+    }
+    yield* tell(
+      list.enabled
+        ? `${size(list.used_bytes)} used of ${size(list.quota_bytes)}`
+        : "(uploading is off: the server has no bucket for files)",
     );
   }, reported),
 ).pipe(

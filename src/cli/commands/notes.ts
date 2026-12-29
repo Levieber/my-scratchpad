@@ -12,7 +12,18 @@ import * as Option from "effect/Option";
 
 import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line, sectionLine } from "@/cli/format";
-import { chomp, out, outSaved, pad, readText, reported, textArg, usage } from "@/cli/root";
+import {
+  chomp,
+  out,
+  outSaved,
+  outText,
+  pad,
+  readText,
+  reported,
+  tell,
+  textArg,
+  usage,
+} from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { sameTitle } from "@/modules/notes/domain/links";
 import type { NoteOutline } from "@/modules/notes/domain/parts";
@@ -37,8 +48,8 @@ const updateLinks = Flag.Boolean("update-links").pipe(
   Flag.withDefault(false),
 );
 
-const updatedLinksLine = (count: number) =>
-  `updated links in ${count} ${count === 1 ? "note" : "notes"}`;
+const tellUpdatedLinks = (count: number) =>
+  count ? tell(`updated links in ${count} ${count === 1 ? "note" : "notes"}`) : Effect.void;
 
 const template = Flag.String("template").pipe(
   Flag.withDescription(
@@ -161,11 +172,11 @@ export const show = Command.make(
     }
     if (Option.isSome(a.rev)) {
       const r = yield* client.revision(a.id, a.rev.value);
-      yield* a.body ? Console.log(r.body) : out(r, () => fullRevision(r));
+      yield* a.body ? outText(r.body) : out(r, () => fullRevision(r));
       return;
     }
     const n = yield* client.get(a.id);
-    yield* a.body ? Console.log(n.body) : outSaved(n, () => full(n));
+    yield* a.body ? outText(n.body) : outSaved(n, () => full(n));
   }, reported),
 ).pipe(
   Command.withAlias("cat"),
@@ -253,7 +264,8 @@ export const edit = Command.make(
     const body = yield* inEditor(file, n.body).pipe(Effect.onError(() => removed));
     if (body === n.body) {
       yield* removed;
-      yield* outSaved(n, () => "unchanged");
+      yield* outSaved(n, () => n.id);
+      yield* tell("unchanged");
       return;
     }
     // When the note's title came from its first line, changing that line in $EDITOR renames it.
@@ -281,11 +293,8 @@ export const edit = Command.make(
       const linked = !sameTitle(n.title, u.title)
         ? yield* c.renameLinks(u.id, n.title, { ifMatch: u.updated_at })
         : [];
-      yield* outSaved(
-        u,
-        () => (linked.length ? `${u.id}\n${updatedLinksLine(linked.length)}` : u.id),
-        { ...u, updated_links: linked },
-      );
+      yield* outSaved(u, () => u.id, { ...u, updated_links: linked });
+      yield* tellUpdatedLinks(linked.length);
       return;
     }
     yield* outSaved(u, () => u.id);
@@ -369,11 +378,8 @@ export const set = Command.make(
         current && !sameTitle(current.title, n.title)
           ? yield* c.renameLinks(n.id, current.title, { ifMatch: n.updated_at })
           : [];
-      yield* outSaved(
-        n,
-        () => (linked.length ? `${line(n)}\n${updatedLinksLine(linked.length)}` : line(n)),
-        { ...n, updated_links: linked },
-      );
+      yield* outSaved(n, () => line(n), { ...n, updated_links: linked });
+      yield* tellUpdatedLinks(linked.length);
       return;
     }
     yield* outSaved(n, () => line(n));

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 
 import { id } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { out, outSaved, reported } from "@/cli/root";
+import { out, outList, outSaved, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 
 export const recurring = Command.make(
@@ -12,17 +12,15 @@ export const recurring = Command.make(
   {},
   Effect.fn(function* () {
     const rules = yield* (yield* Client).recurring();
-    yield* out(
+    yield* outList(
       rules,
-      () =>
-        rules
-          .map(
-            (r) =>
-              `${r.id}  ${r.next ?? "no date"}  ${r.cycle ?? "no cycle"}${r.until ? ` until ${r.until}` : ""}  ${r.title}` +
-              (r.target ? `  → ${r.target.title}` : "") +
-              r.problems.map(({ message }) => `\n  ! ${message}`).join(""),
-          )
-          .join("\n") || "(no recurring notes)",
+      rules.map(
+        (r) =>
+          `${r.id}  ${r.next ?? "no date"}  ${r.cycle ?? "no cycle"}${r.until ? ` until ${r.until}` : ""}  ${r.title}` +
+          (r.target ? `  → ${r.target.title}` : "") +
+          r.problems.map(({ message }) => `\n  ! ${message}`).join(""),
+      ),
+      "(no recurring notes)",
     );
   }, reported),
 ).pipe(
@@ -35,7 +33,7 @@ export const recurring = Command.make(
       {},
       Effect.fn(function* () {
         const { created } = yield* (yield* Client).runRecurring();
-        yield* out({ created }, () => created.map(line).join("\n") || "(nothing is due)");
+        yield* outList({ created }, created.map(line), "(nothing is due)");
       }, reported),
     ).pipe(Command.withDescription("Make the notes that are due now")),
     Command.make(

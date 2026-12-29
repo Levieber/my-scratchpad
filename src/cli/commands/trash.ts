@@ -4,20 +4,18 @@ import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
 import { day } from "@/cli/format";
-import { out, outSaved, reported } from "@/cli/root";
+import { out, outList, outSaved, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { type Trash, TRASH_DAYS } from "@/modules/notes/domain/trash";
 
-const trashLines = (t: Trash) =>
-  [
-    ...t.notes.map(
-      (n) => `${n.id}  ${n.title}  (deleted ${day(n.deleted_at)}, gone ${day(n.purge_at)})`,
-    ),
-    ...t.views.map(
-      (v) =>
-        `@${v.name}  ${v.query}  (view, deleted ${day(v.deleted_at)}, gone ${day(v.purge_at)})`,
-    ),
-  ].join("\n") || "(The trash is empty)";
+const trashLines = (t: Trash) => [
+  ...t.notes.map(
+    (n) => `${n.id}  ${n.title}  (deleted ${day(n.deleted_at)}, gone ${day(n.purge_at)})`,
+  ),
+  ...t.views.map(
+    (v) => `@${v.name}  ${v.query}  (view, deleted ${day(v.deleted_at)}, gone ${day(v.purge_at)})`,
+  ),
+];
 
 /** The note (by id) or the view (by id or name) in the trash that `target` names. */
 const inTrash = Effect.fn(function* (target: string) {
@@ -40,7 +38,7 @@ export const trash = Command.make(
   {},
   Effect.fn(function* () {
     const t = yield* (yield* Client).trash();
-    yield* out(t, () => trashLines(t));
+    yield* outList(t, trashLines(t), "(no notes or views in the trash)");
   }, reported),
 ).pipe(
   Command.withDescription(`Trash: notes and views deleted in the last ${TRASH_DAYS} days`),

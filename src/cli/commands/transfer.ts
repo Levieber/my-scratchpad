@@ -1,6 +1,6 @@
 // Moving notes in and out as an archive: JSON, or a tar that holds their files too
 // (contracts/export-format.md).
-import { renameSync, rmSync } from "node:fs";
+import { type FileHandle, open, rename, rm } from "node:fs/promises";
 
 import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
@@ -10,12 +10,21 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { author, caller, client, parent, space, tag, tz } from "@/cli/flags";
+import { jsonForStdout, systemWords, writeOut } from "@/cli/output";
 import { pad, out, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { exportWithFiles, importFile } from "@/client/transfer";
 import type { ImportResult, ImportTally } from "@/modules/data/domain/archive";
 import { archiveText } from "@/modules/data/domain/archive-files";
 import { timeZoneFor } from "@/modules/search/domain/query";
+
+const cantWrite = (path: string, error: unknown) =>
+  usage(`Can't write ${path}: ${systemWords(error)}.`);
+
+/** A write may take only a part of what it is given. */
+const writeAll = async (file: FileHandle, bytes: Uint8Array) => {
+  for (let at = 0; at < bytes.length;) at += (await file.write(bytes, at)).bytesWritten;
+};
 
 export const exportCmd = Command.make(
   "export",
@@ -63,7 +72,7 @@ export const exportCmd = Command.make(
     const file = Option.filter(a.file, (f) => f !== "-");
     if (Option.isNone(file)) {
       yield* Effect.sync(() => {
-        process.stdout.write(text);
+        writeOut(jsonForStdout(text));
       });
       return;
     }
@@ -74,19 +83,24 @@ export const exportCmd = Command.make(
     if (withFiles) {
       // Beside it until whole, so an export that stops half way doesn't replace a good one.
       const part = `${file.value}.part`;
-      const sink = Bun.file(part).writer();
-      leftOut.push(
-        ...(yield* exportWithFiles({ ...archive, files }, async (piece) => {
-          void sink.write(await piece.arrayBuffer());
-          await sink.flush();
-        }).pipe(
-          Effect.ensuring(Effect.promise(async () => void (await sink.end()))),
-          Effect.tapError(() => Effect.sync(() => rmSync(part, { force: true }))),
-        )),
+      const save = <A>(act: () => Promise<A>) =>
+        Effect.tryPromise({ try: act, catch: (e) => cantWrite(file.value, e) });
+      const sink = yield* save(() => open(part, "w"));
+      yield* exportWithFiles({ ...archive, files }, async (piece) => {
+        const bytes = new Uint8Array(await piece.arrayBuffer());
+        await writeAll(sink, bytes).catch((e) => Promise.reject(cantWrite(file.value, e)));
+      }).pipe(
+        Effect.tap((names) => Effect.sync(() => void leftOut.push(...names))),
+        // Closed before it is moved or removed: Windows does neither to a file that is open.
+        Effect.ensuring(Effect.promise(() => sink.close().catch(() => undefined))),
+        Effect.andThen(save(() => rename(part, file.value))),
+        Effect.tapError(() => Effect.promise(() => rm(part, { force: true }))),
       );
-      yield* Effect.sync(() => renameSync(part, file.value));
     } else {
-      yield* Effect.promise(() => Bun.write(file.value, text));
+      yield* Effect.tryPromise({
+        try: () => Bun.write(file.value, text),
+        catch: (e) => cantWrite(file.value, e),
+      });
       if (files.length)
         yield* Console.error(
           `pad: ${files.length === 1 ? "1 file is" : `${files.length} files are`} listed and not included: export to a name ending in .tar to take them along.`,

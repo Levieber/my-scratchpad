@@ -5,7 +5,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 
 import { words } from "@/cli/flags";
-import { out, reported } from "@/cli/root";
+import { out, outList, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import { DOCS_LANGS, formatDocsPage } from "@/modules/docs/domain/docs";
 import type { Lang } from "@/shared/i18n";
@@ -17,9 +17,10 @@ const lang = Flag.Literals("lang", DOCS_LANGS).pipe(
 
 const list = Effect.fn(function* (q: string, language: Lang) {
   const pages = yield* (yield* Client).docs({ q, lang: language });
-  yield* out(
+  yield* outList(
     pages,
-    () => pages.map((p) => `${p.name}  ${p.title}: ${p.summary}`).join("\n") || "(no pages)",
+    pages.map((p) => `${p.name}  ${p.title}: ${p.summary}`),
+    "(no pages)",
   );
 }, reported);
 

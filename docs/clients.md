@@ -32,6 +32,19 @@ The PWA, `pad` and MCP offer both kinds of address ([http.md](http.md#links-that
 - **`pad` and MCP say everything that is wrong,** for a script or an agent to correct: every field, and the place in a formula. The PWA words the first one, in the person's language. `test/mistakes.ts` has what each client tells of the same mistakes.
 - **Languages:** the PWA is in English and Portuguese, and everything else in English.
 
+## What `pad` prints
+
+A script reads it as much as a person does, so where each thing goes is a promise.
+
+- **Stdout has only what the next command reads:** the notes of a list, or the id, the link or the token of what was made.
+- **Stderr has everything said about it:** a warning, a count, what else changed, and the `(no notes)` of a list that found nothing. A list prints nothing on stdout then, since a script would take those words for a note.
+- **`--json` is one document on stdout,** the empty list included. What is said about an answer is a field of it, or left out. An error is JSON on stderr.
+- **The exit status is 1 when anything asked for didn't happen,** output that couldn't be written included. Finding nothing is an answer, so it is 0.
+- **Output that can't be written doesn't stop a command,** which would leave a change half done. It goes on, and ends with one line on stderr. When the reader left (`| head -1`), that isn't an error, and nothing is said.
+- **A note's control characters are marks on a terminal** (`^[`), since a terminal obeys them and someone else may have written them. Through a pipe the text is as it was saved.
+
+`src/cli/output.ts` writes to stdout in place of Bun's `console.log`, which drops a failed write without a word.
+
 ## Agents
 
 `pad agent add <name>` connects a coding agent on someone's computer: a sign-in, the MCP server, a skill, a block of instructions and, where the agent has such a list, what it may do without asking. Each agent is a file in `integrations/agents/adapters/`, over what they share in `integrations/agents/setup/`. It works from an installed `pad`, with no checkout. Using it is in the app's documentation, `src/modules/docs/server/manual/en/connect-an-agent.md`.

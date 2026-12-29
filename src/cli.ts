@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 // The `pad` executable (compiled by `bun run build:pad`, and the `bin` of package.json). It stays
 // at this path; the commands are in cli/commands/, one file per area.
+import { format } from "node:util";
+
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import * as BunServices from "@effect/platform-bun/BunServices";
 import * as CliOutput from "effect/cli/CliOutput";
@@ -12,6 +14,7 @@ import * as Option from "effect/Option";
 
 import { commands } from "@/cli/commands/all";
 import { operationOf } from "@/cli/operation";
+import { lostOutput, writeOut } from "@/cli/output";
 import { Author, pad } from "@/cli/root";
 import { updateCheck } from "@/cli/update";
 import { Client } from "@/client/client";
@@ -68,6 +71,16 @@ const signedIn = (given: { agent: Option.Option<string>; model: Option.Option<st
 const stderrAlone: Console.Console = Object.assign(Object.create(console), {
   log: console.error.bind(console),
 });
+// Help and completions too are no use to a script when they never reached its file.
+const written: Console.Console = Object.assign(Object.create(console), {
+  log: (...args: unknown[]) => writeOut(`${format(...args)}\n`),
+});
+const allWritten = Effect.sync(() => {
+  const lost = lostOutput();
+  if (!lost) return;
+  console.error(`pad: ${lost}`);
+  process.exitCode = 1;
+});
 const presenter = CliOutput.layerPresenter({
   present: (event) => {
     const shown = CliOutput.defaultPresenter.present(event);
@@ -96,6 +109,8 @@ pad.pipe(
   ]),
   Command.run({ version: VERSION }),
   (run) => Effect.andThen(notice, run),
+  Effect.ensuring(allWritten),
+  Effect.provideService(Console.Console, written),
   Effect.provide(Layer.merge(BunServices.layer, presenter)),
   BunRuntime.runMain,
 );
