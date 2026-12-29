@@ -70,6 +70,23 @@ describe("tasks", () => {
       expect(lines("- a\n\ntext\n    ```\n- [ ] real")).toEqual([4]);
     });
 
+    test("what holds the fence is found however it is written", () => {
+      const held = (above: string, by: number) => {
+        const code = ["```", "- [ ] fake", "```"].map((text) => " ".repeat(by) + text);
+        return lines([above, ...code, "- [ ] real"].join("\n"));
+      };
+      expect(held("10. step", 4)).toEqual([4]);
+      expect(held("10.", 4)).toEqual([4]);
+      expect(held("- - - a", 6)).toEqual([4]);
+      expect(held("[^1]: note", 4)).toEqual([4]);
+      expect(lines("10. step\r\n    ```\r\n    - [ ] fake\r\n    ```\r\n- [ ] real")).toEqual([4]);
+    });
+
+    test("a rule, or a number inside a paragraph, is no item for a fence to end with", () => {
+      expect(lines("* * *\n  ```\n- [ ] fake\n  ```\n- [ ] real")).toEqual([4]);
+      expect(lines("in\n2024. Then\n   ```\n- [ ] fake\n   ```\n- [ ] real")).toEqual([5]);
+    });
+
     test("a fence may open beside the item's marker, and ends with its item", () => {
       expect(lines("- ```\n  - [ ] fake\n  ```\n- [ ] real")).toEqual([3]);
       expect(lines("- item\n  ```\n  - [ ] fake\n- [ ] real")).toEqual([3]);
