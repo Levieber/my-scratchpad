@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { Backup } from "@/modules/data/domain/backups";
 import { ALL_KEPT_DAYS, DAILY_KEPT_DAYS, keptAs } from "@/modules/data/domain/backups";
 import { prunable } from "@/modules/data/server/backups";
-import { byDay, dayName, startAt } from "@/modules/data/ui/helpers/backup-days";
+import { byDay, dayName, inUtc, startAt } from "@/modules/data/ui/helpers/backup-days";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -43,6 +43,14 @@ describe("the days of the backups", () => {
     expect(opened("2027-07-01")).toBe("2027-06-15");
     expect(opened("2026-01-01")).toBe("2027-06-10");
     expect(startAt([], "2027-06-12")).toBe(0);
+  });
+
+  test("the server's time has its date only when that is another day, and is left out in UTC", () => {
+    const taken = "2027-09-01T01:19:00Z";
+    expect(inUtc("America/Sao_Paulo", taken)).toMatch(/^Sep 1, 1:19\sAM UTC$/);
+    expect(inUtc("Europe/Paris", taken)).toMatch(/^1:19\sAM UTC$/);
+    expect(inUtc("UTC", taken)).toBeUndefined();
+    expect(inUtc("Europe/London", "2027-01-01T01:19:00Z")).toBeUndefined();
   });
 
   test("a date has its year only when it isn't this one", () => {

@@ -1310,9 +1310,9 @@ export const web = {
     count: (n: number) => count(n, "backup", "backups"),
     noneThatDay: (day: string) => `No backup is kept from ${day}. These are the closest.`,
     onlyDaily: (days: number) =>
-      `Older than ${days} days: only the last backup of each day is kept.`,
+      `Older than ${days} days: only the last backup of each day, in UTC, is kept.`,
     onlyMonthly: (days: number) =>
-      `Older than ${days} days: only the last backup of each month is kept.`,
+      `Older than ${days} days: only the last backup of each month, in UTC, is kept.`,
     pages: "Pages of backups",
     newer: "Newer",
     older: "Older",

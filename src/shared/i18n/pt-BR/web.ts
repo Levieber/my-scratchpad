@@ -1317,8 +1317,10 @@ export const web: typeof en = {
     byDay: "Por dia",
     count: (n) => count(n, "backup", "backups"),
     noneThatDay: (day) => `Nenhum backup de ${day} foi mantido. Estes são os mais próximos.`,
-    onlyDaily: (days) => `Com mais de ${days} dias: só o último backup de cada dia é mantido.`,
-    onlyMonthly: (days) => `Com mais de ${days} dias: só o último backup de cada mês é mantido.`,
+    onlyDaily: (days) =>
+      `Com mais de ${days} dias: só o último backup de cada dia, em UTC, é mantido.`,
+    onlyMonthly: (days) =>
+      `Com mais de ${days} dias: só o último backup de cada mês, em UTC, é mantido.`,
     pages: "Páginas de backups",
     newer: "Mais novos",
     older: "Mais antigos",

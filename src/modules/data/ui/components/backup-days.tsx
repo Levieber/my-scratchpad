@@ -13,6 +13,7 @@ import {
   type BackupDay,
   byDay,
   dayName,
+  inUtc,
   rulesOf,
   startAt,
   timeIn,
@@ -34,6 +35,12 @@ const fileOf = ({ name }: Backup) => ({
   download: name,
 });
 
+/** When the server took it, under the person's own time. */
+function ServerTime({ backup }: { backup: Backup }) {
+  const time = inUtc(timeZone(), backup.taken_at);
+  return time && <span className="text-xs text-muted-foreground tabular-nums">{time}</span>;
+}
+
 function LatestBackup({ day: { day, backups } }: { day: BackupDay }) {
   const [latest] = backups;
   return (
@@ -43,6 +50,7 @@ function LatestBackup({ day: { day, backups } }: { day: BackupDay }) {
         <span className="text-sm font-semibold tabular-nums">
           {dayName(day, today(timeZone()))}, {timeIn(timeZone(), latest.taken_at)}
         </span>
+        <ServerTime backup={latest} />
         <span className="text-xs text-muted-foreground">{formatBytes(latest.bytes)}</span>
       </span>
       <Button render={<a {...fileOf(latest)} aria-label={t.backups.downloadLatest} />}>
@@ -67,6 +75,7 @@ function DayRow({ day, backups }: BackupDay) {
             ? t.backups.count(backups.length)
             : `${timeIn(timeZone(), only.taken_at)} · ${formatBytes(only.bytes)}`}
         </span>
+        {!several && <ServerTime backup={only} />}
       </span>
       {several ? (
         <Menu>
@@ -78,7 +87,7 @@ function DayRow({ day, backups }: BackupDay) {
             {t.backups.download}
             <ChevronDownIcon aria-hidden className="text-muted-foreground" />
           </MenuTrigger>
-          <MenuContent align="end" className="w-48">
+          <MenuContent align="end" className="w-60">
             {backups.map((backup) => {
               const link = fileOf(backup);
               return (
@@ -86,9 +95,12 @@ function DayRow({ day, backups }: BackupDay) {
                   key={backup.name}
                   value={backup.name}
                   render={<a {...link} />}
-                  className="justify-between tabular-nums"
+                  className="justify-between whitespace-nowrap tabular-nums"
                 >
-                  <span>{timeIn(timeZone(), backup.taken_at)}</span>
+                  <span className="flex flex-col">
+                    {timeIn(timeZone(), backup.taken_at)}
+                    <ServerTime backup={backup} />
+                  </span>
                   <span className="text-xs text-muted-foreground">{formatBytes(backup.bytes)}</span>
                 </MenuItem>
               );

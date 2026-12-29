@@ -115,8 +115,8 @@ describeE2E("the backups of an account", () => {
   test("a chosen day opens its page, which says why an older day has only one", async () => {
     const page = await opened(320);
     await rows(page).first().waitFor();
-    const daily = list(page).getByText("only the last backup of each day is kept");
-    const monthly = list(page).getByText("only the last backup of each month is kept");
+    const daily = list(page).getByText("only the last backup of each day, in UTC, is kept");
+    const monthly = list(page).getByText("only the last backup of each month, in UTC, is kept");
 
     await pick(page, day(3).iso);
     await eventually(async () => expect(await first(page)).toContain(day(3).shown));
@@ -187,7 +187,10 @@ describeE2E("the backups of an account", () => {
       await only(p, ["2027-01-01"], "01");
     });
     await rows(page).first().getByText("Today").waitFor();
-    expect(await rows(page).first().innerText()).toContain("10:00");
+    const row = await rows(page).first().innerText();
+    expect(row).toContain("10:00");
+    // What the server calls it, since it is by that day that it keeps one.
+    expect(row).toMatch(/Jan 1, 1:00\sAM UTC/);
     await page.getByRole("button", { name: /^Go to a day/ }).click();
     const opensOn = page.locator('[data-date][tabindex="0"]');
     await opensOn.waitFor();

@@ -44,3 +44,16 @@ export function dayName(day: string, today: string) {
 
 export const timeIn = (timeZone: string, iso: string) =>
   new Date(iso).toLocaleTimeString(locale, { timeStyle: "short", timeZone });
+
+/**
+ * When `iso` was by the server's clock, which decides the day and the month a backup is the last of:
+ * with its date where that is another day in `timeZone`, and undefined where both clocks agree.
+ */
+export function inUtc(timeZone: string, iso: string) {
+  const at = Date.parse(iso);
+  const day = dayIn("UTC", at);
+  const time = timeIn("UTC", iso);
+  const sameDay = day === dayIn(timeZone, at);
+  if (sameDay && time === timeIn(timeZone, iso)) return undefined;
+  return `${sameDay ? time : `${shortDay(day)}, ${time}`} UTC`;
+}
