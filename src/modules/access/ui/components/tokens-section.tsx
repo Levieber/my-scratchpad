@@ -69,6 +69,7 @@ export function TokensSection() {
     revoking,
     revokedName,
     error,
+    clearError,
     create,
     revoke,
     copyToken,
@@ -96,6 +97,7 @@ export function TokensSection() {
           }}
           onCancel={() => {
             cancelled.current = true;
+            clearError();
             setMaking(false);
           }}
         />
@@ -109,7 +111,10 @@ export function TokensSection() {
           variant="outline"
           className="self-start"
           disabled={!online}
-          onClick={() => setMaking(true)}
+          onClick={() => {
+            clearError();
+            setMaking(true);
+          }}
         >
           <PlusIcon />
           {t.settings.newToken}

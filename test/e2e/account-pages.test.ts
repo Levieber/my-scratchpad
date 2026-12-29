@@ -46,6 +46,7 @@ describeE2E("the pages of Account & access", () => {
       await page.setViewportSize({ width, height });
       for (const [, name] of PAGES) {
         await menuOf(page).click();
+        await links(page).filter({ hasText: "Roles" }).waitFor();
         expect(await links(page).allInnerTexts()).toEqual(PAGES.map(([, label]) => label));
         await links(page).filter({ hasText: name }).last().click();
         await page.getByRole("button", { name: `Page: ${name}`, exact: true }).waitFor();
@@ -78,7 +79,8 @@ describeE2E("the pages of Account & access", () => {
 
   test("on a computer the pages are beside the content, with no menu", async () => {
     const page = await signedIn(1280, 800, "/account/tokens");
-    await links(page).first().waitFor();
+    // Those of the administration come with the session.
+    await links(page).filter({ hasText: "Roles" }).waitFor();
     expect(await links(page).count()).toBe(PAGES.length);
     expect(await menuOf(page).count()).toBe(0);
   });
@@ -121,7 +123,12 @@ describeE2E("the pages of Account & access", () => {
     const name = page.getByRole("textbox", { name: "Token name" });
     await name.fill("Weekly report");
     await page.getByRole("button", { name: "Create token" }).click();
-    await page.getByRole("region", { name: "Access tokens" }).getByRole("alert").waitFor();
+    const failed = page.getByRole("region", { name: "Access tokens" }).getByRole("alert");
+    await failed.waitFor();
     expect(await name.inputValue()).toBe("Weekly report");
+    // The failure is about that form, so it goes with it.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await name.waitFor({ state: "detached" });
+    expect(await failed.count()).toBe(0);
   });
 });
