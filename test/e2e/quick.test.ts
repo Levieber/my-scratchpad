@@ -9,22 +9,25 @@
 import { describe } from "bun:test";
 
 import { warnIfBusy } from "@scripts/busy-machine";
-import { seedBusy } from "@test/e2e/busy-seed";
+import { fillWorkspace, sizeOf } from "@scripts/busy-workspace";
 import { describeE2E, test, useApp } from "@test/e2e/support";
+import { memoryBucket } from "@test/support";
 import type { Page } from "playwright-core";
 
 // Change this.
 const WIDTH = 390;
 const TIMES_SLOWER = 4;
+/** As the options of `bun run measure` say it: `{ notes: "2000" }` for as many more. */
+const SIZE = sizeOf({})!;
 const use = async (page: Page) => {
   await page.getByRole("combobox", { name: "Search" }).pressSequentially("storage", { delay: 100 });
 };
 
 (process.env["QUICK"] ? describeE2E : describe.skip)("a quick look", () => {
-  const app = useApp();
+  const app = useApp({ bucket: memoryBucket().bucket });
   test("how long each event takes to show", async () => {
     await warnIfBusy();
-    await seedBusy(app.call);
+    await fillWorkspace(app.call, SIZE);
     const page = await app.open(WIDTH);
     const browser = await page.context().newCDPSession(page);
     await browser.send("Emulation.setCPUThrottlingRate", { rate: TIMES_SLOWER });

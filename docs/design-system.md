@@ -25,7 +25,7 @@ wide (≥ 721 px)                                phone (320 px)
 
 ## Busy-workspace decisions
 
-Every screen is checked against `test/e2e/busy-seed.ts` (10 Spaces, 12 views, 8 pins, deep trees, long tag tail):
+Every screen is checked against one busy workspace (`scripts/busy-workspace.ts`: 10 Spaces, 12 views, 8 pins, deep trees, long tag tail, and 40 of what the other pages list), which speed is measured on too:
 
 - **Bounded by default**: lists paginate 50 at a time (`ListEnd`); tag chips fill one measured line (rest in `FilterMultiSelect`, never unbounded property values); Space tracks become `FilterSelect` past 4 (2 phone); Home caps Spaces/views at 8 (4 phone) with `ShowAll`; rail tree caps children at 10 (sub-pages first + open note); subpages/backlinks cap at 8 (4 phone) inside `max-h-[30dvh]`.
 - **Deep paths & headers**: breadcrumbs stay on one line above the title (first + `…` menu + last past 2 levels); action buttons stay beside the title on wide screens and fold into `⋮` below `wide`.

@@ -22,6 +22,8 @@ import {
 } from "@test/support";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
+import type { Bucket } from "@/shared/server/bucket";
+
 import { captureBrowsers } from "./capture-browser";
 
 export type Shot = {
@@ -51,8 +53,8 @@ export type Shot = {
 };
 
 export type Scenario<S = unknown> = {
-  /** Writes the notes the shots show; what it returns is handed to `shots`. `url` is the server's. */
-  seed?: (api: Api, url: URL) => Promise<S>;
+  /** Writes the notes the shots show; what it returns is handed to `shots`. `server` is where. */
+  seed?: (api: Api, server: { url: URL; bucket: Bucket }) => Promise<S>;
   shots: Shot[] | ((seeded: S) => Shot[]);
   /** The server's PAD_TOKEN, for screens of signing in and of signed-in devices. */
   token?: string;
@@ -117,10 +119,11 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
   const { now, signedIn } = scenario;
   const token = scenario.token ?? (signedIn ? "screenshots-token" : undefined);
   const clock = now === undefined ? undefined : holdClock(now);
+  const { bucket } = memoryBucket();
   const server = await testServer({
     token,
     development: needsDev(scenario),
-    bucket: memoryBucket().bucket,
+    bucket,
   });
   if (token) await ensureTestOwner(server);
   const call = apiOn(server.url, "human", token);
@@ -133,7 +136,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
     const storageState = signedIn
       ? await ownerSession(await chrome.browser(), server.url.href)
       : undefined;
-    const seeded = (await scenario.seed?.(api, server.url)) as S;
+    const seeded = (await scenario.seed?.(api, { url: server.url, bucket })) as S;
     const shots = typeof scenario.shots === "function" ? scenario.shots(seeded) : scenario.shots;
     const take = async (shot: Shot) => {
       await shot.before?.(api);
