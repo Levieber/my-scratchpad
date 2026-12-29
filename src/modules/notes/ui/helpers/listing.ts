@@ -80,8 +80,8 @@ export function cardBody(note: Note, lines = 12): string {
   const [top = "", ...below] = shown.map((line) => line.slice(shared.length));
   const isItem = /^\s*(?:[-*+]|\d+[.)])\s/.test(top);
   const card = [isItem ? top : top.trimStart(), ...below].join("\n").trimEnd();
-  // A rule first would make front matter of what follows, which isn't shown.
-  return card.startsWith("---") ? `\n${card}` : card;
+  // A rule that wasn't first in the note would make front matter of what follows, which isn't shown.
+  return start > 0 && card.startsWith("---") ? `\n${card}` : card;
 }
 
 export type Group = { label: string; notes: Note[] };

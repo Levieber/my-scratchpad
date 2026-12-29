@@ -399,6 +399,9 @@ describe("a tab that indents a line counts as the columns up to the next multipl
     expect(code("-\t```\n\t\t```\n\t- [ ] # x\n\t```")).toMatchObject([
       { type: "code", value: "\t```\n- [ ] # x" },
     ]);
+    expect(
+      JSON.stringify(readNote("-\t- ```\n\t```\n\t\t```\n\t- [ ] # x").document.children),
+    ).not.toContain(String.raw`\\`);
     const inner = "-\t````md\n\t```\n\tx\n\t````\n\nsee[^1]\n\n[^1]: foot";
     expect(readNote(inner).document.children.at(-1)?.type).toBe("footnotes");
   });

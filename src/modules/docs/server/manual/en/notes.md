@@ -25,5 +25,13 @@ A note is markdown, kept exactly as written:
 - `![what it shows](/api/files/<id>)` is an image and `[name](/api/files/<id>)` any other file. What stands in the brackets shows under the image, and is all an agent reads of it, so say what it shows.
 - Tables, strikethrough and web addresses work as on GitHub. HTML shows as text.
 - A fenced block named after a component, such as `pad-view`, shows live.
+- Four spaces or a tab put a line inside the list item above it.
+
+Some markdown shows differently in <<ui:editor.read>> than in other apps. The note itself keeps every character:
+
+- **Tabs in a quote** don't indent what follows. Use spaces after the `>`.
+- **Code in a list item** is safest with its opening fence on a line of its own, indented with four spaces or a tab like the lines below it. With the fence beside the item's marker, a line of code such as `[name]: value` can be missing, because it reads as the address of a link.
+
+Is one of these in your way, or is something else missing? [Open an issue](https://github.com/Levieber/my-scratchpad/issues) and say what you were writing.
 
 Renaming a note can update the links to its old title: the app offers it, and `pad set --update-links` or `update_links` do it from outside.

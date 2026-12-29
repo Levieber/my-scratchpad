@@ -178,6 +178,8 @@ describe("cardBody", () => {
   test("a rule left first by the title doesn't hide the text up to the next one", () => {
     const card = cardBody(note({ title: "Trip", body: "# Trip\n\n---\nintro\n---\nmore" }));
     expect(card).toBe("\n---\nintro\n---\nmore");
+    const matter = "---\nstatus: draft\n---\nHello";
+    expect(cardBody(note({ title: "T", body: matter }))).toBe(matter);
   });
 
   test("an empty body has nothing to show", () => {

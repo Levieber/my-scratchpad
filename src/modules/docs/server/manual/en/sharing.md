@@ -17,4 +17,11 @@ Its images and files are shared with it, and only through the link: revoking it 
 
 `pad share <id>` makes the link and `pad share <id> --preview` says what it would show without making it. The options `embeds` and `links` include the notes its views show and those it links to. `--address standard` turns link previews on. Turning them off takes a new link: `pad share <id> --renew --address private`.
 
+A visitor sees what a component such as `pad-stat` shows, and never the search or formula in its block. When the app can't be sure that a block was taken out whole, it leaves out all the text of the note. If a visitor sees no text, look at the note's blocks:
+
+- The fence that closes a block is indented by three spaces at most, counted from where the block is.
+- In a quote, each line of the block starts with `>`, empty ones too.
+- A block in a footnote needs the text to refer to that footnote.
+- A note with a block and thousands of footnotes is too much to check. Split it.
+
 A shared note is public to whoever holds its link, so an agent shares or revokes one only when asked to.
