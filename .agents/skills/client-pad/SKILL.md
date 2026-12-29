@@ -28,6 +28,7 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
 - **Name it like the ones beside it:** `bun run pad --help` lists them. A thing that isn't a note has a noun, which lists, and verbs after it (`pad trash`, `pad trash restore`). The same act has the same verb everywhere, and no two names mean nearly the same.
 - **What it acts on is an argument, and how is a flag.** Take several of the same kind (`<id>...`) when a person would want to. Two arguments of different kinds are easy to swap, so make one a flag.
 - **Use the flag that is there** (`src/cli/flags.ts`), or the name other programs give it: `--limit`, `--output`, `--dry-run`. Give a short letter only to one used all the time.
+- **Say of every flag which others it can't go with,** even when there are none, in `src/cli/apart.ts`: the help and the refusal come from there. A flag that would be ignored beside another is refused with it, not dropped in silence.
 - **Long text comes from stdin or a file too,** with `-` for stdin.
 - **What is there already stays.** A name, a flag, a line of output or an exit status that changes breaks someone's script. Add beside it. Where it has to change, the pull request's title has a `!`, and its release note says what to do.
 

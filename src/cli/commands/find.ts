@@ -5,6 +5,7 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { describedApart, keptApart } from "@/cli/apart";
 import {
   author,
   caller,
@@ -112,61 +113,64 @@ export const ls = Command.make(
       Flag.withDefault(false),
     ),
   },
-  Effect.fn(function* (a) {
-    if (a.ids && a.count) return yield* usage("One answer at a time: got --ids and --count.");
-    // `@name` stands for a view's query, so it can be combined with more words.
-    const expanded = yield* Effect.forEach(
-      a.query,
-      (word): Effect.Effect<{ text: string; view?: View }, ApiError, Client> =>
-        word.startsWith("@")
-          ? Effect.map(findView(word.slice(1)), (view) => ({ text: view.query, view }))
-          : Effect.succeed({ text: word }),
-    );
-    const queryWords = expanded.map((w) => w.text);
-    // A view's formulas come with it; `--formula` adds to them and `--input` gives the
-    // values they read, so every client shows the same numbers.
-    const views = expanded.flatMap((w) => (w.view ? [w.view] : []));
-    const formula = [
-      ...views.flatMap((v) => readFormulaLines(v.options["formulas"])),
-      ...a.formula,
-    ];
-    const input = inputParams([], a.input);
-    // The first view that has an order gives it; `--sort` is the person's own, and wins.
-    const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
-    const search = {
-      q: queryWords.join(" ") || undefined,
-      tag: a.tag,
-      author: Option.getOrUndefined(a.author),
-      client: Option.getOrUndefined(a.client),
-      caller: Option.getOrUndefined(a.caller),
-      model: Option.getOrUndefined((yield* pad).model),
-      parent: Option.getOrUndefined(a.parent),
-      space: Option.getOrUndefined(a.space),
-      // Left out unless asked, so the address stays as it was for every other search.
-      pages: a.pages || undefined,
-      records: a.records || undefined,
-      tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" "), undefined, formula),
-    };
-    yield* tellSearch(search.q);
-    const client = yield* Client;
-    if (a.count) {
-      const counted = yield* client.count(search);
-      yield* out(counted, () => String(counted.count));
-    } else {
-      const most = Option.getOrElse(a.limit, () => LIST_LIMIT);
-      const { notes, full } = yield* listUpTo(most, {
-        ...search,
-        sort: Option.getOrUndefined(a.sort) ?? (viewSort && sortText(viewSort)),
-        ...(formula.length && { formula, input }),
-      });
-      const found = a.ids ? notes.map((note) => note.id) : notes;
-      yield* outList(found, notes.map(a.ids ? (note) => note.id : line), "(no notes)");
-      if (full && !(yield* pad).json)
-        yield* tellCut(notes.length, yield* Effect.option(client.count(search)));
-    }
-    return undefined;
-  }, reported),
-).pipe(Command.withAlias("list"), Command.withDescription("List / search; `@<view>` runs a view"));
+  Effect.fn(
+    function* (a) {
+      // `@name` stands for a view's query, so it can be combined with more words.
+      const expanded = yield* Effect.forEach(
+        a.query,
+        (word): Effect.Effect<{ text: string; view?: View }, ApiError, Client> =>
+          word.startsWith("@")
+            ? Effect.map(findView(word.slice(1)), (view) => ({ text: view.query, view }))
+            : Effect.succeed({ text: word }),
+      );
+      const queryWords = expanded.map((w) => w.text);
+      // A view's formulas come with it; `--formula` adds to them and `--input` gives the
+      // values they read, so every client shows the same numbers.
+      const views = expanded.flatMap((w) => (w.view ? [w.view] : []));
+      const formula = [
+        ...views.flatMap((v) => readFormulaLines(v.options["formulas"])),
+        ...a.formula,
+      ];
+      const input = inputParams([], a.input);
+      // The first view that has an order gives it; `--sort` is the person's own, and wins.
+      const viewSort = expanded.flatMap((w) => sortOfOption(w.view?.options["sort"]) ?? [])[0];
+      const search = {
+        q: queryWords.join(" ") || undefined,
+        tag: a.tag,
+        author: Option.getOrUndefined(a.author),
+        client: Option.getOrUndefined(a.client),
+        caller: Option.getOrUndefined(a.caller),
+        model: Option.getOrUndefined((yield* pad).model),
+        parent: Option.getOrUndefined(a.parent),
+        space: Option.getOrUndefined(a.space),
+        // Left out unless asked, so the address stays as it was for every other search.
+        pages: a.pages || undefined,
+        records: a.records || undefined,
+        tz: Option.getOrUndefined(a.tz) || timeZoneFor(queryWords.join(" "), undefined, formula),
+      };
+      yield* tellSearch(search.q);
+      const client = yield* Client;
+      if (a.count) {
+        const counted = yield* client.count(search);
+        yield* out(counted, () => String(counted.count));
+      } else {
+        const most = Option.getOrElse(a.limit, () => LIST_LIMIT);
+        const { notes, full } = yield* listUpTo(most, {
+          ...search,
+          sort: Option.getOrUndefined(a.sort) ?? (viewSort && sortText(viewSort)),
+          ...(formula.length && { formula, input }),
+        });
+        const found = a.ids ? notes.map((note) => note.id) : notes;
+        yield* outList(found, notes.map(a.ids ? (note) => note.id : line), "(no notes)");
+        if (full && !(yield* pad).json)
+          yield* tellCut(notes.length, yield* Effect.option(client.count(search)));
+      }
+      return undefined;
+    },
+    keptApart("ls"),
+    reported,
+  ),
+).pipe(Command.withAlias("list"), describedApart("ls", "List / search; `@<view>` runs a view"));
 
 export const totals = Command.make(
   "totals",

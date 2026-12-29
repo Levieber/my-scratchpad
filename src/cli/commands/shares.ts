@@ -4,8 +4,9 @@ import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { describedApart, keptApart } from "@/cli/apart";
 import { id, tz } from "@/cli/flags";
-import { out, outList, reported, tell, usage } from "@/cli/root";
+import { out, outList, reported, tell } from "@/cli/root";
 import { Client } from "@/client/client";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { textHidden } from "@/modules/sharing/domain/text-hidden";
@@ -78,48 +79,43 @@ export const share = Command.make(
       Flag.withDefault(false),
     ),
   },
-  Effect.fn(function* (a) {
-    const client = yield* Client;
-    const address = Option.getOrUndefined(a.address);
-    if (a.renew) {
-      if (a.preview || a.embeds || a.links) {
-        yield* usage(
-          "--renew goes alone or with --address: it changes the link the note has, and shares nothing more.",
+  Effect.fn(
+    function* (a) {
+      const client = yield* Client;
+      const address = Option.getOrUndefined(a.address);
+      if (a.renew) {
+        const renewed = yield* client.renewShare(a.id, address);
+        yield* out(renewed, () => renewed.url);
+        return;
+      }
+      const zone = Option.getOrUndefined(a.tz) || deviceTimeZone();
+      if (a.preview) {
+        const p = yield* client.sharePreview(a.id, zone);
+        yield* out(p, () => previewLines(p));
+        yield* tellHidden(p);
+        return;
+      }
+      const result = yield* client.share(a.id, {
+        embeds: a.embeds,
+        links: a.links,
+        address,
+        tz: zone,
+      });
+      // A note both linked and shown by a view is listed once.
+      const members = new Map([...result.embedded, ...result.linked].map((s) => [s.note_id, s]));
+      yield* out(result, () => result.share.url);
+      if (members.size)
+        yield* tell(
+          ["Shared with it:", ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
         );
-        return;
-      }
-      const renewed = yield* client.renewShare(a.id, address);
-      yield* out(renewed, () => renewed.url);
-      return;
-    }
-    const zone = Option.getOrUndefined(a.tz) || deviceTimeZone();
-    if (a.preview) {
-      if (address) {
-        yield* usage("--preview shares nothing, so it takes no --address.");
-        return;
-      }
-      const p = yield* client.sharePreview(a.id, zone);
-      yield* out(p, () => previewLines(p));
-      yield* tellHidden(p);
-      return;
-    }
-    const result = yield* client.share(a.id, {
-      embeds: a.embeds,
-      links: a.links,
-      address,
-      tz: zone,
-    });
-    // A note both linked and shown by a view is listed once.
-    const members = new Map([...result.embedded, ...result.linked].map((s) => [s.note_id, s]));
-    yield* out(result, () => result.share.url);
-    if (members.size)
-      yield* tell(
-        ["Shared with it:", ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
-      );
-    yield* tellHidden(result);
-  }, reported),
+      yield* tellHidden(result);
+    },
+    keptApart("share"),
+    reported,
+  ),
 ).pipe(
-  Command.withDescription(
+  describedApart(
+    "share",
     "Make a read-only link to a note that anyone can open without the token (the same link if it has one)",
   ),
 );

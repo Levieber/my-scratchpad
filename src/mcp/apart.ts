@@ -3,15 +3,13 @@
 import * as Effect from "effect/Effect";
 
 import { ApiError } from "@/client/client";
+import { type Apart, apartSaid, clashIn } from "@/shared/domain/apart";
 
 import type { ToolName } from "./answers";
 
-type Apart = Readonly<Record<string, readonly string[]>>;
-
 /**
- * For each tool with two or more arguments that may be left out, every one of them, with those
- * before it that it can't go with: a pair is said once, and `[]` says that somebody looked.
- * `model` goes with anything (tools.ts adds it).
+ * Each tool with two or more arguments that may be left out. `model` goes with anything (tools.ts
+ * adds it).
  */
 export const APART: Partial<Record<ToolName, Apart>> = {
   scratchpad_search: {
@@ -98,21 +96,13 @@ export const APART: Partial<Record<ToolName, Apart>> = {
   scratchpad_share: { embeds: [], links: [], address: [], tz: [] },
 };
 
-const quoted = (names: readonly string[]) => {
-  const all = names.map((name) => `\`${name}\``);
-  return all.length < 2 ? all.join("") : `${all.slice(0, -1).join(", ")} or ${all.at(-1)}`;
-};
+const quoted = (name: string) => `\`${name}\``;
 
 /** What a tool's description says of its arguments that can't go together: "" when all can. */
 export const apartText = (tool: ToolName) => {
-  const said = Object.entries(APART[tool] ?? {}).flatMap(([name, others]) =>
-    others.length ? [`\`${name}\` can't go with ${quoted(others)}`] : [],
-  );
-  return said.length ? ` ${said.join(", and ")}.` : "";
+  const said = apartSaid(APART[tool] ?? {}, quoted);
+  return said && ` ${said}`;
 };
-
-/** `false` asks for nothing, so it is as good as left out. */
-const given = (value: unknown) => value !== undefined && value !== false;
 
 /** `handlers`, refusing arguments that can't go together before anything is asked of the server. */
 export const keptApart = <H extends object>(handlers: H): H =>
@@ -120,18 +110,20 @@ export const keptApart = <H extends object>(handlers: H): H =>
     Object.entries(handlers).map(([tool, handle]) => [
       tool,
       (args: Record<string, unknown> | undefined, ...rest: unknown[]) => {
-        for (const [name, others] of Object.entries(APART[tool as ToolName] ?? {})) {
-          const other = others.find((o) => given(args?.[o]));
-          if (other && given(args?.[name]))
-            return Effect.fail(
-              new ApiError({
-                status: 400,
-                code: "invalidParam",
-                message: `\`${name}\` can't go with \`${other}\`: leave one of them out.`,
-              }),
-            );
-        }
-        return handle(args, ...rest);
+        // `false` asks for nothing, so it is as good as left out.
+        const clash = clashIn(
+          APART[tool as ToolName] ?? {},
+          (name) => args?.[name] !== undefined && args[name] !== false,
+        );
+        if (!clash) return handle(args, ...rest);
+        const [name, other] = clash.map(quoted);
+        return Effect.fail(
+          new ApiError({
+            status: 400,
+            code: "invalidParam",
+            message: `${name} can't go with ${other}: leave one of them out.`,
+          }),
+        );
       },
     ]),
   ) as H;

@@ -10,6 +10,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { describedApart, keptApart } from "@/cli/apart";
 import { id, ids, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line, sectionLine } from "@/cli/format";
 import {
@@ -126,63 +127,55 @@ export const show = Command.make(
       Flag.optional,
     ),
   },
-  Effect.fn(function* (a) {
-    const section = Option.getOrUndefined(a.section);
-    const lines = Option.getOrUndefined(a.lines);
-    const wantsPart = section !== undefined || lines !== undefined;
-    if (
-      [a.body, a.outline, section !== undefined, lines !== undefined].filter(Boolean).length > 1
-    ) {
-      yield* usage("Pass one of --body, --outline, --section and --lines.");
-      return;
-    }
-    if (Option.isSome(a.rev) && (a.outline || wantsPart)) {
-      yield* usage(
-        "--rev reads a past revision whole: leave out --outline, --section and --lines.",
-      );
-      return;
-    }
-    if (section?.trim() === "" || lines?.trim() === "") {
-      yield* usage("--section and --lines need a value: pad show <id> --outline lists both.");
-      return;
-    }
-    if (a.body && (yield* pad).json) {
-      yield* usage("--body prints the raw markdown; --json has it as body.");
-      return;
-    }
-    const client = yield* Client;
-    if (a.outline) {
-      const outline = yield* client.outline(a.id);
-      yield* outOutline(outline);
-      return;
-    }
-    if (wantsPart) {
-      const found = yield* client.part(a.id, { section, lines }).pipe(
-        Effect.mapError((e) =>
-          e.code === "sectionNotFound"
-            ? new ApiError({
-                status: e.status,
-                code: e.code,
-                requestId: e.requestId,
-                message: `${e.details?.rule === "sectionRepeated" ? "More than one section has the heading" : "No section is named"} "${clip(section ?? "")}": pad show ${a.id} --outline lists the name of each`,
-              })
-            : e,
-        ),
-      );
-      yield* out(found, () => found.part);
-      return;
-    }
-    if (Option.isSome(a.rev)) {
-      const r = yield* client.revision(a.id, a.rev.value);
-      yield* a.body ? outText(r.body) : out(r, () => fullRevision(r));
-      return;
-    }
-    const n = yield* client.get(a.id);
-    yield* a.body ? outText(n.body) : outSaved(n, () => full(n));
-  }, reported),
+  Effect.fn(
+    function* (a) {
+      const section = Option.getOrUndefined(a.section);
+      const lines = Option.getOrUndefined(a.lines);
+      const wantsPart = section !== undefined || lines !== undefined;
+      if (section?.trim() === "" || lines?.trim() === "") {
+        yield* usage("--section and --lines need a value: pad show <id> --outline lists both.");
+        return;
+      }
+      if (a.body && (yield* pad).json) {
+        yield* usage("--body prints the raw markdown; --json has it as body.");
+        return;
+      }
+      const client = yield* Client;
+      if (a.outline) {
+        const outline = yield* client.outline(a.id);
+        yield* outOutline(outline);
+        return;
+      }
+      if (wantsPart) {
+        const found = yield* client.part(a.id, { section, lines }).pipe(
+          Effect.mapError((e) =>
+            e.code === "sectionNotFound"
+              ? new ApiError({
+                  status: e.status,
+                  code: e.code,
+                  requestId: e.requestId,
+                  message: `${e.details?.rule === "sectionRepeated" ? "More than one section has the heading" : "No section is named"} "${clip(section ?? "")}": pad show ${a.id} --outline lists the name of each`,
+                })
+              : e,
+          ),
+        );
+        yield* out(found, () => found.part);
+        return;
+      }
+      if (Option.isSome(a.rev)) {
+        const r = yield* client.revision(a.id, a.rev.value);
+        yield* a.body ? outText(r.body) : out(r, () => fullRevision(r));
+        return;
+      }
+      const n = yield* client.get(a.id);
+      yield* a.body ? outText(n.body) : outSaved(n, () => full(n));
+    },
+    keptApart("show"),
+    reported,
+  ),
 ).pipe(
   Command.withAlias("cat"),
-  Command.withDescription("Print a note (or a past revision with --rev)"),
+  describedApart("show", "Print a note (or a past revision with --rev)"),
 );
 
 export const append = Command.make(
@@ -309,13 +302,11 @@ export const edit = Command.make(
 );
 
 /**
- * The new body from --body or --file (`-` for stdin), not both; neither leaves it be. Stdin is read
+ * The new body from --body or --file (`-` for stdin); neither leaves it be. Stdin is read
  * only when asked: a metadata change in a `while read` loop, or under a harness whose stdin never
  * closes, must not take what is piped there as the body.
  */
 const newBody = Effect.fn(function* (flag: Option.Option<string>, file: Option.Option<string>) {
-  if (Option.isSome(flag) && Option.isSome(file))
-    return yield* usage("One body at a time: got --body and --file.");
   if (Option.isNone(file)) return Option.getOrUndefined(flag);
   return chomp(yield* readText(file.value === "-" ? undefined : file.value));
 });
@@ -344,51 +335,57 @@ export const set = Command.make(
     ifMatch,
     updateLinks,
   },
-  Effect.fn(function* (a) {
-    const editing = a.addTag.length > 0 || a.removeTag.length > 0;
-    if ([a.tag.length > 0, a.clearTags, editing].filter(Boolean).length > 1) {
-      yield* usage("Pass --tag, --clear-tags, or --add-tag/--remove-tag, not more than one.");
-      return;
-    }
-    const body = yield* newBody(a.body, a.file);
-    const hasTagChange = editing || a.clearTags || a.tag.length > 0;
-    if (!hasTagChange && body === undefined && Option.isNone(a.title) && Option.isNone(a.parent)) {
-      yield* usage(
-        "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag or --parent.",
-      );
-      return;
-    }
-    const c = yield* Client;
-    // Tags edited from the ones it has now (and --update-links needs the title before the change):
-    // a change made since refuses the write rather than losing a tag or rewriting from the wrong title.
-    const current = editing || a.updateLinks ? yield* c.get(a.id) : undefined;
-    const patch = {
-      title: Option.getOrUndefined(a.title),
-      body,
-      tags:
-        current && editing
-          ? editTags(current.tags, { add: a.addTag, remove: a.removeTag })
-          : a.clearTags
-            ? []
-            : tagsOrUndefined(a.tag),
-      parent_id: parentOf(a.parent),
-    };
-    const n = yield* c.update(a.id, patch, {
-      ifMatch: Option.getOrUndefined(a.ifMatch) ?? current?.updated_at,
-    });
-    if (a.updateLinks) {
-      const linked =
-        current && !sameTitle(current.title, n.title)
-          ? yield* c.renameLinks(n.id, current.title, { ifMatch: n.updated_at })
-          : [];
-      yield* outSaved(n, () => line(n), { ...n, updated_links: linked });
-      yield* tellUpdatedLinks(linked.length);
-      return;
-    }
-    yield* outSaved(n, () => line(n));
-  }, reported),
+  Effect.fn(
+    function* (a) {
+      const editing = a.addTag.length > 0 || a.removeTag.length > 0;
+      const body = yield* newBody(a.body, a.file);
+      const hasTagChange = editing || a.clearTags || a.tag.length > 0;
+      if (
+        !hasTagChange &&
+        body === undefined &&
+        Option.isNone(a.title) &&
+        Option.isNone(a.parent)
+      ) {
+        yield* usage(
+          "Nothing to set: pass --body, --file (- for stdin), --title, a tag flag or --parent.",
+        );
+        return;
+      }
+      const c = yield* Client;
+      // Tags edited from the ones it has now (and --update-links needs the title before the change):
+      // a change made since refuses the write rather than losing a tag or rewriting from the wrong title.
+      const current = editing || a.updateLinks ? yield* c.get(a.id) : undefined;
+      const patch = {
+        title: Option.getOrUndefined(a.title),
+        body,
+        tags:
+          current && editing
+            ? editTags(current.tags, { add: a.addTag, remove: a.removeTag })
+            : a.clearTags
+              ? []
+              : tagsOrUndefined(a.tag),
+        parent_id: parentOf(a.parent),
+      };
+      const n = yield* c.update(a.id, patch, {
+        ifMatch: Option.getOrUndefined(a.ifMatch) ?? current?.updated_at,
+      });
+      if (a.updateLinks) {
+        const linked =
+          current && !sameTitle(current.title, n.title)
+            ? yield* c.renameLinks(n.id, current.title, { ifMatch: n.updated_at })
+            : [];
+        yield* outSaved(n, () => line(n), { ...n, updated_links: linked });
+        yield* tellUpdatedLinks(linked.length);
+        return;
+      }
+      yield* outSaved(n, () => line(n));
+    },
+    keptApart("set"),
+    reported,
+  ),
 ).pipe(
-  Command.withDescription(
+  describedApart(
+    "set",
     "Change a note's body (--body, or --file, - for stdin), title, tags or page (--parent), in one revision",
   ),
 );
