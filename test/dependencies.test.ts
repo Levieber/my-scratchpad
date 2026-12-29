@@ -6,7 +6,7 @@ import { Glob } from "bun";
 
 /**
  * How dependencies are held, checked where a Dependabot pull request or a hand-made upgrade runs
- * into them. Each rule's reason is in .agents/skills/dependencies/SKILL.md.
+ * into them.
  */
 const ROOT = join(import.meta.dir, "..");
 

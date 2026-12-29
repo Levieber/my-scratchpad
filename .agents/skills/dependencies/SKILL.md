@@ -1,43 +1,135 @@
 ---
 name: dependencies
-description: Pinning, adding, and upgrading dependencies, Bun versions, GitHub Actions, and Dependabot PRs. Use when touching packages, Dependabot PRs, Bun (packageManager/Dockerfile/@types/bun), bunfig.toml, .github/dependabot.yml, or when test/dependencies.test.ts fails.
+description: Decide whether this project should use a library, tool or service, and bring what it already uses up to date. Use when someone mentions one and asks if it is worth it, what we could take from it or how it compares, before adding a package for anything, when comparing two tools that do the same work, and when upgrading a package, Bun, an action or a tool, answering a Dependabot pull request, fixing a known vulnerability, or when test/dependencies.test.ts fails.
 ---
 
 # Dependencies
 
-Settings live in `package.json`, `bunfig.toml` (`.infra/bunfig.toml`), `mise.toml`, and `.github/dependabot.yml`; `test/dependencies.test.ts` enforces them.
+Each one is code that nobody here wrote or watches, and that everyone who runs Scratchpad runs too. Take what is worth that, and no more: often it is an idea, or one part.
 
-## Hard rules
+- **Should we use it, or do we need one?** "Choose" below.
+- **A newer version, or a Dependabot pull request?** "Upgrade".
+- **`bun audit` found something?** "Fix a known vulnerability".
 
-- **Exact versions only:** `exact = true` (`bunfig.toml`, `.infra/bunfig.toml`); ranges fail. `minimumReleaseAge` refuses releases < 1 day; Dependabot adds `cooldown`.
-- **Minimal runtime deps:** justify new ones (`effect` has zero runtime deps; `sigstore` is only for `pad update` attestation in `src/cli/attestation.ts`). `knip` catches unused deps. Explain any `trustedDependencies` in the PR (`bun pm untrusted`).
-- **Tests:** `bun test` only (no Vitest/Vite/Jest/Node runners); `fast-check` for property tests. Test tools are `devDependencies`, never imported from `src/` (`@ui-sdk/core` is beta-pinned solely for `checkPattern` in `test/e2e/a11y.ts`, enforced by `test/architecture.test.ts`).
-- **Families move together** (exact same version, grouped in `.github/dependabot.yml`): `effect`+`@effect/*`; `react`/`react-dom`+`@types/react`/`@types/react-dom`; `@tanstack/*`; `tailwindcss`+`@tailwindcss/*`. Check peers (`bun why <pkg>`) and group new family members.
-- **Lockfile guard:** `bun test` rejects duplicate direct/peer copies (`<member>/<pkg> → <pkg>@<ver>`); align the family and run `bun install`.
-- **One Playwright version:** upgrading `playwright-core` also changes the image CI's Firefox and WebKit are in, tag and digest, in `scripts/in-playwright-image.sh` (`test/dependencies.test.ts`); Dependabot doesn't. The digest: `docker buildx imagetools inspect mcr.microsoft.com/playwright:v<ver>-resolute`.
-- **One Bun version:** keep `packageManager`, `Dockerfile` `oven/bun:<ver>`, and `@types/bun` in sync (`test/dependencies.test.ts`). Check Debian release (`docker run --rm --entrypoint cat oven/bun:<ver> /etc/os-release`) and update the runtime stage when it moves.
-- **Actions & mise tools:** pin Actions to full commit SHAs with version comment (`bun run lint:actions` rejects tags). Pin `actionlint`, `ffmpeg`, `hadolint`, `shellcheck`, `zizmor` in `mise.toml`+`mise.lock`: `mise up --bump && mise lock --platform linux-x64,linux-arm64,macos-arm64`.
+## Choose
 
-## Known vulnerabilities
+Asked only for an opinion, change nothing in the branch: try things in a worktree you throw away, and end with step 5.
 
-Dependabot's PRs are monthly, so look with every dependency change and before a release:
+### 1. Write the need
 
-1. `bun audit` at the root, in `.infra/` and in `integrations/apps/raycast/` (each has its own lockfile); `bun audit --prod` shows what is not only for development.
-2. `bun audit fix --dry-run`, then `bun audit fix`: it stays within the ranges already allowed. `git diff --stat` shows `bun.lock` alone. `--latest` crosses majors, so it follows the upgrade steps below.
-3. No fix yet: `bun why <pkg>` names what brings it in. Say in the PR whether our code reaches the vulnerable part, and update or replace that parent. `minimumReleaseAge` holds a release back for its first day: wait for it.
-4. Test, then `chore(deps): …` in a PR of its own, listing each package, its versions and where it comes from.
+One sentence: who has which problem today, and what covers it now. Look in the code, the open issues and the closed ones (`gh issue list --state all --search "<name>"`): it may have been tried, with a reason and a condition to look again.
 
-## Dependabot & upgrades
+**No need means no change,** however good the tool is. Say so, and still do step 2: an idea in it may answer a need we have.
 
-Monthly grouped minor/patch (separate majors) per ecosystem: root `bun`, `.infra/`, Raycast (`integrations/apps/raycast/`, own lockfile, `@raycast/*` together, verify `bun run build`), Actions, `Dockerfile` Bun.
+### 2. List its parts
 
-1. Read changelogs across crossed versions.
-2. Run `rg -i <package>` and include unblocked TODOs/workarounds/lint disables/limits on the same PR.
-3. Note useful new features in the PR (do **not** adopt them; file wanted ones separately).
-4. Package-specific checks (record in PR):
-   - **`effect` or `@effect/*`, added, removed or upgraded:** `bun run vendor:effect` refreshes `repos/effect/`, the copy agents read ([repos/README.md](../../../repos/README.md)); commit it with the bump, also on Dependabot's branch. A test fails until it matches.
-   - **Bun:** sync `packageManager`/`Dockerfile`/`@types/bun`/Debian base; revalidate suspicious `bun check`/`bun lint`/`bun fmt` diffs against `bunx --package typescript@<ver> tsc -p tsconfig.json --noEmit`, `bunx tsrs -p tsconfig.json --noEmit`, `bunx oxlint`, `bunx oxfmt` (never add those to `package.json`).
-   - **Deferred Bun features:** report if `reactCompiler` (bundle vs render) or `bun pm cache pack`/`unpack` (install vs cache) become worthwhile.
-   - **`.infra/`:** `bun update --cwd .infra && bun run lint:iac && bun --cwd .infra run plan`.
-5. **Fix/manual:** lockfile guard → `bun add <member>@<ver>` (`-d` for devDeps) + `bun install`; Bun mismatch → sync pins; manual family → `bun update <member>... --latest` (`bun outdated`), majors in own commit; close superseded Dependabot PRs instead of patching.
-6. **Verify:** `bun run test:unit && bun run lint` (+ `lint:iac` for `.infra/`/`Dockerfile`/`scripts/*.sh`, `lint:actions` for `.github/workflows/`, touched `test/e2e/<file>` for UI deps).
+Judge the parts, not the tool. Read its documentation and its source, not only its front page, and list what it is made of: its library, its commands, its file format, its checks, its way of working. "Adopt it or not" is the wrong question when one part of five is good.
+
+### 3. Pick one answer for each part
+
+The first that meets the need:
+
+1. **Nothing:** what we have is enough.
+2. **What we already have:** the language, a web standard, a package in `package.json` or Bun does it, in this order when they do it equally well. Search their documentation before saying that they don't.
+3. **The idea:** a rule, a format or a kind of test, in our own code.
+4. **A small version of our own,** when it is small, rarely changes, and a mistake in it is easy to see. Never for cryptography, or for a parser of what strangers send.
+5. **A copy of the part,** when its licence allows it, with the credit it asks for.
+6. **One part of the package, or only in development,** with a rule in `test/architecture.test.ts` that keeps it out of the rest.
+7. **One place or one client first,** with what would make it spread, and what would make it go.
+8. **All of it,** in place of what it overlaps. What it replaces is removed in the same series, so that there are never two ways for long.
+
+Or **later,** with the condition that reopens it, such as a 1.0. "Later" without one is a no.
+
+### 4. Try the ones that are close
+
+On our real case, with our code. A list of features doesn't show what fails here.
+
+1. Make a worktree to throw away: `git worktree add --detach .worktrees/try-<name> origin/main`, then `bun install` there. Its own setup command (`init`, `create`) runs only there too: it can rewrite files and send usage data.
+2. Do the smallest real thing that could prove it wrong, for the option you prefer **and** for the next best.
+3. Compare what decides, and only that:
+   - **What it saves:** code we stop maintaining, or bugs it finds that our tests miss. Name them.
+   - **What it costs whoever uses Scratchpad,** in size, start time or memory, when it ships in the app, `pad` or the server: load `performance` now, and measure it beside `main`. An estimate isn't a measurement.
+   - **What it brings along:** `bun info <name>` for its own dependencies, `bun pm untrusted` for scripts it wants to run at install, `bun pm licenses --prod` for licences.
+   - **Whether it works here:** under Bun, inside a compiled program, with the page's content security policy, and with telemetry off.
+   - **Where else it works:** other runtimes (browsers, Node.js, Cloudflare's `workerd`), Linux, macOS and Windows, other languages and tools, and whether its files follow an open format. Between two that do the job as well, take the one that ties us to less. Take the tied one when it is better in a way you can show, behind one function of ours, with a test of what that function promises.
+   - **Who keeps it:** releases in the last year, how many people make them, how it answered its last security problem, and whether its interface still changes.
+   - **A service:** what data leaves the server, what whoever runs their own server has to sign up for, and what happens when it is down.
+   - **How to leave:** how many files would import it. One is a good answer.
+4. Note what you couldn't try. Then remove the worktree.
+
+### 5. Recommend a mix
+
+One line for each part: the answer, its reason, and the second-best option with why it lost. Say what you ran and what you only read. **The user decides,** before anything is added. Their decision and the reasons go in the issue or the pull request, not in a file here.
+
+### 6. Add it
+
+1. `bun add <name>`, with `-d` when nothing in `src/` imports it, in the folder it is for: `.infra/` and `integrations/apps/raycast/` have their own lockfile. Check the name letter by letter against the project's own site, since copies with a similar name are a common attack.
+2. **Keep the exact version, and the age limit for releases** (`minimumReleaseAge` in `bunfig.toml`). Most malicious releases are found in hours. If it refuses one, take the version before it, or wait: never lower it.
+3. **Leave install scripts off.** If it doesn't work without one, say in the pull request what the script does. Setting `trustedDependencies` replaces Bun's own list, so name every package that needs one.
+4. **Import it in one place,** behind a function named after what we need, when more than one file would use it.
+5. **Released together with one we have?** Add it to that family in `.github/dependabot.yml`.
+6. Remove what it replaces, and load `check-change` before the pull request.
+
+## Upgrade
+
+More than a new number: a workaround can go, and something new can be worth it.
+
+1. **See what there is:** `bun outdated`, in each folder with a lockfile. A `*` marks one held back by the age limit. A Dependabot pull request that needs more than its numbers changed is replaced by one of ours, which says so.
+2. **Take the whole family.** Packages released together move together, or two copies of what they share are installed and disagree. `.github/dependabot.yml` lists the families, and `bun why <name>` says who else asks for one, and which versions it accepts. Look for members in the other folders too: `git grep -n '"<name>"' -- '*package.json'`.
+3. **Read what changed in every version crossed,** not only the last: its releases or changelog, from the address in `bun info <name> repository`. When they say little, `bun pm diff <name>@<ours> <new>` shows the code, and `--stat` what it now depends on. Sort it into three lists:
+   - **what breaks us:** search for each changed name in our code;
+   - **what fixes something we worked around;**
+   - **what is new.**
+4. **Upgrade:** `bun update <name> <name> --latest`. One family for each commit, and a major version in a pull request of its own, so that each can be taken back alone.
+5. **Remove what it makes unnecessary,** in the same pull request. Don't skip this: nobody comes back for it. `git grep -n -i "<name>" -- ':!repos' ':!*.lock' ':!CHANGELOG.md'` finds our workarounds, disabled rules, limits and notes about it. For each, take it out and see whether the tests still pass. **Read the defaults of what takes the place of our code,** and compare the two when it ends, fails or waits: tests that pass don't show what they never asked. Keep today's behaviour, with a test, or say in the pull request what changes.
+6. **Go through what is new** with the answers of "Choose", step 3. List only what meets a need we have, each with your advice: now, when it is small and removes code of ours, or an issue. The user picks, so beyond the workarounds of step 5, add nothing on your own.
+7. **Another tool does the same work?** See what each does better now: "Compare it with its rivals" below.
+8. **Check what it does, not only that it builds:** `bun run test:unit && bun run lint`, and the browser tests of the screens that use it. When it ships in the app, `pad` or the server, load `performance` now and measure it beside `main`. A test that had to change says why: the package's behaviour changed, and someone may notice.
+9. **Say in the pull request:** each package with both versions, the three lists, what was held back and by what, and how to go back. Reverting is enough unless it wrote data in a new form: then load `risky-change` now.
+
+**A failure in `test/dependencies.test.ts`** names what no longer agrees. "One copy of each dependency" lists the second copy and who brought it: move that family together, or go back to the version the other one accepts.
+
+**Some need a step of their own:**
+
+- **Effect:** `bun run vendor:effect`, in the same commit. It refreshes the copy of its guides and source in `repos/effect/`, which is where to read how the version in use works.
+- **Bun:** it is also the linter, the formatter, the type checker and what `pad` is compiled with. Its version is in `package.json`, `@types/bun` and `Dockerfile`, whose comment says how to check the image's system. Compare each of its checks too, as below.
+- **Another runtime or package manager:** `test/examples.test.ts` lists every command in the docs, the skills and the checklists to rewrite, once `packageManager` in `package.json` names the new one. `test/portability.test.ts` lists the code that uses what only Bun has, with what does the same elsewhere. Sentences about the old one are for you to find: `git grep -n -i -w "<name>"`.
+- **`playwright-core`:** the image in `scripts/in-playwright-image.sh`, with its digest.
+- **`.infra/`:** `bun run lint:iac`, and it changes how the server is deployed: load `risky-change` now.
+- **Raycast:** `bun run build` in `integrations/apps/raycast/`, and commit what it rewrites.
+- **An action:** pinned to the commit of its release, with the version in a comment. **A tool in `mise.toml`:** the comment there has the command. Then `bun run lint:actions` or `bun run lint:iac`.
+
+### Compare it with its rivals
+
+An upgrade is the moment to ask whether another tool now does the same work better, or whether one of ours can go. Do it when either side of a pair is upgraded, or when asked how two compare. Bun has several inside: its linter, formatter and type checker stand in for `oxlint`, `oxfmt` and `tsc`.
+
+1. **Run both on our files with the same settings,** before the upgrade and after it, so that what is new stands out. These only read, and `bunx` leaves `package.json` alone:
+
+   ```sh
+   bun --no-script lint --config=.oxlintrc.json --disable-nested-config
+   bunx oxlint --config=.oxlintrc.json --disable-nested-config
+   bun fmt --check
+   bunx oxfmt --check
+   bun check -p tsconfig.json --no-pretty
+   bunx --package typescript tsc -p tsconfig.json --noEmit
+   ```
+
+2. **Look for what each does better:**
+   - **Coverage:** what one finds and the other doesn't. Compare the places they name, not the exit codes or the totals: two tools can both fail, each for its own reason. A clean run isn't proof, since a rule can be listed and never fire.
+   - **Speed and memory:** load `performance` now to measure them.
+   - **Features:** new rules, automatic fixes, clearer messages, editor support, a check we wrote ourselves and could delete.
+   - **Where it works:** more runtimes, systems and editors, and settings that another tool can read.
+   - **What it costs to keep:** another package, another file of settings, another version to follow.
+3. **Judge each difference by reading the code it names.** The newer or the original tool can be the wrong one. A real problem that ours missed is worth fixing whichever tool stays.
+4. **Take the good part, not always the tool,** with the answers of "Choose", step 3: turn on a rule, write a test of our own, run the other tool only in CI, or change to it. Two tools for one job stay only when each finds something real that the other misses.
+5. **Report** what each does better, with your advice on each. The user picks. A change of tool is a pull request of its own, apart from the upgrade.
+
+## Fix a known vulnerability
+
+Look with every change of a dependency, and before a release.
+
+1. **Look in each folder with a lockfile:** `bun audit` in the root, in `.infra/` and in `integrations/apps/raycast/`. `bun audit --prod` leaves out what is only for development.
+2. **Say whether we reach it:** `bun why <name>` shows what brings it in. Does our code, or what we run in production, call the vulnerable part with something a stranger can send?
+3. **Fix it:** `bun audit fix --dry-run`, then `bun audit fix`. It takes the lowest safe version that everyone who asks for it accepts. `--latest` goes past that: treat it as an upgrade, with the steps above.
+4. **No fix yet?** Upgrade or replace what brings it in, or stop using the part. If we do reach it, tell the user at once, with what limits the harm meanwhile. If the fix was released today, the age limit holds it: say so, and let the user decide.
+5. **In a pull request of its own,** with each package, both versions, what brings it in and whether we reached it.

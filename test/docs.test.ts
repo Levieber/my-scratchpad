@@ -35,7 +35,6 @@ const MADE_UP = new Set(["@/modules/labels/domain/labels"]);
 
 /** Skills that still send the agent to another file to be understood. */
 const STILL_LINKING = [
-  "dependencies",
   "design-audit",
   "design-components",
   "mockup-first",
