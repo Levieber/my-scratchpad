@@ -77,6 +77,7 @@ export function useTokens() {
     revoking,
     revokedName,
     error,
+    clearError: () => setError(null),
     create,
     revoke,
     copyToken,

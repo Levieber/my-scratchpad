@@ -202,6 +202,7 @@ export const web = {
     tokenAuthorHuman: "You",
     tokenClient: "Client (optional)",
     tokenCaller: "Caller (optional)",
+    newToken: "New token",
     createToken: "Create token",
     tokenCreatedTitle: "Access token created",
     tokenCreatedHint: "Copy it now — it is shown only once.",
@@ -1204,6 +1205,7 @@ export const web = {
   accountNav: {
     title: "Account & access",
     nav: "Account & access navigation",
+    menu: (page: string) => `Page: ${page}`,
     personal: "Personal",
     admin: "Administration",
     account: "Account",

@@ -200,6 +200,7 @@ export const web: typeof en = {
     tokenAuthorHuman: "Você",
     tokenClient: "Cliente (opcional)",
     tokenCaller: "Chamador (opcional)",
+    newToken: "Novo token",
     createToken: "Criar token",
     tokenCreatedTitle: "Token de acesso criado",
     tokenCreatedHint: "Copie agora — ele é exibido apenas uma vez.",
@@ -1210,6 +1211,7 @@ export const web: typeof en = {
   accountNav: {
     title: "Conta e acesso",
     nav: "Navegação de conta e acesso",
+    menu: (page: string) => `Página: ${page}`,
     personal: "Pessoal",
     admin: "Administração",
     account: "Conta",

@@ -5,7 +5,7 @@ summary: Let a script or a tool that can't open a browser use your notes, with o
 
 A token stands in for your sign-in, in a script, an automation or a machine with no browser. For an app or an agent that can open your browser, [connect it](connect-an-agent.md) instead.
 
-1. In <<ui:accountNav.title>> › <<ui:accountNav.tokens>>, name the token after what will use it.
+1. In <<ui:accountNav.title>> › <<ui:accountNav.tokens>>, choose <<ui:settings.newToken>> and name it after what will use it.
 2. Choose when it expires, and only the permissions it needs. To read notes, that is one.
 3. To let it read only some notes, fill in <<ui:limit.label>>.
 4. Choose <<ui:settings.createToken>> and copy it. It is shown once.

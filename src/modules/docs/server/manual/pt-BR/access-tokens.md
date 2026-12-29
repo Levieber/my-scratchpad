@@ -1,12 +1,12 @@
 ---
 title: Tokens de acesso para scripts
 summary: Deixe um script ou uma ferramenta que não abre um navegador usar suas notas, só com as permissões de que precisa.
-english: "a42c23fad675"
+english: "c12c0f35853d"
 ---
 
 Um token faz o papel da sua entrada em um script, uma automação ou uma máquina sem navegador. Para um app ou um agente que consegue abrir seu navegador, [conecte-o](connect-an-agent.md) em vez disso.
 
-1. Em <<ui:accountNav.title>> › <<ui:accountNav.tokens>>, dê ao token o nome do que vai usá-lo.
+1. Em <<ui:accountNav.title>> › <<ui:accountNav.tokens>>, escolha <<ui:settings.newToken>> e dê a ele o nome do que vai usá-lo.
 2. Escolha quando ele expira, e só as permissões de que ele precisa. Para ler notas, é uma.
 3. Para deixá-lo ler só algumas notas, preencha <<ui:limit.label>>.
 4. Escolha <<ui:settings.createToken>> e copie-o. Ele aparece uma vez.

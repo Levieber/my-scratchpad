@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { limitTag } from "@/modules/access/domain/limit";
 import type { CreateTokenInput } from "@/modules/access/domain/schemas";
@@ -9,21 +10,27 @@ import { PermissionsPicker } from "@/modules/access/ui/components/permissions";
 import { canBeLimited } from "@/modules/access/ui/helpers/limit";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
+import { IconButton } from "@/shared/ui/components/controls/icon-button";
 import { Select } from "@/shared/ui/components/controls/select";
 import { Input } from "@/shared/ui/components/controls/text-input";
 import { t } from "@/shared/ui/helpers/lang";
 
+/** Opened by whoever wants a new token, so it takes focus, and `onCancel` closes it. */
 export function TokensCreateForm({
   availableScopes,
   disabled,
   creating,
   onCreate,
+  onCancel,
 }: {
   availableScopes: readonly Scope[];
   disabled: boolean;
   creating: boolean;
-  onCreate: (input: CreateTokenInput) => Promise<boolean>;
+  onCreate: (input: CreateTokenInput) => Promise<void>;
+  onCancel: () => void;
 }) {
+  const nameField = useRef<HTMLInputElement>(null);
+  useEffect(() => nameField.current?.focus(), []);
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<Scope[]>(["notes:read:self"]);
   const [expiresIn, setExpiresIn] = useState<TokenExpiry>("30d");
@@ -38,7 +45,7 @@ export function TokensCreateForm({
 
   const submit = async () => {
     if (!name.trim() || held.length === 0) return;
-    const ok = await onCreate({
+    await onCreate({
       name: name.trim(),
       scopes: held,
       expires_in: expiresIn,
@@ -47,12 +54,6 @@ export function TokensCreateForm({
       ...(caller.trim() && { caller: caller.trim() }),
       ...(tag !== null && { limit: { tag } }),
     });
-    if (ok) {
-      setName("");
-      setClient("");
-      setCaller("");
-      setLimitedTo("");
-    }
   };
 
   return (
@@ -63,9 +64,17 @@ export function TokensCreateForm({
       }}
       className="@container flex flex-col gap-4 rounded-lg border border-border bg-card p-4 max-wide:p-3"
     >
+      {/* Cancel is under every permission, out of sight as the form opens. */}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t.settings.newToken}</h3>
+        <IconButton label={t.common.close} disabled={creating} onClick={onCancel}>
+          <XIcon />
+        </IconButton>
+      </div>
       <div className="grid gap-3 @lg:grid-cols-2">
         <FormField label={t.settings.tokenName}>
           <Input
+            ref={nameField}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t.settings.tokenNamePlaceholder}
@@ -125,7 +134,10 @@ export function TokensCreateForm({
         disabled={disabled || creating}
       />
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" disabled={creating} onClick={onCancel}>
+          {t.common.cancel}
+        </Button>
         <Button
           type="submit"
           pending={creating}

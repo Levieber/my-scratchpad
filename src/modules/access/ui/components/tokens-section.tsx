@@ -1,5 +1,5 @@
-import { CopyIcon } from "lucide-react";
-import { useState } from "react";
+import { CopyIcon, PlusIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
 import type { TokenSummary } from "@/modules/access/domain/schemas";
@@ -16,7 +16,46 @@ import { Notice } from "@/shared/ui/components/messages/notice";
 import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
 import { t } from "@/shared/ui/helpers/lang";
 
-/** Personal access tokens in Settings: create (secret shown once), inspect scopes, and revoke. */
+/** The secret of a token just made. It is shown this once, so it takes focus from the form that closes. */
+function CreatedTokenCard({
+  token,
+  copied,
+  onCopy,
+}: {
+  token: string;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5 max-wide:p-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-semibold">{t.settings.tokenCreatedTitle}</span>
+        <span className="text-caption text-muted-foreground">{t.settings.tokenCreatedHint}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          ref={field}
+          readOnly
+          aria-label={t.settings.tokenCreatedTitle}
+          value={token}
+          className="min-w-0 flex-1 font-mono"
+        />
+        <Button variant="outline" onClick={onCopy}>
+          <CopyIcon />
+          {t.settings.copyToken}
+        </Button>
+      </div>
+      {copied && <Notice tone="success">{t.settings.tokenCopied}</Notice>}
+    </div>
+  );
+}
+
+/**
+ * Personal access tokens: the list first, for whoever comes to revoke one, and a button that opens
+ * the form to make another.
+ */
 export function TokensSection() {
   const { user } = useSessionUser();
   const online = useOnline();
@@ -30,10 +69,13 @@ export function TokensSection() {
     revoking,
     revokedName,
     error,
+    clearError,
     create,
     revoke,
     copyToken,
   } = useTokens();
+  const [making, setMaking] = useState(false);
+  const cancelled = useRef(false);
   const [confirmTarget, setConfirmTarget] = useState<TokenSummary | null>(null);
 
   if (open || !user) return null;
@@ -45,38 +87,50 @@ export function TokensSection() {
       description={t.settings.tokensDescription}
       unavailable={!online && !loading && t.settings.tokensOffline}
     >
-      <TokensCreateForm
-        availableScopes={user.scopes}
-        disabled={!online}
-        creating={creating}
-        onCreate={create}
-      />
+      {making ? (
+        <TokensCreateForm
+          availableScopes={user.scopes}
+          disabled={!online}
+          creating={creating}
+          onCreate={async (input) => {
+            if (await create(input)) setMaking(false);
+          }}
+          onCancel={() => {
+            cancelled.current = true;
+            clearError();
+            setMaking(false);
+          }}
+        />
+      ) : (
+        <Button
+          // Back from the form, focus is where it was before it.
+          ref={(button) => {
+            if (button && cancelled.current) button.focus();
+            cancelled.current = false;
+          }}
+          variant="outline"
+          className="self-start"
+          disabled={!online}
+          onClick={() => {
+            clearError();
+            setMaking(true);
+          }}
+        >
+          <PlusIcon />
+          {t.settings.newToken}
+        </Button>
+      )}
 
       {error && <Notice tone="error">{error}</Notice>}
       {revokedName && <Notice tone="success">{t.settings.tokenRevoked(revokedName)}</Notice>}
 
       {created && (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5 max-wide:p-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-semibold">{t.settings.tokenCreatedTitle}</span>
-            <span className="text-caption text-muted-foreground">
-              {t.settings.tokenCreatedHint}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              readOnly
-              aria-label={t.settings.tokenCreatedTitle}
-              value={created.token}
-              className="min-w-0 flex-1 font-mono"
-            />
-            <Button variant="outline" onClick={() => void copyToken(created.token)}>
-              <CopyIcon />
-              {t.settings.copyToken}
-            </Button>
-          </div>
-          {copied && <Notice tone="success">{t.settings.tokenCopied}</Notice>}
-        </div>
+        <CreatedTokenCard
+          key={created.id}
+          token={created.token}
+          copied={copied}
+          onCopy={() => void copyToken(created.token)}
+        />
       )}
 
       {loading && <Loading shape="rows" />}
