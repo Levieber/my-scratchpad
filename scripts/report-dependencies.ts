@@ -134,29 +134,10 @@ export function normalizeVersion(raw: string, tagPrefix = ""): string | null {
 }
 
 export function compareSemver(aRaw: string, bRaw: string): number {
-  const a = parseSemver(aRaw);
-  const b = parseSemver(bRaw);
+  const a = normalizeVersion(aRaw);
+  const b = normalizeVersion(bRaw);
   if (!a || !b) return aRaw.localeCompare(bRaw);
-  if (a.major !== b.major) return a.major - b.major;
-  if (a.minor !== b.minor) return a.minor - b.minor;
-  if (a.patch !== b.patch) return a.patch - b.patch;
-  // A release beats a prerelease on the same core version.
-  if (a.pre.length === 0 && b.pre.length === 0) return 0;
-  if (a.pre.length === 0) return 1;
-  if (b.pre.length === 0) return -1;
-  const len = Math.max(a.pre.length, b.pre.length);
-  for (let i = 0; i < len; i++) {
-    const ai = a.pre[i];
-    const bi = b.pre[i];
-    if (ai === undefined) return -1;
-    if (bi === undefined) return 1;
-    if (ai === bi) continue;
-    if (typeof ai === "number" && typeof bi === "number") return ai - bi;
-    if (typeof ai === "number") return -1;
-    if (typeof bi === "number") return 1;
-    return ai.localeCompare(bi);
-  }
-  return 0;
+  return Bun.semver.order(a, b);
 }
 
 export type BumpKind = "major" | "minor" | "patch" | "prerelease";
