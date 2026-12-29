@@ -65,6 +65,7 @@ export function SearchBox({ onEnter }: { onEnter?: (() => void) | undefined }) {
       items={items}
       itemToStringValue={(s: Suggestion) => s.next}
       value={q}
+      clearOnEscape
       open={open && items.length > 0}
       onOpenChange={(next, reason) => {
         if (!next && reason === "item-press" && picked.current?.more) return;
