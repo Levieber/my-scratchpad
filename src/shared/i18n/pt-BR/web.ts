@@ -688,6 +688,9 @@ export const web: typeof en = {
     leftOut: (n, linked, embedded) =>
       `${count(n, "nota", "notas")} ${linkedBy(linked, embedded)} ${n === 1 ? "não está compartilhada, então a página a deixa de fora." : "não estão compartilhadas, então a página as deixa de fora."}`,
     shareThem: "Compartilhar também",
+    textHidden:
+      "Quem abrir o link não vê nada do texto desta nota: não dá para retirar um bloco dela com segurança.",
+    textHiddenWhy: "Veja o que conferir",
     offline: "Compartilhar precisa do servidor.",
     stop: "Parar de compartilhar",
     stopped: (title) => `Compartilhamento de "${title}" encerrado`,

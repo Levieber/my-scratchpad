@@ -1,7 +1,7 @@
 ---
 title: Compartilhando uma nota
 summary: Dê a qualquer pessoa um link que lê uma nota, e encerre-o quando quiser.
-english: "ab6c12ce63f8"
+english: "a2c929d7b4bc"
 ---
 
 Abra a nota e escolha <<ui:common.share>>, depois <<ui:share.create>>. Quem tiver o link lê a versão mais recente da nota, sem entrar com uma conta. Não pode mudá-la, nem vê suas tags, autor ou histórico.
@@ -18,7 +18,7 @@ As imagens e os arquivos dela vão junto, e só pelo link: ao revogá-lo, eles t
 
 `pad share <id>` cria o link e `pad share <id> --preview` diz o que ele mostraria, sem criá-lo. As opções `embeds` e `links` incluem as notas que as visualizações dela mostram e as que ela liga. `--address standard` ativa a prévia do link. Para desativá-la é preciso um link novo: `pad share <id> --renew --address private`.
 
-Quem visita vê o que um componente como `pad-stat` mostra, e nunca a busca ou a fórmula do bloco. Quando o aplicativo não tem certeza de que um bloco foi retirado por inteiro, ele deixa de fora todo o texto da nota. Se quem visita não vê texto nenhum, confira os blocos da nota:
+Quem visita vê o que um componente como `pad-stat` mostra, e nunca a busca ou a fórmula do bloco. Quando o aplicativo não tem certeza de que um bloco foi retirado por inteiro, ele deixa de fora todo o texto da nota, e avisa você ao compartilhá-la. Confira os blocos da nota:
 
 - A cerca que fecha um bloco é recuada em três espaços no máximo, contados de onde o bloco está.
 - Em uma citação, cada linha do bloco começa com `>`, até as vazias.

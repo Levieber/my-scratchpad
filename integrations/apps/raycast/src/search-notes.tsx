@@ -17,6 +17,8 @@ import {
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 
+import { TEXT_HIDDEN } from "@/modules/sharing/domain/text-hidden";
+
 import { AppendForm } from "./components/append-text";
 import { EditNoteForm, offerLinkUpdate } from "./components/edit-note";
 import { History } from "./components/history";
@@ -345,11 +347,11 @@ export function NotesList({
 async function share(note: Note) {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Creating share link…" });
   try {
-    const { url } = await shareNote(note.id);
-    await Clipboard.copy(url);
+    const { share: made, text_hidden } = await shareNote(note.id);
+    await Clipboard.copy(made.url);
     toast.style = Toast.Style.Success;
     toast.title = "Share link copied";
-    toast.message = url;
+    toast.message = text_hidden ? TEXT_HIDDEN : made.url;
     toast.primaryAction = {
       title: "Stop Sharing",
       onAction: () =>

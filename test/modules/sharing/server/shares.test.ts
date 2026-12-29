@@ -1129,6 +1129,27 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     }
   });
 
+  test("the owner is told when a visitor gets none of the text, before sharing and after", async () => {
+    const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';
+    const bodies = {
+      "": false,
+      hello: false,
+      [block]: false,
+      [`hello\n\n${block}`]: false,
+      [`${block.replace(/```$/, "    ```")}\n\nhello`]: true,
+      [`hello\n\n[^1]: ${block.replaceAll("\n", "\n    ")}`]: true,
+    };
+    for (const [body, hidden] of Object.entries(bodies)) {
+      const res = await call("POST", "/api/notes", { title: "Told", body });
+      const { id } = res.data as Note;
+      const preview = (await call("GET", `/api/notes/${id}/share`)).data as SharePreview;
+      const made = await share(id);
+      const seen = (await visit(made.share.path)).data as SharedNote;
+      expect([body, preview.text_hidden, made.text_hidden]).toEqual([body, hidden, hidden]);
+      expect([body, body !== "" && seen.body === ""]).toEqual([body, hidden]);
+    }
+  });
+
   test("a note with more footnotes than can be checked is given up when it has a block", async () => {
     const notes = Array.from({ length: 5001 }, (_, i) => `[^${i}]: a`).join("\n");
     const block = '```pad-stat\nlabel = "Open"\nquery = "#secret-tag"\n```';

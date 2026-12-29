@@ -1,14 +1,16 @@
 // Read-only links to notes, for people without the token.
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
+import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { id, tz } from "@/cli/flags";
-import { out, reported, usage } from "@/cli/root";
+import { out, pad, reported, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
+import { TEXT_HIDDEN } from "@/modules/sharing/domain/text-hidden";
 import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
 
 const shareLine = (s: Share) =>
@@ -28,6 +30,12 @@ const previewLines = (p: SharePreview) =>
     ...candidateLines("embeds", p.embedded),
     ...candidateLines("links", p.linked),
   ].join("\n");
+
+/** Says on stderr that a visitor sees no text: the link is stdout's, and --json has the field. */
+const tellHidden = Effect.fn(function* (answer: { text_hidden?: boolean }) {
+  if (answer.text_hidden && !(yield* pad).json)
+    yield* Console.error(`pad: ${TEXT_HIDDEN} See what to check with: pad docs show sharing`);
+});
 
 export const shares = Command.make(
   "shares",
@@ -92,6 +100,7 @@ export const share = Command.make(
       }
       const p = yield* client.sharePreview(a.id, zone);
       yield* out(p, () => previewLines(p));
+      yield* tellHidden(p);
       return;
     }
     const result = yield* client.share(a.id, {
@@ -105,6 +114,7 @@ export const share = Command.make(
     yield* out(result, () =>
       [result.share.url, ...[...members.values()].map((s) => `  ${shareLine(s)}`)].join("\n"),
     );
+    yield* tellHidden(result);
   }, reported),
 ).pipe(
   Command.withDescription(

@@ -480,14 +480,14 @@ const Unpin = change(
 
 const SharePreview = read(
   "scratchpad_share_preview",
-  "Check a note's share link (if any) and which notes its embedded views show or it links to — what sharing with `embeds` or `links` would also make public — without sharing anything.",
+  "Check a note's share link (if any) and which notes its embedded views show or it links to — what sharing with `embeds` or `links` would also make public — without sharing anything. `text_hidden: true` means a visitor would see none of its text, because of how a block in it is written: scratchpad_docs with page `sharing` says what to check.",
   { id, tz },
 ).annotate(Tool.Title, "Preview share");
 
 const Share = change(
   "scratchpad_share",
   { destructive: false, idempotent: true, openWorld: true },
-  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Check scratchpad_share_preview first when using `embeds` or `links`. Only do this when the user asks, and give them the `url`.",
+  "Make a public, read-only link to a note (the same link if it has one): anyone holding it can read the note as it is now, without the token, but not its tags, author or history. Check scratchpad_share_preview first when using `embeds` or `links`. Only do this when the user asks, and give them the `url`. If `text_hidden` is true, tell them that a visitor sees none of its text: scratchpad_docs with page `sharing` says what to check.",
   {
     id,
     embeds: Schema.optional(

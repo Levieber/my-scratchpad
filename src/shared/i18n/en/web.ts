@@ -691,6 +691,9 @@ export const web = {
     leftOut: (n: number, linked: boolean, embedded: boolean) =>
       `${count(n, "note", "notes")} ${linkedBy(linked, embedded)} ${n === 1 ? "isn't" : "aren't"} shared, so the page leaves ${n === 1 ? "it" : "them"} out.`,
     shareThem: "Share them too",
+    textHidden:
+      "Whoever opens the link sees none of this note's text: a block in it can't be taken out safely.",
+    textHiddenWhy: "See what to check",
     offline: "Sharing needs the server.",
     stop: "Stop sharing",
     stopped: (title: string) => `Stopped sharing "${title}"`,

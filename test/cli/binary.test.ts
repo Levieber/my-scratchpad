@@ -550,6 +550,21 @@ describe("compiled pad", () => {
     expect((await run(["shares"])).out).toBe("(no shared notes)");
   });
 
+  test("says on stderr that a visitor sees no text, and keeps stdout the link", async () => {
+    const id = (await run(["add", '```pad-stat\nquery = "#a"\n    ```\n\nText'])).out;
+    const preview = await run(["share", id, "--preview"]);
+    expect([preview.out, preview.err]).toEqual([
+      "(not shared)",
+      expect.stringContaining("sees none of this note's text"),
+    ]);
+    const made = await run(["share", id]);
+    expect([made.code, made.out]).toEqual([0, expect.stringMatching(/\/s#[\w-]{43}$/)]);
+    expect(made.err).toContain("pad docs show sharing");
+    const asJson = await run(["share", id, "--json"]);
+    expect([JSON.parse(asJson.out).text_hidden, asJson.err]).toEqual([true, ""]);
+    await run(["unshare", id]);
+  });
+
   test("lists backlinks and outgoing links with pad links (text and --json)", async () => {
     const target = (await run(["add", "Link target note"])).out;
     const source = (

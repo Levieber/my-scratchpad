@@ -1363,12 +1363,18 @@ const shareCandidates = {
   },
 };
 
+const textHidden = {
+  type: "boolean",
+  description:
+    "Whether a visitor is given none of the note's text now, since a component block in it can't be taken out safely. The `sharing` page of the documentation says what to check",
+};
+
 const shareResult = (description: string, headers?: Record<string, object>) => ({
   description,
   ...(headers && { headers }),
   ...json({
     type: "object",
-    required: ["share", "embedded", "linked"],
+    required: ["share", "embedded", "linked", "text_hidden"],
     properties: {
       share: { $ref: "#/components/schemas/Share" },
       embedded: {
@@ -1381,6 +1387,7 @@ const shareResult = (description: string, headers?: Record<string, object>) => (
         description: "With `links`: the share of each note it links to",
         items: { $ref: "#/components/schemas/Share" },
       },
+      text_hidden: textHidden,
     },
   }),
 });
@@ -3315,11 +3322,12 @@ export const openapi = {
               "Its link (null when not shared), and what sharing with `embeds` and `links` would add",
             ...json({
               type: "object",
-              required: ["share", "embedded", "linked"],
+              required: ["share", "embedded", "linked", "text_hidden"],
               properties: {
                 share: { oneOf: [{ $ref: "#/components/schemas/Share" }, { type: "null" }] },
                 embedded: shareCandidates,
                 linked: shareCandidates,
+                text_hidden: textHidden,
               },
             }),
           },

@@ -8,6 +8,7 @@ const preview = (over: Partial<SharePreview>): SharePreview => ({
   share: null,
   embedded: [],
   linked: [],
+  text_hidden: false,
   ...over,
 });
 

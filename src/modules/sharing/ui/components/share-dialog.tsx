@@ -2,6 +2,8 @@ import { CopyIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { Note } from "@/app/ui/helpers/api";
+import { opensElsewhere } from "@/app/ui/helpers/routes";
+import { openDoc } from "@/app/ui/hooks/route.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { PreviewsSwitch, SharePreviews } from "@/modules/sharing/ui/components/share-previews";
 import { shareSet } from "@/modules/sharing/ui/helpers/share-set";
@@ -12,6 +14,8 @@ import {
   useShareOf,
   useSharePreview,
 } from "@/modules/sharing/ui/hooks/shares.hook";
+import { docsPath } from "@/shared/domain/pages";
+import { QuietLink } from "@/shared/ui/components/content/quiet";
 import { Button } from "@/shared/ui/components/controls/button";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { FormField } from "@/shared/ui/components/controls/form-field";
@@ -27,6 +31,9 @@ import {
 } from "@/shared/ui/components/overlays/dialog";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
+
+/** The page of the documentation that says why a visitor may see no text. */
+const HELP = "sharing";
 
 /**
  * A note's read-only link: made, copied, revoked. Making one is a choice the person makes here,
@@ -74,6 +81,23 @@ function ShareBody({ note }: { note: Note }) {
             {t.common.copy}
           </Button>
         </div>
+      )}
+
+      {preview?.text_hidden && (
+        <Notice tone="warning">
+          {t.share.textHidden}{" "}
+          <QuietLink
+            href={docsPath(HELP)}
+            onClick={(event) => {
+              if (opensElsewhere(event)) return;
+              event.preventDefault();
+              sharing.set(null);
+              openDoc(HELP);
+            }}
+          >
+            {t.share.textHiddenWhy}
+          </QuietLink>
+        </Notice>
       )}
 
       {set.count > 0 && !share && (

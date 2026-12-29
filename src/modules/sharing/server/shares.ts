@@ -71,7 +71,7 @@ import {
 import { sharePath } from "@/shared/domain/pages";
 import { FileNotFound } from "@/shared/storage/errors";
 
-import { withoutComponents, withPlaceholders } from "./shared-body";
+import { hidesText, withoutComponents, withPlaceholders } from "./shared-body";
 
 type Shares = UserStoreShape;
 
@@ -432,6 +432,7 @@ export const sharePreview = (store: Shares, id: string, origin: string, timeZone
       share: share._tag === "Some" ? shareOf(share.value, origin) : null,
       embedded: yield* candidates(store, yield* embeddedNotes(store, id, timeZone)),
       linked: yield* candidates(store, yield* linkedNotes(store, id)),
+      text_hidden: hidesText((yield* store.get(id)).body),
     } satisfies SharePreview;
   });
 

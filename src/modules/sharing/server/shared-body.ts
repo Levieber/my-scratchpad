@@ -168,3 +168,7 @@ export function withPlaceholders(
 
 /** A note an embedded view lists, as a visitor reads it: its component blocks left out. */
 export const withoutComponents = (body: string) => withPlaceholders(body, () => null).body;
+
+/** Whether a visitor is given none of the text of a note that has some. */
+export const hidesText = (body: string) =>
+  body !== "" && withPlaceholders(body, () => "").body === "";

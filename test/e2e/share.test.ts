@@ -645,6 +645,36 @@ describeE2E("share links", () => {
     await visitor.getByRole("heading", { name: "This link doesn't work" }).waitFor();
   }, 25_000);
 
+  test("the owner reads that a visitor sees no text, and where it says what to check", async () => {
+    await app.api.create({
+      title: "Hidden text",
+      body: '```pad-stat\nquery = "#a"\n    ```\n\nhello',
+    });
+    await app.api.create({ title: "Shown text", body: "hello" });
+    const page = await app.open();
+    const dialog = page.getByRole("dialog");
+    const notice = dialog.getByText("sees none of this note's text");
+    const openShare = async (title: string) => {
+      await page.goto("/notes");
+      await openNote(page, title);
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      // What the server says of the note is there once a link can be made.
+      const make = dialog.getByRole("button", { name: "Create link" });
+      await eventually(async () => expect(await make.isEnabled()).toBe(true));
+    };
+    await openShare("Shown text");
+    expect(await notice.count()).toBe(0);
+    await page.keyboard.press("Escape");
+    await openShare("Hidden text");
+    await notice.waitFor();
+    await page.setViewportSize({ width: 320, height: 568 });
+    const wide = () => document.documentElement.scrollWidth > window.innerWidth;
+    expect(await page.evaluate(wide)).toBe(false);
+    await dialog.getByRole("link", { name: "See what to check" }).click();
+    await page.getByRole("heading", { name: "Sharing a note", exact: true }).waitFor();
+    await dialog.waitFor({ state: "detached" });
+  }, 25_000);
+
   test("the owner finds an older link on /shared and renews it, ending the old one", async () => {
     const note = await app.api.create({ title: "Long shared", body: "# Long shared" });
     const { share: s } = await share(note.id);
