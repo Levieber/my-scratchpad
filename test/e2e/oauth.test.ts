@@ -241,6 +241,33 @@ describeE2E("signing an app in", () => {
     expect((await grant.json()).limit).toBeNull();
   });
 
+  test("clearing the limit before the tags are known doesn't open them later, over the answer", async () => {
+    await app.call("POST", "/api/notes", { body: "In the blog", tags: ["status:published"] });
+    const asked = { scope: "notes:read:self", limit_tag: "status:published" };
+    const { page } = await consentOf("Slow", 1280, asked);
+    const known = Promise.withResolvers<void>();
+    await page.route("**/api/tags", async (route) => {
+      await known.promise;
+      await route.continue();
+    });
+    await page.reload();
+    const field = page.getByRole("combobox", { name: "Only notes with this tag (optional)" });
+    await field.fill("");
+    const answered = page.waitForResponse("**/api/tags");
+    known.resolve();
+    await (await answered).finished();
+    // Long enough for the page to draw them.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    expect(await field.getAttribute("aria-expanded")).toBe("false");
+    // An open list hides the rest of the page from a screen reader, this button too.
+    expect(await page.getByRole("button", { name: "Allow" }).count()).toBe(1);
+
+    await field.pressSequentially("stat");
+    await page.getByRole("option", { name: "#status:published" }).waitFor();
+  });
+
   test("a tag is said to reach nothing in an account without tags too, once that is known", async () => {
     const page = await app.open(1280, "/account/tokens");
     const known = Promise.withResolvers<void>();

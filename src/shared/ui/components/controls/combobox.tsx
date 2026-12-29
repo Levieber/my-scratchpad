@@ -153,7 +153,9 @@ export function Combobox<Item>({
             setInternalOpen(false);
           } else {
             setFocused(true);
-            setInternalOpen(true);
+            // The library closes a cleared field's list only once it is drawn: one still waiting for
+            // its items would open later, and stay.
+            setInternalOpen(next !== "");
           }
           const target = details.event?.target;
           const selectionStart =
