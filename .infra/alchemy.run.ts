@@ -16,10 +16,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 
-const requireEnv = (name: string): string => {
+const requireEnv = (name: string, hint: string): string => {
   const value = process.env[name]?.trim();
   if (!value) {
-    throw new Error(`Missing required environment variable: ${name}`);
+    throw new Error(
+      `Missing ${name} (${hint}). Copy .infra/.env.example to .infra/.env or export it in your shell.`,
+    );
   }
   return value;
 };
@@ -29,8 +31,21 @@ const optionalEnv = (name: string): string | undefined => {
   return value ? value : undefined;
 };
 
-const hostname = requireEnv("SCRATCHPAD_DOMAIN").toLowerCase();
-const zoneName = (optionalEnv("SCRATCHPAD_CF_ZONE") ?? hostname).toLowerCase();
+const parseHost = (name: string, raw: string): string => {
+  const host = raw.toLowerCase();
+  if (host.includes("://") || host.includes("/") || /\s/.test(host)) {
+    throw new Error(
+      `${name} must be a bare hostname without scheme or path (e.g. notes.example.com); got "${raw}".`,
+    );
+  }
+  return host;
+};
+
+const hostname = parseHost(
+  "SCRATCHPAD_DOMAIN",
+  requireEnv("SCRATCHPAD_DOMAIN", "public hostname, e.g. notes.example.com"),
+);
+const zoneName = parseHost("SCRATCHPAD_CF_ZONE", optionalEnv("SCRATCHPAD_CF_ZONE") ?? hostname);
 const railwayRepo = optionalEnv("SCRATCHPAD_RAILWAY_REPO") ?? "Levieber/my-scratchpad";
 const railwayBranch = optionalEnv("SCRATCHPAD_RAILWAY_BRANCH") ?? "main";
 const volumeId = optionalEnv("SCRATCHPAD_RAILWAY_VOLUME_ID");
