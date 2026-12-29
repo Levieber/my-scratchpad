@@ -258,7 +258,10 @@ describeE2E("signing an app in", () => {
     await (await answered).finished();
     // Long enough for the page to draw them.
     await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      () =>
+        new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        }),
     );
     expect(await field.getAttribute("aria-expanded")).toBe("false");
     // An open list hides the rest of the page from a screen reader, this button too.
