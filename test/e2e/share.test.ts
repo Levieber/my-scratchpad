@@ -674,8 +674,8 @@ describeE2E("share links", () => {
     await page.setViewportSize({ width: 320, height: 300 });
     const make = dialog.getByRole("button", { name: "Create link" });
     await make.scrollIntoViewIfNeeded();
-    const { y, height } = (await make.boundingBox())!;
-    expect(y + height).toBeLessThanOrEqual(300);
+    const box = (await make.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(300);
     await dialog.getByRole("link", { name: "See what to check" }).click();
     await page.getByRole("heading", { name: "Sharing a note", exact: true }).waitFor();
     await page.getByText("The fence that closes a block").waitFor();
