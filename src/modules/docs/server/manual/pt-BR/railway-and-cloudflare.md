@@ -1,7 +1,7 @@
 ---
 title: Railway e Cloudflare
 summary: Coloque o seu servidor no Railway com a Cloudflare na frente, a partir dos arquivos do repositório.
-english: "2a4db5793ba8"
+english: "8ccbfd020443"
 ---
 
 O repositório descreve tudo: o servidor, o disco e o bucket dele no Railway, e o endereço e a proteção na Cloudflare. Um comando cria tudo, e o mesmo comando muda depois. As duas empresas podem cobrar, então veja os preços antes.
@@ -20,8 +20,8 @@ bun install --cwd .infra
 
 3. Crie um token de cada lado:
    - **Railway:** um token para o seu workspace.
-   - **Cloudflare:** um token só para o seu domínio, com Zone: Read, DNS: Edit, Firewall Services: Edit, Zone WAF: Edit e Cache Rules: Edit.
-4. Diga o que é seu. Cada `read` espera você colar um token e apertar Enter, sem mostrá-lo nem guardá-lo no histórico do terminal. O id da conta está na página do seu domínio na Cloudflare:
+   - **Cloudflare:** um token só para o seu domínio, com Zone: Read, Zone Settings: Edit, DNS: Edit, Firewall Services: Edit, Zone WAF: Edit e Cache Rules: Edit.
+4. Diga o que é seu. Copie `.infra/.env.example` para `.infra/.env` (o Git ignora o arquivo, e `bun --cwd .infra run` o carrega sozinho), ou preencha os valores só neste terminal. Cada `read` espera você colar um token e apertar Enter, sem mostrá-lo nem guardá-lo no histórico do terminal. O id da conta está na página do seu domínio na Cloudflare:
 
 ```sh
 read -rs RAILWAY_API_TOKEN && export RAILWAY_API_TOKEN
