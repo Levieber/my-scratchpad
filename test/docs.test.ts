@@ -9,6 +9,7 @@ import { parseSync } from "oxc-parser";
 
 import { openapi } from "@/modules/docs/server/api/openapi";
 import { GROUP_BY_SHAPES } from "@/shared/domain/domain";
+import { readFrontmatter } from "@/shared/server/yaml";
 
 const DOC_GLOBS = [
   "AGENTS.md",
@@ -19,11 +20,37 @@ const DOC_GLOBS = [
   "checklists/*",
   ".agents/skills/**/*.md",
 ];
+const LOCAL_LINK = /\]\((?!https?:)[^)\s]+\)/;
 const REPO_PATH_PREFIX =
   /^(?:src|test|scripts|docs|contracts|checklists|integrations|public|repos|\.agents|\.claude|\.github|\.infra)\//;
 const NON_LITERAL_PATH = /[<>*{}[\]|]|\.\.\.|…|\s|:/;
 /** Add `<!-- docs-ignore -->` on a line to skip an intentional example or placeholder path. */
 const IGNORE_MARKER = "<!-- docs-ignore -->";
+
+/** Files a skill keeps apart, as `<skill>/references/<file>`, each with why only some runs need it. */
+const REFERENCES: Record<string, string> = {};
+
+/** Skills that still send the agent to another file to be understood. */
+const STILL_LINKING = [
+  "architecture",
+  "code-review",
+  "codebase-design",
+  "create-issue",
+  "dependencies",
+  "deployment",
+  "design-audit",
+  "design-components",
+  "diagnose",
+  "grill",
+  "mockup-first",
+  "prototype",
+  "retro",
+  "risky-change",
+  "screenshots",
+  "security",
+  "ship-change",
+  "videos",
+];
 
 /** Strips fenced code blocks so example snippets aren't checked as links or paths. */
 function withoutFences(markdown: string): string {
@@ -40,18 +67,63 @@ describe("documentation links", () => {
     ...new Set(DOC_GLOBS.flatMap((g) => [...new Glob(g).scanSync({ cwd: ROOT })])),
   ].toSorted();
 
+  const skills = [...new Glob(".agents/skills/*/SKILL.md").scanSync({ cwd: ROOT, dot: true })]
+    .map((file) => file.split("/").at(-2)!)
+    .toSorted();
+  const references = [
+    ...new Glob("*/references/**/*").scanSync({ cwd: join(ROOT, ".agents/skills") }),
+  ];
+  const skillText = (name: string) =>
+    readFileSync(join(ROOT, ".agents/skills", name, "SKILL.md"), "utf8");
+
   test("finds docs to check", () => {
     expect(files.length).toBeGreaterThan(0);
   });
 
   test("every skill is named after its folder, so one can't be a copy of another", () => {
-    const skills = [...new Glob(".agents/skills/*/SKILL.md").scanSync({ cwd: ROOT, dot: true })];
-    const named = skills.map((file) => [
-      /^name: (.+)$/m.exec(readFileSync(join(ROOT, file), "utf8"))?.[1],
-      file.split("/").at(-2),
-    ]);
-    expect(named.length).toBeGreaterThan(0);
-    expect(named.filter(([name, folder]) => name !== folder)).toEqual([]);
+    expect(skills.length).toBeGreaterThan(0);
+    const named = skills.map((folder) => readFrontmatter(skillText(folder)).fields["name"]);
+    expect(named).toEqual(skills);
+  });
+
+  test("every skill's description reaches the agent whole, which is all it chooses a skill by", () => {
+    const wrong = skills.flatMap((name) => {
+      // Refuses a value that YAML would cut at a `#` without a word.
+      const { fields } = readFrontmatter(skillText(name));
+      const unknown = Object.keys(fields).filter((f) => f !== "name" && f !== "description");
+      const { length } = fields["description"] ?? "";
+      return [
+        ...unknown.map((field) => `${name}: ${field} isn't a field of the format`),
+        ...(length > 0 && length <= 1024 ? [] : [`${name}: ${length} characters, of 1 to 1024`]),
+      ];
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  test("a skill is enough by itself: it links no file here, and keeps none apart without a reason", () => {
+    const linking = skills.filter(
+      (name) =>
+        LOCAL_LINK.test(withoutCode(skillText(name))) ||
+        references.some((file) => file.startsWith(`${name}/`) && !(file in REFERENCES)),
+    );
+    // Equal, not contained: one that stops linking leaves the list, which only gets shorter.
+    expect(linking.toSorted()).toEqual(STILL_LINKING);
+  });
+
+  test("a file a skill keeps apart is opened by one of its steps, and leads to no other", () => {
+    const wrong = Object.entries(REFERENCES).flatMap(([file, reason]) => {
+      if (!references.includes(file)) return [`${file}: isn't there`];
+      const [skill, ...path] = file.split("/");
+      const text = readFileSync(join(ROOT, ".agents/skills", file), "utf8");
+      return [
+        ...(reason.trim() ? [] : [`${file}: has no reason`]),
+        ...(skillText(skill!).includes(`\`${path.join("/")}\``)
+          ? []
+          : [`${file}: no step names it`]),
+        ...(LOCAL_LINK.test(withoutCode(text)) ? [`${file}: links another file`] : []),
+      ];
+    });
+    expect(wrong).toEqual([]);
   });
 
   test("every relative Markdown link resolves to an existing file", () => {

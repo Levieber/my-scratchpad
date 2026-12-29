@@ -1,6 +1,6 @@
 ---
 name: prototype
-description: Build, inspect, screenshot, share, and clean up dev-only PWA prototypes under /_dev/prototypes using real shared/ui/components/ primitives and Warm Notebook tokens. Use when mocking up a screen, creating ## Prototype issue images, or exploring UI options.
+description: "Build, inspect, screenshot, share, and clean up dev-only PWA prototypes under /_dev/prototypes using real shared/ui/components/ primitives and Warm Notebook tokens. Use when mocking up a screen, creating the images of an issue's Prototype section, or exploring UI options."
 ---
 
 # Prototype a screen
