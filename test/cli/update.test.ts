@@ -14,7 +14,6 @@ import { join } from "node:path";
 
 import { type Bundle, isFromRelease, subjectsOf, verifyAttestation } from "@/cli/attestation";
 import {
-  checkDisabled,
   installRelease,
   latestRelease,
   type Release,
@@ -209,7 +208,7 @@ describe("the daily check", () => {
       calls.push(url);
       return json({ tag_name: tag, body: "", assets: [] });
     };
-  const base = { current: "0.1.0", env: {} };
+  const base = { current: "0.1.0", off: false };
 
   test("caches the latest tag between checks and retries failed checks after 15 minutes", async () => {
     const statePath = state();
@@ -292,7 +291,7 @@ describe("the daily check", () => {
     expect(
       await updateCheck({
         ...base,
-        env: { PAD_NO_UPDATE_CHECK: "1" },
+        off: true,
         statePath: state(),
         fetchFn: releases("v9.0.0", calls),
       }),
@@ -325,13 +324,6 @@ describe("the daily check", () => {
         fetchFn: releases("v2.0.0"),
       }),
     ).toContain("v2.0.0");
-  });
-
-  test("reads PAD_NO_UPDATE_CHECK like a switch", () => {
-    expect(checkDisabled({ PAD_NO_UPDATE_CHECK: "1" })).toBe(true);
-    expect(checkDisabled({ PAD_NO_UPDATE_CHECK: "yes" })).toBe(true);
-    for (const off of [undefined, "", "0", "false"])
-      expect(checkDisabled({ PAD_NO_UPDATE_CHECK: off })).toBe(false);
   });
 
   test("reads the latest release's tag, notes and files", async () => {

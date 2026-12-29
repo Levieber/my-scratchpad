@@ -10,11 +10,13 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import type { SettingName } from "./settings";
+
 // Empty counts as unset: `PAD_TOKEN= pad ls` is how a shell clears one for a command.
-export const optional = (name: string) =>
+export const optional = (name: SettingName) =>
   Config.option(Config.String(name)).pipe(Config.map(Option.filter((v) => v !== "")));
 
-export const xdg = (name: string, fallback: string) =>
+export const xdg = (name: SettingName, fallback: string) =>
   Config.String(name).pipe(Config.withDefault(join(homedir(), fallback)));
 
 // Railway (and most PaaS) inject PORT and expect the app on 0.0.0.0.
@@ -70,20 +72,19 @@ const isOrigin = (value: string) => {
 const Origin = Schema.String.pipe(Schema.check(Schema.makeFilter(isOrigin)));
 
 /**
- * `name` as an origin, else `https://$RAILWAY_PUBLIC_DOMAIN`: the address people reach a server at
- * when that isn't where it listens (behind a proxy, on a platform). None when neither is set.
+ * Where people reach the server when that isn't where it listens (behind a proxy, on a platform):
+ * `PAD_PUBLIC_URL`, else `https://$RAILWAY_PUBLIC_DOMAIN`. None when neither is set.
  */
-export const publicOrigin = (name: string) =>
-  Config.all([
-    Config.option(Config.schema(Schema.Union([Schema.Literal(""), Origin]), name)).pipe(
-      Config.map(Option.filter((v) => v !== "")),
+export const publicUrl = Config.all([
+  Config.option(Config.schema(Schema.Union([Schema.Literal(""), Origin]), "PAD_PUBLIC_URL")).pipe(
+    Config.map(Option.filter((v) => v !== "")),
+  ),
+  optional("RAILWAY_PUBLIC_DOMAIN"),
+]).pipe(
+  Config.map(([own, domain]) =>
+    Option.orElse(
+      Option.map(own, (url) => new URL(url).origin),
+      () => Option.map(domain, (d) => `https://${d}`),
     ),
-    optional("RAILWAY_PUBLIC_DOMAIN"),
-  ]).pipe(
-    Config.map(([own, domain]) =>
-      Option.orElse(
-        Option.map(own, (url) => new URL(url).origin),
-        () => Option.map(domain, (d) => `https://${d}`),
-      ),
-    ),
-  );
+  ),
+);

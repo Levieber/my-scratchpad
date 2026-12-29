@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 
 import { runServerOr } from "@/app/server/commands";
 import { serve } from "@/app/server/serve";
-import { port, publicOrigin } from "@/config/env";
+import { port, publicUrl as givenUrl } from "@/config/env";
 import { oauthRedirects } from "@/config/oauth";
 import { mcpRoutes } from "@/mcp/http";
 
@@ -18,10 +18,7 @@ const both = Effect.gen(function* () {
   const apiPort = yield* port;
   // Where people reach the API is where connectors sign in and what their resource names; locally,
   // its own address. The tools call the API on loopback whatever that is.
-  const publicUrl = Option.getOrElse(
-    yield* publicOrigin("PAD_PUBLIC_URL"),
-    () => `http://127.0.0.1:${apiPort}`,
-  );
+  const publicUrl = Option.getOrElse(yield* givenUrl, () => `http://127.0.0.1:${apiPort}`);
   // A bad setting there is a defect of this start, as any other setting that stops it.
   const extraRoutes = Layer.orDie(
     mcpRoutes({

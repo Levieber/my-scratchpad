@@ -36,6 +36,7 @@ import railwayAndCloudflareEn from "./en/railway-and-cloudflare.md" with { type:
 import readingListEn from "./en/reading-list.md" with { type: "text" };
 import searchEn from "./en/search.md" with { type: "text" };
 import serverSignInEn from "./en/server-sign-in.md" with { type: "text" };
+import settingsEn from "./en/settings.md" with { type: "text" };
 import sharingEn from "./en/sharing.md" with { type: "text" };
 import specialTagsEn from "./en/special-tags.md" with { type: "text" };
 import tasksEn from "./en/tasks.md" with { type: "text" };
@@ -70,6 +71,7 @@ import railwayAndCloudflarePt from "./pt-BR/railway-and-cloudflare.md" with { ty
 import readingListPt from "./pt-BR/reading-list.md" with { type: "text" };
 import searchPt from "./pt-BR/search.md" with { type: "text" };
 import serverSignInPt from "./pt-BR/server-sign-in.md" with { type: "text" };
+import settingsPt from "./pt-BR/settings.md" with { type: "text" };
 import sharingPt from "./pt-BR/sharing.md" with { type: "text" };
 import specialTagsPt from "./pt-BR/special-tags.md" with { type: "text" };
 import tasksPt from "./pt-BR/tasks.md" with { type: "text" };
@@ -108,6 +110,7 @@ const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
     backups: { en: backupsEn, "pt-BR": backupsPt },
     "server-sign-in": { en: serverSignInEn, "pt-BR": serverSignInPt },
     "railway-and-cloudflare": { en: railwayAndCloudflareEn, "pt-BR": railwayAndCloudflarePt },
+    settings: { en: settingsEn, "pt-BR": settingsPt },
     "update-a-server": { en: updateAServerEn, "pt-BR": updateAServerPt },
   },
   reference: {

@@ -124,7 +124,7 @@ If one of them fails, say so at once, and go on below.
 - Can a value of it delete something, or show it to more people? Say so where people read about the setting, and what happens at the next start.
 - Make a secret `Redacted`, and put it in no default, log, image or file of the repository.
 - A server that doesn't have it yet still starts after the update: give it a default, or say in the release note what to set.
-- Change `test/config.test.ts`, `.env.example` and the table in `docs/deployment.md` with it.
+- Add it to `src/config/settings.ts`, with its words in both languages when a person sets it, and run `bun run build:settings`. Change `test/config.test.ts` with it.
 
 **The image** is what runs in production. Build it, start it on an empty disk, and ask for its health:
 

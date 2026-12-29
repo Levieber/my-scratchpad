@@ -1,7 +1,7 @@
 ---
 title: Railway e Cloudflare
 summary: Coloque o seu servidor no Railway com a Cloudflare na frente, a partir dos arquivos do repositório.
-english: "7eb0732dd312"
+english: "2a4db5793ba8"
 ---
 
 O repositório descreve tudo: o servidor, o disco e o bucket dele no Railway, e o endereço e a proteção na Cloudflare. Um comando cria tudo, e o mesmo comando muda depois. As duas empresas podem cobrar, então veja os preços antes.
@@ -53,4 +53,4 @@ Guarde a pasta `.infra/.alchemy`: ela lembra o que foi criado, e não está no G
 - Arquivos e backups já funcionam: o bucket faz parte.
 - Cada push para o `main` do seu fork coloca uma versão nova no ar. Veja [Atualize seu servidor](update-a-server.md).
 - O disco e o bucket são protegidos: o comando se recusa a excluí-los ou substituí-los.
-- [Todas as opções](https://github.com/Levieber/my-scratchpad/blob/main/docs/deployment.md#infrastructure-as-code-alchemy), como a região ou um disco que você já tem, estão no repositório (em inglês).
+- [Todas as configurações](settings.md) tem mais opções, como a região ou um disco que você já tem.

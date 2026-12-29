@@ -8,17 +8,16 @@ import * as Option from "effect/Option";
 
 import { agent, json, model } from "@/cli/flags";
 import { ApiError } from "@/client/client";
-import { ClientConfig } from "@/config/client";
-import { optional } from "@/config/env";
+import { ClientConfig, givenAuthor } from "@/config/client";
 import { queryProblems } from "@/modules/search/domain/query-problems";
 import type { AnsweredNote } from "@/shared/domain/domain";
 import { problemText } from "@/shared/domain/problems";
 
 // Who `pad` writes as when its sign-in isn't an agent's: PAD_AUTHOR, else the human.
-export const Author = Config.String("PAD_AUTHOR").pipe(Config.withDefault("human"));
-
-/** The model `pad` writes for, when an agent runs it: `--model`, else PAD_MODEL. */
-export const Model = optional("PAD_MODEL");
+export const Author = Config.map(
+  givenAuthor,
+  Option.getOrElse(() => "human"),
+);
 
 export const pad = Command.make("pad").pipe(
   Command.withSharedFlags({ json, agent, model }),

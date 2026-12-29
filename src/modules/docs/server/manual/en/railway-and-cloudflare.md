@@ -52,4 +52,4 @@ Keep the `.infra/.alchemy` folder: it remembers what was made, and isn't in Git.
 - Files and backups already work: the bucket is part of it.
 - Each push to your fork's `main` puts a new version on. See [Update your server](update-a-server.md).
 - The disk and the bucket are protected: the command refuses to delete or replace them.
-- [Every option](https://github.com/Levieber/my-scratchpad/blob/main/docs/deployment.md#infrastructure-as-code-alchemy), such as the region or a disk you already have, is in the repository.
+- [Every setting](settings.md) has more options, such as the region or a disk you already have.

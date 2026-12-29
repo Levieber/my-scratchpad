@@ -12,7 +12,7 @@ import { DEFAULT_FILE_LIMITS } from "@/modules/files/domain/files";
 import { isTimeZone } from "@/modules/properties/domain/properties";
 import type { BucketConfig } from "@/shared/server/bucket";
 
-import { bindHost, optional, port, publicOrigin, xdg } from "./env";
+import { bindHost, optional, port, publicUrl, xdg } from "./env";
 import { oauthRedirects } from "./oauth";
 
 // An S3 bucket (shared/server/bucket.ts): none without `<prefix>_BUCKET`, and with it the rest is
@@ -76,7 +76,7 @@ export const ServerConfig = Config.all({
   }),
   // Where people reach this server, for the share links it hands out; unset, a link is on the
   // address its request came to, which behind a proxy may not be one anyone else can open.
-  publicUrl: publicOrigin("PAD_PUBLIC_URL"),
+  publicUrl,
   // The zone a recurring note's day is read in when its own `tz:` names none (IANA, e.g.
   // America/Sao_Paulo); a name Intl doesn't know stops startup instead of shifting every schedule.
   timeZone: Config.schema(Schema.Union([Schema.Literal(""), TimeZone]), "PAD_TZ").pipe(

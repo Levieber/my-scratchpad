@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { Author } from "@/cli/root";
-import { ClientConfig } from "@/config/client";
+import { ClientConfig, updateCheckOff } from "@/config/client";
 import { oauthRedirects } from "@/config/oauth";
 import { ServerConfig } from "@/config/server";
 
@@ -357,6 +357,15 @@ describe("OAuth redirects config", () => {
     );
     expect(Exit.isFailure(blank)).toBe(true);
   });
+});
+
+test("PAD_NO_UPDATE_CHECK is a switch: empty, 0 and false leave the check on", async () => {
+  const off = (vars: Record<string, string>) => Effect.runPromise(updateCheckOff.parse(env(vars)));
+  for (const value of ["1", "yes"])
+    expect([value, await off({ PAD_NO_UPDATE_CHECK: value })]).toEqual([value, true]);
+  for (const value of ["", "0", "false", "FALSE"])
+    expect([value, await off({ PAD_NO_UPDATE_CHECK: value })]).toEqual([value, false]);
+  expect(await off({})).toBe(false);
 });
 
 describe("who pad writes as", () => {

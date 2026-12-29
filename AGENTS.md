@@ -25,6 +25,7 @@ bun run rehearse     # a throwaway server to try a risky change on: two accounts
                      # and the branch's on the same data; nothing of yours reaches it, and it deletes everything when it ends
 bun run setup --agent <name>  # wire a real coding agent to this checkout (CONTRIBUTING.md)
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
+bun run build:settings # write the settings page and .env.example from src/config/settings.ts, after changing it
 bun run build:raycast # the Raycast extension as its Store takes it, in dist/raycast-store/ (docs/clients.md); needs Node
 bun run checklist [<theme>] # what to check by judgement in the files you changed: security, performance, screens, documents
 bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`; with --grow,
