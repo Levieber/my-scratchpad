@@ -200,7 +200,7 @@ describe("the address of a link", () => {
     );
     const { share: made } = await share(id, { address: "standard" });
     const { cache, html } = await page(made.token);
-    expect(cache).toBe("no-store");
+    expect(cache).toBe("no-store, no-transform");
     expect(html).toContain("<title>Trip plan</title>");
     expect(html).toContain('<meta property="og:title" content="Trip plan">');
     expect(html).toContain('<meta property="og:description" content="Day 1: museum">');

@@ -338,7 +338,8 @@ describe("a prebuilt PWA", () => {
       expect(await res.text()).toBe(page);
       expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
       // The page names hashed files; the page itself is what changes with a deploy.
-      expect(res.headers.get("cache-control")).toBe("no-cache");
+      // Whatever is in front of the server adds nothing to it, such as a script the policy refuses.
+      expect(res.headers.get("cache-control")).toBe("no-cache, no-transform");
     }
     const shared = await fetchPrebuilt("/s");
     expect([shared.status, await shared.text()]).toEqual([200, page]);

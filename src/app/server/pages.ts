@@ -61,6 +61,14 @@ export const contentSecurityPolicy = (development: boolean) =>
     .map(([directive, sources]) => `${directive} ${sources.join(" ")}`)
     .join("; ");
 
+/**
+ * Said with every page's caching: what stands in front of the server hands the page over as it is.
+ * Cloudflare otherwise writes a script into it, which the policy above refuses in every visitor's
+ * console (https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/).
+ * It doesn't compress the page either, which is small: the scripts and styles still are.
+ */
+const AS_IT_IS = "no-transform";
+
 const HASHED = { "cache-control": "public, max-age=31536000, immutable" };
 
 // A shared note's page may carry its token in its address: no link on it tells another site where
@@ -188,7 +196,7 @@ function builtRoutes(dir: string, html: string, csp: string, auth: Auth) {
         headers: {
           "content-type": "text/html;charset=utf-8",
           "content-security-policy": csp,
-          "cache-control": "no-cache",
+          "cache-control": `no-cache, ${AS_IT_IS}`,
           ...securityHeaders({ publicUrl: auth.publicUrl }),
           ...extra,
         },
@@ -240,7 +248,7 @@ export function pagesOf(
     if (!preview) return page;
     const headers = new Headers(page.headers);
     // Kept nowhere, so nothing names the note once its link is revoked.
-    headers.set("cache-control", "no-store");
+    headers.set("cache-control", `no-store, ${AS_IT_IS}`);
     return new Response(withPreview(await page.text(), preview), { headers });
   };
   return { routes: { ...routes, [SHARE_PAGE]: share, [STANDARD_SHARE_PAGE]: standard }, missing };
