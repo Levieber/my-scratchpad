@@ -51,8 +51,8 @@ export type Shot = {
 };
 
 export type Scenario<S = unknown> = {
-  /** Writes the notes the shots show; what it returns is handed to `shots`. */
-  seed?: (api: Api) => Promise<S>;
+  /** Writes the notes the shots show; what it returns is handed to `shots`. `url` is the server's. */
+  seed?: (api: Api, url: URL) => Promise<S>;
   shots: Shot[] | ((seeded: S) => Shot[]);
   /** The server's PAD_TOKEN, for screens of signing in and of signed-in devices. */
   token?: string;
@@ -104,6 +104,12 @@ async function ownerSession(browser: Browser, baseURL: string) {
   }
 }
 
+/** How many pictures are taken at once: more would have each wait for the others' drawing. */
+const AT_ONCE = 4;
+
+/** How long a shot waits for what it shows, before the run stops and names it. */
+const WAIT_MS = 10_000;
+
 /** Runs `scenario` and saves each shot as `<out>/<name>.png`; answers the files written. */
 export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<string[]> {
   mkdirSync(out, { recursive: true });
@@ -127,9 +133,9 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
     const storageState = signedIn
       ? await ownerSession(await chrome.browser(), server.url.href)
       : undefined;
-    const seeded = (await scenario.seed?.(api)) as S;
+    const seeded = (await scenario.seed?.(api, server.url)) as S;
     const shots = typeof scenario.shots === "function" ? scenario.shots(seeded) : scenario.shots;
-    for (const shot of shots) {
+    const take = async (shot: Shot) => {
       await shot.before?.(api);
       let context: BrowserContext | undefined;
       try {
@@ -147,6 +153,7 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
         });
         if (clock) await context.clock.setFixedTime(Date.now());
         const page = await context.newPage();
+        page.setDefaultTimeout(WAIT_MS);
         await page.goto(typeof shot.path === "function" ? shot.path() : shot.path);
         await shot.act?.(page);
         // Fonts and Base UI's transitions settle before the picture.
@@ -154,11 +161,22 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
         await page.waitForTimeout(300);
         const file = resolve(out, `${shot.name}.png`);
         await page.screenshot({ path: file });
-        written.push(file);
+        return file;
+      } catch (cause) {
+        throw new Error(`The shot "${shot.name}" was not taken`, { cause });
       } finally {
         await context?.close();
       }
-    }
+    };
+    // One that changes what is there, or reads what another changed, waits for those before it.
+    const inOrder = clock || shots.some((shot) => shot.before || typeof shot.path === "function");
+    const waiting = [...shots.entries()];
+    await Promise.all(
+      Array.from({ length: inOrder ? 1 : AT_ONCE }, async () => {
+        for (let next = waiting.shift(); next; next = waiting.shift())
+          written[next[0]] = await take(next[1]);
+      }),
+    );
   } finally {
     await chrome.close();
     await server.stop();

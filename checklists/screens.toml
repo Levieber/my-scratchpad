@@ -13,12 +13,8 @@ test = "test/e2e/layout.test.ts"
 
 [[check]]
 area = "A busy workspace"
-when = [
-  "src/app/ui/components/{frame,home,rail}/**",
-  "src/modules/{notes,views,search}/ui/components/**",
-  "src/shared/ui/components/{content,frame}/**",
-]
-ask = "Does it hold with hundreds of tags, views and pages, and with long names?"
+when = ["src/{app,shared}/ui/components/**", "src/modules/*/ui/components/**"]
+ask = "Does it hold with a year of use: hundreds of notes, tags, views, files or links, and long names?"
 try = "Look at the pictures in `dist/busy-screenshots/`"
 run = "bun run screenshots:busy"
 test = "test/e2e/busy.test.ts"

@@ -1,14 +1,19 @@
 #!/usr/bin/env bun
 // A busy workspace's screens (`bun run screenshots:busy`), into dist/busy-screenshots/ (ignored by
-// git): what a change to the rail, a list, a toolbar, a header, a layout or Home is looked at with
-// before its pull request (.agents/skills/capture/SKILL.md). A hundred notes rather than a tidy six, since that
-// is where those break. The notes are test/e2e/busy-seed.ts's, as the busy tests' are.
+// git): what a change to a screen is looked at with before its pull request
+// (.agents/skills/capture/SKILL.md), since a screen that holds six of something can still break under a
+// hundred. Every page of the app and every layout of the notes is here, or says why not (`PAGE_SHOTS`).
+// The notes are test/e2e/busy-seed.ts's, as the busy tests' are, and the rest test/e2e/busy-account.ts's.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { seedBusyAccount } from "@test/e2e/busy-account";
 import { type Busy, seedBusy } from "@test/e2e/busy-seed";
 import { openHistory, openPages, openRail, openSession, still } from "@test/e2e/steps";
 import type { Page } from "playwright-core";
+
+import { LAYOUT_KEYS } from "@/modules/views/domain/layouts";
+import { type Page as AppPage, PAGES, sharePath } from "@/shared/domain/pages";
 
 import { type Scenario, type Shot, shoot } from "./screenshots";
 
@@ -52,16 +57,51 @@ const note = (name: string, id: string, act: (page: Page) => Promise<void>): Sho
   act,
 });
 
-const scenario: Scenario<Busy> = {
-  seed: seedBusy,
-  shots: ({ hub, deep, above, board, swimlanes }) => {
-    const layout = (name: string): Shot => ({
-      name: `notes-${name}`,
-      path: `/notes?layout=${name}`,
-      act: (page) => notes(page).getByText(deep.title).first().waitFor(),
-    });
+type Seeded = Busy & { sharedPath: string };
 
+/**
+ * A page whose list is waited for by `text`, which only a row of it has. The first row is brought to
+ * the middle, since on a phone the account's navigation, or a form, fills the screen above it.
+ */
+const list = (page: AppPage, text: string | RegExp): Shot[] =>
+  at([320, 1280], {
+    name: page,
+    path: PAGES[page],
+    act: (p) =>
+      p
+        .getByText(text)
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: "center" })),
+  });
+
+/**
+ * Every page of the app, with its pictures or why it has none. A new page doesn't compile until it is
+ * here: give it what a year of use leaves on it (test/e2e/busy-account.ts) and a picture. Only one that
+ * looks the same however much the app is used is left out.
+ */
+const PAGE_SHOTS: Record<AppPage, ((seeded: Seeded) => Shot[]) | { leftOut: string }> = {
+  home: () => [
+    ...at([390, 1280], {
+      name: "home",
+      path: "/",
+      act: (page) =>
+        page.getByRole("region", { name: "Recent" }).getByRole("listitem").first().waitFor(),
+    }),
+  ],
+  notes: ({ hub, deep, above, board, swimlanes }) => {
     return [
+      // Every layout there is, a later one too.
+      ...LAYOUT_KEYS.flatMap((name) =>
+        at([320, 1280], {
+          name: `notes-${name}`,
+          path: `/notes?layout=${name}`,
+          act: async (page) => {
+            // The tree has only its top pages in sight until one is opened.
+            if (name === "pages") await openPages(notes(page), [hub.title]);
+            else await notes(page).getByText(deep.title).first().waitFor();
+          },
+        }),
+      ),
       ...at([390, 1280], {
         name: "rail-busy-page",
         path: "/notes",
@@ -81,13 +121,6 @@ const scenario: Scenario<Busy> = {
           await shown.getByRole("link", { name: hub.title, exact: true }).waitFor();
         },
       }),
-      ...at([390, 1280], {
-        name: "home",
-        path: "/",
-        act: (page) =>
-          page.getByRole("region", { name: "Recent" }).getByRole("listitem").first().waitFor(),
-      }),
-      ...at([320, 1280], layout("list")),
       ...at([320, 1280], {
         ...view("space-picker", board),
         act: async (page) => {
@@ -97,13 +130,8 @@ const scenario: Scenario<Busy> = {
           await still(find);
         },
       }),
-      ...at([320, 1280], layout("table")),
-      ...at([320, 1280], view("board", board)),
+      ...at([320, 1280], view("delivery-board", board)),
       ...at([320, 1280], view("swimlanes", swimlanes)),
-      ...at([320, 1280], {
-        ...layout("pages"),
-        act: (page) => openPages(notes(page), [hub.title]),
-      }),
       ...at(
         [390, 721, 1280],
         note("deep-note", deep.id, async (page) => {
@@ -128,14 +156,6 @@ const scenario: Scenario<Busy> = {
           await page.getByRole("figure", { name: "Changes to the text" }).waitFor();
         }),
       ),
-      ...at([320, 1280, 1920], {
-        name: "agents",
-        path: "/agents",
-        act: async (page) => {
-          await openSession(page, "claude-code");
-          await page.getByRole("figure").first().waitFor();
-        },
-      }),
       // The notices that stand over a busy list: a note the address names that is gone, and an
       // error nothing caught.
       ...at([390, 1280], {
@@ -160,6 +180,63 @@ const scenario: Scenario<Busy> = {
         },
       }),
     ];
+  },
+  agents: () => [
+    ...at([320, 1280, 1920], {
+      name: "agents",
+      path: "/agents",
+      act: async (page) => {
+        await openSession(page, "claude-code");
+        await page.getByRole("figure").first().waitFor();
+      },
+    }),
+  ],
+  shared: () => list("shared", /^Shared: /),
+  trash: () => list("trash", /^Deleted: /),
+  account: { leftOut: "one person's name and password: nothing on it grows" },
+  devices: () => list("devices", /Chrome/),
+  apps: () => list("apps", /^App: /),
+  tokens: () => list("tokens", /^Token: /),
+  files: () => list("files", /^Garden \d+/),
+  // One backup and no more: the server takes them hours apart.
+  backups: () => list("backups", /^pad-/),
+  members: () => list("members", /^Member: /),
+  invites: () => list("invites", /^Used$/),
+  roles: { leftOut: "the server's own roles, which nobody can add to" },
+  settings: { leftOut: "this device's choices: nothing on it grows" },
+  docs: { leftOut: "the same pages for everyone, however much the app is used" },
+};
+
+const allShots = (seeded: Seeded): Shot[] => [
+  ...Object.values(PAGE_SHOTS).flatMap((shots) =>
+    typeof shots === "function" ? shots(seeded) : [],
+  ),
+  // What a visitor sees, which is none of the app's pages.
+  ...at([320, 1280], {
+    name: "shared-note",
+    path: seeded.sharedPath,
+    act: (page) => page.getByRole("checkbox").first().waitFor(),
+  }),
+];
+
+// `bun run screenshots:busy files trash` takes only the shots whose names start with one of those.
+const only = process.argv.slice(2);
+
+const scenario: Scenario<Seeded> = {
+  signedIn: true,
+  async seed(api, url) {
+    // First, so that the notes a screen is opened at are the latest ones.
+    await seedBusyAccount(api, url);
+    const busy = await seedBusy(api);
+    const { share } = await api("POST", `/api/notes/${busy.deep.id}/share`);
+    return { ...busy, sharedPath: sharePath(share.token) };
+  },
+  shots: (seeded) => {
+    const shots = allShots(seeded).filter(
+      ({ name }) => !only.length || only.some((start) => name.startsWith(start)),
+    );
+    if (!shots.length) throw new Error(`No shot's name starts with ${only.join(" or ")}`);
+    return shots;
   },
 };
 
