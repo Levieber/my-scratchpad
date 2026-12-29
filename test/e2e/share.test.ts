@@ -755,19 +755,38 @@ describeE2E("share links", () => {
     await open.click();
     await answered;
     await notice.waitFor();
-    // Read again once it is saved: until the answer, what is shown stays, and can still be used.
+    // Read again once it is saved: until there is an answer, what is shown stays and can be used.
     const { promise: seen, resolve: hasSeen } = Promise.withResolvers<void>();
     await page.route(/\/share\?/, async (route) => {
       await seen;
-      await route.fallback();
+      if (failing) await route.fulfill({ status: 500, json: { error: "internal", message: "No" } });
+      else await route.fallback();
     });
+    let failing = true;
     const again = page.waitForRequest(/\/share\?/);
     hasRead();
     await again;
     expect(await notice.isVisible()).toBe(true);
     expect(await page.getByRole("button", { name: "Create link" }).isEnabled()).toBe(true);
+    const failed = page.waitForResponse(/\/share\?/);
     hasSeen();
+    await failed;
+    expect(await notice.isVisible()).toBe(true);
+    failing = false;
     await notice.waitFor({ state: "detached" });
+  }, 25_000);
+
+  test("a link can be ended when what the dialog says of its note can't be read", async () => {
+    const note = await app.api.create({ title: "Must end", body: "text" });
+    await share(note.id);
+    const page = await app.open(1280, "/shared");
+    await page.route(/\/share\?/, (route) =>
+      route.fulfill({ status: 500, json: { error: "internal", message: "No" } }),
+    );
+    const edit = page.getByRole("button", { name: 'Edit the link of "Must end"' });
+    await edit.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Stop sharing" }).click();
+    await edit.waitFor({ state: "detached" });
   }, 25_000);
 
   test("the owner finds an older link on /shared and renews it, ending the old one", async () => {

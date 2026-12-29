@@ -65,7 +65,9 @@ function ShareBody({ note }: { note: Sharing }) {
   const set = shareSet(preview);
   const brought = broughtIn(useShares(), note.id);
   const hidden = textHiddenOf(note.id, preview, along && !share);
-  const disabled = !online || busy || !preview;
+  // Ending a link needs nothing of the preview, which can be slow or fail.
+  const blocked = !online || busy;
+  const disabled = blocked || !preview;
 
   return (
     <div className="flex flex-col gap-4">
@@ -142,7 +144,7 @@ function ShareBody({ note }: { note: Sharing }) {
           <Button
             variant="link"
             className="h-auto p-0"
-            disabled={disabled && leavingAlone !== note.id}
+            disabled={blocked && leavingAlone !== note.id}
             pending={leavingAlone === note.id}
             onClick={() => shareAlone(note.id, note.title || t.common.untitled)}
           >
@@ -156,7 +158,7 @@ function ShareBody({ note }: { note: Sharing }) {
           share={share}
           title={note.title || t.common.untitled}
           actions={actions}
-          disabled={disabled}
+          disabled={blocked}
         />
       ) : (
         <PreviewsSwitch value={previews} onValueChange={setPreviews} />
@@ -171,7 +173,7 @@ function ShareBody({ note }: { note: Sharing }) {
         {share ? (
           <Button
             destructive
-            disabled={disabled && !revoking}
+            disabled={blocked && !revoking}
             pending={revoking === note.id}
             onClick={() => {
               void unshare(note.id, note.title || t.common.untitled).then(

@@ -8,7 +8,7 @@ import { keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
-import { usePending } from "@/modules/offline/ui/hooks/pending.hook";
+import { syncer } from "@/modules/offline/ui/helpers/storage";
 import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
 import type { ShareInput } from "@/shared/domain/domain";
@@ -85,20 +85,14 @@ export function useShareOf() {
 
 /**
  * A note's link, the notes its embedded views show and what a visitor gets no text of, read while
- * its dialog is open, and again once the edits on their way are saved: of this note, or of one it shows.
+ * its dialog is open.
  */
-export const useSharePreview = (id: string) => {
-  // Each save by itself: one the server refuses stays there, and must not hide that another landed.
-  const saving = usePending().flatMap((p) => (p.op === "save" ? [`${p.id} ${p.seq}`] : []));
-  return useQuery({
-    queryKey: [...keys.sharePreview(id), saving],
-    queryFn: () => api.sharePreview(id),
-    // While it is read again, what the person is looking at stays, unless it is another note's. An
-    // answer from before a save is never brought back.
-    placeholderData: (last, of) => (of?.queryKey.includes(id) ? last : undefined),
-    gcTime: 0,
-  });
-};
+export const useSharePreview = (id: string) =>
+  useQuery({ queryKey: keys.sharePreview(id), queryFn: () => api.sharePreview(id) });
+
+// Again once an edit is saved, of this note or of one it shows. What was read stays until then, and
+// when that fails.
+syncer.onSettled(() => void queryClient.invalidateQueries({ queryKey: keys.sharePreviews }));
 
 // Both settle into the list and every preview: a set shared or revoked changes other notes too.
 const settled = () => queryClient.invalidateQueries({ queryKey: keys.shares });

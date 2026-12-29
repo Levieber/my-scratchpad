@@ -134,6 +134,7 @@ export const keys = {
   unreviewed: [server, "activity", "unreviewed"] as const,
   /** What a change did, as it was at `at` (an edit made again within the window moves it). */
   change: (id: number, at: string) => [server, "activity", "change", id, at] as const,
+  sharePreviews: [server, "shares", "preview"] as const,
   /** A note's link and what its embedded views would share with it. */
   sharePreview: (id: string) => [server, "shares", "preview", id] as const,
   /** A shared note as a visitor reads it. */
