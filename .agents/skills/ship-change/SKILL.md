@@ -36,6 +36,8 @@ Push and open one only when asked to, or when working on an issue. A plan the us
 
 **Decide how many while you build,** from what is done and what is left, even when an issue or a plan gives a number. As few as stay simple to review: what changes the same files for the same reason goes together, and what is right by itself and reviewed in another way goes apart. About 400 lines each is where to look for a place to cut. Use a stack when merging only a part would leave `main` broken.
 
+**A guideline you fix on the way** goes with the change only when it is about the same thing. Otherwise it gets a branch from `main` and a pull request of its own, so that neither waits for the other's review.
+
 **The title is the changelog's line:** `<type>(<scope>): <what changes, in lower case, no full stop>`. The type follows who notices, not the kind of file:
 
 - `feat` or `fix` when someone who uses the app, `pad` or the API does, its documentation and `pad`'s help included; `perf` when it is only faster.
