@@ -43,7 +43,7 @@ const acceptedBy = (error: ComponentError, doc: ComponentDoc) => {
   if (error.kind === "missingOneOf") return { accepted: error.fields };
   if (error.kind === "nestedRow") return { accepted: NESTABLE };
   if (error.kind === "unknownItemType") {
-    const { hint: _hint, ...names } = among(error.itemType, NESTABLE);
+    const { hint: _hint, ...names } = among(error.itemType, error.accepted);
     return names;
   }
   if (error.kind !== "invalidField" || error.item !== undefined) return {};

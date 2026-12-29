@@ -175,7 +175,7 @@ export type ComponentError =
   | { kind: "invalidField"; field: string; expected: string; item?: number | undefined }
   | { kind: "emptyItems" }
   | { kind: "nestedRow"; item: number }
-  | { kind: "unknownItemType"; itemType: string; item: number };
+  | { kind: "unknownItemType"; itemType: string; item: number; accepted: readonly string[] };
 
 export type ComponentBlock =
   | { status: "ok"; component: ParsedComponent }
@@ -1510,7 +1510,13 @@ function parseRowItems(raw: unknown): ParseOutcome<PadRowData> {
       const spec = Object.hasOwn(NESTABLE_BY_NAME, itemType)
         ? NESTABLE_BY_NAME[itemType as NestableComponent["type"]]
         : undefined;
-      if (!spec?.parseNested) return faults.add({ kind: "unknownItemType", itemType, item });
+      if (!spec?.parseNested)
+        return faults.add({
+          kind: "unknownItemType",
+          itemType,
+          item,
+          accepted: Object.keys(NESTABLE_BY_NAME),
+        });
       const data = faults.take(spec.parseNested(entry, item));
       return data && ({ type: spec.name, version: spec.version, data } as NestableComponent);
     };

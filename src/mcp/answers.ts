@@ -184,7 +184,11 @@ export const ANSWERS = {
   scratchpad_files: answer(FileList.fields),
   scratchpad_create: saved,
   scratchpad_append: saved,
-  scratchpad_update: answer({ ...savedNote, updated_links: maybe(listOf(Named)) }),
+  scratchpad_update: answer({
+    ...savedNote,
+    updated_links: maybe(listOf(Named)),
+    left_out: maybe(Schema.Struct({ notes: Count, next: Text })),
+  }),
   scratchpad_replace: saved,
   scratchpad_history: answer({ revisions: listOf(Schema.Struct({ ...revision, ...origin })) }),
   scratchpad_property_history: answer({

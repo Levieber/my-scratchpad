@@ -304,6 +304,9 @@ const ifMatch = Schema.optional(
   ),
 );
 
+/** How many of the notes whose links a rename rewrote are named: any number may link to one. */
+export const UPDATED_LINKS_SHOWN = 20;
+
 const Append = change(
   "scratchpad_append",
   { destructive: false, idempotent: false, openWorld: false },
@@ -325,7 +328,7 @@ const Update = change(
     update_links: Schema.optional(
       described(
         Schema.Boolean,
-        "After changing the title, rewrite [[Old title]] links in other live notes to the new title (unless another live note still has the old title)",
+        `After changing the title, rewrite [[Old title]] links in other live notes to the new title (unless another live note still has the old title). \`updated_links\` names the notes changed, at most ${UPDATED_LINKS_SHOWN}, and \`left_out\` says how many more`,
       ),
     ),
   },
