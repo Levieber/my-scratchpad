@@ -97,7 +97,7 @@ A program on the internet needs HTTPS and an address that is trusted ([http.md](
 An app such as Raycast acts as the person, not as an agent: its notes are by `human`. It does a part of what the app does and opens the PWA for the rest.
 
 - It has its own `package.json` and lockfile, and imports only what `test/architecture.test.ts` lets it from `src/`: types, error codes and signing in.
-- It asks only for the scopes it uses. It asks only for those the server's metadata lists, since the server refuses the whole sign-in over one it doesn't know. On a `403` it says which is missing, offers to sign in again and keeps what was typed; the old sign-in lasts until the new one is approved. On a `401` it renews once ([http.md](http.md#401-and-403)).
+- It asks only for the scopes it uses, and of those only what the server's metadata lists, since the server refuses the whole sign-in over one it doesn't know. On a `403` it says which is missing, offers to sign in again and keeps what was typed; the old sign-in lasts until the new one is approved. On a `401` it renews once ([http.md](http.md#401-and-403)).
 - It is updated apart from the server, which is released first. A route the server lacks asks for an update, in that command alone, and a value it doesn't know is shown plainly.
 - An address with a scheme of its own, such as `raycast://`, has to be trusted by the person or by the server's settings before anyone can sign in.
 

@@ -2,16 +2,24 @@ import { Clipboard, showToast, Toast } from "@raycast/api";
 
 import { describeError, lacksPermission, signInAgain } from "./api";
 
-/** What follows a new sign-in: the list read again, or a text saved. */
+/** What follows a new sign-in, such as reading again the list on the screen. */
 type SignedIn = () => unknown;
 
-/** Signs in again, and says how it went. Cancelled, `options` come back with what they offer. */
-export async function askToSignInAgain(options: Toast.Options, signedIn?: SignedIn) {
+const said = (error: unknown): Toast.Options => ({
+  style: Toast.Style.Failure,
+  ...describeError(error),
+});
+
+/**
+ * Opens Raycast's sign-in screen, and says how it went. Leaving that screen closes the whole
+ * command without a word to it, so whatever was typed has to be safe before.
+ */
+export async function askToSignInAgain(signedIn?: SignedIn) {
   try {
     await signInAgain();
   } catch (error) {
     const { title, message = title } = describeError(error);
-    await showToast({ ...options, title: "You are still signed in as before", message });
+    await showToast({ ...said(error), title: "You are still signed in as before", message });
     return;
   }
   await showToast({ style: Toast.Style.Success, title: "Signed in", message: "Try again" });
@@ -19,28 +27,38 @@ export async function askToSignInAgain(options: Toast.Options, signedIn?: Signed
 }
 
 /** A failure, with a way to sign in again when that is what it takes. */
-export function failed(error: unknown, signedIn?: SignedIn): Toast.Options {
-  const options: Toast.Options = { style: Toast.Style.Failure, ...describeError(error) };
-  if (lacksPermission(error))
-    options.primaryAction = {
-      title: "Sign In Again",
-      onAction: () => void askToSignInAgain(options, signedIn),
-    };
-  return options;
-}
+export const failed = (error: unknown, signedIn?: SignedIn): Toast.Options => ({
+  ...said(error),
+  ...(lacksPermission(error) && {
+    primaryAction: { title: "Sign In Again", onAction: () => void askToSignInAgain(signedIn) },
+  }),
+});
 
-/** A save that failed, with a way to keep its text: leaving the command or the form loses it. */
+const copyText = (written: readonly string[]) =>
+  Clipboard.copy(written.filter((t) => t.trim()).join("\n\n"));
+
+/** A failure with a way to keep the text: leaving the command or the form loses it. */
+export const failedWith = (error: unknown, ...written: string[]): Toast.Options => ({
+  ...said(error),
+  primaryAction: { title: "Copy Text", onAction: () => void copyText(written) },
+});
+
+/** A form's save that failed. Signing in again copies its text first, since leaving that loses it. */
 export function failedSave(
   error: unknown,
   written: readonly string[],
   signedIn?: SignedIn,
 ): Toast.Options {
-  const options = failed(error, signedIn);
-  options[options.primaryAction ? "secondaryAction" : "primaryAction"] = {
-    title: "Copy Text",
-    onAction: () => void Clipboard.copy(written.filter((t) => t.trim()).join("\n\n")),
+  const options = failedWith(error, ...written);
+  if (!lacksPermission(error)) return options;
+  return {
+    ...options,
+    primaryAction: {
+      title: "Copy Text and Sign In Again",
+      onAction: () => void copyText(written).then(() => askToSignInAgain(signedIn)),
+    },
+    secondaryAction: options.primaryAction,
   };
-  return options;
 }
 
 /**

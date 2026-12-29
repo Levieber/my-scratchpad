@@ -1,7 +1,7 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 
-import { createNote, describeError } from "./api";
-import { failedSave } from "./failures";
+import { createNote, describeError, lacksPermission, signInAgain } from "./api";
+import { failedWith } from "./failures";
 
 /**
  * Makes a note of a text, for a command without a screen. As its `body`, its first line is the
@@ -27,7 +27,7 @@ export async function saveText(
   await save(text, as);
 }
 
-async function save(text: string, as: "title" | "body") {
+async function save(text: string, as: "title" | "body", signedInAgain = false) {
   // Without a screen nothing else says that it is under way, and pressing again makes a second note.
   const toast = await showToast({ style: Toast.Style.Animated, title: "Creating note…" });
   try {
@@ -37,7 +37,16 @@ async function save(text: string, as: "title" | "body") {
   } catch (error) {
     // Another toast, not this one changed: over a closed window that shows no message and no action.
     await toast.hide();
-    // Refused for a permission, nothing was saved: signed in again, it is, with nothing to type.
-    await showToast(failedSave(error, [text], () => save(text, as)));
+    await showToast(failedWith(error, text));
+    if (signedInAgain || !lacksPermission(error)) return;
+    // Now, not from an action: Raycast closes the sign-in screen of a command that has ended. The
+    // refusal saved nothing, so saving again makes one note.
+    try {
+      await signInAgain();
+    } catch (refused) {
+      await showToast(failedWith(refused, text));
+      return;
+    }
+    await save(text, as, true);
   }
 }
