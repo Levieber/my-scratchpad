@@ -13,6 +13,11 @@ export type PrototypeEntry = {
    * `"fullscreen"`: owns the entire viewport (for prototypes with their own `Workspace`).
    */
   frame?: "page" | "fullscreen";
+  /**
+   * The states it can be opened in, the first by default: `?state=<name>` here, and a button for
+   * each on the page that `bun run prototype:page` makes.
+   */
+  states?: readonly string[];
   Component: ComponentType<PrototypeProps>;
 };
 
@@ -26,6 +31,7 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
     title: "Starter prototype",
     description:
       "Reference screen built with real shared/ui/components/ components, Warm Notebook tokens, and sample data.",
+    states: ["full", "empty"],
     Component: StarterPrototype,
   },
 ];

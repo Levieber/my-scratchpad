@@ -43,12 +43,17 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 2. **Start from `src/app/ui/components/dev/prototypes/starter.tsx`:** copy it beside itself under the sketch's name, and add it to `registry.ts` in the same folder. It then opens at `/_dev/prototypes/<name>`, under `bun run dev`. These pages are never in what is released.
 3. **Use the app's components,** from `src/shared/ui/components/`, seen in use on `/_dev/components`. For which control to use, how it is named and how it fits a phone, load `client-pwa` now. A control the app doesn't have is a part of the decision: say so.
 4. **Make up the data, and make it hard:** a very long title, many tags, one item, none. Never copy a real note, a real name or a token, and never call the API.
-5. **Give each state an address,** so that the person and a picture can open it. Draw those that the decision changes, and always the empty one:
+5. **Name its states,** so that the person and a picture can open each one. Draw those that the decision changes, and always the empty one. List them in the sketch's entry in `registry.ts`, the usual one first, and draw the one that comes in as `state`:
 
    ```tsx
-   // /_dev/prototypes/<name>?state=empty
-   const state = new URLSearchParams(location.search).get("state") ?? "full";
+   // registry.ts has: states: ["full", "empty"]
+   export function TripsPrototype({ bare = false, state = "full" }: PrototypeProps) {
+     const trips = state === "empty" ? [] : TRIPS;
+     return <TripList bare={bare} trips={trips} />;
+   }
    ```
+
+   It opens at `/_dev/prototypes/<name>?state=empty`. Take nothing else from the address: the page of section 4 has none.
 
 6. **Make what the decision is about work:** a filter filters, a row that is deleted goes. What only looks as if it works says so when it is pressed.
 7. **Keep it small.** Leave out what the decision doesn't touch, and stop when the person can decide. A sketch with more code than the screen would have is being built, not sketched.
@@ -59,10 +64,11 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 1. **Use it yourself:** press everything, in every state, on a phone's width, in light and in dark. English is enough for a sketch, but try the longest labels in Portuguese, where words are longer.
 2. **Take pictures and open each one:** load `capture`. `?bare=1` leaves out the frame around the sketch (`/_dev/prototypes/<name>?bare=1&state=empty`). The sizes are in `checklists/screens.toml`: a phone and a computer at least, and the widest when the layout changes.
 3. **Compare it with what was approved,** when it follows a picture or an earlier sketch: both side by side, at the same size. Fix what differs, or say why it does.
-4. **Show it, and stop.** Keep it short enough to answer in a minute:
+4. **Make it a page to click:** `bun run prototype:page <name>...` writes one HTML file, with buttons for each sketch, state and theme. Name both directions to have them in one page. The person can then decide without this worktree or a server. Open the file and press through it once.
+5. **Show it, and stop.** Keep it short enough to answer in a minute:
    - the question, and your answer to it;
    - the two to four pictures that decide it, and the folder that has the others;
-   - the command that starts the server, with its folder, and the full address of the sketch and of the states worth opening;
+   - the page to click: its link in the pull request, or the whole path of the file when there is none yet, and an offer to open a draft pull request with it;
    - what the app doesn't support yet, each with the fix you propose and its size, or that it supports all of it;
    - what the sketch doesn't show, such as loading, a failure, being offline, or the keyboard;
    - what of section 1 you didn't do.
@@ -72,7 +78,7 @@ A sketch is there to get a decision, and is thrown away after it. It costs littl
 **Where to show it, when it isn't only here:**
 
 - **In an issue:** show the text and the pictures first. After a yes, `bun run upload:images --issue <n> <png>...` prints what to paste under `## Prototype`, which starts with "A sketch with sample data, not the final design." The repository's readers see it, so look at each picture once more.
-- **In a draft pull request:** the sketch may be committed on its branch, with the pictures in an artifact (`bun run pr:artifact <pr> <file.md>`).
+- **In a draft pull request:** the sketch is committed on its branch. Publish the page (`bun run pr:artifact <pr> <file.html>`), and the pictures in a file of their own (`<file.md>`), and link both in the description. Publish again under the same name when the sketch changes. Push only when asked to.
 
 ## 5. After the yes
 

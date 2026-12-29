@@ -57,18 +57,21 @@ const TAGS = ["design", "a11y", "ops"] as const;
 export type PrototypeProps = {
   /** True when rendered without the workbench rail (e.g. `?bare=1` for clean screenshots). */
   bare?: boolean;
+  /** Which of the entry's `states` to show; the first when nothing was chosen. */
+  state?: string | undefined;
 };
 
 /**
  * Sample starter prototype: copy and adapt this file to build a live issue prototype with real
  * `shared/ui/components/` primitives, Warm Notebook tokens, and made-up data.
  */
-export function StarterPrototype({ bare = false }: PrototypeProps) {
+export function StarterPrototype({ bare = false, state = "full" }: PrototypeProps) {
   const [status, setStatus] = useState<Status>("all");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [current, setCurrent] = useState("p1");
 
-  const visible = ITEMS.filter(
+  const items = state === "empty" ? [] : ITEMS;
+  const visible = items.filter(
     (item) =>
       (status === "all" || item.status === status) &&
       selectedTags.every((tag) => item.tags.includes(tag)),
@@ -119,7 +122,7 @@ export function StarterPrototype({ bare = false }: PrototypeProps) {
         description="Sample cards showing Warm Notebook layout, equal heights, and bottom-anchored metadata."
       >
         {visible.length === 0 ? (
-          <ListMessage>No matches.</ListMessage>
+          <ListMessage>{items.length === 0 ? "Nothing here yet." : "No matches."}</ListMessage>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((item) => (
@@ -149,7 +152,8 @@ export function StarterPrototype({ bare = false }: PrototypeProps) {
 
       <PageSection id="activity" title="Recent notes">
         <div className="flex flex-col gap-1">
-          {ITEMS.map((item) => (
+          {items.length === 0 && <ListMessage>No notes yet.</ListMessage>}
+          {items.map((item) => (
             <Row
               key={item.id}
               current={current === item.id}

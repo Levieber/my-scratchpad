@@ -65,7 +65,12 @@ export function DevWorkbench() {
 
   const content =
     active.view === "prototypes" ? (
-      <PrototypesView slug={active.slug} bare={fullscreen} onNavigate={navigate} />
+      <PrototypesView
+        slug={active.slug}
+        bare={fullscreen}
+        state={params.get("state") ?? undefined}
+        onNavigate={navigate}
+      />
     ) : (
       <ComponentsView onNavigate={navigate} />
     );

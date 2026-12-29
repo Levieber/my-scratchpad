@@ -11,6 +11,8 @@ const knipConfig = {
     ".": {
       entry: [
         "src/app/ui/main.tsx",
+        // Bundled by scripts/prototype-page.ts.
+        "src/app/ui/components/dev/prototype-page.tsx",
         "src/shared/ui/styles/index.css",
         "public/sw.js",
         "src/services.ts",
