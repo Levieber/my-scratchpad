@@ -38,3 +38,10 @@ namedIn = ["CONTRIBUTING.md", "docs/*.md", "contracts/*.md"]
 ask = "Is what they say about the files you changed still true?"
 try = "Read each part against the code as it is now, not against the diff: a value, a limit, an order, what happens when it fails. Then search for what describes it without naming the file"
 fix = "Correct it on this branch, or take the sentence out when the code or a test already says it"
+
+[[check]]
+area = "Skills"
+when = [".agents/skills/**"]
+ask = "Does a line you wrote say what the code does today, instead of what to do?"
+try = "Read each changed line alone, and imagine an ordinary change to the code, such as a new value, a renamed helper or another library: the line stays true, or a test fails"
+fix = "Write the rule and its reason, or how to find today's answer"
