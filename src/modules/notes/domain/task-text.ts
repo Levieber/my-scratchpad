@@ -38,7 +38,8 @@ const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
 /**
  * Before it reads lists, the parser takes the definitions of links and footnotes out of the lines.
  * It doesn't see there that a fence opens beside a marker, or that an item ends one it left open.
- * It would take lines like `[a]: b` out of that code, or read no definition below it. So:
+ * It would take lines like `[a]: b` out of that code, or read no definition below it
+ * (https://github.com/TanStack/markdown/issues/60). So:
  *
  * - A line of code that it would misread starts with a character that `shown` takes out again.
  * - The closing fence is written further in, which an item leaves room for.

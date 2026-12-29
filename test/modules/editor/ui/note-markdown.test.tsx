@@ -418,7 +418,8 @@ describe("a tab that indents a line counts as the columns up to the next multipl
     expect(readNote(`${spaces}- [ ] a\n\n\ttext`).editable).toBe(true);
   });
 
-  // Once this one fails, the parser counts tabs by itself: `tabsAsSpaces` can go, and this with it.
+  // Once this one fails, the parser counts tabs by itself: see which tests fail without
+  // `tabsAsSpaces`, and keep only what they need of it.
   // https://github.com/TanStack/markdown/issues/58
   test.failing("the parser counts it without help", () => {
     expect(parseMarkdown("- a\n\t- b").children).toHaveLength(1);
@@ -505,6 +506,7 @@ describe("code that opens beside a list marker", () => {
   });
 
   // Once this one fails, the parser sees such a fence open: `hideCode` can go, and this with it.
+  // https://github.com/TanStack/markdown/issues/60
   test.failing("is seen by the parser without help", () => {
     const [list] = parseMarkdown("- ```\n  [a]: b\n  ```").children;
     expect(JSON.stringify(list)).toContain("[a]: b");
