@@ -29,6 +29,8 @@ export function taskTextAsText(body: string, code = inFences(body.split("\n"))) 
 const HIDDEN = "\uE001";
 const FENCE = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
 const FOOTNOTE = /^ {0,3}\[\^[^\]]+\]:/;
+/** How far in a line is for the parser, which counts no other kind of space. */
+const spacesBefore = (line: string) => /^ */.exec(line)![0].length;
 /** What is before a fence beside a marker, a task's box aside: as far in as the item's text. */
 const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
 
@@ -41,7 +43,7 @@ const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
  *   definition further out than the item's text isn't code that was left open, but one to read.
  * - The closing fence is written further in, which an item leaves room for. Not below a footnote,
  *   which it would then be the text of.
- * - Code that its item ends gets a closing fence.
+ * - Code that its item ends gets a closing fence, unless a line further out could have ended it.
  *
  * `open` is the fence that the parser has open there.
  */
@@ -50,7 +52,7 @@ function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | nul
   const lines = text.split("\n");
   const read: string[] = [];
   let open = "";
-  let besideMarker = false;
+  let unseen = false;
   let textAt = 0;
   let inFootnote = false;
   /** Where to write the fence that is missing, and that fence. */
@@ -62,23 +64,27 @@ function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | nul
     const belowFootnote = inFootnote;
     inFootnote = !open && (FOOTNOTE.test(line) || (inFootnote && indent >= 4));
     if (kind === "open") {
-      besideMarker = !fence;
-      textAt = BEFORE_FENCE.exec(line)?.[1]!.length ?? 0;
+      const before = BEFORE_FENCE.exec(line)?.[1] ?? "";
+      // Beside a marker, or as far in as only an item's text is.
+      unseen = !fence && (/\S/.test(before) || before.startsWith("    "));
+      textAt = /\S/.test(before) ? before.length : 2;
       if (fence && !open) {
         let end = i + 1;
-        while (kinds[end] === "text") end++;
-        if (end < lines.length && kinds[end] !== "close") {
+        let inside = true;
+        for (; kinds[end] === "text"; end++)
+          inside &&= !lines[end]!.trim() || spacesBefore(lines[end]!) >= indent;
+        if (inside && kinds[end] !== "close" && /^ *\S/.test(lines[end] ?? "")) {
           while (!lines[end - 1]!.trim()) end--;
           missing = { below: end - 1, fence: line.slice(0, indent) + fence };
         }
       }
     }
-    if (kind === "close" && besideMarker && !open && fence && !belowFootnote) {
+    if (kind === "close" && unseen && !open && fence && !belowFootnote) {
       read.push(`    ${line.trimStart()}`);
       continue;
     }
     const misread = fence || (DEFINES.test(line) && indent >= textAt);
-    if (kind === "text" && besideMarker && !open && misread) {
+    if (kind === "text" && unseen && !open && misread) {
       read.push(line.replace(/^ */, (space) => space + HIDDEN));
       inFootnote = false;
       continue;
@@ -100,7 +106,9 @@ function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | nul
  * parser. What is code is found once, in the body as written: with its tabs turned into spaces, a
  * line of code that keeps one could look like the end of it.
  */
-export function asPageReads(body: string): { text: string; shown: <T>(read: T) => T } {
+export function asPageReads(saved: string): { text: string; shown: <T>(read: T) => T } {
+  // The parser drops a byte order mark, which would count as a column.
+  const body = saved.replace(/^\uFEFF/, "");
   const kinds = fenceLines(body.split("\n"));
   const inCode = kinds.map((kind) => kind !== null);
   const written = taskTextAsText(tabsAsSpaces(body), inCode);

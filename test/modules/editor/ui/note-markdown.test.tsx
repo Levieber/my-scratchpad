@@ -479,6 +479,14 @@ describe("code that opens beside a list marker", () => {
     expect(JSON.stringify(children[1])).toContain('{"type":"text","value":"after"}');
   });
 
+  test("isn't taken for one where a byte order mark or a table is", () => {
+    const types = (body: string) => readNote(body).document.children.map(({ type }) => type);
+    expect(types("\uFEFF```js\nx\n```\n\n# After")).toEqual(["code", "heading"]);
+    expect(types("- a\n  ```\n\u00a0```\n  x")).toEqual(["list"]);
+    const table = "| a | b |\n| - | - |\n| 1 | 2 |";
+    expect(types(`- a\n  \`\`\`\n  x\n${table}\n\n# After`)).toEqual(["list", "table", "heading"]);
+  });
+
   test("ends with its item as before, with a closing fence or without", () => {
     const [list] = readNote("- a\n  ```\n    in\n  out\n\n- b").document.children;
     expect(list).toMatchObject({ items: [{ children: [{}, { value: "  in\nout" }] }, {}] });
