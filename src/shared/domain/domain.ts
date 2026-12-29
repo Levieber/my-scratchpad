@@ -348,12 +348,9 @@ export type ShareResult = {
   share: Share;
   embedded: Share[];
   linked: Share[];
-  /** Those of these notes that a visitor gets no text of, since a block can't be taken out safely. */
-  text_hidden: NamedNote[];
+  /** The notes that a visitor finds here and gets no text of: a block can't be taken out safely. */
+  text_hidden: ShareCandidate[];
 };
-
-/** A note, as what is said of it names it. */
-export type NamedNote = { id: string; title: string };
 
 /** A note sharing would bring along, and whether it is shared already. */
 export type ShareCandidate = { id: string; title: string; shared: boolean };
@@ -363,8 +360,8 @@ export type SharePreview = {
   share: Share | null;
   embedded: ShareCandidate[];
   linked: ShareCandidate[];
-  /** Of the note and those above, the ones a visitor would get no text of. */
-  text_hidden: NamedNote[];
+  /** Of the note, those above and those a visitor finds in its views, the ones shown with no text. */
+  text_hidden: ShareCandidate[];
 };
 
 /**

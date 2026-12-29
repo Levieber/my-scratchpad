@@ -1145,8 +1145,9 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
       const preview = (await call("GET", `/api/notes/${id}/share`)).data as SharePreview;
       const made = await share(id);
       const seen = (await visit(made.share.path)).data as SharedNote;
-      const told = hidden ? [{ id, title: "Told" }] : [];
-      expect([body, preview.text_hidden, made.text_hidden]).toEqual([body, told, told]);
+      const told = (shared: boolean) => (hidden ? [{ id, title: "Told", shared }] : []);
+      expect([body, preview.text_hidden]).toEqual([body, told(false)]);
+      expect([body, made.text_hidden]).toEqual([body, told(true)]);
       expect([body, body !== "" && seen.body === ""]).toEqual([body, hidden]);
     }
   });
@@ -1164,6 +1165,17 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     expect(names(await share(host.id))).toEqual([]);
     expect(names(await share(host.id, { embeds: true }))).toEqual(["Shown"]);
     expect(names(await share(host.id, { embeds: true, links: true }))).toEqual(["Linked", "Shown"]);
+  });
+
+  test("and of a shared note that a visitor's view has room for and the owner's hasn't", async () => {
+    const old = await post('# Old\n\n```pad-stat\nquery = "#a"\n    ```\n\nhello', ["v"]);
+    await share(old.id);
+    await post("# Newer", ["v"]);
+    const host = await post("# Host\n\n```pad-view\nquery: #v\nlimit: 1\n```");
+    const told = [{ id: old.id, title: "Old", shared: true }];
+    const preview = (await call("GET", `/api/notes/${host.id}/share`)).data as SharePreview;
+    expect([preview.embedded.map((n) => n.title), preview.text_hidden]).toEqual([["Newer"], told]);
+    expect((await share(host.id)).text_hidden).toEqual(told);
   });
 
   test("a note with more footnotes than can be checked is given up when it has a block", async () => {

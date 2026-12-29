@@ -11,7 +11,7 @@ import { Client } from "@/client/client";
 import { deviceTimeZone } from "@/modules/properties/domain/properties";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { textHidden } from "@/modules/sharing/domain/text-hidden";
-import type { NamedNote, Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
+import type { Share, ShareCandidate, SharePreview } from "@/shared/domain/domain";
 
 const shareLine = (s: Share) =>
   `${s.url}  ${s.title}${s.via ? `  (with ${s.via})` : ""}` +
@@ -32,7 +32,7 @@ const previewLines = (p: SharePreview) =>
   ].join("\n");
 
 /** Says on stderr what a visitor sees no text of: links are stdout's, and --json has the field. */
-const tellHidden = Effect.fn(function* ({ text_hidden = [] }: { text_hidden?: NamedNote[] }) {
+const tellHidden = Effect.fn(function* ({ text_hidden = [] }: { text_hidden?: ShareCandidate[] }) {
   if (!text_hidden.length || (yield* pad).json) return;
   for (const { title } of text_hidden) yield* Console.error(`pad: ${textHidden(title)}`);
   yield* Console.error("pad: See what to check with: pad docs show sharing");

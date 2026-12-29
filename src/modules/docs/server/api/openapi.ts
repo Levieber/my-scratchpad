@@ -1364,14 +1364,9 @@ const shareCandidates = {
 };
 
 const textHidden = {
-  type: "array",
+  ...shareCandidates,
   description:
-    "Those of the note and the notes answered with it that a visitor gets no text of now, since a component block in them can't be taken out safely. The `sharing` page of the documentation says what to check",
-  items: {
-    type: "object",
-    required: ["id", "title"],
-    properties: { id: { type: "string" }, title: { type: "string" } },
-  },
+    "Of the note, the notes answered with it and those a visitor finds in its views, the ones that a visitor gets no text of now, since a component block in them can't be taken out safely. The `sharing` page of the documentation says what to check",
 };
 
 const shareResult = (description: string, headers?: Record<string, object>) => ({

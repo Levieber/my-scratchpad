@@ -81,10 +81,10 @@ export function useShareOf() {
 
 /**
  * A note's link, the notes its embedded views show and what a visitor gets no text of, read while
- * its dialog is open, and again once an edit that was on its way is saved.
+ * its dialog is open, and again once the edits on their way are saved: of this note, or of one it shows.
  */
 export const useSharePreview = (id: string) => {
-  const saving = usePending().some((p) => p.op === "save" && p.id === id);
+  const saving = usePending().some((p) => p.op === "save");
   return useQuery({
     queryKey: [...keys.sharePreview(id), saving],
     queryFn: () => api.sharePreview(id),

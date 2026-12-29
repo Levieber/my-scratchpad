@@ -30,12 +30,7 @@ export function textHiddenOf(id: string, preview: SharePreview | undefined, alon
   // An older server doesn't say.
   const all = preview?.text_hidden ?? [];
   const own = all.some((note) => note.id === id);
-  const shared = new Set(
-    [...(preview?.linked ?? []), ...(preview?.embedded ?? [])].flatMap((n) =>
-      n.shared ? n.id : [],
-    ),
-  );
-  const others = all.filter((note) => note.id !== id && (along || shared.has(note.id)));
+  const others = all.filter((note) => note.id !== id && (along || note.shared));
   const titles = others.slice(0, NAMED).map(({ title }) => title || t.common.untitled);
   return {
     any: own || others.length > 0,

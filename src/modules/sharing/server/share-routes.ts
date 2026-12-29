@@ -20,7 +20,6 @@ import { sendFile } from "@/modules/files/server/send-file";
 import type { ShareResult } from "@/shared/domain/domain";
 import type { Bucket } from "@/shared/server/bucket";
 
-import { withTextHidden } from "./shared-body";
 import {
   embeddedNotes,
   linkedNotes,
@@ -28,6 +27,7 @@ import {
   sharedNote,
   shareOf,
   sharePreview,
+  textHidden,
 } from "./shares";
 
 export const shareRoutes = (
@@ -90,7 +90,7 @@ export const shareRoutes = (
               share: shareOf(result.share, at),
               embedded: membersOf(embedded),
               linked: membersOf(linked),
-              text_hidden: withTextHidden([yield* store.get(id), ...embedded, ...linked]),
+              text_hidden: yield* textHidden(store, id, [...embedded, ...linked], zone),
             } satisfies ShareResult,
             result.created ? 201 : 200,
             result.created ? { location: `/api/notes/${encodeURIComponent(id)}/share` } : undefined,
