@@ -454,19 +454,22 @@ test("a server that isn't running can't have saved anything, so nothing says tha
 test("an answer that is slow but goes on is waited for, however long it takes whole", async () => {
   const { api, storage } = signedIn();
   await api.listNotes("");
+  const pieces = ['[{"title"', ":", '"é', '"', "}", "]"];
   using slow = Bun.serve({
     port: 0,
-    fetch: () =>
-      new Response(
-        ReadableStream.from(
-          (async function* () {
-            for (const piece of ['[{"title"', ":", '"é', '"', "}", "]"]) {
-              await Bun.sleep(150);
-              yield new TextEncoder().encode(piece);
-            }
-          })(),
-        ),
-      ),
+    fetch: () => {
+      const left = [...pieces];
+      return new Response(
+        new ReadableStream({
+          async pull(body) {
+            await Bun.sleep(150);
+            const piece = left.shift();
+            if (piece === undefined) body.close();
+            else body.enqueue(new TextEncoder().encode(piece));
+          },
+        }),
+      );
+    },
   });
   const through = createApi(connect(slow.url.origin, storage.auth, { silenceMs: 600 }));
   expect(await through.listNotes("")).toMatchObject([{ title: "é" }]);
