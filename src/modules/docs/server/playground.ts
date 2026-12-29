@@ -10,7 +10,7 @@ import { readJson, readListQuery, refuse, type Request } from "@/app/server/http
 import { withoutLimit } from "@/app/storage/limit";
 import { Store } from "@/app/storage/store";
 import { componentProblems } from "@/modules/blocks/domain/component-problems";
-import { leafComponents } from "@/modules/blocks/domain/components";
+import { componentsInBody, leafComponents } from "@/modules/blocks/domain/components";
 import {
   overLimit,
   PLAYGROUND_LIMITS,
@@ -18,7 +18,7 @@ import {
   type PlaygroundResult,
 } from "@/modules/docs/domain/playground";
 import { dayIn } from "@/modules/properties/domain/properties";
-import { componentsIn, sharedNote, Trial } from "@/modules/sharing/server/shares";
+import { sharedNote, Trial } from "@/modules/sharing/server/shares";
 import type { Problem } from "@/shared/domain/problems";
 import { ruled } from "@/shared/domain/rules";
 
@@ -150,7 +150,7 @@ export const readPlayground = (req: Request) =>
     const day = Date.parse(`${today ?? "2000-01-01"}T00:00:00.000Z`);
     if (today !== undefined && (Number.isNaN(day) || dayIn("UTC", day) !== today))
       return yield* refuse("invalidBody", 400, ruled("playgroundToday"));
-    const over = overLimit(input, () => leafComponents(componentsIn(body ?? "")).length);
+    const over = overLimit(input, () => leafComponents(componentsInBody(body ?? "")).length);
     if (over)
       return yield* refuse(
         "invalidBody",
