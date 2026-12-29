@@ -27,6 +27,25 @@ function hasComponent(blocks: readonly BlockNode[]): boolean {
   });
 }
 
+const FOOTNOTE = /^ {0,3}\[\^[^\]]+\]:[ \t]*(.*)$/;
+const FOOTNOTE_LINE = /^(?: {4}|\t)/;
+
+/**
+ * What each footnote of a body holds, as the parser reads it. The document has only those the text
+ * refers to, and the first of two with one name, but the body that goes out has them all.
+ */
+function footnotesIn(body: string): string[] {
+  const found: string[][] = [];
+  let open: string[] | null = null;
+  for (const line of body.split(/\r\n?|\n/)) {
+    const [, first] = FOOTNOTE.exec(line) ?? [];
+    if (first !== undefined) found.push((open = [first]));
+    else if (open && FOOTNOTE_LINE.test(line)) open.push(line.replace(FOOTNOTE_LINE, ""));
+    else open = null;
+  }
+  return found.map((lines) => lines.join("\n"));
+}
+
 /**
  * The body with each component fence replaced by `placeholder`'s lines (none: removed), and the
  * components each held. A body the parser still finds a component in, which the line scan
@@ -54,7 +73,9 @@ export function withPlaceholders(
   });
   replaced.push(...lines.slice(next));
   const text = replaced.join("\n");
-  const ok = !hasComponent(parseMarkdown(text).children);
+  const ok = ![text, ...footnotesIn(text)].some((part) =>
+    hasComponent(parseMarkdown(part).children),
+  );
   return {
     body: ok ? text : "",
     components: parsed.map((p) => (p.status === "ok" ? p.component : null)),

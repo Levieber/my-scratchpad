@@ -1065,6 +1065,27 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     expect(seen.body).toContain("# Home");
   });
 
+  test("nor one in a footnote, whether or not the text refers to it", async () => {
+    const block = ["```pad-stat", 'label = "Open"', 'query = "#secret-tag"', "```"];
+    const under = block.map((line) => `    ${line}`).join("\n");
+    const first = `[^1]: ${block.join("\n    ")}`;
+    const bodies = [
+      `text[^1]\n\n${first}`,
+      `text\n\n${first}`,
+      `text[^1]\n\n[^1]: one\n${first}`,
+      `text[^1]\n\n${first.replaceAll("\n", "\r\n")}`,
+      `1. ~~~\n   code\n\ntext[^1]\n\n[^1]: note\n${under}`,
+      `1. ~~~\n   code\n\ntext[^1]\n\n[^1]: note\n${under.replaceAll("    ", "\t")}`,
+    ];
+    for (const body of bodies) {
+      const { share: s } = await share((await post(body)).id);
+      const seen = (await visit(s.path)).data as SharedNote;
+      expect(JSON.stringify(seen)).not.toContain("secret-tag");
+    }
+    const { share: plain } = await share((await post("text[^1]\n\n[^1]: a note")).id);
+    expect(((await visit(plain.path)).data as SharedNote).body).toContain("[^1]: a note");
+  });
+
   test("a note an embedded view lists comes without its component blocks", async () => {
     const dashboard = await post("# Dash\n\n```pad-view\nquery: #hidden-query\n```\ntext", [
       "board",
