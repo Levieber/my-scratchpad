@@ -122,6 +122,7 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 - **No command for settings:** they are preferences. A required one with a default is never asked for, so give the server's address none.
 - **A new screen is pushed,** never put in place of the one that is there. A command's first screen sets no title of its own.
 - **The empty view comes only after the answer,** or it flashes while loading.
+- **A toast's title says what matters by itself.** [Over a closed window](https://developers.raycast.com/api-reference/feedback/toast), as after a hotkey, Raycast shows a HUD in its place, which has no room for the message.
 - **No analytics and no access to the Keychain.** A program it downloads comes from its maker's own server, with its hash checked.
 - **It has to do more than Raycast does by itself,** such as Quicklinks or Clipboard History.
 - **It runs on macOS and Windows:** give both a shortcut, and use nothing that only one has.

@@ -3,6 +3,7 @@
 import { renewHeld, revoke, type SignInStore } from "@/client/oauth";
 import type { StoredOAuth } from "@/modules/access/domain/oauth";
 import type { Scope } from "@/modules/access/domain/scopes";
+import { deriveTitle } from "@/modules/notes/domain/title";
 import { ifMatchHeader } from "@/modules/notes/domain/versions";
 import { queryProblems } from "@/modules/search/domain/query-problems";
 import type {
@@ -74,6 +75,9 @@ const EARLY_MS = 60_000;
 /** How long the server may be silent, before its answer or in the middle of it: a slow one goes on. */
 const SILENCE_MS = 15_000;
 
+/** The slowest a text may go up, in characters a millisecond: the server is silent until it has it. */
+const SLOWEST_UPLOAD = 20;
+
 // How a connection that was never made fails: nothing was sent, so nothing can have been saved.
 const NEVER_SENT = new Set<unknown>([
   "ECONNREFUSED",
@@ -82,16 +86,22 @@ const NEVER_SENT = new Set<unknown>([
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
-type Failed = { code?: unknown; syscall?: unknown } | undefined;
+/** A certificate is refused before anything is sent: Node has a code for each way it is wrong. */
+const BAD_CERTIFICATE = /CERT|^UNABLE_TO_/;
+
+type Failed = { code?: unknown; syscall?: unknown; errors?: Failed[]; cause?: Failed };
 
 /**
- * Node tells it in the error's cause, and Bun in the error itself. Other codes, such as a network
- * that is gone, also end a connection that had sent all of it: only `connect` says it hadn't.
+ * Node tells it in the error's cause, with one error for each address it tried, and Bun in the
+ * error itself. Other codes, such as a network that is gone, also end a connection that had sent
+ * all of it: only `connect` says it hadn't.
  */
-const neverSent = (error: unknown) =>
-  [error as Failed, (error as { cause?: Failed }).cause].some(
-    (e) => NEVER_SENT.has(e?.code) || e?.syscall === "connect",
-  );
+const neverSent = ({ code, syscall, errors, cause }: Failed): boolean =>
+  NEVER_SENT.has(code) ||
+  (typeof code === "string" && BAD_CERTIFICATE.test(code)) ||
+  syscall === "connect" ||
+  (errors !== undefined && errors.length > 0 && errors.every(neverSent)) ||
+  (cause !== undefined && neverSent(cause));
 
 /**
  * A request that got no answer of the server's. A write may have reached it all the same, and
@@ -169,14 +179,14 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
 
     const silence = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const wait = () => {
+    const wait = (longer = 0) => {
       clearTimeout(timer);
       timer = setTimeout(
         () => silence.abort(new DOMException("The server went silent", "TimeoutError")),
-        silenceMs,
+        silenceMs + longer,
       );
     };
-    wait();
+    wait(typeof init.body === "string" ? init.body.length / SLOWEST_UPLOAD : 0);
     try {
       const res = await fetch(`${url}${path}`, { ...init, headers, signal: silence.signal });
       try {
@@ -193,10 +203,10 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
 
   const failure = (error: unknown, doubt: string | undefined) => {
     if (error instanceof Error && error.name === "TimeoutError")
-      return unanswered(`${url} didn't answer in ${silenceMs / 1000} seconds`, doubt);
+      return unanswered(`${url} didn't answer in time`, doubt);
     return unanswered(
       `Could not reach ${url}: ${String(error)}`,
-      neverSent(error) ? undefined : doubt,
+      neverSent(error as Failed) ? undefined : doubt,
     );
   };
 
@@ -264,7 +274,8 @@ const at = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 type SavedNote = Note & Partial<Pick<AnsweredNote, "problems">>;
 
 const holds = (note: Note, { title, body, tags }: NoteInput) =>
-  (title === undefined || title === note.title) &&
+  // The server titles a note left without one.
+  (title === undefined || (title.trim() || deriveTitle(body ?? note.body)) === note.title) &&
   (body === undefined || body === note.body) &&
   (tags === undefined || tags.toSorted().join() === note.tags.toSorted().join());
 

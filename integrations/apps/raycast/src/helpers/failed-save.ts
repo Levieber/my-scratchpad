@@ -11,3 +11,9 @@ export const failedSave = (error: unknown, ...written: string[]): Toast.Options 
     onAction: () => void Clipboard.copy(written.filter((t) => t.trim()).join("\n\n")),
   },
 });
+
+/**
+ * Reads again the list a form was opened from. `quiet` when a save may have happened: a failure to
+ * read would replace the message that says so, and its way to keep the text.
+ */
+export type Reload = (how?: { quiet: boolean }) => void;

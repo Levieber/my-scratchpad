@@ -14,8 +14,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 
 import { hiddenFirst, textHidden } from "@/modules/sharing/domain/text-hidden";
 
@@ -46,6 +46,7 @@ import {
   unpinNote,
   unshareNote,
 } from "./helpers/api";
+import type { Reload } from "./helpers/failed-save";
 
 // `initialSearch` from a saved view: the list opens on its search, still editable.
 // `focusNoteId` from the widget's "Open in Raycast": that note comes first, so it's selected, until the search changes.
@@ -59,6 +60,20 @@ export function NotesList({
   focusNoteId?: string;
 }) {
   const [search, setSearch] = useState(initialSearch);
+  const quiet = useRef(false);
+  const failed = (title: string) => (e: Error) =>
+    quiet.current
+      ? undefined
+      : void showFailureToast(e, {
+          title,
+          primaryAction: {
+            title: "Retry",
+            onAction: (toast) => {
+              void toast.hide();
+              reload();
+            },
+          },
+        });
   const {
     data: listed,
     isLoading,
@@ -71,18 +86,19 @@ export function NotesList({
       async ({ page }: { page: number }) =>
         pageOf(await listNotes(q, PAGE_SIZE, page * PAGE_SIZE)),
     [search],
-    { failureToastOptions: { title: "Could not list notes" } },
+    { onError: failed("Could not list notes") },
   );
   const {
     data: focused,
     isLoading: isLoadingFocused,
     revalidate: revalidateFocused,
   } = usePromise(async (id: string | undefined) => (id ? getNote(id) : undefined), [focusNoteId], {
-    failureToastOptions: { title: "Could not open the note" },
+    onError: failed("Could not open the note"),
   });
   // The focused note comes from its own fetch: a note past the list's first page is shown from it,
   // so it reloads too, or an edit would send a version that is no longer the note's.
-  const reload = () => {
+  const reload: Reload = ({ quiet: quietly } = { quiet: false }) => {
+    quiet.current = quietly;
     void revalidate();
     if (focusNoteId) void revalidateFocused();
   };
@@ -168,7 +184,10 @@ export function NotesList({
       pagination={pagination}
       searchText={search}
       searchBarPlaceholder="Search (supports #tag, author:agent, in:page)…"
-      onSearchTextChange={setSearch}
+      onSearchTextChange={(text) => {
+        quiet.current = false;
+        setSearch(text);
+      }}
     >
       {error && data.length === 0 ? (
         <List.EmptyView
@@ -181,7 +200,7 @@ export function NotesList({
               <Action
                 title={unauthorized ? "Sign in" : "Try Again"}
                 icon={unauthorized ? Icon.Person : Icon.ArrowClockwise}
-                onAction={reload}
+                onAction={() => reload()}
               />
               <Action
                 title="Change Server…"
@@ -324,7 +343,7 @@ export function NotesList({
                     title="Reload"
                     icon={Icon.ArrowClockwise}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
-                    onAction={reload}
+                    onAction={() => reload()}
                   />
                   <Action.OpenInBrowser title="Open Trash" icon={Icon.Trash} url={trashUrl()} />
                   {/* Signing out keeps the address, so Raycast doesn't ask for it again. */}
@@ -381,7 +400,7 @@ async function leave(then: () => void) {
   then();
 }
 
-function RenameForm({ note, onRenamed }: { note: Note; onRenamed: () => void }) {
+function RenameForm({ note, onRenamed }: { note: Note; onRenamed: Reload }) {
   const { pop } = useNavigation();
 
   async function submit({ title }: { title: string }) {
@@ -401,7 +420,7 @@ function RenameForm({ note, onRenamed }: { note: Note; onRenamed: () => void }) 
       pop();
     } catch (e) {
       Object.assign(toast, { style: Toast.Style.Failure, ...describeError(e) });
-      if (isUnconfirmed(e)) onRenamed();
+      if (isUnconfirmed(e)) onRenamed({ quiet: true });
     }
   }
 

@@ -8,7 +8,7 @@ import {
   renameLinks,
   updateNote,
 } from "@integrations/apps/raycast/src/helpers/api";
-import { failedSave } from "@integrations/apps/raycast/src/helpers/failed-save";
+import { failedSave, type Reload } from "@integrations/apps/raycast/src/helpers/failed-save";
 import {
   Action,
   ActionPanel,
@@ -51,7 +51,7 @@ export async function offerLinkUpdate(renamed: Note, from: string) {
 
 type Values = { title: string; body: string; tags: string[] };
 
-export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => void }) {
+export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: Reload }) {
   const { pop } = useNavigation();
   const { data: tags = [], isLoading } = usePromise(listTags, []);
   // Keep the note's own tags pickable even before the list arrives.
@@ -81,7 +81,7 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
         return true;
       } catch (error) {
         Object.assign(toast, failedSave(error, values.title, values.body));
-        if (isUnconfirmed(error)) onSaved();
+        if (isUnconfirmed(error)) onSaved({ quiet: true });
         return false;
       }
     },

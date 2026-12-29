@@ -408,6 +408,15 @@ describe("when the answer is lost after the server saved", () => {
     expect([saved.title, saved.body]).toEqual(["Renamed", "two"]);
   });
 
+  test("an edit that clears the title was saved too, under the title the server gives it", async () => {
+    using way = await losing(
+      () => {},
+      (method) => method === "PATCH",
+    );
+    const saved = await way.through.updateNote(way.note, { title: "", body: "# Shopping\nmilk" });
+    expect(saved.title).toBe("Shopping");
+  });
+
   test("an edit nobody could read again is saved by the next try, not refused over itself", async () => {
     using way = await losing(() => {});
     const error = await refused(way.through.updateNote(way.note, { body: "two" }));
@@ -424,7 +433,7 @@ describe("when the answer is lost after the server saved", () => {
 
     const read = describeError(await refused(way.through.getNote(way.note.id)));
     expect(read.title).toBe("Server unavailable");
-    expect(read.message).toContain("didn't answer in 0.5 seconds");
+    expect(read.message).toContain("didn't answer in time");
   });
 });
 
@@ -442,6 +451,9 @@ test("a server that isn't running can't have saved anything, so nothing says tha
     node({ code: "ECONNREFUSED" }),
     node({ code: "UND_ERR_CONNECT_TIMEOUT" }),
     node({ code: "EHOSTUNREACH", syscall: "connect" }),
+    node({ code: "ENETUNREACH", errors: [{ syscall: "connect" }, { syscall: "connect" }] }),
+    node({ code: "DEPTH_ZERO_SELF_SIGNED_CERT" }),
+    node({ code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" }),
     Object.assign(new TypeError("Unable to connect"), { code: "ECONNREFUSED" }),
   ])
     expect(await told(never)).toBe("Server unavailable");
@@ -473,6 +485,21 @@ test("an answer that is slow but goes on is waited for, however long it takes wh
   });
   const through = createApi(connect(slow.url.origin, storage.auth, { silenceMs: 600 }));
   expect(await through.listNotes("")).toMatchObject([{ title: "é" }]);
+});
+
+test("a long text has time to go up on a slow connection", async () => {
+  const { api, storage } = signedIn();
+  await api.listNotes("");
+  using slow = Bun.serve({
+    port: 0,
+    fetch: async () => {
+      await Bun.sleep(600);
+      return Response.json({ title: "Long" });
+    },
+  });
+  const through = createApi(connect(slow.url.origin, storage.auth, { silenceMs: 200 }));
+  expect((await through.createNote({ body: "x".repeat(100_000) })).title).toBe("Long");
+  expect(isUnconfirmed(await refused(through.createNote({ body: "x" })))).toBe(true);
 });
 
 test("a write the server itself refuses or fails is told in its words, not as one that may be done", async () => {

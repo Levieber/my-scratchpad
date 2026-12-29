@@ -11,12 +11,12 @@ import {
 import { useForm, usePromise } from "@raycast/utils";
 
 import { createNote, describeSaved, isUnconfirmed, listTags, noteUrl } from "./helpers/api";
-import { failedSave } from "./helpers/failed-save";
+import { failedSave, type Reload } from "./helpers/failed-save";
 
 type Values = { title: string; body: string; tags: string[] };
 
 // `onCreated` when pushed from the list: it goes back there instead of closing Raycast.
-export function CreateNoteForm({ onCreated }: { onCreated?: () => void }) {
+export function CreateNoteForm({ onCreated }: { onCreated?: Reload }) {
   const { pop } = useNavigation();
   const { data: tags = [], isLoading } = usePromise(listTags, [], {
     failureToastOptions: { title: "Could not load tags" },
@@ -55,7 +55,7 @@ export function CreateNoteForm({ onCreated }: { onCreated?: () => void }) {
         // The form stays open with what was typed, to try again.
         Object.assign(toast, failedSave(error, values.title, values.body));
         // The list behind is where the person looks for it.
-        if (isUnconfirmed(error)) onCreated?.();
+        if (isUnconfirmed(error)) onCreated?.({ quiet: true });
         return false;
       }
     },
