@@ -3,6 +3,7 @@
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import * as Schema from "effect/Schema";
 
+import { tabsAsSpaces } from "@/modules/notes/domain/checklist";
 import { Note } from "@/shared/domain/domain";
 import { type Ruled, ruled } from "@/shared/domain/rules";
 
@@ -94,7 +95,7 @@ const headingsIn = (lines: readonly string[]): Heading[] => {
     return `${found[0]} ${MARK}${i}`;
   });
   if (!could.size) return [];
-  const { children } = parseMarkdown(marked.join("\n"), {
+  const { children } = parseMarkdown(tabsAsSpaces(marked.join("\n")), {
     headingIds: (shown) => MARKED.exec(shown)?.[1] ?? "",
   });
   return children.flatMap((node) => {

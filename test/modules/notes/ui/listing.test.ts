@@ -175,6 +175,11 @@ describe("cardBody", () => {
     expect(card("\t## Day one\n- a")).toBe("## Day one\n- a");
   });
 
+  test("a rule left first by the title doesn't hide the text up to the next one", () => {
+    const card = cardBody(note({ title: "Trip", body: "# Trip\n\n---\nintro\n---\nmore" }));
+    expect(card).toBe("\n---\nintro\n---\nmore");
+  });
+
   test("an empty body has nothing to show", () => {
     expect(cardBody(note({ title: "T", body: "\n\n" }))).toBe("");
   });

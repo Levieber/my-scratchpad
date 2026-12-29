@@ -12,8 +12,7 @@ import {
 } from "@/modules/blocks/domain/components";
 import { continued, fencesIn } from "@/modules/blocks/domain/fences";
 import { SHARED_FENCE } from "@/modules/blocks/domain/shared-placeholders";
-import { tabsAsSpaces } from "@/modules/notes/domain/checklist";
-import { taskTextAsText } from "@/modules/notes/domain/task-text";
+import { asPageReads, taskTextAsText } from "@/modules/notes/domain/task-text";
 
 const COMPONENT_LANGS: ReadonlySet<string> = new Set(COMPONENT_NAMES);
 
@@ -65,9 +64,7 @@ function componentsRead(body: string, hidden: boolean): Found[] | null {
   const marked = eachLine(body, (text, line) =>
     text.replace(OPENER, (opener) => `${opener}${mark}${lineOf.push(line) - 1}z`),
   );
-  const written = Array.from(
-    new Set([marked, taskTextAsText(marked), taskTextAsText(tabsAsSpaces(marked))]),
-  );
+  const written = Array.from(new Set([marked, taskTextAsText(marked), asPageReads(marked)]));
   const texts = [...written];
   if (hidden) {
     // Referred to from the top, a footnote is shown, and front matter is no longer that. Each gets a

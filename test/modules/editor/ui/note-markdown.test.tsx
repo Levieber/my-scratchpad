@@ -387,6 +387,27 @@ describe("a tab that indents a line counts as the columns up to the next multipl
     expect(list).toMatchObject({ items: [{ children: [{ type: "list", items: [{}, {}] }] }] });
   });
 
+  test("code that opens beside a marker keeps each of its lines as written", () => {
+    const code = (text: string) => {
+      const [list] = readNote(text).document.children;
+      return list?.type === "list" ? list.items[0]!.children : [];
+    };
+    const yaml = "[section]: value\n[^1]: b";
+    expect(code(`1.\t\`\`\`yaml\n${yaml.replace(/^/gm, "\t")}\n\t\`\`\``)).toMatchObject([
+      { type: "code", value: yaml },
+    ]);
+    expect(code("-\t```\n\t\t```\n\t- [ ] # x\n\t```")).toMatchObject([
+      { type: "code", value: "\t```\n- [ ] # x" },
+    ]);
+    const inner = "-\t````md\n\t```\n\tx\n\t````\n\nsee[^1]\n\n[^1]: foot";
+    expect(readNote(inner).document.children.at(-1)?.type).toBe("footnotes");
+  });
+
+  test("a line that only looks like a definition further out is still shown", () => {
+    for (const body of ["-\t- a\n\n\t[b]: c", "-\t- ```\n\t[b]: c"])
+      expect(JSON.stringify(readNote(body).document.children)).toContain("[b]: c");
+  });
+
   test("another kind of space before a line isn't counted twice", () => {
     expect(readNote("\uFEFF# Title\n\n- a\n\t- b").document.children[0]?.type).toBe("heading");
     const spaces = "\u00A0".repeat(5);

@@ -79,7 +79,9 @@ export function cardBody(note: Note, lines = 12): string {
   for (const line of rest) while (!line.startsWith(shared)) shared = shared.slice(0, -1);
   const [top = "", ...below] = shown.map((line) => line.slice(shared.length));
   const isItem = /^\s*(?:[-*+]|\d+[.)])\s/.test(top);
-  return [isItem ? top : top.trimStart(), ...below].join("\n").trimEnd();
+  const card = [isItem ? top : top.trimStart(), ...below].join("\n").trimEnd();
+  // A rule first would make front matter of what follows, which isn't shown.
+  return card.startsWith("---") ? `\n${card}` : card;
 }
 
 export type Group = { label: string; notes: Note[] };

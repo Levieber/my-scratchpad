@@ -87,7 +87,12 @@ function opensItems(text: string, isItem: (from: number, number: string | undefi
     at += marker[0].length;
     from = columnAfter(marker[0].trimStart(), from);
   }
-  return { items, rest: text.slice(at), end: from };
+  const rest = text.slice(at);
+  // Beside a fence the whole gap counts, and is written: the lines of its code are indented to it,
+  // and further out the parser would take one like `[a]: b` for a definition.
+  const last = items.at(-1);
+  if (last && OPEN.test(rest)) last.to = from;
+  return { items, rest, end: from };
 }
 
 /**
@@ -112,7 +117,13 @@ function fenceWalker() {
   const textColumn = (depth = 1) => around.at(-depth)?.to ?? 0;
   /** The column that `tabsAsSpaces` writes for `column`: on the same side of each item's text. */
   const placed = (column: number) => {
-    const inside = around.findLastIndex((item) => item.to <= column);
+    // Searched by halves: a long note can have each of its lines below a list nested deep.
+    let [inside, after] = [-1, around.length];
+    while (after - inside > 1) {
+      const middle = (inside + after) >> 1;
+      if (around[middle]!.to <= column) inside = middle;
+      else after = middle;
+    }
     const next = around[inside + 1];
     const at = column - (around[inside]?.without ?? 0);
     return next ? Math.min(at, next.to - next.without - 1) : at;
@@ -123,8 +134,8 @@ function fenceWalker() {
   let codeIndent = 0;
   /** The column that a fence has to be near to close the one that is open. */
   let closesAt = 0;
-  /** Whether the fence opened on the line of an item's marker. */
-  let besideMarker = false;
+  /** The column written for a fence that opens on the line, beside a marker. */
+  let besideMarker: number | null = null;
   /** Whether the line is the text of code, or the fence that ends it. */
   let isText = false;
   const leaveFootnote = () => {
@@ -199,7 +210,7 @@ function fenceWalker() {
     if (fence) {
       opened = line;
       codeColumn = items.length ? end : Math.max(column, textColumn());
-      besideMarker = items.length > 0;
+      if (items.length) besideMarker = writtenText();
       codeIndent = items.length
         ? writtenText()
         : codeColumn === column
@@ -213,11 +224,11 @@ function fenceWalker() {
   return {
     isCode(text: string) {
       line++;
+      besideMarker = null;
       return read(text.replace(/\r$/, ""));
     },
     isText: () => isText,
-    /** Whether the line ends code that opened beside a marker. */
-    endsBesideMarker: () => isText && !fence && besideMarker,
+    besideMarker: () => besideMarker,
     /** The column to write the line at. */
     indent: () => indent,
     /** Where the text of the code starts, and the column to write what is at `column` of it. */
@@ -228,6 +239,9 @@ function fenceWalker() {
     unclosed: () => (fence ? opened : null),
   };
 }
+
+/** What the parser takes out of the text, wherever it is, as the definition of a link or footnote. */
+const DEFINES = /^ {0,3}\[[^\]]+\]:/;
 
 /** What a line starts with that says which list item it is in: spaces, tabs and markers. */
 const LEAD = /^([^\S\r]*)((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)/;
@@ -253,17 +267,20 @@ export function tabsAsSpaces(body: string): string {
         for (; column < upTo && (text[taken] === "\t" || text[taken] === " "); taken++)
           column += text[taken] === "\t" ? 4 - (column % 4) : 1;
         const past = Math.max(0, column - upTo);
-        const at = fences.codeAt(column) + past;
-        // Looking for definitions, the parser doesn't see a fence beside a marker open, and would
-        // take one less than four columns in for another that opens, and never ends.
-        const more = /^ */.exec(text.slice(taken))![0].length;
-        const least = fences.endsBesideMarker() && column >= 4 ? 4 - more : 0;
-        return " ".repeat(Math.max(at, least)) + text.slice(taken);
+        const line = " ".repeat(fences.codeAt(column) + past) + text.slice(taken);
+        // Level with its code instead, where the parser doesn't take it for a definition.
+        return DEFINES.test(line) && !DEFINES.test(text)
+          ? " ".repeat(fences.codeAt(upTo)) + text.slice(taken)
+          : line;
       }
       const [lead, space, markers] = LEAD.exec(text) as unknown as [string, string, string];
       if (!lead.includes("\t") && fences.indent() === space.length) return text;
-      const gaps = markers.replace(/[ \t]+/g, gapOf);
-      return " ".repeat(fences.indent()) + gaps + text.slice(lead.length);
+      const written = " ".repeat(fences.indent()) + markers.replace(/[ \t]+/g, gapOf);
+      const fenceAt = fences.besideMarker();
+      const start = fenceAt === null ? written : written.trimEnd().padEnd(fenceAt);
+      const line = start + text.slice(lead.length);
+      // Too far in to define a link or a footnote as it is written, it is still text further out.
+      return DEFINES.test(line) && !DEFINES.test(text) ? line.replace("[", "\\[") : line;
     })
     .join("\n");
 }
