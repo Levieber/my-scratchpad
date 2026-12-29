@@ -64,7 +64,7 @@ export function ActionsSection() {
             </Button>
             <Button pending>Sign in</Button>
             <Button variant="outline" destructive pending>
-              Revoke link
+              Empty trash
             </Button>
           </StateRow>
           <StateRow label="Notices (icon and words, never color alone)">

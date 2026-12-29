@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
+import { ROOT } from "@test/support";
+import { Glob } from "bun";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { ComponentsView } from "@/app/ui/components/dev/components-view";
@@ -12,7 +16,41 @@ import { TooltipProvider } from "@/shared/ui/components/overlays/hint";
 const slotsOf = (html: string) =>
   [...html.matchAll(/data-slot="([^"]+)"/g)].map(([, slot = ""]) => slot);
 
+/** Components the workbench doesn't show by themselves, each with where to see it. */
+const SHOWN_ELSEWHERE: Record<string, string> = {
+  "controls/calendar-jump": "a part of DateField's calendar",
+  "controls/calendar-views": "a part of DateField's calendar",
+  "controls/multi-select-popover": "what MultiSelect opens",
+  "controls/select-popover": "what Select opens",
+  "frame/app-version": "a line of Settings, empty in a build with no commit",
+  "frame/boot-end": "nothing to see: it takes the app's first logo away",
+  "frame/page-actions": "a part of PageHeader",
+  "frame/page-body": "a part of Page",
+  "messages/error-boundary": "nothing to see: it shows CrashScreen when what is in it breaks",
+  "messages/status-screen": "what CrashScreen and NotFoundScreen are made of",
+  "messages/uncaught-notice": "mounted by the app itself: a button of the workbench shows it",
+};
+
 describe("dev workbench", () => {
+  // Whoever builds a screen looks there for the control to use, and makes a second one of what
+  // they don't find.
+  test("every component is on the workbench, or says where to see it", () => {
+    const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
+    const dev = [...new Glob("src/app/ui/components/dev/*.tsx").scanSync({ cwd: ROOT })]
+      .concat([...new Glob("src/app/ui/components/dev/sections/*.tsx").scanSync({ cwd: ROOT })])
+      .map(read)
+      .join("\n");
+    const folder = "src/shared/ui/components/";
+    const files = [...new Glob(`${folder}**/*.tsx`).scanSync({ cwd: ROOT })];
+    expect(files.length).toBeGreaterThan(40);
+    const missing = files
+      .map((file) => file.slice(folder.length, -".tsx".length))
+      .filter((name) => !dev.includes(`from "@/shared/ui/components/${name}"`))
+      .toSorted();
+    // Equal, not contained: one that is shown at last leaves the list.
+    expect(missing).toEqual(Object.keys(SHOWN_ELSEWHERE));
+  });
+
   test("components view renders every design-layer primitive family and state with pad- slots", () => {
     const html = renderToStaticMarkup(
       <TooltipProvider>
@@ -73,6 +111,11 @@ describe("dev workbench", () => {
       "pad-rail-branch",
       "pad-rail-more",
       "pad-rail-button",
+      "pad-busy",
+      "pad-stale-bar",
+      "pad-stale-label",
+      "pad-demo-warning",
+      "pad-action-status",
     ])
       expect([slot, html.includes(`data-slot="${slot}"`)]).toEqual([slot, true]);
 

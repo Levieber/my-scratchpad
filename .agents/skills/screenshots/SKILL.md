@@ -5,7 +5,7 @@ description: Capture, visually inspect, and upload PWA screenshots for PRs or re
 
 # Screenshots
 
-Uses `scripts/screenshots.ts` (made-up notes on an in-memory server, system Chrome via `playwright-core` at 2× default; set `CHROME` if missing; never touches a real scratchpad). Prototypes: [prototype](../prototype/SKILL.md). Videos/frames: [videos](../videos/SKILL.md). Viewports: `checklists/screens.toml`.
+Uses `scripts/screenshots.ts` (made-up notes on an in-memory server, system Chrome via `playwright-core` at 2× default; set `CHROME` if missing; never touches a real scratchpad). Videos/frames: [videos](../videos/SKILL.md). Viewports: `checklists/screens.toml`.
 
 1. **Temporary scenario** (outside repo or in `dist/`; never commit; no imports):
    ```ts

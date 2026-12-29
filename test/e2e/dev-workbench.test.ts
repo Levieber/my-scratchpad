@@ -58,6 +58,39 @@ describeE2E("dev workbench in development", () => {
     expect(labels.filter((label) => label.cut > 0)).toEqual([]);
   });
 
+  test("no two buttons have the same name, so that each can be told from the others", async () => {
+    const page = await open(1280, "/_dev/components");
+    await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
+    const tree = await page.getByRole("main").ariaSnapshot();
+    const names = [...tree.matchAll(/- button "((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]!);
+    expect(names.length).toBeGreaterThan(30);
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
+  });
+
+  test("what waits and what went wrong can be seen, the screens that fill the window too", async () => {
+    const page = await open(390, "/_dev/components");
+    const busy = page.locator('[data-slot="pad-busy"]');
+    await busy.waitFor();
+    expect(await busy.getAttribute("aria-busy")).toBe("true");
+    await page.getByRole("button", { name: "Answer" }).click();
+    expect(await busy.getAttribute("aria-busy")).toBe("false");
+
+    const notice = page.locator('[data-slot="pad-uncaught-notice"]');
+    await page.getByRole("button", { name: "Show the notice" }).click();
+    await notice.waitFor();
+    await page.getByRole("button", { name: "Hide the notice" }).click();
+    await notice.waitFor({ state: "detached" });
+
+    await page.getByRole("link", { name: "CrashScreen" }).click();
+    await page.locator('[data-slot="pad-crash"]').waitFor();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Reload" }).click();
+    await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
+    await page.getByRole("link", { name: "NotFoundScreen" }).click();
+    await page.locator('[data-slot="pad-not-found"]').waitFor();
+    expect(await violations(page)).toEqual([]);
+  });
+
   test("a badge's text sits the same inside a button as outside one", async () => {
     const page = await open(1280, "/_dev/components");
     await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
