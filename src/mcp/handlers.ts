@@ -13,6 +13,7 @@ import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { queryProblems } from "@/modules/search/domain/query-problems";
 import type { AnsweredNote, ListedNote } from "@/shared/domain/domain";
 
+import { keptApart } from "./apart";
 import { modelApart, reporting, worded } from "./calls";
 import { LONG_NOTE_CHARS, Notes, UPDATED_LINKS_SHOWN } from "./tools";
 
@@ -54,13 +55,6 @@ const readNote = (
 ) =>
   Effect.gen(function* () {
     const wantsPart = Object.values(asked).some((value) => value !== undefined);
-    if (full && wantsPart)
-      return yield* new ApiError({
-        status: 400,
-        code: "invalidParam",
-        message:
-          "`full` reads the whole note: leave it out to read a part, or leave out `section`, `lines` and `from_char`.",
-      });
     if (wantsPart) {
       const { left_out, ...part } = yield* client.part(id, {
         ...asked,
@@ -315,5 +309,5 @@ export const Handlers = Notes.toLayer(
           : Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => Effect.map(client.shares(), (shares) => ({ shares })),
     }),
-  ).pipe(Effect.map(modelApart), Effect.map(worded), Effect.map(reporting)),
+  ).pipe(Effect.map(modelApart), Effect.map(keptApart), Effect.map(worded), Effect.map(reporting)),
 );

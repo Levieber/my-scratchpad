@@ -11,7 +11,7 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 
 - **A small request:** go on. **An issue:** read it with its comments, and label it `in progress`. **"The next issue":** `issue-order -n` picks it. It takes `ready` ones that nobody is on and that wait for nothing: bugs first, then by milestone, priority, the order of their series, and the lowest number.
 - **It could lose data, show it to another account, or break the deploy,** a new way to delete included: load `risky-change` now, before any code.
-- **It says how a screen should look, and that is still open:** load `prototype`.
+- **It adds or changes a screen, and its look is still open:** load `prototype` now, before any code of the screen. An issue labelled `ready` may still need this: the sketch is made when somebody starts on it.
 - **Several decisions are the user's to make:** offer to go through them (`grill`).
 - **It is more than a small change:** write a short plan and wait for a yes. Say what changes for people, the API's shape, the files, and what has to come first. Say whether it ends in pull requests, without how many.
 

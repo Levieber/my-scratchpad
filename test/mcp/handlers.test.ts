@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { apiOn, type TestServer, testServer } from "@test/support";
+import * as Tool from "effect/ai/Tool";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { Client, WritingAs } from "@/client/client";
+import { Client, Operation, WritingAs } from "@/client/client";
 import { ANSWERS, type ToolName } from "@/mcp/answers";
 import { Handlers } from "@/mcp/handlers";
 import { Notes, UPDATED_LINKS_SHOWN } from "@/mcp/tools";
@@ -50,7 +52,7 @@ const call = (
       const handlers = yield* Notes;
       const run = handlers
         .handle(name as never, params as never)
-        .pipe(Effect.flatMap(Stream.runCollect));
+        .pipe(Effect.flatMap(Stream.runCollect), Effect.provideService(Operation, name));
       const [outcome] = yield* author ? Effect.provideService(run, WritingAs, { author }) : run;
       return outcome?.result;
     }).pipe(Effect.provide(layer)),
@@ -544,5 +546,24 @@ describe("MCP handlers (in-process)", () => {
     await call("scratchpad_restore", { id: child.id });
     await call("scratchpad_activity");
     expect([...called].toSorted()).toEqual((Object.keys(ANSWERS) as ToolName[]).toSorted());
+
+    // The hint is what lets an agent call a tool without asking, so it is held to what was sent.
+    const sent = (readonly: boolean) =>
+      Object.values(Notes.tools)
+        .filter(({ annotations }) => Context.get(annotations, Tool.Readonly) === readonly)
+        .map(({ name }) => ({
+          name,
+          methods: server.logs
+            .filter((l) => l.message === "request" && l.annotations["operation"] === name)
+            .map((l) => l.annotations["method"]),
+        }));
+    // Told by its name, or a log that stopped saying the method would pass for reads.
+    expect(sent(false).filter(({ methods }) => methods.every((m) => m === "GET"))).toEqual([]);
+    expect(
+      sent(true).filter(({ methods }) => !methods.length || methods.some((m) => m !== "GET")),
+    ).toEqual([
+      // Its samples are too long for an address, and the server stores nothing of them.
+      { name: "scratchpad_try", methods: expect.arrayContaining(["POST"]) },
+    ]);
   });
 });

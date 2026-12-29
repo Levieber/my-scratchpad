@@ -66,7 +66,7 @@ These need no example:
 - **Access that ends, ends on the next request:** look it up each time, and don't trust what was true when the token was made. Signing out, a removal and a revoked link clear what the browser kept too.
 - **A note's text is only text.** It never becomes markup, a query, a command, a path or a pattern without what makes it safe there, and showing a note fetches nothing from another site. Don't loosen the page's `Content-Security-Policy` to make something work.
 - **An agent will do what a note tells it to.** So the server decides what a tool can do, not the tool's description. What can't be undone, shares, or manages access needs a permission that the person gave knowingly.
-- **A secret is made at random, kept as a hash and shown once.** It is never in an address, a log, an error, a command's arguments or an export, and what a browser's script can read holds none.
+- **A secret is made at random, kept as a hash and shown once.** It is never in an address, a log, an error, a command's arguments or an export, and what a browser's script can read holds none. One that the server has to read again, such as an authenticator's, can't be a hash: encrypt it with a key from a setting, kept out of the database and its backups. Without the key, what needs it stays off.
 - **What can be guessed is limited,** by account and by where it comes from, in a way that a header can't get around. A wrong name and a wrong password get one answer, in about the same time.
 - **Everything from outside has a limit:** its size, its depth, how many, and how long it may take to read.
 - **The server goes to no address that someone chose** without checking where it leads, redirects included: it can reach machines that they can't.

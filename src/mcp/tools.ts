@@ -9,8 +9,6 @@ import { ApiError } from "@/client/client";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 import { DOCS_LANGS } from "@/modules/docs/domain/docs";
 import { PLAYGROUND_LIMITS } from "@/modules/docs/domain/playground";
-import { MAX_PINS } from "@/modules/notes/domain/pins";
-import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
 import { asCode, SEARCH_OPERATORS } from "@/modules/search/domain/search-operators";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
@@ -18,6 +16,7 @@ import { LAYOUT_KEYS, TABLE_COLUMNS } from "@/modules/views/domain/layouts";
 import { NoteId } from "@/shared/domain/domain";
 
 import { declared, type ToolName } from "./answers";
+import { apartText } from "./apart";
 
 const described = <S extends Schema.Top>(schema: S, description: string) =>
   schema.annotate({ description });
@@ -70,7 +69,7 @@ const tool = <const Name extends ToolName, Fields extends Schema.Struct.Fields>(
   fields: Fields,
 ) =>
   Tool.make(name, {
-    description,
+    description: `${description}${apartText(name)}`,
     parameters: Schema.Struct(fields),
     success: declared(name),
     failure: ApiError,
@@ -240,7 +239,7 @@ const Get = read(
     lines: Schema.optional(
       described(
         Schema.NonEmptyString,
-        "Only these lines, counted from 1: `12-40`, `12`, or `12-` to the end. Not with `section`",
+        "Only these lines, counted from 1: `12-40`, `12`, or `12-` to the end",
       ),
     ),
     from_char: Schema.optional(
@@ -436,7 +435,7 @@ const Activity = read(
 const Delete = change(
   "scratchpad_delete",
   { destructive: true, idempotent: true, openWorld: false },
-  `Delete a scratchpad note: it goes to the trash, with its history, for ${TRASH_DAYS} days, where scratchpad_restore brings it back. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
+  `Delete a scratchpad note: it goes to the trash, with its history, where scratchpad_restore brings it back for as many days as the answer says. Check scratchpad_links first, since deleting a note leaves any links to it missing. Only do this when the user asks.`,
   { id, if_match: ifMatch },
 ).annotate(Tool.Title, "Delete note");
 
@@ -449,7 +448,7 @@ const Restore = change(
 
 const Trash = bare(
   "scratchpad_trash",
-  `Trash: the notes (by id) and views (by name) deleted in the last ${TRASH_DAYS} days, each with when it goes for good.`,
+  "Trash: the notes (by id) and views (by name) that were deleted and can still be brought back, each with when it goes for good.",
 ).annotate(Tool.Title, "Trash");
 
 const Tags = bare(
@@ -464,13 +463,13 @@ const Properties = bare(
 
 const Pins = bare(
   "scratchpad_pins",
-  `List the user's pinned notes (at most ${MAX_PINS}), in the order they were pinned. Returns previews; use scratchpad_get for the full body.`,
+  "List the user's pinned notes, in the order they were pinned. Returns previews; use scratchpad_get for the full body.",
 ).annotate(Tool.Title, "Pinned notes");
 
 const Pin = change(
   "scratchpad_pin",
   { destructive: false, idempotent: true, openWorld: false },
-  `Pin a note to the user's home page (at most ${MAX_PINS}). Doesn't change the note's updated_at or history. Only do this when the user asks.`,
+  "Pin a note to the user's home page. Only so many fit, and the refusal says how many. Doesn't change the note's updated_at or history. Only do this when the user asks.",
   { id },
 ).annotate(Tool.Title, "Pin note");
 
@@ -629,7 +628,7 @@ const DuplicateView = change(
 const DeleteView = change(
   "scratchpad_delete_view",
   { destructive: true, idempotent: true, openWorld: false },
-  `Delete a saved view: it goes to the trash for ${TRASH_DAYS} days and keeps its name there; the notes it shows stay. Only do this when the user asks.`,
+  "Delete a saved view: it goes to the trash, where scratchpad_restore_view brings it back for as many days as the answer says, and keeps its name there; the notes it shows stay. Only do this when the user asks.",
   { name: viewName },
 ).annotate(Tool.Title, "Delete view");
 
