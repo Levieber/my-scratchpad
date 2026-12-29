@@ -4,7 +4,11 @@ import {
   isUnconfirmed,
   Note,
 } from "@integrations/apps/raycast/src/helpers/api";
-import { failedSave, type Reload } from "@integrations/apps/raycast/src/helpers/failed-save";
+import {
+  failedSave,
+  type Reload,
+  SOMEONE_NEW,
+} from "@integrations/apps/raycast/src/helpers/failures";
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
 
@@ -27,7 +31,10 @@ export function AppendForm({ note, onAppended }: { note: Note; onAppended: Reloa
         return true;
       } catch (error) {
         // The form stays open with what was typed, to try again.
-        Object.assign(toast, failedSave(error, text));
+        Object.assign(
+          toast,
+          failedSave(error, [text], () => onAppended(SOMEONE_NEW)),
+        );
         if (isUnconfirmed(error)) onAppended({ quiet: true });
         return false;
       }

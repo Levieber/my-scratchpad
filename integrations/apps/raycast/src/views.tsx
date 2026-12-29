@@ -1,31 +1,31 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 
-import { describeError, listViews, viewUrl } from "./helpers/api";
+import { FailedList } from "./components/failed-list";
+import { isBoard, listViews, viewUrl } from "./helpers/api";
 import { NotesList } from "./search-notes";
 
 export default function Command() {
-  const { data, isLoading, error } = usePromise(listViews, [], {
+  const { data, isLoading, error, revalidate } = usePromise(listViews, [], {
     failureToastOptions: { title: "Could not list views" },
   });
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter views…">
-      {!isLoading && (
+      {!isLoading && !error && (
         <List.EmptyView
-          icon={error ? Icon.Warning : Icon.MagnifyingGlass}
-          title={error ? describeError(error).title : "No views"}
-          description={
-            error ? describeError(error).message : "Save a search in the app to see it here"
-          }
+          icon={Icon.MagnifyingGlass}
+          title="No views"
+          description="Save a search in the app to see it here"
         />
       )}
+      {!isLoading && error && <FailedList error={error} onRetry={() => void revalidate()} />}
       {data?.map((view) => (
         <List.Item
           key={view.id}
           title={view.name}
           subtitle={view.query}
-          icon={view.layout === "board" ? Icon.AppWindowGrid3x3 : Icon.List}
+          icon={isBoard(view) ? Icon.AppWindowGrid3x3 : Icon.List}
           actions={
             <ActionPanel>
               <Action.Push

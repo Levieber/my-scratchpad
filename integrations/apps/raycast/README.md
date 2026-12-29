@@ -24,6 +24,12 @@ There is no token to copy. To disconnect, use the **Sign out** action in **Searc
 
 The extension only talks to the server you set. Raycast keeps your sign-in in its encrypted storage.
 
+Use an `https` address when the server isn't on your own computer. With `http`, your sign-in and your notes travel unencrypted, and Raycast says so before you sign in.
+
+## Updates
+
+The extension and your server are updated apart. When a command says **Update your server to use this**, the others go on working.
+
 ## From the source
 
 You need [Bun](https://bun.sh), and [Node.js](https://nodejs.org) for Raycast's own command:

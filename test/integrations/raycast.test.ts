@@ -10,13 +10,19 @@ import { join } from "node:path";
 
 import { holdsManifest, manifest } from "@integrations/apps/raycast/manifest";
 import {
+  ago,
+  askedScopes,
   type Auth,
   CLIENT_NAME,
   connect,
+  connectWords,
   createApi,
+  dateTime,
   DEFAULT_URL,
   describeError,
+  isBoard,
   isUnconfirmed,
+  lacksPermission,
   PAGE_SIZE,
   pageOf,
   ScratchpadError,
@@ -25,7 +31,7 @@ import {
 } from "@integrations/apps/raycast/src/helpers/client";
 import { ownerSessionCookies, ROOT, testServer, type TestServer } from "@test/support";
 
-import { discover, exchangeCode, register } from "@/client/oauth";
+import { discover, exchangeCode, register, renewHeld } from "@/client/oauth";
 import { HINTS, type StoredOAuth } from "@/modules/access/domain/oauth";
 
 const REDIRECT = "raycast://oauth?package_name=Extension";
@@ -70,10 +76,10 @@ const authorization = (clientId: string, scopes: readonly string[]) => ({
 });
 
 /** api.ts's sign-in, with the person approving what the consent screen shows them. */
-const signInWith = (scopes: readonly string[]) => async (): Promise<StoredOAuth> => {
-  const endpoints = await discover(url);
+const signInWith = (scopes?: readonly string[], at?: string) => async (): Promise<StoredOAuth> => {
+  const endpoints = await discover(at ?? url);
   const clientId = await register(endpoints, REDIRECT, CLIENT_NAME);
-  const asked = authorization(clientId, scopes);
+  const asked = authorization(clientId, scopes ?? askedScopes(endpoints));
   const shown = await asPerson(`/api/oauth/authorization?${new URLSearchParams(asked)}`);
   expect(shown.status).toBe(200);
   // The consent screen starts from what the app asked: `pad_author=human` chooses You.
@@ -124,9 +130,9 @@ function memoryAuth(signIn: () => Promise<StoredOAuth>) {
   return { auth, counts, kept: () => kept, set: (next: StoredOAuth) => (kept = next) };
 }
 
-const signedIn = (scopes: readonly string[] = SCOPES) => {
-  const storage = memoryAuth(signInWith(scopes));
-  const connection = connect(url, storage.auth);
+const signedIn = (scopes?: readonly string[], at = url) => {
+  const storage = memoryAuth(signInWith(scopes, at));
+  const connection = connect(at, storage.auth);
   return { storage, connection, api: createApi(connection) };
 };
 
@@ -319,7 +325,9 @@ test("with read-only access, a write is refused naming the scope it lacks, and n
 
   const error = await refused(api.createNote({ title: "Not allowed" }));
   expect([error.status, error.code]).toEqual([403, "forbidden"]);
-  expect(describeError(error)).toMatchObject({ title: "Not allowed" });
+  expect(lacksPermission(error)).toBe(true);
+  expect(describeError(error).title).toBe("Your sign-in lacks a permission");
+  expect(describeError(error).message).toStartWith("Sign in again to add it");
   expect(error.message).toContain("notes:write:self");
   expect(storage.counts.signIns).toBe(1);
 });
@@ -513,6 +521,270 @@ test("a write the server itself refuses or fails is told in its words, not as on
   expect(describeError(await refused(broken.createNote({ title: "x" })))).toEqual({
     title: "Internal error",
   });
+});
+
+describe("signing in again, for a permission the sign-in lacks", () => {
+  /** Signed in before the extension asked to write; the next sign-in asks for everything. */
+  const signedInBefore = async (next: () => Promise<StoredOAuth> = signInWith()) => {
+    const old = await signInWith(["notes:read:self", "views:read:self"])();
+    const storage = memoryAuth(next);
+    storage.set(old);
+    const connection = connect(url, storage.auth);
+    return { old, storage, connection, api: createApi(connection) };
+  };
+  const works = async ({ access_token }: StoredOAuth) =>
+    (
+      await fetch(new URL("/api/notes?limit=1", server.url), {
+        headers: { authorization: `Bearer ${access_token}` },
+      })
+    ).ok;
+
+  test("what was refused then works, and the old sign-in ends at the server", async () => {
+    const { old, api, connection } = await signedInBefore();
+    expect(lacksPermission(await refused(api.createNote({ title: "Refused" })))).toBe(true);
+
+    await connection.signInAgain();
+    expect((await api.createNote({ title: "Allowed" })).title).toBe("Allowed");
+    expect(await works(old)).toBe(false);
+  });
+
+  test("the old sign-in goes on working until the new one is approved, and after it is cancelled", async () => {
+    const consent = Promise.withResolvers<StoredOAuth>();
+    const { old, api, storage, connection } = await signedInBefore(() => consent.promise);
+    const again = connection.signInAgain();
+    expect(Array.isArray(await api.listNotes(""))).toBe(true);
+
+    consent.reject(new Error("cancelled"));
+    expect(await again.catch((e: Error) => e.message)).toBe("cancelled");
+    expect(storage.kept()).toEqual(old);
+    expect(Array.isArray(await api.listNotes(""))).toBe(true);
+  });
+
+  test("a renewal made by another process meanwhile doesn't put the old sign-in back", async () => {
+    const { old, api, storage, connection } = await signedInBefore();
+    const renewing = Promise.withResolvers<void>();
+    const renewed = storage.auth.withLock(async () => {
+      await renewing.promise;
+      await storage.auth.write({ ...old, access_token: "padat_renewed" });
+    });
+    const again = connection.signInAgain();
+    // Long enough for the new sign-in to be approved while the renewal still holds the lock.
+    await Bun.sleep(300);
+    renewing.resolve();
+    await Promise.all([renewed, again]);
+    expect((await api.createNote({ title: "Still the new one" })).title).toBe("Still the new one");
+    expect(storage.counts.signIns).toBe(1);
+  });
+
+  test("a renewal that ends after the new sign-in was kept doesn't write over it", async () => {
+    const { old, storage } = await signedInBefore();
+    const fresh = await signInWith()();
+    // Raycast's lock stops waiting after a while, so both can hold it on a slow server.
+    const renewed = renewHeld(
+      {
+        ...storage.auth,
+        read: async () => {
+          const kept = storage.kept();
+          storage.set(fresh);
+          return kept;
+        },
+      },
+      url,
+      old.refresh_token,
+    );
+    expect(await renewed).toEqual(fresh);
+    expect(storage.kept()).toEqual(fresh);
+  });
+
+  test("a permission this extension doesn't know isn't offered, since a new sign-in won't have it", async () => {
+    const { storage } = await signedInBefore();
+    using newer = Bun.serve({
+      port: 0,
+      fetch: () =>
+        Response.json(
+          {
+            error: "forbidden",
+            message: "This credential lacks the scope pins:write:self",
+            rule: "scopeLacking",
+            params: ["pins:write:self"],
+          },
+          { status: 403 },
+        ),
+    });
+    const error = await refused(createApi(connect(newer.url.origin, storage.auth)).pinNote("x"));
+    expect(lacksPermission(error)).toBe(false);
+    expect(describeError(error)).toEqual({
+      title: "Not allowed",
+      message: "This credential lacks the scope pins:write:self",
+    });
+  });
+
+  test("asked for twice, it opens one consent screen", async () => {
+    const { storage, connection } = await signedInBefore();
+    await Promise.all([connection.signInAgain(), connection.signInAgain()]);
+    expect(storage.counts.signIns).toBe(1);
+  });
+
+  test("a refusal that isn't the server's own doesn't ask for it", async () => {
+    const { storage } = await signedInBefore();
+    using proxy = Bun.serve({ port: 0, fetch: () => new Response("Blocked", { status: 403 }) });
+    const error = await refused(createApi(connect(proxy.url.origin, storage.auth)).listNotes(""));
+    expect(lacksPermission(error)).toBe(false);
+    expect(describeError(error).message ?? "").not.toContain("Sign in again");
+  });
+});
+
+describe("a server of another version", () => {
+  /** This server, with what `change` answers in its place. */
+  const otherVersion = (
+    change: (path: string, req: Request, real: () => Promise<Response>) => Promise<Response>,
+  ) =>
+    Bun.serve({
+      port: 0,
+      fetch: async (req) => {
+        const { pathname, search } = new URL(req.url);
+        const body = req.method === "GET" ? undefined : await req.text();
+        const headers = new Headers(req.headers);
+        headers.delete("host");
+        return change(pathname, req, async () => {
+          const res = await fetch(`${url}${pathname}${search}`, {
+            method: req.method,
+            headers,
+            ...(body && { body }),
+          });
+          return new Response(res.status === 204 ? null : await res.text(), {
+            status: res.status,
+            headers: { "content-type": "application/json" },
+          });
+        });
+      },
+    });
+  const METADATA = "/.well-known/oauth-authorization-server";
+  const missing = () =>
+    Promise.resolve(
+      Response.json({ error: "notFound", message: "No such endpoint" }, { status: 404 }),
+    );
+
+  test("one without a permission is asked only for those it has, and the other commands work", async () => {
+    using older = otherVersion(async (path, _req, real) => {
+      if (path.endsWith("/share")) return missing();
+      if (path !== METADATA) return real();
+      const metadata = (await (await real()).json()) as { scopes_supported: string[] };
+      return Response.json({
+        ...metadata,
+        scopes_supported: metadata.scopes_supported.filter((s) => s !== "shares:write:self"),
+      });
+    });
+    const asked = askedScopes(await discover(older.url.origin));
+    expect(asked).toEqual(SCOPES.filter((s) => s !== "shares:write:self"));
+
+    const { api } = signedIn(undefined, older.url.origin);
+    const note = await api.createNote({ title: "On an older server" });
+    expect((await api.listNotes("older server")).map((n) => n.id)).toContain(note.id);
+    await api.deleteNote(note);
+    await api.restoreNote(note.id);
+    const error = await refused(api.shareNote(note.id));
+    expect(describeError(error).title).toBe("Update your server to use this");
+  });
+
+  test("one whose metadata lists no permission is asked for all of them", async () => {
+    for (const listed of [{}, { scopes_supported: [] }, { scopes_supported: "notes:read:self" }]) {
+      using older = otherVersion(async (_path, _req, real) => {
+        const { scopes_supported: _, ...metadata } = (await (await real()).json()) as Record<
+          string,
+          unknown
+        >;
+        return Response.json({ ...metadata, ...listed });
+      });
+      expect(askedScopes(await discover(older.url.origin))).toEqual(SCOPES);
+    }
+  });
+
+  test("a route it lacks asks for an update, and a note that is gone still says so", async () => {
+    const { api, storage } = signedIn();
+    const note = await api.createNote({ title: "Soon gone" });
+    await api.deleteNote(note);
+    expect(describeError(await refused(api.getNote(note.id))).title).toBe("Note not found");
+
+    using older = otherVersion(missing);
+    const through = createApi(connect(older.url.origin, storage.auth));
+    expect(await refused(through.listTemplates())).toMatchObject({
+      message: "Update your server to use this",
+    });
+    // The path is there, but not what this asks of it.
+    using without = otherVersion(() =>
+      Promise.resolve(
+        Response.json(
+          { error: "methodNotAllowed", message: "Method not allowed" },
+          { status: 405 },
+        ),
+      ),
+    );
+    const other = createApi(connect(without.url.origin, storage.auth));
+    expect(describeError(await refused(other.pinNote(note.id))).title).toBe(
+      "Update your server to use this",
+    );
+  });
+
+  test("a view with a layout from a newer server is one of the list, shown as a plain one", async () => {
+    using newer = otherVersion(() =>
+      Promise.resolve(
+        Response.json([
+          { id: "1", name: "Board", query: "#a", layout: "board", options: {} },
+          { id: "2", name: "Orbit", query: "#b", layout: "orbit", options: { rings: 3 } },
+          { id: "3", name: "None", query: "#c" },
+        ]),
+      ),
+    );
+    const { api, storage } = signedIn();
+    await api.listNotes("");
+    const through = createApi(connect(newer.url.origin, storage.auth));
+    const views = await through.listViews();
+    expect(views.map((v) => [v.name, isBoard(v)])).toEqual([
+      ["Board", true],
+      ["Orbit", false],
+      ["None", false],
+    ]);
+    expect(through.viewUrl(views[1]!)).toEndWith("/notes?view=Orbit");
+  });
+});
+
+test("a date that is missing or wrong shows nothing in its place", () => {
+  for (const wrong of [undefined, null, "", "soon"]) {
+    expect(dateTime(wrong)).toBeUndefined();
+    expect(ago(wrong)).toBeUndefined();
+  }
+  const now = Date.now();
+  const before = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  expect(dateTime(before(0))).toBe(new Date(now).toLocaleString());
+  expect([0, 5, 180, 2880].map((minutes) => ago(before(minutes)))).toEqual([
+    "now",
+    "5m",
+    "3h",
+    "2d",
+  ]);
+  expect(ago("2020-06-15T12:00:00Z")).toContain("15");
+});
+
+test("before signing in to another computer without https, it says that the sign-in isn't encrypted", () => {
+  const warns = (at: string) => connectWords(at, REDIRECT).includes("isn't encrypted");
+  for (const open of [
+    "http://pad.example.com",
+    "HTTP://192.168.0.10:7777",
+    "http://localhost.evil.com",
+  ])
+    expect([open, warns(open)]).toEqual([open, true]);
+  for (const safe of [
+    "https://pad.example.com",
+    DEFAULT_URL,
+    "http://localhost:7777",
+    "http://[::1]:7777",
+  ])
+    expect([safe, warns(safe)]).toEqual([safe, false]);
+  // First, where Raycast can't cut it.
+  expect(connectWords("http://pad.example.com", REDIRECT)).toStartWith(
+    "This sign-in isn't encrypted",
+  );
 });
 
 describe("keeping the sign-in alive", () => {

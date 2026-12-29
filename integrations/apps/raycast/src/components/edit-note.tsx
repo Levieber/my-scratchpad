@@ -1,5 +1,4 @@
 import {
-  describeError,
   describeSaved,
   isUnconfirmed,
   listTags,
@@ -8,7 +7,12 @@ import {
   renameLinks,
   updateNote,
 } from "@integrations/apps/raycast/src/helpers/api";
-import { failedSave, type Reload } from "@integrations/apps/raycast/src/helpers/failed-save";
+import {
+  failed,
+  failedSave,
+  type Reload,
+  SOMEONE_NEW,
+} from "@integrations/apps/raycast/src/helpers/failures";
 import {
   Action,
   ActionPanel,
@@ -45,7 +49,7 @@ export async function offerLinkUpdate(renamed: Note, from: string) {
       title: `${changed.length} ${changed.length === 1 ? "link" : "links"} updated`,
     });
   } catch (error) {
-    await showToast({ style: Toast.Style.Failure, ...describeError(error) });
+    await showToast(failed(error));
   }
 }
 
@@ -85,7 +89,10 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: Reload })
         pop();
         return true;
       } catch (error) {
-        Object.assign(toast, failedSave(error, values.title, values.body));
+        Object.assign(
+          toast,
+          failedSave(error, [values.title, values.body], () => onSaved(SOMEONE_NEW)),
+        );
         if (isUnconfirmed(error)) onSaved({ quiet: true });
         return false;
       }

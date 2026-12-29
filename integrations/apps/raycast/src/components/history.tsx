@@ -1,5 +1,6 @@
+import { FailedList } from "@integrations/apps/raycast/src/components/failed-list";
 import {
-  describeError,
+  dateTime,
   getRevision,
   listRevisions,
   Note,
@@ -12,7 +13,7 @@ import { useState } from "react";
 
 /** A note's versions, each previewed; going back to one is done in the app. */
 export function History({ note }: { note: Note }) {
-  const { data, isLoading, error, pagination } = usePromise(
+  const { data, isLoading, error, pagination, revalidate } = usePromise(
     (id: string) =>
       async ({ page }: { page: number }) =>
         pageOf(await listRevisions(id, page)),
@@ -36,20 +37,16 @@ export function History({ note }: { note: Note }) {
       onSelectionChange={setSelected}
       pagination={pagination}
     >
-      {!isLoading && (
-        <List.EmptyView
-          icon={error ? Icon.Warning : Icon.Clock}
-          title={error ? describeError(error).title : "No versions"}
-          description={error && describeError(error).message}
-        />
-      )}
+      {!isLoading && !error && <List.EmptyView icon={Icon.Clock} title="No versions" />}
+      {!isLoading && error && <FailedList error={error} onRetry={() => void revalidate()} />}
       {data?.map((revision) => {
         const shown = open?.id === revision.id ? open : undefined;
         return (
           <List.Item
             key={revision.id}
             id={String(revision.id)}
-            title={new Date(revision.updated_at).toLocaleString()}
+            // A row needs a name: the version's own title, when there is no date.
+            title={dateTime(revision.updated_at) ?? (revision.title || "Untitled")}
             keywords={[revision.title, revision.author]}
             accessories={[
               {

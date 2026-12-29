@@ -13,14 +13,9 @@ import { usePromise } from "@raycast/utils";
 
 import { localNow } from "@/modules/notes/domain/templates";
 
-import {
-  createNote,
-  describeError,
-  describeSaved,
-  listTemplates,
-  noteUrl,
-  Template,
-} from "./helpers/api";
+import { FailedList } from "./components/failed-list";
+import { createNote, describeSaved, listTemplates, noteUrl, Template } from "./helpers/api";
+import { failed, failedSave } from "./helpers/failures";
 
 /** The server fills the template in; `now` is this device's clock, for its `{{date}}`. */
 async function create(template: Template, title = "") {
@@ -38,7 +33,7 @@ async function create(template: Template, title = "") {
     };
     await popToRoot();
   } catch (error) {
-    Object.assign(toast, { style: Toast.Style.Failure, ...describeError(error) });
+    Object.assign(toast, title.trim() ? failedSave(error, [title]) : failed(error));
   }
 }
 
@@ -61,7 +56,7 @@ function TitleForm({ template }: { template: Template }) {
 }
 
 export default function Command() {
-  const { data, isLoading, error } = usePromise(listTemplates, [], {
+  const { data, isLoading, error, revalidate } = usePromise(listTemplates, [], {
     failureToastOptions: { title: "Could not list templates" },
   });
 
@@ -71,15 +66,14 @@ export default function Command() {
       isShowingDetail={(data?.length ?? 0) > 0}
       searchBarPlaceholder="Filter templates…"
     >
-      {!isLoading && (
+      {!isLoading && !error && (
         <List.EmptyView
-          icon={error ? Icon.Warning : Icon.Document}
-          title={error ? describeError(error).title : "No templates"}
-          description={
-            error ? describeError(error).message : "Tag a note kind:template to use it as one"
-          }
+          icon={Icon.Document}
+          title="No templates"
+          description="Tag a note kind:template to use it as one"
         />
       )}
+      {!isLoading && error && <FailedList error={error} onRetry={() => void revalidate()} />}
       {data?.map((template) => (
         <List.Item
           key={template.id}

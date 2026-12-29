@@ -1,5 +1,7 @@
 import {
   account,
+  ago,
+  dateTime,
   describeError,
   Note,
   notePreview,
@@ -39,26 +41,14 @@ async function loadNotes(
   return listNotes("", count);
 }
 
-// "now", "5m", "3h", "2d", then the date: a widget row has little room.
-function ago(iso: string): string {
-  const minutes = Math.floor((Date.now() - Date.parse(iso)) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes}m`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)}h`;
-  if (minutes < 7 * 24 * 60) return `${Math.floor(minutes / (24 * 60))}d`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
-
 function accessories(note: Note): Widget.Accessory[] {
   const { done, total } = note.progress ?? { done: 0, total: 0 };
+  const updated = ago(note.updated_at);
   return [
     ...(total > 0
       ? [{ icon: Icon.CheckList, text: `${done}/${total}`, tooltip: "Checklist" }]
       : []),
-    {
-      text: ago(note.updated_at),
-      tooltip: `Updated ${new Date(note.updated_at).toLocaleString()}`,
-    },
+    ...(updated ? [{ text: updated, tooltip: `Updated ${dateTime(note.updated_at)}` }] : []),
   ];
 }
 
@@ -182,15 +172,16 @@ export default function Notes() {
         />
       );
     const { done, total } = note.progress ?? { done: 0, total: 0 };
-    const meta = [ago(note.updated_at), ...(total > 0 ? [`${done}/${total} done`] : [])].join(
-      " · ",
-    );
-    const preview = notePreview(note.body, 280, note.title);
+    const about = [
+      ago(note.updated_at),
+      total > 0 && `${done}/${total} done`,
+      notePreview(note.body, 280, note.title),
+    ];
     return (
       <Widget.Status
         isLoading={isLoading}
         title={note.title || "Untitled"}
-        subtitle={preview ? `${meta} · ${preview}` : meta}
+        subtitle={about.filter(Boolean).join(" · ")}
         actions={
           <ActionPanel>
             <NoteActions note={note} onUnpin={onUnpin} />

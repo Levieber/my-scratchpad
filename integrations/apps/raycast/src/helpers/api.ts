@@ -7,19 +7,24 @@ import { discover, exchangeCode, register } from "@/client/oauth";
 import { HINTS, type StoredOAuth } from "@/modules/access/domain/oauth";
 
 import {
+  askedScopes,
   type Auth,
   CLIENT_NAME,
   connect,
+  connectWords,
   createApi,
   ScratchpadError,
-  SCOPES,
   serverUrl,
 } from "./client";
 
 export {
+  ago,
+  dateTime,
   describeError,
   describeSaved,
   describeSearch,
+  isBoard,
+  lacksPermission,
   isUnconfirmed,
   notePreview,
   PAGE_SIZE,
@@ -42,7 +47,7 @@ const oauth = new OAuth.PKCEClient({
   providerName: "Scratchy",
   providerIcon: "extension-icon.png",
   providerId: "scratchy",
-  description: `Connect Raycast to ${url}. If the server says the address isn't trusted, add ${REDIRECT_URI} under Account & access › Connected apps › Trusted redirect URIs, then connect again.`,
+  description: connectWords(url, REDIRECT_URI),
 });
 
 // The tokens are Raycast's; which app and server they belong to is kept beside them.
@@ -144,7 +149,7 @@ async function signIn(): Promise<StoredOAuth> {
   const request = await oauth.authorizationRequest({
     endpoint: endpoints.authorization_endpoint,
     clientId,
-    scope: SCOPES.join(" "),
+    scope: askedScopes(endpoints).join(" "),
     extraParameters: { [HINTS.author]: "human" },
   });
   // The docs name the address to trust: if Raycast ever sends another, saying so beats a refusal.
@@ -167,7 +172,7 @@ const auth: Auth = { withLock, read, write, clear, signIn };
 
 const connection = connect(url, auth);
 
-export const { signOut } = connection;
+export const { signOut, signInAgain } = connection;
 
 export const {
   noteUrl,
