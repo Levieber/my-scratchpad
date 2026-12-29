@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { author, caller, client, parent, space, tag, tz } from "@/cli/flags";
-import { jsonForStdout, writeOut } from "@/cli/output";
+import { forStderr, jsonForStdout, writeOut } from "@/cli/output";
 import { pad, out, reported, usage } from "@/cli/root";
 import { saveBytes, saveFile } from "@/cli/save-file";
 import { Client } from "@/client/client";
@@ -101,7 +101,9 @@ export const exportCmd = Command.make(
         (withFiles ? `, and ${included} ${included === 1 ? "file" : "files"}` : ""),
     );
     if (leftOut.length) {
-      yield* Console.error(`pad: the server couldn't read ${leftOut.join(", ")}: left out`);
+      yield* Console.error(
+        forStderr(`pad: the server couldn't read ${leftOut.join(", ")}: left out`),
+      );
       process.exitCode = 1;
     }
   }, reported),

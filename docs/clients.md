@@ -42,6 +42,7 @@ A script reads it as much as a person does, so where each thing goes is a promis
 - **The exit status is 1 when anything asked for didn't happen,** output that couldn't be written included. Finding nothing is an answer, so it is 0.
 - **Output that can't be written doesn't stop a command,** which would leave a change half done. It goes on, and ends with one line on stderr. When the reader left (`| head -1`), that isn't an error, and nothing is said.
 - **A note's control characters are marks on a terminal** (`^[`), since a terminal obeys them and someone else may have written them. Through a pipe the text is as it was saved.
+- **A file it saves replaces the old one only when whole** (`src/cli/save-file.ts`), so a disk that fills half way leaves the good one. That takes a folder it can write in, not only the file.
 
 `src/cli/output.ts` writes to stdout in place of Bun's `console.log`, which drops a failed write without a word.
 
