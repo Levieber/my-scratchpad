@@ -255,7 +255,8 @@ export const web = {
     languages: "Languages",
     automatic: (current: string) => `Automatic (${current})`,
     dates: "Dates",
-    datesDescription: "What today means in a search such as #due<today, on this device.",
+    datesDescription:
+      "The dates and times this device shows, and what today means in a search such as #due<today.",
     timeZone: "Time zone",
     timeZoneDescription: "The device's own, or always the same one.",
     pickTimeZone: "Pick a time zone",

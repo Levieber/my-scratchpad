@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import { serverNote as note } from "@test/modules/offline/ui/fake-server";
 
+import { chosenTimeZone } from "@/app/ui/helpers/time-zone";
 import {
   cardBody,
   daysLeft,
+  dateTime,
   groupNotes,
   matchTags,
   parentsOf,
@@ -70,7 +72,7 @@ describe("preview", () => {
 
 describe("groupNotes", () => {
   // Local noon, so the day boundaries don't depend on the machine's time zone.
-  const now = new Date(2026, 8, 25, 12);
+  const now = new Date(2026, 8, 25, 12).getTime();
   const daysAgo = (d: number) => new Date(2026, 8, 25 - d, 9).toISOString();
 
   test("groups into Today, Previous 7 days and Earlier, dropping empty groups", () => {
@@ -86,6 +88,24 @@ describe("groupNotes", () => {
       ["Today", ["t"]],
       ["Previous 7 days", ["w"]],
       ["Earlier", ["e"]],
+    ]);
+  });
+
+  test("starts today where the zone chosen in Settings does", () => {
+    const at = "2026-09-25T02:00:00Z";
+    const labels = (zone: string) => {
+      chosenTimeZone.set(zone);
+      const shown = [
+        groupNotes([note({ updated_at: at })], Date.parse("2026-09-25T12:00:00Z"))[0]!.label,
+        dateTime(at),
+      ];
+      chosenTimeZone.set("");
+      return shown;
+    };
+    expect(labels("UTC")).toEqual(["Today", expect.stringContaining("9/25/2026, 2:00")]);
+    expect(labels("America/Sao_Paulo")).toEqual([
+      "Previous 7 days",
+      expect.stringContaining("9/24/2026, 11:00"),
     ]);
   });
 

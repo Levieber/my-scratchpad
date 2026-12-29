@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { SettingsSection } from "@/app/ui/components/settings/settings-section";
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import { useServerVersion } from "@/app/ui/hooks/version.hook";
 import { DIALECT_VERSION } from "@/modules/blocks/domain/markdown";
 import { useImportLimits } from "@/modules/data/ui/hooks/transfer.hook";
@@ -37,6 +38,7 @@ export function AboutSection() {
   const built =
     BUILD.built_at &&
     new Date(BUILD.built_at).toLocaleString(locale, {
+      timeZone: timeZone(),
       dateStyle: "medium",
       timeStyle: "short",
     });

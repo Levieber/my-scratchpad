@@ -1,6 +1,7 @@
 import { DownloadIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { opensInBrowser } from "@/modules/files/domain/files";
 import type { FileUse, ListedFile, RemovedFile } from "@/modules/files/domain/schemas";
@@ -141,6 +142,7 @@ export function FileRow({ file, ...actions }: RowActions & { file: ListedFile })
 
 export function RemovedFileRow({ file, ...actions }: RowActions & { file: RemovedFile }) {
   const until = new Date(file.erase_at).toLocaleDateString(locale, {
+    timeZone: timeZone(),
     month: "long",
     year: "numeric",
   });

@@ -254,7 +254,8 @@ export const web: typeof en = {
     languages: "Idiomas",
     automatic: (current) => `Automático (${current})`,
     dates: "Datas",
-    datesDescription: "O que hoje significa numa busca como #due<today, neste aparelho.",
+    datesDescription:
+      "As datas e horas que este aparelho mostra, e o que hoje significa numa busca como #due<today.",
     timeZone: "Fuso horário",
     timeZoneDescription: "O do aparelho, ou sempre o mesmo.",
     pickTimeZone: "Escolha um fuso horário",

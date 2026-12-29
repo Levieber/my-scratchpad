@@ -34,6 +34,7 @@ import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { editTags } from "@/modules/properties/domain/tags";
 import { clip } from "@/shared/domain/closest";
 import { defaultEditor } from "@/shared/domain/platform";
+import { deviceTimeZone } from "@/shared/domain/time-zone";
 
 // No --tag means "leave the tags alone", not "no tags".
 const tagsOrUndefined = (tags: readonly string[]) => (tags.length ? [...tags] : undefined);
@@ -76,7 +77,7 @@ export const add = Command.make(
       // The date and time the template fills in are this device's, not the server's.
       ...Option.match(a.template, {
         onNone: () => ({}),
-        onSome: (ref) => ({ template: ref, now: localNow() }),
+        onSome: (ref) => ({ template: ref, now: localNow(deviceTimeZone() ?? "UTC") }),
       }),
     });
     yield* outSaved(n, () => n.id);

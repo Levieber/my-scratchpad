@@ -78,14 +78,25 @@ export function renderTemplate(
   return { title, body: fill(body, { ...clock, title }), tags };
 }
 
-const two = (n: number) => String(Math.abs(n)).padStart(2, "0");
+const two = (n: number) => String(Math.trunc(Math.abs(n))).padStart(2, "0");
 
-/** `at` as an ISO string on this device's clock, with its offset (`2026-03-02T09:05:44-03:00`). */
-export function localNow(at = new Date()): string {
-  const offset = -at.getTimezoneOffset();
-  return (
-    `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}` +
-    `T${two(at.getHours())}:${two(at.getMinutes())}:${two(at.getSeconds())}` +
-    `${offset < 0 ? "-" : "+"}${two(Math.trunc(offset / 60))}:${two(offset % 60)}`
+/** `at` in `timeZone` as an ISO string with its offset (`2026-03-02T09:05:44-03:00`). */
+export function localNow(timeZone: string, at = new Date()): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
   );
+  const clock = `${parts["year"]}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}:${parts["second"]}`;
+  const offset = Math.round((Date.parse(`${clock}Z`) - at.getTime()) / 60_000);
+  return `${clock}${offset < 0 ? "-" : "+"}${two(offset / 60)}:${two(offset % 60)}`;
 }

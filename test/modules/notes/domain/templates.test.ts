@@ -87,9 +87,15 @@ describe("a template", () => {
 });
 
 describe("localNow", () => {
-  test("is this clock's own digits, which readClock reads back", () => {
-    const at = new Date(2026, 2, 2, 23, 30, 5);
-    expect(localNow(at)).toMatch(/^2026-03-02T23:30:05[+-]\d\d:\d\d$/);
-    expect(readClock(localNow(at))).toEqual({ date: "2026-03-02", time: "23:30" });
+  test("is the clock of the zone asked for, which readClock reads back", () => {
+    const at = new Date("2026-03-03T02:30:05Z");
+    expect(localNow("America/Sao_Paulo", at)).toBe("2026-03-02T23:30:05-03:00");
+    expect(localNow("Asia/Kolkata", at)).toBe("2026-03-03T08:00:05+05:30");
+    expect(localNow("America/St_Johns", at)).toBe("2026-03-02T23:00:05-03:30");
+    expect(localNow("UTC", new Date("2026-03-03T00:00:00.900Z"))).toBe("2026-03-03T00:00:00+00:00");
+    expect(readClock(localNow("America/Sao_Paulo", at))).toEqual({
+      date: "2026-03-02",
+      time: "23:30",
+    });
   });
 });
