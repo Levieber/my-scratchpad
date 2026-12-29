@@ -699,7 +699,15 @@ describeE2E("share links", () => {
     const only = dialog.getByRole("button", { name: "Share only this note" });
     expect(await only.count()).toBe(0);
     await dialog.getByRole("button", { name: "Share them too" }).click();
+    // Links that may have been sent end for good, so it asks.
+    const asked = page.getByRole("alertdialog");
     await only.click();
+    await asked.getByText("1 other note's link stops working").waitFor();
+    await asked.getByRole("button", { name: "Cancel" }).click();
+    await asked.waitFor({ state: "detached" });
+    await dialog.getByText("1 other note is shared because this one is.").waitFor();
+    await only.click();
+    await asked.getByRole("button", { name: "Share only this note" }).click();
     await dialog.getByRole("button", { name: "Share them too" }).waitFor();
     await only.waitFor({ state: "detached" });
     expect(await link.inputValue()).toBe(url);
@@ -712,6 +720,7 @@ describeE2E("share links", () => {
     await dialog.getByRole("button", { name: "Share them too" }).click();
     await row.waitFor();
     await only.click();
+    await asked.getByRole("button", { name: "Share only this note" }).click();
     await row.waitFor({ state: "detached" });
     expect(await link.inputValue()).toBe(url);
     await page.keyboard.press("Escape");

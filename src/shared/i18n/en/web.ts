@@ -694,6 +694,9 @@ export const web = {
     sharedWith: (n: number) =>
       `${count(n, "other note is", "other notes are")} shared because this one is.`,
     onlyThis: "Share only this note",
+    onlyThisTitle: (title: string) => `Share only "${title}"?`,
+    onlyThisDescription: (n: number) =>
+      `${count(n, "other note's link stops working at once, for whoever has it", "other notes' links stop working at once, for whoever has them")}. Shared again, a note gets a new link.`,
     alone: (title: string) => `The notes shared with "${title}" aren't shared anymore`,
     textHidden:
       "Right now, whoever opens the link sees none of this note's text: a block in it can't be taken out safely.",

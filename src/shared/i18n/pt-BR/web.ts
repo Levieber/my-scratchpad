@@ -691,6 +691,9 @@ export const web: typeof en = {
     sharedWith: (n) =>
       `${count(n, "outra nota está compartilhada", "outras notas estão compartilhadas")} por causa desta.`,
     onlyThis: "Compartilhar só esta nota",
+    onlyThisTitle: (title) => `Compartilhar só "${title}"?`,
+    onlyThisDescription: (n) =>
+      `${n === 1 ? "O link de 1 outra nota para de funcionar na hora, para quem o tiver" : `Os links de ${n} outras notas param de funcionar na hora, para quem os tiver`}. Compartilhada de novo, uma nota recebe um link novo.`,
     alone: (title) => `As notas compartilhadas com "${title}" não estão mais compartilhadas`,
     textHidden:
       "No momento, quem abrir o link não vê nada do texto desta nota: não dá para retirar um bloco dela com segurança.",

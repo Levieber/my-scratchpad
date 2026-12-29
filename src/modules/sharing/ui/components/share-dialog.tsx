@@ -22,6 +22,7 @@ import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Input } from "@/shared/ui/components/controls/text-input";
 import { Notice } from "@/shared/ui/components/messages/notice";
+import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,7 @@ function ShareBody({ note }: { note: Sharing }) {
   const online = useOnline();
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const set = shareSet(preview);
   const brought = broughtIn(useShares(), note.id);
   const hidden = textHiddenOf(note.id, preview, along && !share);
@@ -146,12 +148,22 @@ function ShareBody({ note }: { note: Sharing }) {
             className="h-auto p-0"
             disabled={blocked && leavingAlone !== note.id}
             pending={leavingAlone === note.id}
-            onClick={() => shareAlone(note.id, note.title || t.common.untitled)}
+            onClick={() => setLeaving(true)}
           >
             {t.share.onlyThis}
           </Button>
         </p>
       )}
+
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title={t.share.onlyThisTitle(note.title || t.common.untitled)}
+        description={t.share.onlyThisDescription(brought)}
+        confirmLabel={t.share.onlyThis}
+        destructive
+        onConfirm={() => shareAlone(note.id, note.title || t.common.untitled)}
+      />
 
       {share ? (
         <SharePreviews
