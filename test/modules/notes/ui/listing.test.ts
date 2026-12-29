@@ -161,6 +161,11 @@ describe("cardBody", () => {
     expect(cardBody(n, 6)).toBe("a\nb\n```ts\nconst x = 1;\nmore\n```");
   });
 
+  test("rules below the title are no front matter, so code left open between them is cut", () => {
+    const n = note({ title: "T", body: "T\n---\n```\n---\nb\n```" });
+    expect(cardBody(n, 4)).toBe("\n---");
+  });
+
   test("a shorter fence inside a longer one is text, as the renderer reads it", () => {
     const n = note({ title: "T", body: "a\n````md\n```\nexample\n```\n````\nb" });
     expect(cardBody(n, 5)).toBe("a");

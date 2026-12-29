@@ -43,6 +43,16 @@ describe("markChanges", () => {
     ]);
   });
 
+  test("a fence in front matter is kept whole too: cut in two, its end would open code below", () => {
+    const note = (inside: string) => text("---", "```", inside, "```", "---", "- [ ] a");
+    expect(markChanges(note("x"), note("y"))).toEqual([
+      { mark: "kept", lines: ["---"] },
+      { mark: "removed", lines: ["```", "x", "```"] },
+      { mark: "added", lines: ["```", "y", "```"] },
+      { mark: "kept", lines: ["---", "- [ ] a"] },
+    ]);
+  });
+
   test("a line added inside a code block marks the block, not only the line", () => {
     const before = text("```ts", "const a = 1;", "```");
     const after = text("```ts", "const a = 1;", "const b = 2;", "```");

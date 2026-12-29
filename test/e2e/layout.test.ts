@@ -173,6 +173,8 @@ describeE2E("layout", () => {
       throw new Error("never reached by Tab");
     };
 
+    // Before the list is there, Tab only goes round the controls about it.
+    await page.getByRole("navigation", { name: "Notes" }).getByText("keyboard only").waitFor();
     await tabTo((name) => name.startsWith("keyboard only"));
     await page.keyboard.press("Enter");
     await page.getByPlaceholder("Title").waitFor();
