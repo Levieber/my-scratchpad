@@ -10,13 +10,13 @@ import {
 } from "@raycast/api";
 import { useForm, usePromise } from "@raycast/utils";
 
-import { createNote, describeSaved, listTags, Note, noteUrl } from "./helpers/api";
+import { createNote, describeSaved, isUnconfirmed, listTags, noteUrl } from "./helpers/api";
 import { failedSave } from "./helpers/failed-save";
 
 type Values = { title: string; body: string; tags: string[] };
 
 // `onCreated` when pushed from the list: it goes back there instead of closing Raycast.
-export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void }) {
+export function CreateNoteForm({ onCreated }: { onCreated?: () => void }) {
   const { pop } = useNavigation();
   const { data: tags = [], isLoading } = usePromise(listTags, [], {
     failureToastOptions: { title: "Could not load tags" },
@@ -45,7 +45,7 @@ export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void
           onAction: () => void open(noteUrl(note.id)),
         };
         if (onCreated) {
-          onCreated(note);
+          onCreated();
           pop();
         } else {
           await popToRoot();
@@ -53,8 +53,9 @@ export function CreateNoteForm({ onCreated }: { onCreated?: (note: Note) => void
         return true;
       } catch (error) {
         // The form stays open with what was typed, to try again.
-        const text = [values.title.trim(), values.body].filter(Boolean).join("\n\n");
-        Object.assign(toast, failedSave(error, text));
+        Object.assign(toast, failedSave(error, values.title, values.body));
+        // The list behind is where the person looks for it.
+        if (isUnconfirmed(error)) onCreated?.();
         return false;
       }
     },

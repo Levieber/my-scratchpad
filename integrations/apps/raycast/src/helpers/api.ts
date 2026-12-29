@@ -20,6 +20,7 @@ export {
   describeError,
   describeSaved,
   describeSearch,
+  isUnconfirmed,
   notePreview,
   PAGE_SIZE,
   pageOf,

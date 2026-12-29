@@ -1,6 +1,7 @@
 import {
   describeError,
   describeSaved,
+  isUnconfirmed,
   listTags,
   Note,
   previewLinkRename,
@@ -79,7 +80,8 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
         pop();
         return true;
       } catch (error) {
-        Object.assign(toast, failedSave(error, values.body));
+        Object.assign(toast, failedSave(error, values.title, values.body));
+        if (isUnconfirmed(error)) onSaved();
         return false;
       }
     },

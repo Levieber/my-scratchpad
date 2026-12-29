@@ -16,6 +16,7 @@ import {
   createApi,
   DEFAULT_URL,
   describeError,
+  isUnconfirmed,
   PAGE_SIZE,
   pageOf,
   ScratchpadError,
@@ -329,11 +330,12 @@ describe("when the answer is lost after the server saved", () => {
     "it stops half way": (res) => void res.writeHead(201).write('{"id":'),
     "the connection drops": (res) => void res.destroy(),
     "a proxy answers for the server": (res) => void res.writeHead(502).end("<h1>Bad gateway</h1>"),
+    "a proxy answers in JSON": (res) => void res.writeHead(504).end('{"error":"Gateway Timeout"}'),
     "a network's own page answers": (res) => void res.writeHead(200).end("<h1>Sign in</h1>"),
   };
 
   /** Requests through a proxy that passes each on to the server, and then loses its answer. */
-  const losing = async (lose: (res: ServerResponse) => void) => {
+  const losing = async (lose: (res: ServerResponse) => void, loses = (_method: string) => true) => {
     const { api, storage } = signedIn();
     // The sign-in is made before, straight at the server.
     const note = await api.createNote({ title: "Kept", body: "one" });
@@ -350,14 +352,17 @@ describe("when the answer is lost after the server saved", () => {
         ...(chunks.length > 0 && { body: Buffer.concat(chunks) }),
       });
       passed.resolve(answer.status);
-      lose(res);
+      if (loses(req.method!)) lose(res);
+      else res.writeHead(answer.status).end(await answer.text());
     };
     const proxy = createServer((req, res) => void pass(req, res));
     await new Promise<void>((ready) => {
       proxy.listen(0, "127.0.0.1", ready);
     });
     const { port } = proxy.address() as AddressInfo;
-    const through = createApi(connect(`http://127.0.0.1:${port}`, storage.auth, { answerMs: 500 }));
+    const through = createApi(
+      connect(`http://127.0.0.1:${port}`, storage.auth, { silenceMs: 500 }),
+    );
     return {
       api,
       through,
@@ -392,6 +397,26 @@ describe("when the answer is lost after the server saved", () => {
     });
   }
 
+  test("an edit whose answer is lost is read again: it was saved, and goes on as saved", async () => {
+    using way = await losing(
+      () => {},
+      (method) => method === "PATCH",
+    );
+    const patch = { title: "Renamed", body: "two", tags: ["b", "a"] };
+    const saved = await way.through.updateNote(way.note, patch);
+    expect(saved).toEqual(await way.api.getNote(way.note.id));
+    expect([saved.title, saved.body]).toEqual(["Renamed", "two"]);
+  });
+
+  test("an edit nobody could read again is saved by the next try, not refused over itself", async () => {
+    using way = await losing(() => {});
+    const error = await refused(way.through.updateNote(way.note, { body: "two" }));
+    expect(isUnconfirmed(error)).toBe(true);
+    expect((await way.api.updateNote(way.note, { body: "two" })).body).toBe("two");
+    // Something else in the note is another's edit, still refused.
+    expect((await refused(way.api.updateNote(way.note, { body: "three" }))).status).toBe(412);
+  });
+
   test("another write says so too, and a read only says that the server didn't answer", async () => {
     using way = await losing(() => {});
     const pin = await refused(way.through.pinNote(way.note.id));
@@ -408,16 +433,43 @@ test("a server that isn't running can't have saved anything, so nothing says tha
   await api.listNotes("");
   const down = createApi(connect(url, storage.auth));
   // As each runtime says it, Raycast's being Node: a closed port itself is silent on some systems.
-  const refusals = {
-    node: new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }),
-    bun: Object.assign(new TypeError("Unable to connect"), { code: "ECONNREFUSED" }),
+  const node = (cause: object) => new TypeError("fetch failed", { cause });
+  const told = async (error: Error) => {
+    using _ = spyOn(globalThis, "fetch").mockRejectedValue(error);
+    return describeError(await refused(down.createNote({ title: "Unsent" }))).title;
   };
-  for (const refusal of Object.values(refusals)) {
-    using _ = spyOn(globalThis, "fetch").mockRejectedValue(refusal);
-    expect(describeError(await refused(down.createNote({ title: "Unsent" }))).title).toBe(
-      "Server unavailable",
-    );
-  }
+  for (const never of [
+    node({ code: "ECONNREFUSED" }),
+    node({ code: "UND_ERR_CONNECT_TIMEOUT" }),
+    node({ code: "EHOSTUNREACH", syscall: "connect" }),
+    Object.assign(new TypeError("Unable to connect"), { code: "ECONNREFUSED" }),
+  ])
+    expect(await told(never)).toBe("Server unavailable");
+  // The network went away after the note was sent.
+  expect(await told(node({ code: "EHOSTUNREACH", syscall: "read" }))).toBe(
+    "The note may have been saved",
+  );
+});
+
+test("an answer that is slow but goes on is waited for, however long it takes whole", async () => {
+  const { api, storage } = signedIn();
+  await api.listNotes("");
+  using slow = Bun.serve({
+    port: 0,
+    fetch: () =>
+      new Response(
+        ReadableStream.from(
+          (async function* () {
+            for (const piece of ['[{"title"', ":", '"é', '"', "}", "]"]) {
+              await Bun.sleep(150);
+              yield new TextEncoder().encode(piece);
+            }
+          })(),
+        ),
+      ),
+  });
+  const through = createApi(connect(slow.url.origin, storage.auth, { silenceMs: 600 }));
+  expect(await through.listNotes("")).toMatchObject([{ title: "é" }]);
 });
 
 test("a write the server itself refuses or fails is told in its words, not as one that may be done", async () => {

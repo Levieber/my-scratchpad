@@ -18,7 +18,7 @@ import type {
   Template,
   View,
 } from "@/shared/domain/domain";
-import { readError } from "@/shared/domain/errors";
+import { isErrorCode, readError } from "@/shared/domain/errors";
 import { REQUEST_ID_HEADER, withRequestId } from "@/shared/domain/operations";
 import { notePath, PAGES } from "@/shared/domain/pages";
 import { type Problem, problemText } from "@/shared/domain/problems";
@@ -71,23 +71,27 @@ export type Auth = SignInStore & {
 // An access token is renewed this long before it ends, so a request doesn't race its clock.
 const EARLY_MS = 60_000;
 
-/** How long an answer may take, whole: someone is looking at the screen. */
-const ANSWER_MS = 15_000;
+/** How long the server may be silent, before its answer or in the middle of it: a slow one goes on. */
+const SILENCE_MS = 15_000;
 
 // How a connection that was never made fails: nothing was sent, so nothing can have been saved.
-const NEVER_SENT = new Set([
+const NEVER_SENT = new Set<unknown>([
   "ECONNREFUSED",
   "ENOTFOUND",
   "EAI_AGAIN",
-  "EHOSTUNREACH",
-  "ENETUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
-/** Node tells it in the error's cause, and Bun in the error itself. */
-const neverSent = (error: unknown) => {
-  const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-  return [code, cause?.code].some((c) => typeof c === "string" && NEVER_SENT.has(c));
-};
+type Failed = { code?: unknown; syscall?: unknown } | undefined;
+
+/**
+ * Node tells it in the error's cause, and Bun in the error itself. Other codes, such as a network
+ * that is gone, also end a connection that had sent all of it: only `connect` says it hadn't.
+ */
+const neverSent = (error: unknown) =>
+  [error as Failed, (error as { cause?: Failed }).cause].some(
+    (e) => NEVER_SENT.has(e?.code) || e?.syscall === "connect",
+  );
 
 /**
  * A request that got no answer of the server's. A write may have reached it all the same, and
@@ -101,8 +105,29 @@ const unanswered = (why: string, doubt: string | undefined) =>
 /** What a write that got no answer may have done all the same, unless the call says it better. */
 const MAY_BE_DONE = "The change may have been made";
 
+/** The whole of an answer, calling `heard` at each piece of it. */
+async function readText(res: Response, heard: () => void) {
+  const reader = res.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    heard();
+    const next = await reader?.read();
+    if (!next || next.done) return text + decoder.decode();
+    text += decoder.decode(next.value, { stream: true });
+  }
+}
+
+const parsed = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 /** Requests to the API at `url`, signed in through `auth`. */
-export function connect(url: string, auth: Auth, { answerMs = ANSWER_MS } = {}) {
+export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}) {
   // One renewal at a time in this process; renewHeld's lock keeps the other processes out.
   let renewing: Promise<StoredOAuth | undefined> | undefined;
   const renew = (held: string) =>
@@ -141,12 +166,34 @@ export function connect(url: string, auth: Auth, { answerMs = ANSWER_MS } = {}) 
     if (init.body) headers.set("content-type", "application/json");
     headers.set("authorization", `Bearer ${held.access_token}`);
     headers.set("x-pad-client", "raycast");
-    return fetch(`${url}${path}`, { ...init, headers, signal: AbortSignal.timeout(answerMs) });
+
+    const silence = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => silence.abort(new DOMException("The server went silent", "TimeoutError")),
+        silenceMs,
+      );
+    };
+    wait();
+    try {
+      const res = await fetch(`${url}${path}`, { ...init, headers, signal: silence.signal });
+      try {
+        return { res, text: await readText(res, wait) };
+      } catch (error) {
+        // A refusal is one by its status, even when its words are cut.
+        if (res.ok) throw error;
+        return { res, text: "" };
+      }
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   const failure = (error: unknown, doubt: string | undefined) => {
     if (error instanceof Error && error.name === "TimeoutError")
-      return unanswered(`${url} didn't answer in ${answerMs / 1000} seconds`, doubt);
+      return unanswered(`${url} didn't answer in ${silenceMs / 1000} seconds`, doubt);
     return unanswered(
       `Could not reach ${url}: ${String(error)}`,
       neverSent(error) ? undefined : doubt,
@@ -164,13 +211,15 @@ export function connect(url: string, auth: Auth, { answerMs = ANSWER_MS } = {}) 
         throw failure(error, doubt);
       });
     const held = await tokens();
-    let res = await ask(held);
+    let { res, text } = await ask(held);
     if (res.status === 401)
-      res = await ask((await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)));
+      ({ res, text } = await ask(
+        (await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)),
+      ));
     if (!res.ok) {
-      const { code, message, problems } = readError(await res.json().catch(() => null));
-      // The API's failures have a code: without one, a proxy answered for a server that may have saved.
-      if (code === undefined && res.status >= 500 && doubt !== undefined)
+      const { code, message, problems } = readError(parsed(text));
+      // Without a code of the API's, a proxy answered for a server that may have saved.
+      if (!isErrorCode(code) && res.status >= 500 && doubt !== undefined)
         throw new ScratchpadError("unconfirmed", doubt, res.status);
       // A refusal says what to change; for a failure of the server's, its id is what helps.
       const id = res.status >= 500 ? res.headers.get(REQUEST_ID_HEADER) : null;
@@ -182,10 +231,10 @@ export function connect(url: string, auth: Auth, { answerMs = ANSWER_MS } = {}) 
       );
     }
     if (res.status === 204) return undefined as T;
-    // Cut on the way, or a page of something in between: either way, not what the server answered.
-    return (await res.json().catch((error: unknown) => {
-      throw failure(error, doubt);
-    })) as T;
+    const answer = parsed(text);
+    // A page of something in between, such as a network's own sign-in.
+    if (answer === undefined) throw failure(new Error("the answer isn't a scratchpad's"), doubt);
+    return answer as T;
   }
 
   /** Ends the grant at the server too, so it leaves Account & access › Connected apps. */
@@ -211,6 +260,14 @@ const paged = (page: number) =>
 
 const at = (id: string) => `/api/notes/${encodeURIComponent(id)}`;
 
+/** A note as a save answers it; without its problems when it had to be read again. */
+type SavedNote = Note & Partial<Pick<AnsweredNote, "problems">>;
+
+const holds = (note: Note, { title, body, tags }: NoteInput) =>
+  (title === undefined || title === note.title) &&
+  (body === undefined || body === note.body) &&
+  (tags === undefined || tags.toSorted().join() === note.tags.toSorted().join());
+
 /** Every call the commands and the widget make. Writes send the version read, in If-Match. */
 export function createApi({ url, request }: Pick<Connection, "url" | "request">) {
   return {
@@ -232,12 +289,25 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
         { method: "POST", body: JSON.stringify(input) },
         "The note may have been saved",
       ),
-    updateNote: (note: Note, patch: NoteInput) =>
-      request<AnsweredNote>(at(note.id), {
-        method: "PATCH",
-        headers: { "if-match": ifMatchHeader(note.updated_at) },
-        body: JSON.stringify(patch),
-      }),
+    /**
+     * When the answer is lost, or the note changed since, it is read again: one that already holds
+     * the edit was saved, by this try or by the one before it that got no answer.
+     */
+    updateNote: async (note: Note, patch: NoteInput): Promise<SavedNote> => {
+      try {
+        return await request<AnsweredNote>(at(note.id), {
+          method: "PATCH",
+          headers: { "if-match": ifMatchHeader(note.updated_at) },
+          body: JSON.stringify(patch),
+        });
+      } catch (error) {
+        const { code } = error as Partial<ScratchpadError>;
+        if (code !== "unconfirmed" && code !== "noteChanged") throw error;
+        const now = await request<Note>(at(note.id)).catch(() => undefined);
+        if (now && holds(now, patch)) return now;
+        throw error;
+      }
+    },
     /** At the end of the note as it is now: nothing is overwritten, so it needs no version. */
     appendNote: (id: string, text: string) =>
       request<AnsweredNote>(
@@ -287,6 +357,10 @@ export function createApi({ url, request }: Pick<Connection, "url" | "request">)
 }
 
 export type Api = ReturnType<typeof createApi>;
+
+/** Whether a save may have happened, so that what is on the screen has to be read again. */
+export const isUnconfirmed = (error: unknown) =>
+  error instanceof ScratchpadError && error.code === "unconfirmed";
 
 /** A failure as a toast or an empty view says it. */
 export function describeError(error: unknown): { title: string; message?: string } {

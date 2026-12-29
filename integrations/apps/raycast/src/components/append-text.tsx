@@ -1,4 +1,9 @@
-import { appendNote, describeSaved, Note } from "@integrations/apps/raycast/src/helpers/api";
+import {
+  appendNote,
+  describeSaved,
+  isUnconfirmed,
+  Note,
+} from "@integrations/apps/raycast/src/helpers/api";
 import { failedSave } from "@integrations/apps/raycast/src/helpers/failed-save";
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
@@ -23,6 +28,7 @@ export function AppendForm({ note, onAppended }: { note: Note; onAppended: () =>
       } catch (error) {
         // The form stays open with what was typed, to try again.
         Object.assign(toast, failedSave(error, text));
+        if (isUnconfirmed(error)) onAppended();
         return false;
       }
     },

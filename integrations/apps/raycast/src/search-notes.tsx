@@ -29,6 +29,7 @@ import {
   describeSaved,
   describeSearch,
   getNote,
+  isUnconfirmed,
   listNotes,
   listPins,
   Note,
@@ -400,6 +401,7 @@ function RenameForm({ note, onRenamed }: { note: Note; onRenamed: () => void }) 
       pop();
     } catch (e) {
       Object.assign(toast, { style: Toast.Style.Failure, ...describeError(e) });
+      if (isUnconfirmed(e)) onRenamed();
     }
   }
 
