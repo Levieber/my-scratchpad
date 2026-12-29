@@ -484,6 +484,7 @@ describe("code that opens beside a list marker", () => {
     expect(types("\uFEFF```js\nx\n```\n\n# After")).toEqual(["code", "heading"]);
     expect(types("- a\n  ```\n\u00a0```\n  x")).toEqual(["list"]);
     const table = "| a | b |\n| - | - |\n| 1 | 2 |";
+    expect(types(`- \`\`\`\n${table}\n  \`\`\`\nx`)).toEqual(["list", "table", "code"]);
     expect(types(`- a\n  \`\`\`\n  x\n${table}\n\n# After`)).toEqual(["list", "table", "heading"]);
   });
 
