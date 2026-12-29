@@ -57,6 +57,16 @@ const call = (name: string, args: Record<string, unknown>) => callWith(mcp, name
 /** The note as it is now: a change answers only what the next call needs. */
 const read = async (id: string) => (await call("scratchpad_get", { id })).data;
 
+/** The first shape of `problems` in an answer's schema. */
+const problemsIn = (schema: unknown): unknown => {
+  let found: unknown;
+  JSON.stringify(schema, (key, value) => {
+    if (key === "problems") found ??= value;
+    return value;
+  });
+  return found;
+};
+
 describe("MCP server", () => {
   test("names the tool on its requests, and tells the server nothing else of the call", async () => {
     const since = server.logs.length;
@@ -192,6 +202,23 @@ describe("MCP server", () => {
           hint.key,
           true,
         ]);
+  });
+
+  test("the shapes of the answers are small, since some agents' programs give them to the model", async () => {
+    const { tools } = await mcp.listTools();
+    for (const { name, outputSchema } of tools) {
+      const shape = JSON.stringify(outputSchema);
+      expect(shape.length, name).toBeLessThan(4000);
+      // Every answer may have `problems`, so each word of its shape is paid for once a tool.
+      const problems = JSON.stringify(problemsIn(outputSchema));
+      expect(problems.length, name).toBeLessThan(350);
+      // Some messages leave these out, and without them the agent guesses the right name.
+      for (const field of ["field", "accepted", "suggestion"])
+        expect(problems, name).toContain(`"${field}":`);
+      // Said or not, an object takes a field that a newer server adds; closed, the program refuses it.
+      expect(shape, name).not.toContain('additionalProperties":true');
+      expect(shape, name).not.toContain('additionalProperties":false');
+    }
   });
 
   test("writes are attributed to the client's own name and found again by search", async () => {

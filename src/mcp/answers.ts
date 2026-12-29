@@ -335,12 +335,40 @@ export const ANSWERS = {
 export type ToolName = keyof typeof ANSWERS;
 
 /**
+ * What a program is told of `problems`, which any answer may have: what it takes to fix one, since
+ * `message` doesn't always name the field or what is accepted. Some agents' programs give the model
+ * the type of every answer, so what all of them repeat is paid for once a tool.
+ */
+const TOLD_PROBLEMS = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      message: { type: "string" },
+      line: { type: "number" },
+      field: { type: "string" },
+      accepted: { type: "array", items: { type: "string" } },
+      suggestion: { type: "string" },
+    },
+    required: ["message"],
+  },
+  description: "Done all the same: fix what each names",
+};
+
+/** The shape told of an answer. An object that doesn't say it is closed takes any other field. */
+const told = (schema: Schema.Top): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(Schema.toJsonSchemaDocument(schema).schema), (key, value) => {
+    if (key === "problems") return TOLD_PROBLEMS;
+    return key === "additionalProperties" && value === true ? undefined : value;
+  });
+
+/**
  * An answer declared, not checked: a handler that doesn't fit it doesn't compile, and at run time
  * a server of another version may answer more or less. Checking would drop a field it added, or
  * tell an agent that a note it saved failed.
  */
 export const declared = <Name extends ToolName>(name: Name) => {
-  const shape = Schema.toJsonSchemaDocument(ANSWERS[name]).schema;
+  const shape = told(ANSWERS[name]);
   return Schema.Record(Text, Schema.Unknown).check(
     Schema.makeFilter(() => true, { toJsonSchema: () => shape }),
   ) as unknown as Schema.Codec<(typeof ANSWERS)[Name]["Type"], Record<string, unknown>>;
