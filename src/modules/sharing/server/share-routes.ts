@@ -105,6 +105,17 @@ export const shareRoutes = (
       },
     ),
 
+    // Those that its link brought in, and not its own. On a path of its own, so that a server that
+    // doesn't know it refuses: it would ignore an option of the DELETE above, and revoke them all.
+    resource("/api/notes/:id/share/along", "shares:write:self", {
+      DELETE: Effect.gen(function* () {
+        const store = yield* UserStore;
+        const req = yield* request;
+        yield* store.unshareAlong(yield* routeId, authorOf(req));
+        return noContent;
+      }),
+    }),
+
     // A new secret for the link it has. Not safe to retry blindly: each call ends the link before.
     resource("/api/notes/:id/share/renew", "shares:write:self", {
       POST: Effect.gen(function* () {

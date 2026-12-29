@@ -672,6 +672,8 @@ describeE2E("share links", () => {
     expect(await page.evaluate(wide)).toBe(false);
     // On a screen too low for all of it, the button can still be reached.
     await page.setViewportSize({ width: 320, height: 300 });
+    // The dialog takes its new height a moment after the window does.
+    await eventually(async () => expect((await dialog.boundingBox())!.height).toBeLessThan(300));
     const make = dialog.getByRole("button", { name: "Create link" });
     await make.scrollIntoViewIfNeeded();
     const box = (await make.boundingBox())!;
@@ -682,10 +684,44 @@ describeE2E("share links", () => {
     await dialog.waitFor({ state: "detached" });
   }, 25_000);
 
+  test("the notes it links to are shared with it later, and then not, its own link the same", async () => {
+    await app.api.create({ title: "Later linked", body: "linked text" });
+    await app.api.create({ title: "Later hub", body: "See [[Later linked]]" });
+    const page = await app.open();
+    await openNote(page, "Later hub");
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("checkbox").click();
+    await dialog.getByRole("button", { name: "Create link" }).click();
+    const link = dialog.getByRole("textbox", { name: "Link" });
+    await link.waitFor();
+    const url = await link.inputValue();
+    const only = dialog.getByRole("button", { name: "Share only this note" });
+    expect(await only.count()).toBe(0);
+    await dialog.getByRole("button", { name: "Share them too" }).click();
+    await only.click();
+    await dialog.getByRole("button", { name: "Share them too" }).waitFor();
+    await only.waitFor({ state: "detached" });
+    expect(await link.inputValue()).toBe(url);
+  }, 25_000);
+
   test("what a visitor sees is told of what was just typed, not of what was saved before", async () => {
     const body = '```pad-stat\nquery = "#a"\n    ```\n\nhello';
     await app.api.create({ title: "Being fixed", body });
+    const stuck = await app.api.create({ title: "Never saved", body: "old" });
     const page = await app.open();
+    // Another note's save, which the server refuses, waits all along.
+    await page.route(`**/api/notes/${stuck.id}`, (route) =>
+      route.request().method() === "GET"
+        ? route.fallback()
+        : route.fulfill({ status: 400, json: { error: "invalidBody", message: "Refused" } }),
+    );
+    await openNote(page, "Never saved");
+    await page.getByRole("tab", { name: "Write" }).click();
+    const refused = page.waitForResponse((res) => res.status() === 400);
+    await page.getByRole("textbox", { name: "Body" }).fill("new");
+    await refused;
+    await page.goto("/notes");
     await openNote(page, "Being fixed");
     const open = page.getByRole("button", { name: "Share", exact: true });
     const notice = page.getByText("sees none of this note's text");
@@ -696,7 +732,8 @@ describeE2E("share links", () => {
     // Saved only after the dialog has read what a visitor gets, as on a slow connection.
     const { promise: read, resolve: hasRead } = Promise.withResolvers<void>();
     await page.route(/\/api\/notes\/[^/]+$/, async (route) => {
-      if (route.request().method() !== "GET") await read;
+      if (route.request().method() !== "GET" && !route.request().url().includes(stuck.id))
+        await read;
       await route.fallback();
     });
     await page.getByRole("textbox", { name: "Body" }).fill("hello");

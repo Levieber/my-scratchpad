@@ -545,6 +545,11 @@ describe("compiled pad", () => {
     expect((await run(["share", id, "--address", "private"])).code).not.toBe(0);
     expect((await run(["share", id, "--address", "standard", "--preview"])).code).not.toBe(0);
     expect((await run(["share", id, "--renew", "--address", "private"])).out).toMatch(/\/s#/);
+    // The other note was shared by itself, so it stays shared.
+    expect((await run(["unshare", linking, "--along"])).out).toBe(
+      `unshared what was shared with ${linking}`,
+    );
+    expect((await run(["shares"])).out.split("\n")).toHaveLength(2);
     await run(["unshare", linking]);
     expect((await run(["unshare", id])).out).toBe(`unshared ${id}`);
     expect((await run(["shares"])).out).toBe("(no shared notes)");

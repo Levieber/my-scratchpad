@@ -125,9 +125,23 @@ export const share = Command.make(
 
 export const unshare = Command.make(
   "unshare",
-  { id },
+  {
+    id,
+    along: Flag.Boolean("along").pipe(
+      Flag.withDescription(
+        "Keep the note's own link, and revoke only those it brought in with --embeds or --links",
+      ),
+      Flag.withDefault(false),
+    ),
+  },
   Effect.fn(function* (a) {
-    yield* (yield* Client).unshare(a.id);
+    const client = yield* Client;
+    if (a.along) {
+      yield* client.unshareAlong(a.id);
+      yield* out({ unshared_along: a.id }, () => `unshared what was shared with ${a.id}`);
+      return;
+    }
+    yield* client.unshare(a.id);
     yield* out({ unshared: a.id }, () => `unshared ${a.id}`);
   }, reported),
 ).pipe(

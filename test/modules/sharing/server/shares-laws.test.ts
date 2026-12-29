@@ -15,13 +15,17 @@ import { addressOf } from "@/modules/sharing/storage/shares";
 type Slot = 0 | 1 | 2 | 3;
 type Op =
   | { do: "share"; on: Slot; with: Slot[] }
-  | { do: "unshare" | "renew" | "standard" | "private" | "trash" | "restore"; on: Slot };
+  | {
+      do: "unshare" | "unshare-along" | "renew" | "standard" | "private" | "trash" | "restore";
+      on: Slot;
+    };
 
 type State =
   | "shared"
   | "brought-in"
   | "revoked"
   | "revoked-with-host"
+  | "own-kept"
   | "renewed"
   | "standard"
   | "kept-exposed"
@@ -43,6 +47,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
     arbitrary: fc.record({
       do: fc.constantFrom(
         "unshare" as const,
+        "unshare-along" as const,
         "renew" as const,
         "standard" as const,
         "private" as const,
@@ -59,7 +64,7 @@ type Link = { token: string; via: Slot | null; address: ShareAddress };
 
 law<Op[], void, State>("shares: which links open which notes", {
   statement:
-    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; renewing one ends its old secret alone. A new address keeps the secret, so one that hosts may have logged never becomes private. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
+    "A link opens its own note, and only while that note is shared and out of the trash. Revoking a link, or putting its note in the trash, ends every link it brought in, theirs included; ending only what it brought in keeps its own, and every link shared apart; renewing one ends its old secret alone. A new address keeps the secret, so one that hosts may have logged never becomes private. A secret that ended never opens anything again, and every link revoked by hand is in the activity log.",
   authority: "src/modules/sharing/storage/shares.ts; docs/architecture.md, Security and access",
   limits:
     "What the public page shows of a note, and links made with the secret in the path, are test/modules/sharing/server/shares.test.ts.",
@@ -70,6 +75,7 @@ law<Op[], void, State>("shares: which links open which notes", {
     "brought-in",
     "revoked",
     "revoked-with-host",
+    "own-kept",
     "renewed",
     "standard",
     "kept-exposed",
@@ -93,6 +99,16 @@ law<Op[], void, State>("shares: which links open which notes", {
         { do: "share", on: 0, with: [1] },
         { do: "share", on: 1, with: [2] },
         { do: "unshare", on: 0 },
+      ],
+    },
+    {
+      name: "ending only what a link brought in keeps it, and a note shared on its own",
+      enters: ["shared", "brought-in", "own-kept"],
+      input: [
+        { do: "share", on: 3, with: [] },
+        { do: "share", on: 0, with: [1, 3] },
+        { do: "share", on: 1, with: [2] },
+        { do: "unshare-along", on: 0 },
       ],
     },
     {
@@ -143,8 +159,10 @@ law<Op[], void, State>("shares: which links open which notes", {
         if (!link) return [];
         links.delete(on);
         ended.add(link.token);
-        return [on, ...[...links].filter(([, l]) => l.via === on).flatMap(([held]) => end(held))];
+        return [on, ...endAlong(on)];
       };
+      const endAlong = (on: Slot): Slot[] =>
+        [...links].filter(([, l]) => l.via === on).flatMap(([held]) => end(held));
       const latest = async () => (await store((s) => s.activity({ limit: 1 })))[0]?.id ?? 0;
 
       for (const step of ops) {
@@ -156,6 +174,8 @@ law<Op[], void, State>("shares: which links open which notes", {
               return Effect.option(s.share(id, step.with.map(idOf)));
             case "unshare":
               return Effect.option(s.unshare(id));
+            case "unshare-along":
+              return Effect.option(s.unshareAlong(id));
             case "renew":
               return Effect.option(s.renewShare(id));
             case "standard":
@@ -173,6 +193,7 @@ law<Op[], void, State>("shares: which links open which notes", {
         const allowed = {
           share: !inTrash,
           unshare: !inTrash,
+          "unshare-along": !inTrash,
           renew: links.has(step.on),
           standard: !inTrash,
           private: !inTrash && links.get(step.on)?.address !== "standard",
@@ -205,7 +226,7 @@ law<Op[], void, State>("shares: which links open which notes", {
           trashed.delete(step.on);
           reach("restored-unshared");
         } else {
-          const gone = end(step.on);
+          const gone = step.do === "unshare-along" ? endAlong(step.on) : end(step.on);
           if (step.do === "trash") {
             trashed.add(step.on);
             if (gone.length > 0) reach("revoked-by-trash");
@@ -215,8 +236,12 @@ law<Op[], void, State>("shares: which links open which notes", {
               .map((e) => slotOf(e.target));
             expect(new Set(logged)).toEqual(new Set(gone));
             expect(logged).toHaveLength(gone.length);
-            if (gone.length > 0) reach("revoked");
-            if (gone.length > 1) reach("revoked-with-host");
+            if (step.do === "unshare-along") {
+              if (gone.length > 0) reach("own-kept");
+            } else {
+              if (gone.length > 0) reach("revoked");
+              if (gone.length > 1) reach("revoked-with-host");
+            }
           }
         }
 

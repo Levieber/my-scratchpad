@@ -300,7 +300,10 @@ export const Handlers = Notes.toLayer(
       scratchpad_share_preview: ({ id, tz }) => client.sharePreview(id, tz),
       scratchpad_share: ({ id, tz, ...asked }) => client.share(id, { ...asked, tz }),
       scratchpad_renew_share: ({ id, address }) => client.renewShare(id, address),
-      scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
+      scratchpad_unshare: ({ id, only_along }) =>
+        only_along
+          ? Effect.as(client.unshareAlong(id), { unshared_along: id })
+          : Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => Effect.map(client.shares(), (shares) => ({ shares })),
     }),
   ).pipe(Effect.map(modelApart), Effect.map(worded), Effect.map(reporting)),

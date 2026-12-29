@@ -328,7 +328,7 @@ export const ANSWERS = {
     text_hidden: maybe(listOf(Candidate)),
   }),
   scratchpad_renew_share: answer(share),
-  scratchpad_unshare: answer({ unshared: Text }),
+  scratchpad_unshare: answer({ unshared: maybe(Text), unshared_along: maybe(Text) }),
   scratchpad_shares: answer({ shares: listOf(Share) }),
 };
 

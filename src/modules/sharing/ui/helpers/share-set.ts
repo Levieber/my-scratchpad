@@ -1,6 +1,6 @@
 // What sharing a note would bring along: the notes it links to and its embedded views show that
 // aren't shared yet, counted once each, and how to say so.
-import type { SharePreview } from "@/shared/domain/domain";
+import type { Share, SharePreview } from "@/shared/domain/domain";
 import { t } from "@/shared/ui/helpers/lang";
 
 export type ShareSet = {
@@ -18,6 +18,15 @@ export function shareSet(preview: SharePreview | undefined): ShareSet {
     count: new Set([...linked, ...embedded].map((n) => n.id)).size,
     flags: { embeds: embedded.length > 0, links: linked.length > 0 },
   };
+}
+
+/** How many notes are shared only because the note's link brought them in, or one of those did. */
+export function broughtIn(shares: readonly Share[], id: string): number {
+  const by = Map.groupBy(shares, (s) => s.via);
+  const found = [id];
+  // Goes on over what it adds: each of those may have brought others.
+  for (const one of found) found.push(...(by.get(one) ?? []).map((s) => s.note_id));
+  return found.length - 1;
 }
 
 const NAMED = 3;

@@ -9,6 +9,7 @@ import { session } from "@/modules/editor/ui/helpers/session";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
 import { usePending } from "@/modules/offline/ui/hooks/pending.hook";
+import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
 import type { ShareInput } from "@/shared/domain/domain";
 import { t } from "@/shared/ui/helpers/lang";
@@ -84,7 +85,8 @@ export function useShareOf() {
  * its dialog is open, and again once the edits on their way are saved: of this note, or of one it shows.
  */
 export const useSharePreview = (id: string) => {
-  const saving = usePending().some((p) => p.op === "save");
+  // Each save by itself: one the server refuses stays there, and must not hide that another landed.
+  const saving = usePending().flatMap((p) => (p.op === "save" ? [`${p.id} ${p.seq}`] : []));
   return useQuery({
     queryKey: [...keys.sharePreview(id), saving],
     queryFn: () => api.sharePreview(id),
@@ -117,6 +119,16 @@ export function useShareActions() {
       return shared.some((s) => s.note_id === id) ? false : t.share.stopped(title);
     }),
   });
+  const alone = useMutation({
+    mutationFn: ({ id }: { id: string; title: string }) => api.unshareAlong(id),
+    onSuccess: (_, { title }) => done(t.share.alone(title)),
+    onError: handle,
+    onSettled: thenRead(settled, ({ id, title }: { id: string; title: string }) => {
+      const shared = queryClient.getQueryData<Share[]>(keys.shares);
+      if (!shared) return undefined;
+      return broughtIn(shared, id) ? false : t.share.alone(title);
+    }),
+  });
   const renew = useMutation({
     mutationFn: ({ id }: { id: string; title: string }) => api.renewShare(id, "private"),
     onSuccess: (_, { title }) => done(t.share.renewed(title)),
@@ -138,12 +150,21 @@ export function useShareActions() {
             () => true,
             () => false,
           ),
-    busy: share.isPending || standard.isPending || unshare.isPending || renew.isPending,
+    /** Ends the links that the note's brought in, and keeps its own. */
+    shareAlone: (id: string, title: string) => alone.mutate({ id, title }),
+    busy:
+      share.isPending ||
+      standard.isPending ||
+      unshare.isPending ||
+      alone.isPending ||
+      renew.isPending,
     /** The note whose link is being made or revoked, so its own button can say so. */
     making: share.isPending ? share.variables.id : undefined,
     /** The one being given a standard address. */
     standardizing: standard.isPending ? standard.variables.id : undefined,
     renewing: renew.isPending ? renew.variables.id : undefined,
+    /** The one whose brought-in links are being ended. */
+    leavingAlone: alone.isPending ? alone.variables.id : undefined,
     revoking: unshare.isPending ? unshare.variables.id : undefined,
   };
 }

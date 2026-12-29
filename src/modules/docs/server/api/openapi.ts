@@ -23,6 +23,7 @@ import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { partPaths } from "@/modules/notes/server/part-operations";
 import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
+import { sharePaths } from "@/modules/sharing/server/operations";
 import {
   HIGHLIGHT_ICONS,
   HIGHLIGHT_STYLES,
@@ -3387,6 +3388,7 @@ export const openapi = {
         responses: { 204: { description: "Revoked (or wasn't shared)" }, 404: notFound },
       },
     },
+    ...sharePaths,
     "/api/notes/{id}/share/renew": {
       parameters: [idParam],
       post: {

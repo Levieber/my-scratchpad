@@ -531,7 +531,15 @@ const Unshare = change(
   "scratchpad_unshare",
   { destructive: true, idempotent: true, openWorld: true },
   "Revoke a note's link, and the links it brought in with `embeds` or `links`. Only do this when the user asks.",
-  { id },
+  {
+    id,
+    only_along: Schema.optional(
+      described(
+        Schema.Boolean,
+        "true: keep the note's own link, and revoke only those it brought in (`via` in scratchpad_shares). Left out, its own is revoked too",
+      ),
+    ),
+  },
 ).annotate(Tool.Title, "Unshare note");
 
 const Views = bare(

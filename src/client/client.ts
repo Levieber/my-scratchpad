@@ -531,6 +531,8 @@ const make = Effect.fnUntraced(function* ({
       req<Share>("POST", `${note(id)}/share/renew`, address && { address }),
     /** Revokes its link, and those it brought in. */
     unshare: (id: string) => req<void>("DELETE", `${note(id)}/share`),
+    /** Revokes the links that its own brought in, and keeps its own. */
+    unshareAlong: (id: string) => req<void>("DELETE", `${note(id)}/share/along`),
     /**
      * The whole archive (version 2): every note the filters match, with history unless off, and
      * the trash too with `deleted`.

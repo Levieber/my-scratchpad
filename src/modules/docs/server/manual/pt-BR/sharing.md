@@ -1,12 +1,12 @@
 ---
 title: Compartilhando uma nota
 summary: Dê a qualquer pessoa um link que lê uma nota, e encerre-o quando quiser.
-english: "d9e8b47d7926"
+english: "e7eecc8e5023"
 ---
 
 Abra a nota e escolha <<ui:common.share>>, depois <<ui:share.create>>. Quem tiver o link lê a versão mais recente da nota, sem entrar com uma conta. Não pode mudá-la, nem vê suas tags, autor ou histórico.
 
-As notas que ela liga ou mostra em uma lista não são compartilhadas junto. <<ui:share.shareThem>> as inclui.
+As notas que ela liga ou mostra em uma lista não são compartilhadas junto. Você pode incluí-las ao criar o link, ou depois com <<ui:share.shareThem>>. <<ui:share.onlyThis>> encerra os links que elas receberam assim e mantém o desta nota. Uma nota que você compartilhou por si só continua compartilhada.
 
 As imagens e os arquivos dela vão junto, e só pelo link: ao revogá-lo, eles também deixam de abrir.
 
@@ -23,6 +23,6 @@ Quem visita vê o que um componente como `pad-stat` mostra, e nunca a busca ou a
 
 <!-- advanced -->
 
-`pad share <id>` cria o link e `pad share <id> --preview` diz o que ele mostraria, sem criá-lo. As opções `embeds` e `links` incluem as notas que as visualizações dela mostram e as que ela liga. `--address standard` ativa a prévia do link. Para desativá-la é preciso um link novo: `pad share <id> --renew --address private`.
+`pad share <id>` cria o link e `pad share <id> --preview` diz o que ele mostraria, sem criá-lo. As opções `embeds` e `links` incluem as notas que as visualizações dela mostram e as que ela liga. `--address standard` ativa a prévia do link. Para desativá-la é preciso um link novo: `pad share <id> --renew --address private`. `pad unshare <id>` encerra o link e os que ele trouxe, e com `--along` só os que ele trouxe.
 
 Uma nota compartilhada é pública para quem tiver o link, então um agente só compartilha ou revoga quando alguém pede.

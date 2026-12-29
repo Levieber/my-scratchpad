@@ -6,13 +6,14 @@ import { opensElsewhere } from "@/app/ui/helpers/routes";
 import { openDoc } from "@/app/ui/hooks/route.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { PreviewsSwitch, SharePreviews } from "@/modules/sharing/ui/components/share-previews";
-import { shareSet, textHiddenOf } from "@/modules/sharing/ui/helpers/share-set";
+import { broughtIn, shareSet, textHiddenOf } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
   sharing,
   useShareActions,
   useShareOf,
   useSharePreview,
+  useShares,
 } from "@/modules/sharing/ui/hooks/shares.hook";
 import { docsPath } from "@/shared/domain/pages";
 import { QuietLink } from "@/shared/ui/components/content/quiet";
@@ -57,11 +58,12 @@ function ShareBody({ note }: { note: Note }) {
   const preview = useSharePreview(note.id).data;
   const share = useShareOf()(note.id) ?? preview?.share ?? null;
   const actions = useShareActions();
-  const { share: makeLink, unshare, busy, making, revoking } = actions;
+  const { share: makeLink, unshare, busy, shareAlone, making, revoking, leavingAlone } = actions;
   const online = useOnline();
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
   const set = shareSet(preview);
+  const brought = broughtIn(useShares(), note.id);
   const hidden = textHiddenOf(note.id, preview, along && !share);
   const disabled = !online || busy || !preview;
 
@@ -130,6 +132,21 @@ function ShareBody({ note }: { note: Note }) {
             onClick={() => void makeLink(note.id, set.flags)}
           >
             {t.share.shareThem}
+          </Button>
+        </p>
+      )}
+
+      {brought > 0 && share && (
+        <p className="text-sm text-muted-foreground">
+          {t.share.sharedWith(brought)}{" "}
+          <Button
+            variant="link"
+            className="h-auto p-0"
+            disabled={disabled && leavingAlone !== note.id}
+            pending={leavingAlone === note.id}
+            onClick={() => shareAlone(note.id, note.title || t.common.untitled)}
+          >
+            {t.share.onlyThis}
           </Button>
         </p>
       )}

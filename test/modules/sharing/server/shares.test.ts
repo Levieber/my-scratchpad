@@ -552,9 +552,20 @@ describe("share links", () => {
       ["Hotel booking", "packing LIST", hotel.id].toSorted(text),
     );
 
+    const shared = async () =>
+      ((await call("GET", "/api/shares")).data as Share[]).map((s) => s.note_id).toSorted(text);
+    const along = () => call("DELETE", `/api/notes/${trip.id}/share/along`);
+    expect((await along()).status).toBe(204);
+    expect(await shared()).toEqual([packing.id, trip.id].toSorted(text));
+    expect((await visit(alone.share.path)).status).toBe(200);
+    expect((await along()).status).toBe(204);
+    expect((await call("DELETE", "/api/notes/nope/share/along")).status).toBe(404);
+
+    // Later on, they can be shared with it again.
+    await share(trip.id, { links: true });
+    expect(await shared()).toHaveLength(4);
     await call("DELETE", `/api/notes/${trip.id}/share`);
-    const left = (await call("GET", "/api/shares")).data as Share[];
-    expect(left.map((s) => s.note_id)).toEqual([packing.id]);
+    expect(await shared()).toEqual([packing.id]);
   });
 
   test("a link by id to a note that isn't shared reads as its label: the visitor never gets its id", async () => {
