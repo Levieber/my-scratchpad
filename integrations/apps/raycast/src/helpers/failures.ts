@@ -11,8 +11,8 @@ const said = (error: unknown): Toast.Options => ({
 });
 
 /**
- * Opens Raycast's sign-in screen, and says how it went. Leaving that screen closes the whole
- * command without a word to it, so whatever was typed has to be safe before.
+ * Opens Raycast's sign-in screen, and says how it went. The person may not come back from it to
+ * the same command, so whatever was typed has to be safe before.
  */
 export async function askToSignInAgain(signedIn?: SignedIn) {
   try {
@@ -43,7 +43,7 @@ export const failedWith = (error: unknown, ...written: string[]): Toast.Options 
   primaryAction: { title: "Copy Text", onAction: () => void copyText(written) },
 });
 
-/** A form's save that failed. Signing in again copies its text first, since leaving that loses it. */
+/** A form's save that failed. Signing in again copies its text first, in case the form is gone after. */
 export function failedSave(
   error: unknown,
   written: readonly string[],

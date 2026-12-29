@@ -39,7 +39,7 @@ async function save(text: string, as: "title" | "body", signedInAgain = false) {
     await toast.hide();
     await showToast(failedWith(error, text));
     if (signedInAgain || !lacksPermission(error)) return;
-    // Now, not from an action: Raycast closes the sign-in screen of a command that has ended. The
+    // Now, while the command runs, and not from the message's action, which may outlive it. The
     // refusal saved nothing, so saving again makes one note.
     try {
       await signInAgain();
