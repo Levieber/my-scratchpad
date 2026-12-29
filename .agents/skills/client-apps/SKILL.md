@@ -1,6 +1,6 @@
 ---
 name: client-apps
-description: Build or change an app that connects to Scratchpad from inside another program, such as the Raycast extension, or start one for a new host such as a launcher, an editor or a browser. Use when adding a command, an action, a widget or a setting to the extension, when choosing what an app may do or how it signs in, when it has to work with an older or a newer server, and when preparing it for a store. Also use when a connected app asks to sign in again and again, shows the wrong account's notes, or a test in test/integrations/raycast.test.ts fails.
+description: Build or change an app that connects to Scratchpad from inside another program, such as the Raycast extension, or start one for a new host such as a launcher, an editor or a browser. Use when adding a command, an action, a widget or a setting to the extension, when choosing what an app may do or how it signs in, when it has to work with an older or a newer server, and when preparing it for a store. Also use when a connected app asks to sign in again and again, shows the wrong account's notes, or a test in test/integrations/raycast.test.ts or test/e2e/raycast.test.ts fails.
 ---
 
 # Connected apps
@@ -155,7 +155,7 @@ What is only true of this host. The app is `integrations/apps/raycast/`.
 4. **Run the tests of the area:**
 
    ```sh
-   bun test test/integrations/raycast.test.ts test/scripts/raycast-store.test.ts test/clients.test.ts
+   bun test test/integrations/raycast.test.ts test/e2e/raycast.test.ts test/scripts/raycast-store.test.ts test/clients.test.ts
    ```
 
 5. **Open it in the host.** Leave `bun run rehearse` running for a server with made-up notes, and use the address it prints. For Raycast, run `bun run dev` in the app's folder. Go through it with the keyboard alone, then with the server stopped, then signed out from the web app.

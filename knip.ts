@@ -18,6 +18,8 @@ const knipConfig = {
         "src/services.ts",
         "src/modules/files/server/images/image-program.ts",
         "test/mistakes-app.tsx",
+        // Bundled in the place of Raycast's package by test/e2e/raycast.test.ts.
+        "test/e2e/raycast-host.tsx",
         "test/**/*.test.{ts,tsx}",
       ],
     },
