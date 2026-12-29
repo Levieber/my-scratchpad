@@ -3,8 +3,8 @@ import {
   lacksPermission,
   ScratchpadError,
 } from "@integrations/apps/raycast/src/helpers/api";
-import { askToSignInAgain } from "@integrations/apps/raycast/src/helpers/failures";
-import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
+import { askToSignInAgain, changeServer } from "@integrations/apps/raycast/src/helpers/failures";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 
 /** In place of a list that couldn't be read: why, and what to do about it. */
 export function FailedList({ error, onRetry }: { error: unknown; onRetry: () => void }) {
@@ -31,11 +31,7 @@ export function FailedList({ error, onRetry }: { error: unknown; onRetry: () => 
               onAction={onRetry}
             />
           )}
-          <Action
-            title="Change Server…"
-            icon={Icon.Gear}
-            onAction={() => void openExtensionPreferences()}
-          />
+          <Action title="Change Server…" icon={Icon.Gear} onAction={() => void changeServer()} />
         </ActionPanel>
       }
     />

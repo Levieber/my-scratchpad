@@ -1,4 +1,4 @@
-import { Clipboard, showToast, Toast } from "@raycast/api";
+import { Clipboard, openExtensionPreferences, popToRoot, showToast, Toast } from "@raycast/api";
 
 import { describeError, lacksPermission, signInAgain } from "./api";
 
@@ -64,5 +64,15 @@ export function failedSave(
 /**
  * Reads again the list a form was opened from. `quiet` when a save may have happened: a failure to
  * read would replace the message that says so, and its way to keep the text.
+ * `forget` empties it first: whoever signed in may be someone else.
  */
-export type Reload = (how?: { quiet: boolean }) => void;
+export type Reload = (how?: { quiet?: boolean; forget?: boolean }) => void;
+
+/** What a form tells the list behind it once someone has signed in again. */
+export const SOMEONE_NEW = { quiet: true, forget: true };
+
+/** Leaves the command too: it goes on with the address it started with, and the notes from there. */
+export async function changeServer() {
+  await openExtensionPreferences();
+  await popToRoot();
+}

@@ -11,7 +11,7 @@ import {
 import { useForm, usePromise } from "@raycast/utils";
 
 import { createNote, describeSaved, isUnconfirmed, listTags, noteUrl } from "./helpers/api";
-import { failedSave, type Reload } from "./helpers/failures";
+import { failedSave, type Reload, SOMEONE_NEW } from "./helpers/failures";
 
 type Values = { title: string; body: string; tags: string[] };
 
@@ -58,7 +58,7 @@ export function CreateNoteForm({ onCreated }: { onCreated?: Reload }) {
         // The form stays open with what was typed, to try again.
         Object.assign(
           toast,
-          failedSave(error, [values.title, values.body], () => onCreated?.({ quiet: true })),
+          failedSave(error, [values.title, values.body], () => onCreated?.(SOMEONE_NEW)),
         );
         // The list behind is where the person looks for it.
         if (isUnconfirmed(error)) onCreated?.({ quiet: true });

@@ -9,7 +9,6 @@ import {
   Keyboard,
   LaunchProps,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -46,7 +45,7 @@ import {
   unpinNote,
   unshareNote,
 } from "./helpers/api";
-import { failed, failedSave, type Reload } from "./helpers/failures";
+import { changeServer, failed, failedSave, type Reload, SOMEONE_NEW } from "./helpers/failures";
 
 // `initialSearch` from a saved view: the list opens on its search, still editable.
 // `focusNoteId` from the widget's "Open in Raycast": that note comes first, so it's selected, until the search changes.
@@ -92,6 +91,7 @@ export function NotesList({
     data: focused,
     isLoading: isLoadingFocused,
     revalidate: revalidateFocused,
+    mutate: mutateFocused,
   } = usePromise(async (id: string | undefined) => (id ? getNote(id) : undefined), [focusNoteId], {
     onError: sayFailed("Could not open the note"),
   });
@@ -101,11 +101,19 @@ export function NotesList({
   };
   // The focused note comes from its own fetch: a note past the list's first page is shown from it,
   // so it reloads too, or an edit would send a version that is no longer the note's.
-  const reload: Reload = ({ quiet: quietly } = { quiet: false }) => {
+  const reload: Reload = ({ quiet: quietly = false, forget = false } = {}) => {
     quiet.current = quietly;
+    if (forget) {
+      // A list that reloads shows what it had until the answer comes: another account's, here.
+      void mutate(undefined, { optimisticUpdate: () => [] });
+      void mutatePins(undefined, { optimisticUpdate: () => [] });
+      if (focusNoteId) void mutateFocused(undefined, { optimisticUpdate: () => undefined });
+      return;
+    }
     void revalidate();
     if (focusNoteId) void revalidateFocused();
   };
+  const startOver = () => reload({ forget: true });
   // Deleting it drops it from the top too: it comes from its own fetch, which the delete doesn't touch.
   const [focusDismissed, setFocusDismissed] = useState(false);
   // The listed copy is the fresher one after an edit, since the list is what reloads.
@@ -135,7 +143,7 @@ export function NotesList({
       toast.style = Toast.Style.Success;
       toast.title = pin ? "Note pinned" : "Note unpinned";
     } catch (e) {
-      Object.assign(toast, failed(e, reload));
+      Object.assign(toast, failed(e, startOver));
     }
   }
 
@@ -166,12 +174,12 @@ export function NotesList({
                 if (wasFocused) setFocusDismissed(false);
                 reload();
               },
-              (e: unknown) => showToast(failed(e, reload)),
+              (e: unknown) => showToast(failed(e, startOver)),
             ),
       };
     } catch (e) {
       if (wasFocused) setFocusDismissed(false);
-      Object.assign(toast, failed(e, reload));
+      Object.assign(toast, failed(e, startOver));
     }
   }
 
@@ -283,7 +291,7 @@ export function NotesList({
                       macOS: { modifiers: ["cmd", "shift"], key: "l" },
                       Windows: { modifiers: ["ctrl", "shift"], key: "l" },
                     }}
-                    onAction={() => void share(note, reload)}
+                    onAction={() => void share(note, startOver)}
                   />
                   <ActionPanel.Submenu
                     title="Copy ID or Title…"
@@ -341,9 +349,13 @@ export function NotesList({
                   <Action
                     title="Change Server…"
                     icon={Icon.Gear}
-                    onAction={() => void openExtensionPreferences()}
+                    onAction={() => void changeServer()}
                   />
-                  <Action title="Sign out" icon={Icon.Logout} onAction={() => void leave(reload)} />
+                  <Action
+                    title="Sign out"
+                    icon={Icon.Logout}
+                    onAction={() => void leave(startOver)}
+                  />
                 </ActionPanel.Section>
               </ActionPanel>
             }
@@ -412,7 +424,7 @@ function RenameForm({ note, onRenamed }: { note: Note; onRenamed: Reload }) {
     } catch (e) {
       Object.assign(
         toast,
-        failedSave(e, [title], () => onRenamed({ quiet: true })),
+        failedSave(e, [title], () => onRenamed(SOMEONE_NEW)),
       );
       if (isUnconfirmed(e)) onRenamed({ quiet: true });
     }

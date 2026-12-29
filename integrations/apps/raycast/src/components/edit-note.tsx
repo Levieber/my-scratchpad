@@ -7,7 +7,12 @@ import {
   renameLinks,
   updateNote,
 } from "@integrations/apps/raycast/src/helpers/api";
-import { failed, failedSave, type Reload } from "@integrations/apps/raycast/src/helpers/failures";
+import {
+  failed,
+  failedSave,
+  type Reload,
+  SOMEONE_NEW,
+} from "@integrations/apps/raycast/src/helpers/failures";
 import {
   Action,
   ActionPanel,
@@ -86,7 +91,7 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: Reload })
       } catch (error) {
         Object.assign(
           toast,
-          failedSave(error, [values.title, values.body], () => onSaved({ quiet: true })),
+          failedSave(error, [values.title, values.body], () => onSaved(SOMEONE_NEW)),
         );
         if (isUnconfirmed(error)) onSaved({ quiet: true });
         return false;
