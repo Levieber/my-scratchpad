@@ -69,7 +69,7 @@ It is written with Bun (runtime, bundler, tests, SQLite), Effect 4 (HTTP, SQL, c
 - **Imports by alias.** Never `../`: `@/` is `src/`, `@integrations/` is `integrations/`, `@test/` is `test/`, `./` is for a sibling. Effect modules by path (`effect/Effect`), never a barrel.
 - **Errors are codes.** Responses are `{ error, message }`, with a code from `src/shared/domain/errors.ts`. Add a code rather than inventing a string.
 - **One account never reaches another's data.** Every query, cache, export and link is limited to its owner, for an admin too.
-- **Comments say why,** in the present, without issue numbers or dates. Don't narrate the code.
+- **Comments say why,** in the present, without dates or our own issue numbers. What another project's bug makes us do links its issue. Don't narrate the code.
 - **A new dependency needs a reason** that what we have can't answer, agreed in the issue first. Versions are exact.
 
 ### A change that could lose data

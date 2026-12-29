@@ -31,7 +31,8 @@ A line in `AGENTS.md` is the last resort, since every session pays to read it.
 
 ## 2. Write it
 
-- **In the present, and true by itself:** no dates, issue or pull request numbers, "now", "new", "no longer" or "legacy". Git and the changelog have the history.
+- **In the present, and true by itself:** no dates, issue or pull request numbers of ours, "now", "new", "no longer" or "legacy". Git and the changelog have the history.
+- **Link another project's issue when it is the reason,** such as a bug of a library that we work around. Say what is wrong and what can go once it is fixed, so that the text stands without opening the link. `test/docs.test.ts` has the list of projects that may be linked.
 - **What to do or what was decided first, then why.** One idea in a sentence, everyday words, and the name the code uses.
 - **Whole sentences.** Shorten by removing facts, not words: a line of fragments and symbols takes longer to read than two sentences.
 - **Point to a list that changes** instead of copying it, unless a test compares the two.
