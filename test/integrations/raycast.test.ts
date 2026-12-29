@@ -2,8 +2,10 @@
 // person's writes as `human`), what it sends (If-Match on writes), and how it keeps a sign-in
 // alive. Raycast's own overlay is stood in for by the person approving through the API, as the
 // consent screen does; everything after the approval is the extension's code.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 
 import { holdsManifest, manifest } from "@integrations/apps/raycast/manifest";
@@ -14,6 +16,7 @@ import {
   createApi,
   DEFAULT_URL,
   describeError,
+  isUnconfirmed,
   PAGE_SIZE,
   pageOf,
   ScratchpadError,
@@ -319,6 +322,197 @@ test("with read-only access, a write is refused naming the scope it lacks, and n
   expect(describeError(error)).toMatchObject({ title: "Not allowed" });
   expect(error.message).toContain("notes:write:self");
   expect(storage.counts.signIns).toBe(1);
+});
+
+describe("when the answer is lost after the server saved", () => {
+  const lost: Record<string, (res: ServerResponse) => void> = {
+    "it never comes": () => {},
+    "it stops half way": (res) => void res.writeHead(201).write('{"id":'),
+    "the connection drops": (res) => void res.destroy(),
+    "a proxy answers for the server": (res) => void res.writeHead(502).end("<h1>Bad gateway</h1>"),
+    "a proxy answers in JSON": (res) => void res.writeHead(504).end('{"error":"Gateway Timeout"}'),
+    "a network's own page answers": (res) => void res.writeHead(200).end("<h1>Sign in</h1>"),
+  };
+
+  /** Requests through a proxy that passes each on to the server, and then loses its answer. */
+  const losing = async (lose: (res: ServerResponse) => void, loses = (_method: string) => true) => {
+    const { api, storage } = signedIn();
+    // The sign-in is made before, straight at the server.
+    const note = await api.createNote({ title: "Kept", body: "one" });
+    const passed = Promise.withResolvers<number>();
+    const pass = async (req: IncomingMessage, res: ServerResponse) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk as Buffer);
+      const answer = await fetch(`${url}${req.url}`, {
+        method: req.method!,
+        headers: {
+          authorization: req.headers.authorization!,
+          "content-type": "application/json",
+        },
+        ...(chunks.length > 0 && { body: Buffer.concat(chunks) }),
+      });
+      passed.resolve(answer.status);
+      if (loses(req.method!)) lose(res);
+      else res.writeHead(answer.status).end(await answer.text());
+    };
+    const proxy = createServer((req, res) => void pass(req, res));
+    await new Promise<void>((ready) => {
+      proxy.listen(0, "127.0.0.1", ready);
+    });
+    const { port } = proxy.address() as AddressInfo;
+    const through = createApi(
+      connect(`http://127.0.0.1:${port}`, storage.auth, { silenceMs: 500 }),
+    );
+    return {
+      api,
+      through,
+      note,
+      passed: passed.promise,
+      [Symbol.dispose]: () => {
+        proxy.close();
+        proxy.closeAllConnections();
+      },
+    };
+  };
+
+  const message = "Look before you try again: no answer came";
+
+  for (const [how, lose] of Object.entries(lost)) {
+    test(`${how}: a create says that the note may have been saved, and it was`, async () => {
+      using way = await losing(lose);
+      const title = `Lost: ${how}`;
+      const error = await refused(way.through.createNote({ title, tags: ["lost"] }));
+      expect(describeError(error)).toEqual({ title: "The note may have been saved", message });
+      expect(await way.passed).toBe(201);
+      const saved = (await way.api.listNotes("#lost")).filter((n) => n.title === title);
+      expect(saved).toHaveLength(1);
+    });
+
+    test(`${how}: an append says that the text may have been appended, and it was`, async () => {
+      using way = await losing(lose);
+      const error = await refused(way.through.appendNote(way.note.id, "two"));
+      expect(describeError(error)).toEqual({ title: "The text may have been appended", message });
+      expect(await way.passed).toBe(200);
+      expect((await way.api.getNote(way.note.id)).body).toMatch(/^one\n+two$/);
+    });
+  }
+
+  test("an edit whose answer is lost is read again: it was saved, and goes on as saved", async () => {
+    using way = await losing(
+      () => {},
+      (method) => method === "PATCH",
+    );
+    const patch = { title: "Renamed", body: "two", tags: ["b", "a"] };
+    const saved = await way.through.updateNote(way.note, patch);
+    expect(saved).toEqual(await way.api.getNote(way.note.id));
+    expect([saved.title, saved.body]).toEqual(["Renamed", "two"]);
+  });
+
+  test("an edit that clears the title was saved too, under the title the server gives it", async () => {
+    using way = await losing(
+      () => {},
+      (method) => method === "PATCH",
+    );
+    const saved = await way.through.updateNote(way.note, { title: "", body: "# Shopping\nmilk" });
+    expect(saved.title).toBe("Shopping");
+  });
+
+  test("an edit nobody could read again is saved by the next try, not refused over itself", async () => {
+    using way = await losing(() => {});
+    const error = await refused(way.through.updateNote(way.note, { body: "two" }));
+    expect(isUnconfirmed(error)).toBe(true);
+    expect((await way.api.updateNote(way.note, { body: "two" })).body).toBe("two");
+    // Something else in the note is another's edit, still refused.
+    expect((await refused(way.api.updateNote(way.note, { body: "three" }))).status).toBe(412);
+  });
+
+  test("another write says so too, and a read only says that the server didn't answer", async () => {
+    using way = await losing(() => {});
+    const pin = await refused(way.through.pinNote(way.note.id));
+    expect(describeError(pin)).toEqual({ title: "The change may have been made", message });
+
+    const read = describeError(await refused(way.through.getNote(way.note.id)));
+    expect(read.title).toBe("Server unavailable");
+    expect(read.message).toContain("didn't answer in time");
+  });
+});
+
+test("a server that isn't running can't have saved anything, so nothing says that it may have", async () => {
+  const { api, storage } = signedIn();
+  await api.listNotes("");
+  const down = createApi(connect(url, storage.auth));
+  // As each runtime says it, Raycast's being Node: a closed port itself is silent on some systems.
+  const node = (cause: object) => new TypeError("fetch failed", { cause });
+  const told = async (error: Error) => {
+    using _ = spyOn(globalThis, "fetch").mockRejectedValue(error);
+    return describeError(await refused(down.createNote({ title: "Unsent" }))).title;
+  };
+  for (const never of [
+    node({ code: "ECONNREFUSED" }),
+    node({ code: "UND_ERR_CONNECT_TIMEOUT" }),
+    node({ code: "EHOSTUNREACH", syscall: "connect" }),
+    node({ code: "ENETUNREACH", errors: [{ syscall: "connect" }, { syscall: "connect" }] }),
+    node({ code: "DEPTH_ZERO_SELF_SIGNED_CERT" }),
+    node({ code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE" }),
+    Object.assign(new TypeError("Unable to connect"), { code: "ECONNREFUSED" }),
+  ])
+    expect(await told(never)).toBe("Server unavailable");
+  // The network went away after the note was sent.
+  expect(await told(node({ code: "EHOSTUNREACH", syscall: "read" }))).toBe(
+    "The note may have been saved",
+  );
+});
+
+test("an answer that is slow but goes on is waited for, however long it takes whole", async () => {
+  const { api, storage } = signedIn();
+  await api.listNotes("");
+  const pieces = ['[{"title"', ":", '"é', '"', "}", "]"];
+  using slow = Bun.serve({
+    port: 0,
+    fetch: () => {
+      const left = [...pieces];
+      return new Response(
+        new ReadableStream({
+          async pull(body) {
+            await Bun.sleep(150);
+            const piece = left.shift();
+            if (piece === undefined) body.close();
+            else body.enqueue(new TextEncoder().encode(piece));
+          },
+        }),
+      );
+    },
+  });
+  const through = createApi(connect(slow.url.origin, storage.auth, { silenceMs: 600 }));
+  expect(await through.listNotes("")).toMatchObject([{ title: "é" }]);
+});
+
+test("a long text has time to go up on a slow connection", async () => {
+  const { api, storage } = signedIn();
+  await api.listNotes("");
+  using slow = Bun.serve({
+    port: 0,
+    fetch: async () => {
+      await Bun.sleep(600);
+      return Response.json({ title: "Long" });
+    },
+  });
+  const through = createApi(connect(slow.url.origin, storage.auth, { silenceMs: 200 }));
+  expect((await through.createNote({ body: "x".repeat(100_000) })).title).toBe("Long");
+  expect(isUnconfirmed(await refused(through.createNote({ body: "x" })))).toBe(true);
+});
+
+test("a write the server itself refuses or fails is told in its words, not as one that may be done", async () => {
+  const { api, storage } = signedIn();
+  await api.listNotes("");
+  using failing = Bun.serve({
+    port: 0,
+    fetch: () => Response.json({ error: "internal", message: "Internal error" }, { status: 500 }),
+  });
+  const broken = createApi(connect(failing.url.origin, storage.auth));
+  expect(describeError(await refused(broken.createNote({ title: "x" })))).toEqual({
+    title: "Internal error",
+  });
 });
 
 describe("keeping the sign-in alive", () => {

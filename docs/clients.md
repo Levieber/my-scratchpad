@@ -27,7 +27,8 @@ The PWA, `pad` and MCP offer both kinds of address ([http.md](http.md#links-that
 
 ## Errors and waiting
 
-- **Every client stops waiting for a slow answer,** the PWA soonest, since a person is looking at it. It then says that the action may still finish, and doesn't undo it on the screen. Edits to notes are sent again by themselves.
+- **Every client stops waiting for a slow answer,** the PWA and Raycast soonest, since a person is looking at them. For a change, each then says that it may have been made all the same. The PWA doesn't undo it on the screen, and sends edits to notes again by itself.
+- **Raycast sends nothing again by itself,** since a second create would make a second note. It says that nothing was saved only when it never reached the server, or the server said so. A proxy's failure isn't the server's word. An edit is read again instead, since a note that holds it was saved.
 - **A failure of the server's (`5xx`) shows its request's id** in every client, which finds it in [the log](deployment.md#logs--builds). `pad` and MCP show it on a refusal too.
 - **`pad` and MCP say everything that is wrong,** for a script or an agent to correct: every field, and the place in a formula. The PWA words the first one, in the person's language. `test/mistakes.ts` has what each client tells of the same mistakes.
 - **Languages:** the PWA is in English and Portuguese, and everything else in English.

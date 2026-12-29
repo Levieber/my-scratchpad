@@ -1,12 +1,14 @@
 import {
   describeError,
   describeSaved,
+  isUnconfirmed,
   listTags,
   Note,
   previewLinkRename,
   renameLinks,
   updateNote,
 } from "@integrations/apps/raycast/src/helpers/api";
+import { failedSave, type Reload } from "@integrations/apps/raycast/src/helpers/failed-save";
 import {
   Action,
   ActionPanel,
@@ -49,9 +51,14 @@ export async function offerLinkUpdate(renamed: Note, from: string) {
 
 type Values = { title: string; body: string; tags: string[] };
 
-export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => void }) {
+export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: Reload }) {
   const { pop } = useNavigation();
-  const { data: tags = [], isLoading } = usePromise(listTags, []);
+  // A toast of its own would replace the one that says how the save went, with its Copy Text.
+  const {
+    data: tags = [],
+    isLoading,
+    error: tagsError,
+  } = usePromise(listTags, [], { onError: () => {} });
   // Keep the note's own tags pickable even before the list arrives.
   const choices = [...new Set([...note.tags, ...tags.map((t) => t.tag)])];
 
@@ -78,7 +85,8 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
         pop();
         return true;
       } catch (error) {
-        Object.assign(toast, { style: Toast.Style.Failure, ...describeError(error) });
+        Object.assign(toast, failedSave(error, values.title, values.body));
+        if (isUnconfirmed(error)) onSaved({ quiet: true });
         return false;
       }
     },
@@ -96,7 +104,11 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: () => voi
     >
       <Form.TextField title="Title" placeholder="Note title" {...itemProps.title} />
       <Form.TextArea title="Body" placeholder="Markdown" enableMarkdown {...itemProps.body} />
-      <Form.TagPicker title="Tags" placeholder="Choose tags" {...itemProps.tags}>
+      <Form.TagPicker
+        title="Tags"
+        placeholder={tagsError ? "Could not load tags" : "Choose tags"}
+        {...itemProps.tags}
+      >
         {choices.map((tag) => (
           <Form.TagPicker.Item key={tag} value={tag} title={tag} />
         ))}
