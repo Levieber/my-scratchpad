@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
+import * as Tool from "effect/ai/Tool";
 
+import { Notes } from "@/mcp/tools";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 
 // The MCP server as Claude Code runs it: a child process on stdio, driven by the reference SDK
@@ -52,6 +54,8 @@ const callWith = async (client: McpClient, name: string, args: Record<string, un
   };
 };
 const call = (name: string, args: Record<string, unknown>) => callWith(mcp, name, args);
+/** The note as it is now: a change answers only what the next call needs. */
+const read = async (id: string) => (await call("scratchpad_get", { id })).data;
 
 describe("MCP server", () => {
   test("names the tool on its requests, and tells the server nothing else of the call", async () => {
@@ -142,9 +146,61 @@ describe("MCP server", () => {
     expect(byName["scratchpad_search"]?.inputSchema.properties).toHaveProperty("query");
   });
 
+  test("every tool says all its hints, and only what needs a warning gives one", async () => {
+    const { tools } = await mcp.listTools();
+    const hints = (t: (typeof tools)[number]) => {
+      const { readOnlyHint, destructiveHint, idempotentHint, openWorldHint } = t.annotations ?? {};
+      return { readOnlyHint, destructiveHint, idempotentHint, openWorldHint };
+    };
+    const reads = tools.filter((t) => t.annotations?.readOnlyHint);
+    for (const t of reads)
+      expect([t.name, hints(t)]).toEqual([
+        t.name,
+        { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      ]);
+    const named = (hint: "destructiveHint" | "idempotentHint" | "openWorldHint", is: boolean) =>
+      tools
+        .filter((t) => !reads.includes(t) && t.annotations?.[hint] === is)
+        .map((t) => t.name.replace("scratchpad_", ""))
+        .toSorted();
+    expect(named("destructiveHint", true)).toEqual([
+      "delete",
+      "delete_view",
+      "renew_share",
+      "replace",
+      "restore_revision",
+      "unpin",
+      "unshare",
+      "update",
+      "update_view",
+    ]);
+    // Calling again makes another, or changes what the first call left.
+    expect(named("idempotentHint", false)).toEqual([
+      "append",
+      "create",
+      "duplicate_view",
+      "renew_share",
+      "replace",
+      "submit_form",
+    ]);
+    expect(named("openWorldHint", true)).toEqual(["renew_share", "share", "unshare"]);
+    // The protocol fills in a hint nobody chose, so what was said is read before it.
+    for (const { name, annotations } of Object.values(Notes.tools))
+      for (const hint of [Tool.Readonly, Tool.Destructive, Tool.Idempotent, Tool.OpenWorld])
+        expect([name, hint.key, annotations.mapUnsafe.has(hint.key)]).toEqual([
+          name,
+          hint.key,
+          true,
+        ]);
+  });
+
   test("writes are attributed to the client's own name and found again by search", async () => {
     const created = await call("scratchpad_create", { body: "# MCP note\nhello", tags: ["mcp"] });
-    expect(created.data).toMatchObject({ title: "MCP note", author: "claude-code", tags: ["mcp"] });
+    expect(await read(created.data.id)).toMatchObject({
+      title: "MCP note",
+      author: "claude-code",
+      tags: ["mcp"],
+    });
     await call("scratchpad_append", { id: created.data.id, text: "- [ ] more" });
 
     const found = await call("scratchpad_search", { query: "hello" });
@@ -177,7 +233,7 @@ describe("MCP server", () => {
       ],
       if_match: n.updated_at,
     });
-    expect(done.data.body).toBe("# Log\n- [x] one\n- [ ] 2");
+    expect((await read(n.id)).body).toBe("# Log\n- [x] one\n- [ ] 2");
 
     const missing = await call("scratchpad_replace", {
       id: n.id,
@@ -210,7 +266,7 @@ describe("MCP server", () => {
       body: "kept",
       if_match: done.data.updated_at,
     });
-    expect(ok.data.body).toBe("kept");
+    expect((await read(n.id)).body).toBe("kept");
 
     const staleAppend = await call("scratchpad_append", {
       id: n.id,
@@ -226,7 +282,7 @@ describe("MCP server", () => {
       text: "added",
       if_match: ok.data.updated_at,
     });
-    expect(appended.data.body).toBe("kept\nadded");
+    expect((await read(n.id)).body).toBe("kept\nadded");
 
     const staleDelete = await call("scratchpad_delete", { id: n.id, if_match: n.updated_at });
     expect([staleDelete.isError, staleDelete.text]).toEqual([
@@ -244,12 +300,13 @@ describe("MCP server", () => {
     const codex = await connect("Codex CLI");
     try {
       const created = await callWith(codex, "scratchpad_create", { body: "# From Codex" });
-      expect(created.data.author).toBe("codex-cli");
-      const appended = await callWith(codex, "scratchpad_append", {
+      expect((await read(created.data.id)).author).toBe("codex-cli");
+      await callWith(codex, "scratchpad_append", {
         id: created.data.id,
         text: "more",
       });
-      expect(appended.data.author).toBe("codex-cli");
+      const { revisions } = (await call("scratchpad_history", { id: created.data.id })).data;
+      expect(revisions.map((r: { author: string }) => r.author)).toEqual(["codex-cli"]);
     } finally {
       await codex.close();
     }
@@ -259,7 +316,7 @@ describe("MCP server", () => {
     const ops = await connect("Codex CLI", { PAD_AUTHOR: "ops-bot" });
     try {
       const created = await callWith(ops, "scratchpad_create", { body: "# From ops" });
-      expect(created.data.author).toBe("ops-bot");
+      expect((await read(created.data.id)).author).toBe("ops-bot");
     } finally {
       await ops.close();
     }
@@ -269,7 +326,11 @@ describe("MCP server", () => {
     const codex = await connect("Codex CLI");
     try {
       const { data } = await callWith(codex, "scratchpad_create", { body: "# From Codex" });
-      expect(data).toMatchObject({ author: "codex-cli", client: "mcp", caller: "codex-cli" });
+      expect(await read(data.id)).toMatchObject({
+        author: "codex-cli",
+        client: "mcp",
+        caller: "codex-cli",
+      });
       const found = await callWith(codex, "scratchpad_search", {
         query: "Codex client:mcp",
         caller: "codex-cli",
@@ -285,9 +346,9 @@ describe("MCP server", () => {
   test("a change says its model when the call does, and only that change", async () => {
     const model = "claude-opus-5-5";
     const said = await call("scratchpad_create", { body: "# By a model", model });
-    expect(said.data.model).toBe(model);
+    expect((await read(said.data.id)).model).toBe(model);
     const unsaid = await call("scratchpad_create", { body: "# By who knows" });
-    expect(unsaid.data.model ?? null).toBeNull();
+    expect((await read(unsaid.data.id)).model ?? null).toBeNull();
     await call("scratchpad_append", { id: unsaid.data.id, text: "more", model: "gpt-5.5" });
     const history = await call("scratchpad_history", { id: unsaid.data.id });
     expect(history.data.revisions[0].model).toBe("gpt-5.5");
@@ -336,7 +397,7 @@ describe("MCP server", () => {
   test("files a note under a page and finds it by the page", async () => {
     const page = await call("scratchpad_create", { body: "# MCP project" });
     const sub = await call("scratchpad_create", { body: "under it", parent_id: page.data.id });
-    expect(sub.data.parent_id).toBe(page.data.id);
+    expect((await read(sub.data.id)).parent_id).toBe(page.data.id);
     const found = await call("scratchpad_search", { parent: page.data.id });
     expect(found.data.notes.map((n: { id: string }) => n.id)).toEqual([sub.data.id]);
     const top = await call("scratchpad_search", { query: "MCP project", parent: "none" });
@@ -550,8 +611,8 @@ describe("MCP server", () => {
         rev: firstRevId,
         if_match: updated.data.updated_at,
       });
-      expect(restored.data).toMatchObject({
-        id: created.data.id,
+      expect(restored.data).toMatchObject({ id: created.data.id, title: "First title" });
+      expect(await read(created.data.id)).toMatchObject({
         title: "First title",
         body: "First body",
         tags: ["v1", "reference"],
@@ -588,7 +649,8 @@ describe("MCP server", () => {
     expect(trash.views.map((v: { name: string }) => v.name)).toContain("MCP gone");
 
     const back = await call("scratchpad_restore", { id: note.data.id });
-    expect(back.data).toMatchObject({ id: note.data.id, body: "# MCP trash\nbye" });
+    expect(back.data).toMatchObject({ id: note.data.id, title: "MCP trash" });
+    expect((await read(note.data.id)).body).toBe("# MCP trash\nbye");
     const view = await call("scratchpad_restore_view", { name: "MCP gone" });
     expect(view.data).toMatchObject({ name: "MCP gone", query: "#gone", layout: "board" });
     expect((await call("scratchpad_restore_view", { name: "MCP gone" })).isError).toBe(true);
@@ -656,7 +718,7 @@ describe("MCP server", () => {
     const missing = await call("scratchpad_links", { id: "no-such-note" });
     expect([missing.isError, missing.text]).toEqual([
       true,
-      expect.stringMatching(/^Note not found \(request [\w-]+\)$/),
+      expect.stringContaining('"no-such-note"'),
     ]);
   });
 
@@ -677,7 +739,7 @@ describe("MCP server", () => {
     expect((await call("scratchpad_files", { note: bare.data.id })).data.files).toEqual([]);
     expect((await call("scratchpad_files", {})).data.files).toHaveLength(1);
     expect((await call("scratchpad_files", { note: "no-such-note" })).text).toContain(
-      "Note not found",
+      'No note has the id "no-such-note"',
     );
   });
 
@@ -697,7 +759,9 @@ describe("MCP server", () => {
     const byId = await call("scratchpad_create", {
       body: "# Linked by id\nSee [[Rename target]].",
     });
-    expect(byId.data.body).toBe(`# Linked by id\nSee [[${target.data.id}|Rename target]].`);
+    expect((await read(byId.data.id)).body).toBe(
+      `# Linked by id\nSee [[${target.data.id}|Rename target]].`,
+    );
 
     const renamed = await call("scratchpad_update", {
       id: target.data.id,
@@ -720,12 +784,40 @@ describe("MCP server", () => {
     expect(revs.data.revisions[0].author).toBe("claude-code");
   });
 
-  test("an API error comes back as a tool error with its message", async () => {
-    const missing = await call("scratchpad_get", { id: "no-such-note" });
-    expect([missing.isError, missing.text]).toEqual([
-      true,
-      expect.stringMatching(/^Note not found \(request [\w-]+\)$/),
-    ]);
+  test("a note that isn't there is told with the id that was wrong and the tool that finds it", async () => {
+    const asked: [name: string, args: Record<string, unknown>, next: string][] = [
+      ["scratchpad_get", { id: "no-such-note" }, "scratchpad_search"],
+      ["scratchpad_append", { id: "no-such-note", text: "x" }, "scratchpad_search"],
+      ["scratchpad_submit_form", { note: "no-such-note", answers: {} }, "scratchpad_search"],
+      ["scratchpad_restore", { id: "no-such-note" }, "scratchpad_trash"],
+    ];
+    for (const [name, args, next] of asked) {
+      const { isError, text, failure } = await call(name, args);
+      expect([name, isError, failure.error]).toEqual([name, true, "noteNotFound"]);
+      expect(text).toContain('"no-such-note"');
+      expect(text).toContain(next);
+      expect(text).toMatch(/\(request [\w-]+\)$/);
+      expect(failure.message).toContain(next);
+    }
+  });
+
+  test("a note that changed meanwhile is told with the tool's own argument and what to do next", async () => {
+    const { id, updated_at } = (await call("scratchpad_create", { body: "# Raced" })).data;
+    await call("scratchpad_append", { id, text: "someone else's" });
+    const stale = { id, if_match: updated_at };
+    for (const [name, args] of [
+      ["scratchpad_append", { ...stale, text: "x" }],
+      ["scratchpad_update", { ...stale, body: "x" }],
+      ["scratchpad_replace", { ...stale, edits: [{ old: "Raced", new: "x" }] }],
+      ["scratchpad_delete", stale],
+    ] as const) {
+      const { isError, text, failure } = await call(name, args);
+      expect([name, isError, failure.error]).toEqual([name, true, "noteChanged"]);
+      expect(text).toContain("`if_match`");
+      expect(text).toContain("scratchpad_get");
+      expect(text).not.toContain("If-Match");
+    }
+    expect((await read(id)).body).toBe("# Raced\nsomeone else's");
   });
 
   test("invalid arguments are refused before reaching the API", async () => {

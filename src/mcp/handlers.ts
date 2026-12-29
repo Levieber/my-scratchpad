@@ -10,9 +10,9 @@ import { sameTitle } from "@/modules/notes/domain/links";
 import { revisionContent } from "@/modules/notes/domain/revisions";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { queryProblems } from "@/modules/search/domain/query-problems";
-import type { ListedNote } from "@/shared/domain/domain";
+import type { AnsweredNote, ListedNote } from "@/shared/domain/domain";
 
-import { modelApart, reporting } from "./calls";
+import { modelApart, reporting, worded } from "./calls";
 import { Notes } from "./tools";
 
 // Links an agent writes name their notes by id, so a rename leaves them pointing at them.
@@ -41,6 +41,28 @@ const knownOrigin = <T extends Partial<Origin>>({ client, caller, model, ...rest
   ...(caller && { caller }),
   ...(model && { model }),
 });
+
+/**
+ * What a change to a note answers: what the next call needs, and what to fix. The agent just sent
+ * the text, or can read it, and would pay for a long one again on every turn after this.
+ */
+const saved = ({ id, title, updated_at, problems }: AnsweredNote) => ({
+  id,
+  title,
+  updated_at,
+  ...(problems?.length > 0 && { problems }),
+});
+
+/**
+ * Why the links to a renamed note weren't rewritten. The rename itself is saved, and calling again
+ * finds the title already changed, so an agent told only of the failure would leave them broken.
+ */
+const linksLeft = (error: ApiError, from: string, { id, title, updated_at }: AnsweredNote) =>
+  new ApiError({
+    status: error.status,
+    requestId: error.requestId,
+    message: `The note was saved as "${title}" (updated_at ${updated_at}), but the [[${from}]] links in other notes may still have the old title: ${error.code === "noteChanged" ? "it changed again meanwhile" : error.message}. Calling again won't rewrite them. Find them with scratchpad_search, and change each with scratchpad_replace to [[${id}|${title}]].`,
+  });
 
 /** What is wrong with a search, when anything is. */
 const told = (query = "") => {
@@ -125,25 +147,27 @@ export const Handlers = Notes.toLayer(
           { concurrency: 2 },
         ),
       scratchpad_files: ({ note }) => client.files({ note }),
-      scratchpad_create: (input) => client.create(input, byId),
+      scratchpad_create: (input) => Effect.map(client.create(input, byId), saved),
       scratchpad_append: ({ id, text, if_match }) =>
-        client.append(id, text, { ifMatch: if_match, ...byId }),
+        Effect.map(client.append(id, text, { ifMatch: if_match, ...byId }), saved),
       scratchpad_update: ({ id, if_match, update_links, ...patch }) =>
         update_links
           ? Effect.gen(function* () {
               const before = yield* client.get(id);
               const updated = yield* client.update(id, patch, { ifMatch: if_match, ...byId });
               const linked = !sameTitle(before.title, updated.title)
-                ? yield* client.renameLinks(id, before.title, { ifMatch: updated.updated_at })
+                ? yield* client
+                    .renameLinks(id, before.title, { ifMatch: updated.updated_at })
+                    .pipe(Effect.mapError((e) => linksLeft(e, before.title, updated)))
                 : [];
               return {
-                ...updated,
+                ...saved(updated),
                 updated_links: linked.map((n) => ({ id: n.id, title: n.title })),
               };
             })
-          : client.update(id, patch, { ifMatch: if_match, ...byId }),
+          : Effect.map(client.update(id, patch, { ifMatch: if_match, ...byId }), saved),
       scratchpad_replace: ({ id, edits, if_match }) =>
-        client.replace(id, edits, { ifMatch: if_match, ...byId }),
+        Effect.map(client.replace(id, edits, { ifMatch: if_match, ...byId }), saved),
       scratchpad_history: ({ id, limit }) =>
         Effect.map(client.revisions(id, { limit: limit ?? 20 }), (revisions) => ({
           revisions: revisions.map(knownOrigin),
@@ -155,7 +179,7 @@ export const Handlers = Notes.toLayer(
       scratchpad_revision: ({ id, rev }) => client.revision(id, rev),
       scratchpad_restore_revision: ({ id, rev, if_match }) =>
         Effect.flatMap(client.revision(id, rev), (r) =>
-          client.update(id, revisionContent(r), { ifMatch: if_match }),
+          Effect.map(client.update(id, revisionContent(r), { ifMatch: if_match }), saved),
         ),
       scratchpad_diff: ({ id, ...q }) => client.diff(id, q),
       scratchpad_activity: ({ limit, ...filters }) =>
@@ -170,7 +194,7 @@ export const Handlers = Notes.toLayer(
           deleted: id,
           restorable_for_days: TRASH_DAYS,
         }),
-      scratchpad_restore: ({ id }) => client.restore(id),
+      scratchpad_restore: ({ id }) => Effect.map(client.restore(id), saved),
       scratchpad_trash: () => client.trash(),
       scratchpad_tags: () => Effect.map(client.tags(), (tags) => ({ tags })),
       scratchpad_properties: () =>
@@ -185,7 +209,9 @@ export const Handlers = Notes.toLayer(
           : client.docsPage(page, lang),
       scratchpad_try: ({ tz, ...input }) => client.playground(input, tz),
       scratchpad_submit_form: ({ note, answers, form, tz }) =>
-        submitForm(client, note, answers, { form, tz }),
+        Effect.map(submitForm(client, note, answers, { form, tz }), (done) =>
+          done.ok ? { ...done, note: saved(done.note) } : done,
+        ),
       scratchpad_spaces: () => Effect.map(client.spaces(), (spaces) => ({ spaces })),
       scratchpad_templates: () => Effect.map(client.templates(), (templates) => ({ templates })),
       scratchpad_recurring: () => Effect.map(client.recurring(), (recurring) => ({ recurring })),
@@ -223,5 +249,5 @@ export const Handlers = Notes.toLayer(
       scratchpad_unshare: ({ id }) => Effect.as(client.unshare(id), { unshared: id }),
       scratchpad_shares: () => Effect.map(client.shares(), (shares) => ({ shares })),
     }),
-  ).pipe(Effect.map(modelApart), Effect.map(reporting)),
+  ).pipe(Effect.map(modelApart), Effect.map(worded), Effect.map(reporting)),
 );

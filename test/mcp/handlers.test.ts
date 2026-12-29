@@ -167,7 +167,8 @@ describe("MCP handlers (in-process)", () => {
       rev: firstRevId,
       if_match: second.updated_at,
     })) as Note;
-    expect(restored).toMatchObject({
+    expect(restored.title).toBe("Original");
+    expect(await call("scratchpad_get", { id: note.id })).toMatchObject({
       title: "Original",
       body: `First body linking [[${target.id}]]`,
       tags: ["parity-tag", "reference"],
@@ -222,7 +223,8 @@ describe("MCP handlers (in-process)", () => {
       template: template.id,
       now: "2026-03-02T23:30:00-03:00",
     })) as Note;
-    expect(made).toMatchObject({
+    expect(made.title).toBe("Weekly 2026-03-02");
+    expect(await call("scratchpad_get", { id: made.id })).toMatchObject({
       title: "Weekly 2026-03-02",
       body: "Week of 2026-03-02",
       tags: ["weekly"],
@@ -272,6 +274,77 @@ describe("MCP handlers (in-process)", () => {
     expect(again).toMatchObject({ code: "noteExists" });
   });
 
+  test("saving or restoring a long note answers a few words, never its text", async () => {
+    const form = '```pad-form\n[[field]]\nname = "what"\ntype = "long"\n```';
+    const line = "A line that nobody needs to read again.";
+    const long = `# Long\n${form}\n${`${line}\n`.repeat(2_000)}`;
+    const id = "a-long-note-0001";
+    const answers: [tool: ToolName, answer: unknown][] = [];
+    const save = async (name: ToolName, params: Record<string, unknown>) => {
+      answers.push([name, await call(name, params)]);
+    };
+    await save("scratchpad_create", { id, body: long, tags: ["long"] });
+    await save("scratchpad_append", { id, text: "[[Nobody]]" });
+    await save("scratchpad_replace", { id, edits: [{ old: "# Long", new: "# Longer" }] });
+    await save("scratchpad_update", { id, body: `${long}more`, title: "Long still" });
+    await save("scratchpad_update", { id, title: "Longest", update_links: true });
+    const { revisions } = (await call("scratchpad_history", { id })) as Revisions;
+    await save("scratchpad_restore_revision", { id, rev: revisions[0]!.id });
+    await call("scratchpad_delete", { id });
+    await save("scratchpad_restore", { id });
+    await save("scratchpad_submit_form", { note: id, answers: { what: long } });
+
+    for (const [name, answer] of answers) {
+      const text = JSON.stringify(answer);
+      expect([name, text.includes(line)]).toEqual([name, false]);
+      expect([name, text.length < 250 ? "short" : text.length]).toEqual([name, "short"]);
+    }
+    // The next change starts from what the last one answered, without reading the note.
+    const [, last] = answers.find(([name]) => name === "scratchpad_restore")!;
+    const { updated_at } = last as Note;
+    const again = await call("scratchpad_append", { id, text: "end", if_match: updated_at });
+    expect(again).toEqual({ id, title: "Longest", updated_at: expect.any(String) });
+  });
+
+  test("a rename whose links weren't rewritten says that it was saved, and how to fix them", async () => {
+    const { id } = (await call("scratchpad_create", { body: "# Before" })) as Note;
+    // Someone saves the note between the rename and the rewriting of its links.
+    const between = Bun.serve({
+      port: 0,
+      fetch: async (req) => {
+        const { pathname, search } = new URL(req.url);
+        if (pathname.endsWith("/links/rename"))
+          await call("scratchpad_append", { id, text: "someone else's" });
+        return fetch(new URL(pathname + search, server.url), {
+          method: req.method,
+          headers: req.headers,
+          ...(req.method !== "GET" && { body: await req.text() }),
+        });
+      },
+    });
+    try {
+      const raced = Handlers.pipe(
+        Layer.provide(Client.layerWith({ url: between.url.origin, author: "tester" })),
+      );
+      const failure = await Effect.runPromise(
+        Effect.gen(function* () {
+          const handlers = yield* Notes;
+          return yield* handlers
+            .handle("scratchpad_update", { id, title: "After", update_links: true })
+            .pipe(Effect.flatMap(Stream.runCollect), Effect.flip);
+        }).pipe(Effect.provide(raced)),
+      );
+      expect(failure.message).toContain('saved as "After"');
+      expect(failure.message).toContain("[[Before]]");
+      expect(failure.message).toContain("scratchpad_replace");
+      expect(failure.message).not.toContain("if_match");
+      expect(failure.message).not.toContain("If-Match");
+    } finally {
+      await between.stop(true);
+    }
+    expect((await call("scratchpad_get", { id })) as Note).toMatchObject({ title: "After" });
+  });
+
   test("submit_form turns answers into a note under the form's note, or names each wrong field", async () => {
     const form = [
       "```pad-form",
@@ -307,7 +380,7 @@ describe("MCP handlers (in-process)", () => {
       answers: { what: "Lunch", amount: "BRL-12.50", memo: "with Ana" },
     })) as { ok: boolean; note: Note };
     expect(done.ok).toBe(true);
-    expect(done.note).toMatchObject({
+    expect(await call("scratchpad_get", { id: done.note.id })).toMatchObject({
       title: "Lunch",
       parent_id: page.id,
       tags: ["transaction", "amount:brl-12.50"],

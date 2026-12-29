@@ -369,9 +369,14 @@ describe("pad mcp", () => {
     await client.connect(transport);
     return { client, strays };
   };
-  const create = async (client: McpClient) => {
-    const result = await client.callTool({ name: "scratchpad_create", arguments: { body: "x" } });
+  const answerOf = async (client: McpClient, name: string, args: Record<string, unknown>) => {
+    const result = await client.callTool({ name, arguments: args });
     return JSON.parse((result.content as { text: string }[])[0]!.text);
+  };
+  /** A note made through `client`, as it is read back. */
+  const create = async (client: McpClient) => {
+    const { id } = await answerOf(client, "scratchpad_create", { body: "x" });
+    return answerOf(client, "scratchpad_get", { id });
   };
 
   test("serves every tool, as the agent it is told, writing nothing but the protocol", async () => {

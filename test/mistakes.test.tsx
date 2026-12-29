@@ -332,16 +332,21 @@ describe.each(REFUSALS.map((refusal) => [refusal.what, refusal] as const))(
 
     if (!("never" in clients.mcp))
       test("mcp, in words and as JSON", async () => {
-        const [name, args] = clients.mcp as [string, Record<string, unknown>];
+        const [name, args, message = says.message] = clients.mcp as [
+          string,
+          Record<string, unknown>,
+          string?,
+        ];
         const { isError, content } = (await mcp.callTool({ name, arguments: args })) as {
           isError: boolean;
           content: { text: string }[];
         };
         expect(isError).toBe(true);
-        expect(content[0]!.text).toStartWith(says.message);
+        expect(content[0]!.text).toStartWith(message);
         expect(JSON.parse(content[1]!.text)).toEqual({
           error,
           ...whole,
+          message,
           request_id: expect.any(String),
         });
       });

@@ -78,6 +78,8 @@ const Named = Schema.Struct({ id: Text, title: Text });
 const Totals = listOf(Schema.Struct({ name: Text, value: Result }));
 
 const note = answer(Note.fields);
+const savedNote = { id: Text, title: Text, updated_at: Text };
+const saved = answer(savedNote);
 const view = answer(View.fields);
 
 const { client: _client, caller: _caller, model: _model, ...revision } = Revision.fields;
@@ -167,10 +169,10 @@ export const ANSWERS = {
     links: listOf(Schema.Struct({ target: Text, text: Text, note: orNull(Named) })),
   }),
   scratchpad_files: answer(FileList.fields),
-  scratchpad_create: note,
-  scratchpad_append: note,
-  scratchpad_update: answer({ ...Note.fields, updated_links: maybe(listOf(Named)) }),
-  scratchpad_replace: note,
+  scratchpad_create: saved,
+  scratchpad_append: saved,
+  scratchpad_update: answer({ ...savedNote, updated_links: maybe(listOf(Named)) }),
+  scratchpad_replace: saved,
   scratchpad_history: answer({ revisions: listOf(Schema.Struct({ ...revision, ...origin })) }),
   scratchpad_property_history: answer({
     changes: listOf(
@@ -184,7 +186,7 @@ export const ANSWERS = {
     ),
   }),
   scratchpad_revision: answer(FullRevision.fields),
-  scratchpad_restore_revision: note,
+  scratchpad_restore_revision: saved,
   scratchpad_diff: answer({
     note_id: Text,
     from: orNull(Revision),
@@ -204,7 +206,7 @@ export const ANSWERS = {
     ),
   }),
   scratchpad_delete: answer({ deleted: Text, restorable_for_days: Count }),
-  scratchpad_restore: note,
+  scratchpad_restore: saved,
   scratchpad_trash: answer({
     days: Count,
     notes: listOf(
@@ -245,7 +247,7 @@ export const ANSWERS = {
     ),
   }),
   scratchpad_submit_form: Schema.Union([
-    answer({ ok: Schema.Literal(true), note }),
+    answer({ ok: Schema.Literal(true), note: saved }),
     answer({
       ok: Schema.Literal(false),
       errors: listOf(
