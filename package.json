@@ -49,6 +49,7 @@
     "test:unit": "bun scripts/run-tests.ts unit",
     "test:e2e": "bun scripts/run-tests.ts e2e",
     "test:changed": "bun scripts/run-tests.ts changed",
+    "test:quick": "QUICK=1 bun test test/e2e/quick.test.ts",
     "setup": "bun integrations/agents/install.ts"
   },
   "dependencies": {

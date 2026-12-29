@@ -14,6 +14,8 @@ bun run test:e2e     # browser e2e tests in parallel with a shared PWA build (ne
                      # files (`bun test test/e2e/<file>`): CI runs the whole suite; E2E_BROWSER=firefox or webkit
                      # runs the tests where browsers differ (docs/architecture.md)
 bun run test:changed # only tests affected by git changes (fast check between edits)
+bun run test:quick   # time the app in use in a slowed browser: change test/e2e/quick.test.ts to what you look at, and
+                     # don't commit that
 bun test <file>      # single test file directly (self-contained, no wrapper needed)
 bun run lint         # bun lint (rules and types) + bun fmt + knip   (bun run lint:fix to fix)
 bun run lint:iac     # .infra/, the Dockerfile and shell scripts      (tools from mise.toml)
@@ -25,7 +27,9 @@ bun run setup --agent <name>  # wire a real coding agent to this checkout (docs/
 bun run build:pad    # compile dist/pad; nothing puts it on the PATH (link it yourself to use it as your `pad`)
 bun run build:raycast # the Raycast extension as its Store takes it, in dist/raycast-store/ (docs/clients.md); needs Node
 bun run checklist [<theme>] # what to check by judgement in the files you changed: security, performance, screens
-bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`
+bun run measure [<path>...]  # time API reads on a busy workspace and size the PWA, to compare with `main`; with --grow,
+                     # each path's queries and their plans, with few notes, ten times as many, and other accounts;
+                     # with --like=<shape>, on notes shaped like someone's (--describe)
 bun run logs:summary --since=<7d>  # slow and failing routes, tools and jobs in production's log (docs/deployment.md)
 bun run vendor:effect  # refresh repos/effect/, the copy of Effect's guides and source to read, after changing an Effect package
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome

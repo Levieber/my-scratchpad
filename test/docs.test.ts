@@ -30,6 +30,9 @@ const IGNORE_MARKER = "<!-- docs-ignore -->";
 /** Files a skill keeps apart, as `<skill>/references/<file>`, each with why only some runs need it. */
 const REFERENCES: Record<string, string> = {};
 
+/** What examples import that is made up on purpose, so that it stays true when the code changes. */
+const MADE_UP = new Set(["@/modules/labels/domain/labels"]);
+
 /** Skills that still send the agent to another file to be understood. */
 const STILL_LINKING = [
   "dependencies",
@@ -40,6 +43,10 @@ const STILL_LINKING = [
   "screenshots",
   "videos",
 ];
+
+/** Whether a path is there, as written or as an import leaves out its extension. */
+const isThere = (path: string) =>
+  ["", ".ts", ".tsx"].some((end) => existsSync(join(ROOT, path + end)));
 
 /** Strips fenced code blocks so example snippets aren't checked as links or paths. */
 function withoutFences(markdown: string): string {
@@ -146,6 +153,72 @@ describe("documentation links", () => {
         }
       }
     }
+    expect(broken).toEqual([]);
+  });
+
+  test("every repo path inside a command exists, in a sentence or in a code block", () => {
+    const broken = files.flatMap((file) => {
+      let fenced = false;
+      return readFileSync(join(ROOT, file), "utf8")
+        .split("\n")
+        .flatMap((line, i) => {
+          if (/^\s*```/.test(line)) {
+            fenced = !fenced;
+            return [];
+          }
+          if (line.includes(IGNORE_MARKER)) return [];
+          const commands = fenced ? [line] : [...line.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!);
+          return commands
+            .filter((command) => /\s/.test(command.trim()))
+            .flatMap((command) => command.split(/[\s"'(),;=]+/))
+            .map((word) => word.replace(/^\.\//, "").replace(/[.:]$/, ""))
+            .filter((word) => REPO_PATH_PREFIX.test(word) && !NON_LITERAL_PATH.test(word))
+            .filter((word) => !isThere(word.split("#")[0]!))
+            .map((word) => `${file}:${i + 1} -> ${word}`);
+        });
+    });
+    expect(broken).toEqual([]);
+  });
+
+  test("every file named without its folder exists somewhere", () => {
+    const names = new Set(
+      ["*", "{src,test,scripts,integrations,.infra,.github}/**/*"]
+        .flatMap((glob) => [...new Glob(glob).scanSync({ cwd: ROOT, dot: true })])
+        .filter((file) => !file.includes("node_modules/"))
+        .map((file) => file.split("/").at(-1)!),
+    );
+    const broken = files.flatMap((file) =>
+      withoutFences(readFileSync(join(ROOT, file), "utf8"))
+        .split("\n")
+        .flatMap((line, i) =>
+          line.includes(IGNORE_MARKER)
+            ? []
+            : [...line.matchAll(/`([\w.-]+\.(?:tsx?|js|sh))`/g)]
+                .filter(([, name]) => !names.has(name!))
+                .map(([, name]) => `${file}:${i + 1} -> ${name}`),
+        ),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  // An example that someone runs as written goes wrong without a word when what it imports moves.
+  test("every file of this repository that an example imports exists", () => {
+    const broken = files.flatMap((file) =>
+      [...readFileSync(join(ROOT, file), "utf8").matchAll(/```[\s\S]*?```/g)]
+        .flatMap(([block]) => [
+          ...block.matchAll(/from "((?:@(?:test|scripts|integrations|public)?\/|\.\/)[^"]+)"/g),
+        ])
+        .map(([, from]) => from!)
+        .filter((from) => {
+          if (MADE_UP.has(from)) return false;
+          const path = from
+            .replace(/^@\//, "src/")
+            .replace(/^@(test|scripts|integrations|public)\//, "$1/")
+            .replace(/^\.\//, "");
+          return !isThere(path);
+        })
+        .map((from) => `${file} -> ${from}`),
+    );
     expect(broken).toEqual([]);
   });
 });
