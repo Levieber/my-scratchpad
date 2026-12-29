@@ -76,6 +76,7 @@ Effect.gen(function* () {
 ```
 
 - **When what refused one would refuse each of the others, stop** and say how many are left: no server, a proxy's error in its place, a refused sign-in, a missing scope.
+- **When it deletes for good, look for all of them first,** and delete nothing if one isn't there: a name that is wrong may mean that the others are too.
 - **When nobody reads the output any more, go on with the change.** With `| head -1` or a full disk, a command that stops there leaves half of it done. A full disk still exits 1 at the end.
 - **With `--json`, stdout is one document,** printed at the end, with what worked. Each failure is a line of JSON on stderr, with its id. A command that starts to take several keeps the shape it had for one.
 

@@ -18,12 +18,18 @@ const trashLines = (t: Trash) => [
 ];
 
 /** The note (by id) or the view (by id or name) in the trash that `target` names. */
-const inTrash = Effect.fn(function* (trash: Trash, target: string) {
+const findIn = (trash: Trash, target: string) => {
   const note = trash.notes.find((n) => n.id === target);
   if (note) return { kind: "note" as const, id: note.id, label: note.title };
   const name = target.replace(/^@/, "").toLowerCase();
   const view = trash.views.find((v) => v.id === target || v.name.toLowerCase() === name);
   if (view) return { kind: "view" as const, id: view.id, label: view.name };
+  return undefined;
+};
+
+const inTrash = Effect.fn(function* (trash: Trash, target: string) {
+  const found = findIn(trash, target);
+  if (found) return found;
   return yield* new ApiError({
     status: 404,
     message: `Nothing named "${target}" in the trash (pad trash lists it).`,
@@ -94,7 +100,13 @@ export const trash = Command.make(
         const client = yield* Client;
         const held = yield* client.trash();
         yield* quoted(held, a.targets, "purge");
-        yield* doEach(
+        // What goes can't come back, and a name that isn't there may be a slip in the others too.
+        const missing = a.targets.filter((target) => !findIn(held, target));
+        if (missing.length && a.targets.length > 1)
+          return yield* usage(
+            `Not in the trash: ${missing.map((name) => `"${name}"`).join(", ")}. Nothing was deleted (pad trash lists what is there).`,
+          );
+        return yield* doEach(
           a.targets,
           Effect.fnUntraced(function* (target) {
             const { id, kind, label } = yield* inTrash(held, target);
@@ -108,7 +120,7 @@ export const trash = Command.make(
       }, reported),
     ).pipe(
       Command.withDescription(
-        "Delete notes or views in the trash permanently, without asking; they stay in backups until those expire",
+        "Delete notes or views in the trash permanently, without asking, or none if one isn't there; they stay in backups until those expire",
       ),
     ),
   ]),

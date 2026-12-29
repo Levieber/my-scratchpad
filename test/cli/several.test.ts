@@ -111,10 +111,20 @@ test("one that fails doesn't stop the others, and exits 1", async () => {
   const back = await pad("trash", "restore", "never-there", first!);
   expect([back.code, lines(back.out).length]).toEqual([1, 1]);
   expect(back.err).toMatch(/^pad: never-there: .*pad trash/);
-  // Purging names each thing, so the one still in the trash goes and the one that left it stays.
-  expect(await pad("trash", "purge", first!, last!)).toMatchObject({ code: 1 });
-  expect((await pad("show", first!)).code).toBe(0);
-  expect(await trashed()).not.toContain(last);
+});
+
+test("trash purge deletes nothing when one of the names isn't in the trash", async () => {
+  const [gone, live] = await notes(2);
+  await pad("rm", gone!);
+  const refused = await pad("trash", "purge", gone!, live!, "never-there");
+  expect(refused).toMatchObject({ code: 1, raw: "" });
+  expect(lines(refused.err)).toEqual([
+    `pad: Not in the trash: "${live}", "never-there". Nothing was deleted (pad trash lists what is there).`,
+  ]);
+  expect(await trashed()).toContain(gone!);
+  expect((await pad("show", live!)).code).toBe(0);
+  expect((await pad("trash", "purge", gone!)).code).toBe(0);
+  expect(await trashed()).not.toContain(gone);
 });
 
 test("a view's name without quotes is never read as other things to delete", async () => {
