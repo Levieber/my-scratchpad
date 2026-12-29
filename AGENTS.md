@@ -34,7 +34,8 @@ bun run logs:summary --since=<7d>  # slow and failing routes, tools and jobs in 
 bun run vendor:effect  # refresh repos/effect/, the copy of Effect's guides and source to read, after changing an Effect package
 bun run build:icons  # re-render the PWA icons (public/*.png) from the SVGs; needs Chrome
 bun run build:screenshots  # re-render the README's screenshots (docs/images/); needs Chrome
-bun run screenshots:busy  # a busy workspace's screens, to look at (dist/busy-screenshots/); needs Chrome
+bun run screenshots:busy [<name>...]  # every page of a busy workspace, to look at (dist/busy-screenshots/), or only the pictures
+                     # whose names start with one of those; needs Chrome
 bun run pr:artifact <pr> <file.md|file.html>  # publish a report, diagram or page in the PR's Artifacts tab
 bun run prototype:page <name>...  # sketches as one HTML page to click, for `pr:artifact` (dist/prototypes/)
 bun run upload:images --issue <n> <png>...  # put an issue's screenshots on the `assets` branch, print their Markdown
