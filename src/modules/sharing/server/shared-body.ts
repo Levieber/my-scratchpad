@@ -64,7 +64,8 @@ function componentsRead(body: string, hidden: boolean): Found[] | null {
   const marked = eachLine(body, (text, line) =>
     text.replace(OPENER, (opener) => `${opener}${mark}${lineOf.push(line) - 1}z`),
   );
-  const written = Array.from(new Set([marked, taskTextAsText(marked), asPageReads(marked)]));
+  const page = asPageReads(marked);
+  const written = Array.from(new Set([marked, taskTextAsText(marked), page.text]));
   const texts = [...written];
   if (hidden) {
     // Referred to from the top, a footnote is shown, and front matter is no longer that. Each gets a
@@ -87,7 +88,7 @@ function componentsRead(body: string, hidden: boolean): Found[] | null {
   const found: Found[] = [];
   const seen = new Set<string>();
   for (const text of texts) {
-    const { children } = parseMarkdown(text);
+    const children = page.shown(parseMarkdown(text).children);
     for (const { lang = "", value } of codeIn(children)) {
       if (!COMPONENT_LANGS.has(lang.replace(marks, ""))) continue;
       const line = lineOf[Number([...lang.matchAll(marks)][0]?.[1])];

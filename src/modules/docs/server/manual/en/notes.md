@@ -27,11 +27,8 @@ A note is markdown, kept exactly as written:
 - A fenced block named after a component, such as `pad-view`, shows live.
 - Four spaces or a tab put a line inside the list item above it.
 
-Some markdown shows differently in <<ui:editor.read>> than in other apps. The note itself keeps every character:
+In a quote, use spaces after the `>`: <<ui:editor.read>> doesn't count a tab there as an indent. The note itself keeps every character.
 
-- **Tabs in a quote** don't indent what follows. Use spaces after the `>`.
-- **Code in a list item** is safest with its opening fence on a line of its own, indented with four spaces or a tab like the lines below it. With the fence beside the item's marker, a line of code such as `[name]: value` can be missing, because it reads as the address of a link.
-
-Is one of these in your way, or is something else missing? [Open an issue](https://github.com/Levieber/my-scratchpad/issues) and say what you were writing.
+Is this in your way, or does something else show differently than you expect? [Open an issue](https://github.com/Levieber/my-scratchpad/issues) and say what you were writing.
 
 Renaming a note can update the links to its old title: the app offers it, and `pad set --update-links` or `update_links` do it from outside.
