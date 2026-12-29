@@ -5,7 +5,7 @@
 // its own, so a code fence or a table split across two runs would render broken, and a line
 // indented under an item would stand alone as code. A change anywhere in such a block marks it
 // whole, the old block removed and the new one added.
-import { inFences } from "@/modules/notes/domain/checklist";
+import { frontMatterLines, inFences } from "@/modules/notes/domain/checklist";
 import { diffLines, lines } from "@/shared/diff/lines";
 
 export type Mark = "kept" | "removed" | "added";
@@ -25,6 +25,9 @@ const SETEXT = /^ {0,3}(=+|-+)\s*$/;
  */
 export function wholeBlocks(text: readonly string[]): [number, number][] {
   const code = inFences(text);
+  // A run without the first rule shows front matter as text, where its fences are code.
+  const front = frontMatterLines(text);
+  inFences(text.slice(1, Math.max(1, front - 1))).forEach((is, i) => (code[i + 1] = is));
   const blocks: [number, number][] = [];
   let above = -1; // the last line that wasn't blank
   /** The line `i` renders only with, or -1 for none. */

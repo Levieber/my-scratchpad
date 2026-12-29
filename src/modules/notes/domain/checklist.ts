@@ -30,7 +30,7 @@ export type Task = { /** 0-based line in the body. */ line: number; done: boolea
  * leaves them out before it reads the rest, so nothing in them is a task or opens code.
  */
 export function frontMatterLines(lines: readonly string[]): number {
-  if (!FRONT_RULE.test(lines[0]!.replace(/^\uFEFF/, ""))) return 0;
+  if (!FRONT_RULE.test(lines[0]?.replace(/^\uFEFF/, "") ?? "")) return 0;
   return lines.findIndex((line, i) => i > 0 && FRONT_RULE.test(line)) + 1;
 }
 

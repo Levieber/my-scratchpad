@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { progress, tabsAsSpaces, tasks } from "@/modules/notes/domain/checklist";
+import { frontMatterLines, progress, tabsAsSpaces, tasks } from "@/modules/notes/domain/checklist";
 
 describe("progress", () => {
   test("counts ticked and total checkboxes in any list style", () => {
@@ -45,6 +45,10 @@ describe("tasks", () => {
     test("a fence in it hides no task below", () => {
       expect(lines("---\ncmd: |\n  ```\n---\n- [ ] real")).toEqual([4]);
       expect(lines("\uFEFF---\r\n```\r\n---\r\n- [ ] real")).toEqual([3]);
+    });
+
+    test("no lines have none", () => {
+      expect(frontMatterLines([])).toBe(0);
     });
 
     test("a checkbox in it is no task", () => {
