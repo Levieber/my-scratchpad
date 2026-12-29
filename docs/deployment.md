@@ -1,6 +1,6 @@
 # Configuration and deployment
 
-Environment variables, production runtime choices, security headers, and unified Railway + Cloudflare IaC. Operational checklist: [`.agents/skills/deployment/SKILL.md`](../.agents/skills/deployment/SKILL.md).
+Environment variables, production runtime choices, security headers, and unified Railway + Cloudflare IaC.
 
 ## Configuration
 
