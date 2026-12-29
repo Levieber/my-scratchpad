@@ -229,6 +229,9 @@ export const renewHeld = (
     if (kept.refresh_token !== held && kept.expires_at > Date.now()) return kept;
     try {
       const next = await refreshTokens(url, kept);
+      // The person may have signed in again, or out, while the server answered: theirs stands.
+      const now = await store.read();
+      if (now?.refresh_token !== kept.refresh_token) return now;
       await store.write(next);
       return next;
     } catch (error) {

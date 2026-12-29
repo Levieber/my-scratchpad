@@ -1,6 +1,6 @@
 import {
   describeError,
-  isForbidden,
+  lacksPermission,
   ScratchpadError,
 } from "@integrations/apps/raycast/src/helpers/api";
 import { askToSignInAgain, failed } from "@integrations/apps/raycast/src/helpers/failures";
@@ -18,7 +18,7 @@ export function FailedList({ error, onRetry }: { error: unknown; onRetry: () => 
       description={message}
       actions={
         <ActionPanel>
-          {isForbidden(error) ? (
+          {lacksPermission(error) ? (
             <Action
               title="Sign in Again"
               icon={Icon.Person}

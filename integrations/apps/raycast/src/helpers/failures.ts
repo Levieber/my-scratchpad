@@ -1,6 +1,6 @@
 import { Clipboard, showToast, Toast } from "@raycast/api";
 
-import { describeError, isForbidden, signInAgain } from "./api";
+import { describeError, lacksPermission, signInAgain } from "./api";
 
 /** What follows a new sign-in: the list read again, or a text saved. */
 type SignedIn = () => unknown;
@@ -21,7 +21,7 @@ export async function askToSignInAgain(options: Toast.Options, signedIn?: Signed
 /** A failure, with a way to sign in again when that is what it takes. */
 export function failed(error: unknown, signedIn?: SignedIn): Toast.Options {
   const options: Toast.Options = { style: Toast.Style.Failure, ...describeError(error) };
-  if (isForbidden(error))
+  if (lacksPermission(error))
     options.primaryAction = {
       title: "Sign In Again",
       onAction: () => void askToSignInAgain(options, signedIn),

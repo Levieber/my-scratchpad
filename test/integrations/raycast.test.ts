@@ -21,8 +21,8 @@ import {
   DEFAULT_URL,
   describeError,
   isBoard,
-  isForbidden,
   isUnconfirmed,
+  lacksPermission,
   PAGE_SIZE,
   pageOf,
   ScratchpadError,
@@ -31,7 +31,7 @@ import {
 } from "@integrations/apps/raycast/src/helpers/client";
 import { ownerSessionCookies, ROOT, testServer, type TestServer } from "@test/support";
 
-import { discover, exchangeCode, register } from "@/client/oauth";
+import { discover, exchangeCode, register, renewHeld } from "@/client/oauth";
 import { HINTS, type StoredOAuth } from "@/modules/access/domain/oauth";
 
 const REDIRECT = "raycast://oauth?package_name=Extension";
@@ -325,7 +325,7 @@ test("with read-only access, a write is refused naming the scope it lacks, and n
 
   const error = await refused(api.createNote({ title: "Not allowed" }));
   expect([error.status, error.code]).toEqual([403, "forbidden"]);
-  expect(isForbidden(error)).toBe(true);
+  expect(lacksPermission(error)).toBe(true);
   expect(describeError(error).title).toBe("Your sign-in lacks a permission");
   expect(describeError(error).message).toStartWith("Sign in again to add it");
   expect(error.message).toContain("notes:write:self");
@@ -541,7 +541,7 @@ describe("signing in again, for a permission the sign-in lacks", () => {
 
   test("what was refused then works, and the old sign-in ends at the server", async () => {
     const { old, api, connection } = await signedInBefore();
-    expect(isForbidden(await refused(api.createNote({ title: "Refused" })))).toBe(true);
+    expect(lacksPermission(await refused(api.createNote({ title: "Refused" })))).toBe(true);
 
     await connection.signInAgain();
     expect((await api.createNote({ title: "Allowed" })).title).toBe("Allowed");
@@ -576,6 +576,49 @@ describe("signing in again, for a permission the sign-in lacks", () => {
     expect(storage.counts.signIns).toBe(1);
   });
 
+  test("a renewal that ends after the new sign-in was kept doesn't write over it", async () => {
+    const { old, storage } = await signedInBefore();
+    const fresh = await signInWith()();
+    // Raycast's lock stops waiting after a while, so both can hold it on a slow server.
+    const renewed = renewHeld(
+      {
+        ...storage.auth,
+        read: async () => {
+          const kept = storage.kept();
+          storage.set(fresh);
+          return kept;
+        },
+      },
+      url,
+      old.refresh_token,
+    );
+    expect(await renewed).toEqual(fresh);
+    expect(storage.kept()).toEqual(fresh);
+  });
+
+  test("a permission this extension doesn't know isn't offered, since a new sign-in won't have it", async () => {
+    const { storage } = await signedInBefore();
+    using newer = Bun.serve({
+      port: 0,
+      fetch: () =>
+        Response.json(
+          {
+            error: "forbidden",
+            message: "This credential lacks the scope pins:write:self",
+            rule: "scopeLacking",
+            params: ["pins:write:self"],
+          },
+          { status: 403 },
+        ),
+    });
+    const error = await refused(createApi(connect(newer.url.origin, storage.auth)).pinNote("x"));
+    expect(lacksPermission(error)).toBe(false);
+    expect(describeError(error)).toEqual({
+      title: "Not allowed",
+      message: "This credential lacks the scope pins:write:self",
+    });
+  });
+
   test("asked for twice, it opens one consent screen", async () => {
     const { storage, connection } = await signedInBefore();
     await Promise.all([connection.signInAgain(), connection.signInAgain()]);
@@ -586,7 +629,7 @@ describe("signing in again, for a permission the sign-in lacks", () => {
     const { storage } = await signedInBefore();
     using proxy = Bun.serve({ port: 0, fetch: () => new Response("Blocked", { status: 403 }) });
     const error = await refused(createApi(connect(proxy.url.origin, storage.auth)).listNotes(""));
-    expect(isForbidden(error)).toBe(false);
+    expect(lacksPermission(error)).toBe(false);
     expect(describeError(error).message ?? "").not.toContain("Sign in again");
   });
 });

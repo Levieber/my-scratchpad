@@ -77,6 +77,8 @@ export class ScratchpadError extends Error {
     readonly status: number,
     /** Every field that is wrong, when that is why; `message` is the first one's. */
     readonly problems: readonly Problem[] = [],
+    /** The scope the sign-in lacks, when that is why. */
+    readonly lacks?: string,
   ) {
     super(message);
   }
@@ -270,7 +272,7 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
         (await renew(held.refresh_token)) ?? (await signIn(held.refresh_token)),
       ));
     if (!res.ok) {
-      const { code, message, problems } = readError(parsed(text));
+      const { code, message, problems, rule, params } = readError(parsed(text));
       // Without a code of the API's, a proxy answered for a server that may have saved.
       if (!isErrorCode(code) && res.status >= 500 && doubt !== undefined)
         throw new ScratchpadError("unconfirmed", doubt, res.status);
@@ -283,6 +285,7 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
         withRequestId(message ?? `HTTP ${res.status}`, id),
         res.status,
         problems,
+        rule === "scopeLacking" ? params?.[0] : undefined,
       );
     }
     if (res.status === 204) return undefined as T;
@@ -418,9 +421,9 @@ export type Api = ReturnType<typeof createApi>;
 export const isUnconfirmed = (error: unknown) =>
   error instanceof ScratchpadError && error.code === "unconfirmed";
 
-/** Whether the sign-in lacks a permission, which a new one can have. A proxy's own refusal isn't that. */
-export const isForbidden = (error: unknown) =>
-  error instanceof ScratchpadError && error.code === ("forbidden" satisfies ErrorCode);
+/** Whether a new sign-in can have what this one lacks: never a permission this version doesn't ask for. */
+export const lacksPermission = (error: unknown) =>
+  error instanceof ScratchpadError && SCOPES.some((scope) => scope === error.lacks);
 
 /** A failure as a toast or an empty view says it. */
 export function describeError(error: unknown): { title: string; message?: string } {
@@ -430,11 +433,12 @@ export function describeError(error: unknown): { title: string; message?: string
       message: error instanceof Error ? error.message : String(error),
     };
   if (error.status === 401) return { title: "Signed out", message: error.message };
-  if (isForbidden(error))
+  if (lacksPermission(error))
     return {
       title: "Your sign-in lacks a permission",
       message: `Sign in again to add it. ${error.message}`,
     };
+  if (error.status === 403) return { title: "Not allowed", message: error.message };
   if (error.status === 412)
     return { title: "The note changed since you opened it", message: "Reload and try again" };
   // The doubt is the title, and what to do comes first: Raycast cuts a message that doesn't fit.

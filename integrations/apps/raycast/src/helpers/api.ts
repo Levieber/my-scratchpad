@@ -24,7 +24,7 @@ export {
   describeSaved,
   describeSearch,
   isBoard,
-  isForbidden,
+  lacksPermission,
   isUnconfirmed,
   notePreview,
   PAGE_SIZE,
