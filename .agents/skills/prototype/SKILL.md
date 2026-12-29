@@ -7,11 +7,11 @@ description: "Build, inspect, screenshot, share, and clean up dev-only PWA proto
 
 Build interactive sketches under `/_dev/prototypes/<slug>` with real `src/shared/ui/components/` primitives and Warm Notebook tokens — never throwaway static HTML, real user data, or real API/DB calls. (`src/app/ui/components/dev/` is gated by `NODE_ENV !== "production"`, excluded from `dist/web`, and `404` in production.) Catalog: [docs/design-components.md](../../../docs/design-components.md#key-mechanics). If layout/direction is still open, run [mockup-first](../mockup-first/SKILL.md) first.
 
-1. **Reuse primitives:** check [design](../design/SKILL.md), [design-components](../design-components/SKILL.md), or `/_dev/components` under `bun run dev`.
+1. **Reuse primitives:** load `client-pwa` for choosing a control, and look at `/_dev/components` under `bun run dev`.
 2. **Create component:** copy `src/app/ui/components/dev/prototypes/starter.tsx` to `src/app/ui/components/dev/prototypes/<slug>.tsx`. Accept `{ bare = false }: PrototypeProps` and omit `RailToggle` when `bare` is true (`?bare=1` clean shots). Use made-up sample data + local `useState` covering key states (default, empty, error/warning, long text, agent note). Checks inside `/dev/`: `hardcoded-text.test.ts` skips it (plain English OK); `styles.test.ts`, `architecture.test.ts`, and `lint` apply (canonical Tailwind, tokens, `shared/ui/components/`-only, ≤200 LOC/file).
 3. **Register:** add `{ slug, title, description, Component }` to `PROTOTYPES` in `src/app/ui/components/dev/prototypes/registry.ts` (default `frame: "page"` renders rail + `ThemeSwitcher`; set `frame: "fullscreen"` only if rendering own `<Workspace>`).
 4. **Fast check:** `bun test test/shared/ui/styles.test.ts test/app/ui/dev-workbench.test.tsx test/architecture.test.ts && bun run lint`
-5. **Inspect & capture:** view live at `/_dev/prototypes/<slug>` (toggle Light/Dark). Shoot headless with [screenshots](../screenshots/SKILL.md) (no `seed` needed) across sizes in [design-audit](../design-audit/SKILL.md):
+5. **Inspect & capture:** view live at `/_dev/prototypes/<slug>` (toggle Light/Dark). Shoot headless with [screenshots](../screenshots/SKILL.md) (no `seed` needed) across the sizes in `checklists/screens.toml`:
    ```ts
    export default {
      shots: [

@@ -205,7 +205,7 @@ describe("hover", () => {
   });
 });
 
-// The design system (.agents/skills/design/SKILL.md): the app's own components take their radii, text
+// The design system: the app's own components take their radii, text
 // sizes, focus ring and scrollbars from the tokens in index.css, as shadcn's do. shadcn's own
 // files (shared/ui/primitives/) are copied whole and left out.
 describe("design system", () => {

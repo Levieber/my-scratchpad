@@ -1,6 +1,6 @@
 # Design components
 
-Design decisions behind `src/shared/ui/components/` and `src/shared/ui/primitives/`. For component selection and checklists, see [`.agents/skills/design-components/SKILL.md`](../.agents/skills/design-components/SKILL.md); inspect every control live at `/_dev/components` under `bun run dev`.
+Design decisions behind `src/shared/ui/components/` and `src/shared/ui/primitives/`. Inspect every control live at `/_dev/components` under `bun run dev`.
 
 ## Custom in `shared/ui/components/` vs. library adapter in `primitives/`
 
@@ -11,6 +11,15 @@ Wrap a Base UI/shadcn primitive in `shared/ui/primitives/` when it already provi
 - **`CaretList`**: inline completions anchored to a textarea's caret without stealing focus.
 
 Swapping the underlying primitive library changes `shared/ui/primitives/` (and thin adapter wiring in `shared/ui/components/`) while preserving `shared/ui/components/` props, `pad-*` slots, and state attributes (`test/shared/ui/design-layer.test.tsx`).
+
+## Telling something went wrong
+
+One component for each case, so that the same kind of trouble looks the same everywhere. An error in red text of its own fails `test/shared/ui/styles.test.ts`.
+
+- **A field's value:** `FormField`'s error, under it.
+- **It stays until someone acts, or content is missing:** `AlertCard`, `error` when the thing doesn't work until it is fixed and `warning` when it still does. One that appears by itself is `WarningCard`, which reads itself out. Inside a card, its small line: `Failed` or `Refused` (`src/modules/blocks/ui/components/card-said.tsx`).
+- **How an action went, or why a control can't be used:** `Notice`, one line beside it. Its icon has the color, and its words stay in the text's.
+- **An action whose place is gone:** a toast (`done()`, `handle()`).
 
 ## Key mechanics
 

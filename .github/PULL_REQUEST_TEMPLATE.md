@@ -12,4 +12,4 @@
 
 <!-- Open choices for the maintainer, or "none". -->
 
-<!-- Add `## Risk`, `## Design audit`, `## Release note`, `## Tooling`, or `## Screenshots` (last) only when they apply. -->
+<!-- Add `## Risk`, `## Release note`, `## Tooling`, or `## Screenshots` (last) only when they apply. -->

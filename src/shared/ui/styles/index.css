@@ -1,4 +1,4 @@
-/* The PWA's only stylesheet, and the design system's tokens (.agents/skills/design/SKILL.md). Components
+/* The PWA's only stylesheet, and the design system's tokens. Components
    style themselves with Tailwind utilities; this file holds what they share: the palette, the
    radius and type scales, the breakpoint, the focus ring, and the few rules that are about
    elements rather than components. */
@@ -11,8 +11,17 @@
 @import "tw-animate-css";
 
 /* The palette, Warm Notebook: warm linen and terracotta in light, warm charcoal and amber in
-   dark (.agents/skills/design/SKILL.md). Named as shadcn names it, so its components (shared/ui/primitives/)
-   follow it too; `rail` is the workspace rail's own surface, a step back from the page. */
+   dark. Named as shadcn names it, so its components (shared/ui/primitives/)
+   follow it too. What each is for:
+   - `background` the page; `rail` the workspace rail, a step back from it; `card` a sheet, a card or
+     the open row on it; `popover` what floats over it.
+   - `foreground` text, and the fill of what is chosen; `muted-foreground` secondary text and counts.
+   - `muted` a track, a board's column or code; `accent` a tinted surface, such as a highlighted item.
+   - `border` a line that only separates; `input` the edge of a control, which has to be seen.
+   - `primary` the one main action, links and the focus ring.
+   - `destructive`, `success` and `warning` a state, which also has words or a shape of its own.
+   What a browser reads before this file repeats the light `background` and `primary`, and changes with
+   them: public/manifest.webmanifest, public/*.svg (then `bun run build:icons`) and index.html. */
 :root {
   --background: #f6f4ef;
   --rail: #efece5;

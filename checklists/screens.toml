@@ -53,6 +53,12 @@ fix = "A layer above `z-10` content, `scrollbar-gutter-stable`, one thing that s
 test = "test/e2e/scroll.test.ts"
 
 [[check]]
+area = "The same kind of thing elsewhere"
+when = ["src/modules/*/ui/components/**", "src/app/ui/components/**"]
+ask = "Does what works the same on another screen still look, read and act the same?"
+try = "Look for the other screens with these rows, this dialog or this message, and open one beside this. Change them together, or say in the pull request which now differ and why"
+
+[[check]]
 area = "Jumps"
 when = ["src/**/*.tsx"]
 ask = "Does anything move when a word, a bar or a badge comes and goes?"
@@ -69,7 +75,7 @@ try = "Name a note `# 1. - x` and a tag with an accent, and find both on the scr
 area = "Focus and names"
 when = ["src/**/*.tsx"]
 ask = "With only a keyboard or a screen reader, can all of it be done, and does focus stay where it makes sense?"
-try = "Do the task with Tab, arrows, Enter and Escape. A row that moves keeps focus (`focusKey`), Escape closes what is open, each control and overlay has a name, and a closed one takes no clicks"
+try = "Do the task with Tab, arrows, Enter and Escape. A row that moves keeps focus (`focusKey`), a row that goes hands it to the next one, Escape closes what is open, each control and overlay has a name, and a closed one takes no clicks"
 test = ["test/e2e/patterns.test.ts", "test/e2e/names.test.ts", "test/e2e/focus.test.ts"]
 
 [[check]]
@@ -96,7 +102,7 @@ try = "Start it in the PWA and stop at the question: it has the name, or the num
 area = "Colors, targets and motion"
 when = ["src/**/*.{tsx,css}"]
 ask = "Can it be read and touched by everyone?"
-try = "Contrast is AA, a target is at least 24×24 px, an input's text at least `1rem`, hover styles are behind `desktop-mouse:`, and nothing moves under `prefers-reduced-motion`"
+try = "Contrast is AA, a target is at least 24×24 px, an input's text at least `1rem`, hover styles are behind `desktop-mouse:`, nothing moves under `prefers-reduced-motion`, and what a hover, a color or a drag gives is there without it too: a button keeps its word on a phone"
 test = [
   "test/shared/ui/styles.test.ts",
   "test/shared/ui/utils.test.ts",

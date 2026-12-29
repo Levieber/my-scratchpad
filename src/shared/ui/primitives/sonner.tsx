@@ -46,7 +46,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           // for it lose to the base layer's transparent buttons, which left it white on white.
           actionButton: "bg-primary! font-medium text-primary-foreground!",
           // Sonner draws it at 20 px, and its toast's sub-pixel layout takes a hair off 24: a target
-          // is 24 at least (.agents/skills/design/SKILL.md).
+          // is 24 at least (WCAG 2.5.8).
           closeButton: "size-6.5!",
         },
       }}
