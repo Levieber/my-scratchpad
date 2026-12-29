@@ -175,17 +175,19 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
   // the refresh token of a sign-in the server ended (signed out elsewhere, revoked, or the app
   // forgotten); none when there was no sign-in at all.
   let signingIn: Promise<StoredOAuth> | undefined;
+  const oneSignIn = (run: () => Promise<StoredOAuth>) =>
+    (signingIn ??= run().finally(() => {
+      signingIn = undefined;
+    }));
   const signIn = (held?: string) =>
-    (signingIn ??= (async () => {
+    oneSignIn(async () => {
       const kept = await auth.read();
       if (kept && kept.refresh_token !== held) return kept;
       if (kept) await auth.clear();
       const fresh = await auth.signIn();
       await auth.write(fresh);
       return fresh;
-    })().finally(() => {
-      signingIn = undefined;
-    }));
+    });
 
   /**
    * A new sign-in in place of one that works but lacks a permission. The old one stays until the
@@ -193,7 +195,7 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
    * in another process would put the old one back.
    */
   const signInAgain = () =>
-    (signingIn ??= (async () => {
+    oneSignIn(async () => {
       const fresh = await auth.signIn();
       const old = await auth.withLock(async () => {
         const kept = await auth.read();
@@ -202,9 +204,7 @@ export function connect(url: string, auth: Auth, { silenceMs = SILENCE_MS } = {}
       });
       if (old) await revoke(url, old);
       return fresh;
-    })().finally(() => {
-      signingIn = undefined;
-    }));
+    });
 
   const tokens = async () => {
     const kept = await auth.read();
