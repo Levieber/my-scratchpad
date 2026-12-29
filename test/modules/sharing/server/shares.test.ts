@@ -1172,6 +1172,33 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     }
   });
 
+  test("a block indented with a tab is shown as the owner sees it, and its search stays out", async () => {
+    const block = '\t```pad-stat\n\tlabel = "Open"\n\tquery = "#private-tag"\n\t```';
+    const note = await post(`- item\n\n${block}`);
+    const { data } = await visit((await share(note.id)).share.path);
+    expect(data.stats).toHaveLength(1);
+    expect(data.body).toContain("\t```pad-shared");
+    expect(JSON.stringify(data)).not.toContain("private-tag");
+  });
+
+  test("a view indented with a tab offers its notes to share, as one with spaces does", async () => {
+    const shown = await post("# Shown", ["board"]);
+    const block = '\t```pad-view v2\n\tquery = "#board"\n\t```';
+    for (const body of [`- item\n\n${block}`, `- item\n\n${block.replaceAll("\t", "    ")}`]) {
+      const host = await post(body);
+      const { data } = await call("GET", `/api/notes/${host.id}/share`);
+      expect(JSON.stringify(data)).toContain(shown.id);
+    }
+  });
+
+  test("a block that only counting a tab as columns finds is not given away", async () => {
+    // Counted, the tab puts the second fence beside the inner item, which ends the first.
+    const body = '- a\n\t- ~~~\n\t```pad-stat\n\tquery = "#private-tag"\n\t```';
+    const { data } = await visit((await share((await post(body)).id)).share.path);
+    expect(data.body).toBe("");
+    expect(JSON.stringify(data)).not.toContain("private-tag");
+  });
+
   test("a note an embedded view lists comes without its component blocks", async () => {
     const dashboard = await post("# Dash\n\n```pad-view\nquery: #hidden-query\n```\ntext", [
       "board",

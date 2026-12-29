@@ -67,10 +67,14 @@ export function cardBody(note: Note, lines = 12): string {
   if (start === -1) return "";
   if (same(stripLine(all[start]!), note.title)) start++;
   const kept = all.slice(start, start + lines);
-  return kept
-    .slice(0, unclosedFence(kept) ?? kept.length)
-    .join("\n")
-    .trim();
+  return (
+    kept
+      .slice(0, unclosedFence(kept) ?? kept.length)
+      .join("\n")
+      // Not the first line's indent: without it, the items beside it would look nested in it.
+      .replace(/^(?:[^\S\n]*\n)+/, "")
+      .trimEnd()
+  );
 }
 
 export type Group = { label: string; notes: Note[] };

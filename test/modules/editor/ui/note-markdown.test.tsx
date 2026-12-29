@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { parseMarkdown } from "@tanstack/markdown/parser";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { readNote } from "@/modules/blocks/ui/helpers/note-markdown";
@@ -316,21 +317,67 @@ describe("merge conflict blocks in Read view", () => {
   });
 });
 
-// The parser doesn't count a tab as indentation, where CommonMark moves to the next multiple of four
-// columns. These fail as soon as it does: then make them ordinary tests, and let the law in
-// checklist-laws.test.ts have tabs too.
-describe("a tab inside a list, which the parser doesn't count as indentation", () => {
-  test.failing("an item nested with a tab is inside the one above it", () => {
-    const { children } = readNote("- a\n\t- b").document;
+describe("a tab that indents a line counts as the columns up to the next multiple of four", () => {
+  test("an item nested with a tab is inside the one above it", () => {
+    const { children } = readNote("- a\n\t- b\n\t\t- c").document;
+    expect(children).toEqual(readNote("- a\n    - b\n        - c").document.children);
     expect(children).toHaveLength(1);
   });
 
-  test.failing(
-    "an example task in code indented with a tab gets no box, as it isn't a task",
-    () => {
-      const body = "- [ ] real\n\n\t```\n\t- [ ] example\n\t```";
-      expect(tasks(body)).toHaveLength(1);
-      expect(readNote(body).editable).toBe(true);
-    },
-  );
+  test("an example task in code indented with a tab gets no box, as it isn't a task", () => {
+    const body = "- [ ] real\n\n\t```\n\t- [ ] example\n\t```";
+    expect(tasks(body)).toHaveLength(1);
+    expect(readNote(body).editable).toBe(true);
+  });
+
+  test("the tabs of the code itself stay, at the start of a line too", () => {
+    const code = (body: string) => /"value":"(all[^"]*)"/.exec(JSON.stringify(readNote(body)))?.[1];
+    expect(code("```\nall:\n\techo\n```")).toBe(String.raw`all:\n\techo`);
+    expect(code("- a\n\n\t```\n\tall:\n\t\techo\ta\n\t```")).toBe(String.raw`all:\n\techo\ta`);
+    expect(code("- ```\n  all:\n  \techo\n  ```")).toBe(String.raw`all:\n\techo`);
+  });
+
+  test("an item far in, with nothing above it, is still one, with what is in it", () => {
+    const body = "Plan\n\n\t\t\t- [ ] a\n\n\t\t\t\t```\n\t\t\t\tcode\n\t\t\t\t```\n\t\t\t- [ ] b";
+    const { document, editable } = readNote(body);
+    expect(editable).toBe(true);
+    expect(document.children).toHaveLength(2);
+    expect(JSON.stringify(document)).toContain('"value":"code"');
+    expect(readNote("- [ ] a\n\t\t\t- [ ] b").editable).toBe(true);
+  });
+
+  test("code that starts on the line that ends another keeps its own indent", () => {
+    const body = "- ```\n  one\n-\t```\n\ttwo\n\t```";
+    expect(JSON.stringify(readNote(body).document)).toContain('"value":"two"');
+  });
+
+  test("what is under a marker with a tab after it is in its item, with spaces or a tab", () => {
+    for (const under of ["   - [ ] b", "\t- [ ] b"]) {
+      const { document, editable } = readNote(`1.\t[ ] a\n${under}\n2.\t[ ] c`);
+      expect(document.children).toMatchObject([{ type: "list", items: [{}, {}] }]);
+      expect(editable).toBe(true);
+    }
+    expect(JSON.stringify(readNote("-\t```\n\tone\n\t```").document)).toContain('"value":"one"');
+  });
+
+  test("a footnote goes on past a line that has only its indent", () => {
+    const { children } = readNote("a[^1]\n\n[^1]: first\n\t\n\tsecond").document;
+    expect(children.map(({ type }) => type)).toEqual(["paragraph", "footnotes"]);
+    const code = "[^1]:\t```\n\tone\n\t\n\t- [ ] two\n\t```";
+    expect(tasks(code)).toEqual([]);
+    expect(JSON.stringify(readNote(`a[^1]\n\n${code}`).document)).toContain(
+      String.raw`"value":"one\n\n- [ ] two"`,
+    );
+  });
+
+  test("another kind of space before a line isn't counted twice", () => {
+    expect(readNote("\uFEFF# Title\n\n- a\n\t- b").document.children[0]?.type).toBe("heading");
+    const spaces = "\u00A0".repeat(5);
+    expect(readNote(`${spaces}- [ ] a\n\n\ttext`).editable).toBe(true);
+  });
+
+  // Once this one fails, the parser counts tabs by itself: `tabsAsSpaces` can go, and this with it.
+  test.failing("the parser counts it without help", () => {
+    expect(parseMarkdown("- a\n\t- b").children).toHaveLength(1);
+  });
 });
