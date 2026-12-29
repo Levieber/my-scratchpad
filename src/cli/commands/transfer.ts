@@ -91,10 +91,16 @@ export const exportCmd = Command.make(
         await writeAll(sink, bytes).catch((e) => Promise.reject(cantWrite(file.value, e)));
       }).pipe(
         Effect.tap((names) => Effect.sync(() => void leftOut.push(...names))),
-        // Closed before it is moved or removed: Windows does neither to a file that is open.
-        Effect.ensuring(Effect.promise(() => sink.close().catch(() => undefined))),
+        // Closed before it is moved or removed: Windows does neither to a file that is open. A disk
+        // on a network may refuse the last bytes only here.
+        Effect.andThen(save(() => sink.close())),
         Effect.andThen(save(() => rename(part, file.value))),
-        Effect.tapError(() => Effect.promise(() => rm(part, { force: true }))),
+        Effect.tapError(() =>
+          Effect.promise(async () => {
+            await sink.close().catch(() => undefined);
+            await rm(part, { force: true });
+          }),
+        ),
       );
     } else {
       yield* Effect.tryPromise({

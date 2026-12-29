@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { pickFreePort } from "@scripts/free-port";
 import { finished } from "@test/cli/support";
 import { apiOn, memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 
@@ -72,6 +73,9 @@ const onTerminal = async (...args: string[]) => {
   return new TextDecoder().decode(Buffer.concat(pieces));
 };
 
+// Only Linux has a disk that is always full.
+const onLinux = test.skipIf(process.platform !== "linux");
+
 test("a new token goes through a pipe into a sign-in, unchanged", async () => {
   const create = "pad token create --name server --scope notes:read:self";
   const home = join(dir, "other-machine");
@@ -136,6 +140,26 @@ test("the space that files use isn't one of the files", async () => {
   expect(err).toMatch(/^8 B used of/);
 });
 
+test("files that are already removed aren't among the unused ones a script would delete", async () => {
+  const row = { type: "text/plain", bytes: 1, created_at: "2026-01-01T00:00:00Z" };
+  using answers = Bun.serve({
+    port: 0,
+    fetch: () =>
+      Response.json({
+        enabled: true,
+        used_bytes: 1,
+        quota_bytes: 1024,
+        files: [{ ...row, id: "loose", name: "a.txt", used_in: [], remove_at: "2026-02-01" }],
+        removed: [
+          { ...row, id: "gone", name: "b.txt", removed_at: "2026-01-02", erase_at: "2026-02-02" },
+        ],
+      }),
+  });
+  const { raw, err } = await pad(["files", "--unused"], { PAD_URL: answers.url.origin });
+  expect(raw).toMatch(/^loose .*\n$/);
+  expect(err).toContain("Removed, and kept for the backups:\ngone ");
+});
+
 test("a link, or a note's id, is all that a command prints of what it made", async () => {
   const target = ((await api("POST", "/api/notes", { body: "# Bags" })) as Note).id;
   const from = ((await api("POST", "/api/notes", { body: "# List\n[[Bags]]" })) as Note).id;
@@ -154,9 +178,6 @@ test("a link, or a note's id, is all that a command prints of what it made", asy
 });
 
 describe("output that can't be written", () => {
-  // Only Linux has a disk that is always full.
-  const onLinux = test.skipIf(process.platform !== "linux");
-
   onLinux(
     "ends in one line and exit status 1, whatever the command",
     async () => {
@@ -212,6 +233,66 @@ describe("output that can't be written", () => {
   });
 });
 
+onLinux(
+  "a server goes on when its log can't be written, and doesn't end as a failed command",
+  async () => {
+    const port = await pickFreePort();
+    const home = mkdtempSync(join(dir, "serve-"));
+    const proc = Bun.spawn(["bash", "-c", 'exec "$BUN" "$CLI" serve > /dev/full'], {
+      cwd: home,
+      env: spawnEnv({
+        BUN: cli[0]!,
+        CLI: cli[1]!,
+        HOME: home,
+        XDG_CONFIG_HOME: home,
+        PAD_DB: join(home, "pad.db"),
+        PAD_PORT: String(port),
+      }),
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    // Its first lines, which the full disk refuses, come before it answers.
+    const answers = () =>
+      fetch(`http://127.0.0.1:${port}/api/health`).then(
+        (res) => res.ok,
+        () => false,
+      );
+    while (proc.exitCode === null && !(await answers())) await Bun.sleep(20);
+    proc.kill("SIGTERM");
+    expect((await finished(proc)).err).not.toContain("Can't write the output");
+  },
+);
+
+test("an archive whose last bytes are refused as it closes doesn't replace a good one", async () => {
+  const file = join(dir, "kept.tar");
+  await Bun.write(file, "a good one");
+  const refuses = join(dir, "refuses.ts");
+  await Bun.write(
+    refuses,
+    `import { open } from "node:fs/promises";
+const handle = await open(process.execPath);
+await handle.close();
+const proto = Object.getPrototypeOf(handle);
+const close = proto.close;
+proto.close = async function () {
+  await close.call(this);
+  throw new Error("EDQUOT: quota exceeded, close");
+};`,
+  );
+  const proc = Bun.spawn([cli[0]!, "--preload", refuses, cli[1]!, "export", file], {
+    env: env(),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect(await finished(proc)).toMatchObject({
+    code: 1,
+    raw: "",
+    err: `pad: Can't write ${file}: quota exceeded.`,
+  });
+  expect(readFileSync(file, "utf8")).toBe("a good one");
+  expect(existsSync(`${file}.part`)).toBe(false);
+});
+
 test("a reader that leaves early ends a command in silence, its work done", async () => {
   await api("POST", "/api/notes", { body: `# Long\n${"word ".repeat(60_000)}` });
   // More than a pipe holds, so the write meets the closed end.
@@ -245,6 +326,11 @@ describe("control characters in a note", () => {
     expect(await onTerminal("show", id, "--body")).toContain("^[]0;owned^[\\ red ^[[31m");
     expect(JSON.parse(await onTerminal("show", id, "--json")).body).toBe(HOSTILE);
   }, 20_000);
+
+  test("are escaped in an error too, with --json", async () => {
+    const shown = await onTerminal("views", "rm", "a\u009b2Jb", "--json");
+    expect(shown).toContain("a\\u009b2Jb");
+  });
 
   test("a line's end and a tab aren't marked, and a lone return is", () => {
     expect(marked("a\tb\r\nc\nd\re\u007f\u009b")).toBe("a\tb\r\nc\nd^Me^?<9b>");

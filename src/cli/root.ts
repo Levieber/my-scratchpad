@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { agent, json, model } from "@/cli/flags";
-import { forStderr, forStdout, jsonForStdout, lostOutput } from "@/cli/output";
+import { forStderr, forStdout, jsonForStderr, jsonForStdout, lostOutput } from "@/cli/output";
 import { ApiError } from "@/client/client";
 import { ClientConfig, givenAuthor } from "@/config/client";
 import { queryProblems } from "@/modules/search/domain/query-problems";
@@ -67,12 +67,14 @@ const failed = (e: ApiError) =>
   Effect.flatMap(pad, ({ json: asJson }) =>
     Console.error(
       asJson
-        ? JSON.stringify({
-            error: e.message,
-            code: e.code,
-            ...e.details,
-            request_id: e.requestId,
-          })
+        ? jsonForStderr(
+            JSON.stringify({
+              error: e.message,
+              code: e.code,
+              ...e.details,
+              request_id: e.requestId,
+            }),
+          )
         : forStderr(inWords(e)),
     ),
   ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1))));

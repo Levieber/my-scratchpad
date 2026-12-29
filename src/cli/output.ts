@@ -74,4 +74,5 @@ export const jsonForStdout = (json: string) => (isatty(STDOUT) ? markedJson(json
 /** A file's bytes: only a terminal needs them to be text. */
 export const bytesForStdout = (bytes: Uint8Array) =>
   isatty(STDOUT) ? marked(new TextDecoder().decode(bytes)) : bytes;
+export const jsonForStderr = (json: string) => (isatty(STDERR) ? markedJson(json) : json);
 export const forStderr = (text: string) => (isatty(STDERR) ? marked(text) : text);

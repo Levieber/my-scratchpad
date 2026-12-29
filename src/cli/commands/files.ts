@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import { id, words } from "@/cli/flags";
 import { fileLine, removedFileLine, size } from "@/cli/format";
 import { bytesForStdout, systemWords, writeOut } from "@/cli/output";
-import { out, outList, outSaved, outText, pad, reported, tell, usage } from "@/cli/root";
+import { out, outList, outSaved, reported, tell, usage } from "@/cli/root";
 import { Client } from "@/client/client";
 import { connectionLost, download, upload } from "@/client/files";
 import { fileMarkdown, filesIn } from "@/modules/files/domain/files";
@@ -141,10 +141,10 @@ export const files = Command.make(
     const list = a.unused ? { ...all, files: all.files.filter((f) => f.remove_at) } : all;
     const { removed } = list;
     yield* outList(list, list.files.map(fileLine), "(no files)");
-    if (a.unused && removed.length && !(yield* pad).json) {
-      yield* tell("Removed, and kept for the backups:");
-      yield* outText(removed.map(removedFileLine).join("\n"));
-    }
+    if (a.unused && removed.length)
+      yield* tell(
+        ["Removed, and kept for the backups:", ...removed.map(removedFileLine)].join("\n"),
+      );
     yield* tell(
       list.enabled
         ? `${size(list.used_bytes)} used of ${size(list.quota_bytes)}`
