@@ -12,8 +12,27 @@ import * as Redacted from "effect/Redacted";
 
 import { normalizeAuthor } from "@/modules/access/domain/author";
 import type { StoredOAuth } from "@/modules/access/domain/oauth";
+import { RELEASES_API } from "@/shared/domain/release";
 
 import { configFile, optional, port, readJsonFile } from "./env";
+
+/** The author the environment gives; an agent's own sign-in says its own instead. */
+export const givenAuthor = optional("PAD_AUTHOR");
+
+/** The model that runs `pad`, unless `--model` says it. */
+export const givenModel = optional("PAD_MODEL");
+
+/** Where releases of `pad` are looked for. */
+export const releasesApi = Config.map(
+  optional("PAD_RELEASES_API"),
+  Option.getOrElse(() => RELEASES_API),
+);
+
+/** Whether the person turned the look for a newer `pad` off: set to anything but 0 or false. */
+export const updateCheckOff = Config.map(
+  optional("PAD_NO_UPDATE_CHECK"),
+  Option.exists((value) => !["0", "false"].includes(value.toLowerCase())),
+);
 
 /** What `pad login` writes: the server, and either a token typed in or an OAuth sign-in. */
 export type ClientFile = {

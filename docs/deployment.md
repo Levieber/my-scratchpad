@@ -6,29 +6,9 @@ The settings, what production does differently, its log, and how Railway and Clo
 
 Read a setting in `src/config/` alone. A wrong value stops the start with the reason, an empty one counts as unset, and a secret is never printed.
 
-| Var                    | Default                                         | Notes                                                                                                       |
-| ---------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `PAD_PORT` / `PORT`    | 7777                                            | `PORT` (Railway) also binds `0.0.0.0`                                                                       |
-| `PAD_HOST`             | `127.0.0.1`                                     |                                                                                                             |
-| `PAD_DB`               | `~/.local/share/scratchpad/pad.db`              | `/data/pad.db` on Railway                                                                                   |
-| `PAD_SETUP_TOKEN`      | generated on boot                               | Optional override for first-run owner setup; generated and logged once when unset                           |
-| `PAD_MAX_IMPORT_BYTES` | `67108864` (64 MiB)                             | `POST /api/import` cap (`413` above)                                                                        |
-| `PAD_MAX_FILE_BYTES`   | `10485760` (10 MiB)                             | The most one file may hold as it is sent, an image before it is converted (`413` above)                     |
-| `PAD_FILE_QUOTA_BYTES` | `1073741824` (1 GiB)                            | The most each account's files may hold together as they are kept, images converted                          |
-| `PAD_TZ`               | `UTC`                                           | Default IANA zone for recurring notes                                                                       |
-| `PAD_PUBLIC_URL`       | `https://$RAILWAY_PUBLIC_DOMAIN`, else req host | Origin for share links and OAuth (no path)                                                                  |
-| `PAD_TRUST_CF_PROXY`   | `false`                                         | Set to `1`/`true` only behind Cloudflare so `clientKey` reads `CF-Connecting-IP`                            |
-| `PAD_BACKUP_*`         | – (disabled)                                    | The bucket for backups and files ([storage.md](storage.md#configuration)); without it, no backups           |
-| `PAD_FILE_*`           | the backups' bucket                             | A bucket for files alone ([storage.md](storage.md#configuration))                                           |
-| `PAD_REPLACES_SERVER`  | –                                               | The id of the server whose bucket this one takes over ([storage.md](storage.md))                            |
-| `PAD_OAUTH_REDIRECTS`  | Claude's callbacks                              | Comma-separated exact URIs; replaces default (loopback `http://` always allowed)                            |
-| `PAD_URL`              | from `pad login`, else local                    | Clients only                                                                                                |
-| `PAD_AUTHOR`           | `pad`: `human`; MCP: client name                | Attribution fallback (credential's own author wins)                                                         |
-| `PAD_AGENT`            | –                                               | Clients: use `pad agent add <name>` sign-in only (ignores `PAD_TOKEN*`, refuses another server's `PAD_URL`) |
-| `PAD_MODEL`            | –                                               | `pad` only: AI model id recorded on writes (`--model` wins)                                                 |
-| `NODE_ENV`             | –                                               | `production` disables HMR and uses prebuilt bundles                                                         |
+**`src/config/settings.ts` lists every variable** that the code, the scripts and the tests read, with its default and what it does. A setting that isn't there fails a test.
 
-`pad` never reads a `.env` file in the folder it runs in, which may be anyone's.
+**`bun run build:settings` writes the ones a person sets** into the app's settings page, in both languages, and into `.env.example`. Change the list, run it, and read the Portuguese page again.
 
 ### Client IP & rate limiting
 
@@ -104,19 +84,7 @@ railway observability query 'logs{level=error}' --since 1d
 - **The server has no address of Railway's own,** since that one would go around Cloudflare.
 - **A set of Cloudflare rules replaces the whole of its phase** in the zone, so look at the rules made by hand before deploying.
 
-| Var                                | What it says                                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------- |
-| `RAILWAY_API_TOKEN`                | A token of the workspace or the project                                             |
-| `CLOUDFLARE_API_TOKEN`             | A token of that zone alone                                                          |
-| `CLOUDFLARE_ACCOUNT_ID`            | The account of the zone                                                             |
-| `SCRATCHPAD_DOMAIN`                | The server's address, such as `pad.example.com` or `example.com`. It has no default |
-| `SCRATCHPAD_CF_ZONE`               | The Cloudflare zone, when it isn't the same as the address                          |
-| `SCRATCHPAD_RAILWAY_REPO`          | The GitHub repository to deploy                                                     |
-| `SCRATCHPAD_RAILWAY_BRANCH`        | Its branch                                                                          |
-| `SCRATCHPAD_RAILWAY_VOLUME_ID`     | A disk there is already. It is only read, so `/data` is never made again            |
-| `SCRATCHPAD_RAILWAY_VOLUME_REGION` | Where a new disk is made                                                            |
-| `SCRATCHPAD_RAILWAY_BUCKET_REGION` | Where the bucket is made                                                            |
-| `SCRATCHPAD_ORIGIN_CNAME`          | Where the address points, only until Railway has answered with it                   |
+What to set before a deploy is in the app's documentation, `src/modules/docs/server/manual/en/settings.md`.
 
 ### Commands & safe adoption
 

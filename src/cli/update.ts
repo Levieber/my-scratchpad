@@ -15,11 +15,10 @@ import {
   isNewer,
   parseChecksums,
   RELEASE_REPO,
+  RELEASES_API,
   RETRY_INTERVAL_MS,
   updateNotice,
 } from "@/shared/domain/release";
-
-export const RELEASES_API = "https://api.github.com";
 
 export type Release = { tag: string; body: string; assets: Map<string, string> };
 
@@ -45,10 +44,6 @@ export const latestRelease = async (fetchFn: Fetch, api = RELEASES_API, signal?:
     assets: new Map((json.assets ?? []).map((a) => [a.name, a.browser_download_url])),
   } satisfies Release;
 };
-
-/** Whether the person turned the check off: `PAD_NO_UPDATE_CHECK` set to anything but empty, 0 or false. */
-export const checkDisabled = (env: Record<string, string | undefined>) =>
-  !["", "0", "false"].includes((env["PAD_NO_UPDATE_CHECK"] ?? "").toLowerCase());
 
 type UpdateState = { checked_at: number | null; latest?: string; failed?: boolean };
 
@@ -81,7 +76,7 @@ const writeState = (path: string, state: UpdateState) =>
 export const updateCheck = async ({
   statePath,
   current,
-  env,
+  off,
   fetchFn,
   now = Date.now(),
   api = RELEASES_API,
@@ -89,14 +84,15 @@ export const updateCheck = async ({
 }: {
   statePath: string;
   current: string;
-  env: Record<string, string | undefined>;
+  /** The person turned it off. */
+  off: boolean;
   fetchFn: Fetch;
   now?: number;
   api?: string;
   timeoutMs?: number;
 }) => {
   try {
-    if (checkDisabled(env)) return null;
+    if (off) return null;
     const state = await readState(statePath);
     const interval = state.failed ? RETRY_INTERVAL_MS : CHECK_INTERVAL_MS;
     if (!checkDue(state.checked_at, now, interval)) {

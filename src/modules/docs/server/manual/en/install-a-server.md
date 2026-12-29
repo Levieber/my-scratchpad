@@ -142,4 +142,4 @@ Set `PAD_TRUST_CF_PROXY=1` when all traffic comes through Cloudflare, so limits 
 - [Learn how to back up and restore](backups.md) before you need it.
 - Invite people in **Account & access › Invites**.
 - [Install `pad`](install-pad.md) to use it from a terminal and with coding agents.
-- See [every setting](https://github.com/Levieber/my-scratchpad/blob/main/docs/deployment.md#configuration).
+- See [every setting](settings.md).

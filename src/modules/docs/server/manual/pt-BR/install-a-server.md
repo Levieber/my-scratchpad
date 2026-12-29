@@ -1,7 +1,7 @@
 ---
 title: Instale seu próprio servidor
 summary: Rode o Scratchpad no seu computador, ou em um servidor que você acessa do celular, com suas notas em um disco seu.
-english: "8627b681c2c0"
+english: "dd6901216cf2"
 ---
 
 O Scratchpad é um programa e um arquivo de banco de dados. Escolha onde ele roda:
@@ -143,4 +143,4 @@ Defina `PAD_TRUST_CF_PROXY=1` quando todo o tráfego vem pela Cloudflare, para q
 - [Aprenda a fazer backup e restaurar](backups.md) antes de precisar.
 - Convide pessoas em **Conta e acesso › Convites**.
 - [Instale o `pad`](install-pad.md) para usá-lo em um terminal e com agentes de programação.
-- Veja [todas as configurações](https://github.com/Levieber/my-scratchpad/blob/main/docs/deployment.md#configuration) (em inglês).
+- Veja [todas as configurações](settings.md).

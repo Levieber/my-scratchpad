@@ -5,8 +5,9 @@ import * as Effect from "effect/Effect";
 
 import { runsFromSource } from "@/cli/program";
 import { out, pad, reported } from "@/cli/root";
-import { installRelease, latestRelease, RELEASES_API } from "@/cli/update";
+import { installRelease, latestRelease } from "@/cli/update";
 import { ApiError } from "@/client/client";
+import { releasesApi } from "@/config/client";
 import { formatReleaseNotes, releaseUrl } from "@/shared/domain/release";
 import { VERSION } from "@/shared/domain/version";
 
@@ -30,8 +31,8 @@ export const update = Command.make(
     const progress = (message: string) => {
       if (!asJson) console.error(message);
     };
-    // PAD_RELEASES_API points the check at another GitHub, for tests; the attestation's signer is pinned in the program either way.
-    const api = process.env["PAD_RELEASES_API"] || RELEASES_API;
+    // Another GitHub, for tests; the attestation's signer is pinned in the program either way.
+    const api = yield* releasesApi;
     if (!asJson) yield* Console.error("Checking for updates...");
     const result = yield* Effect.tryPromise({
       try: async () =>

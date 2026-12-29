@@ -3,6 +3,7 @@
 
 /** Where releases are published. */
 export const RELEASE_REPO = "Levieber/my-scratchpad";
+export const RELEASES_API = "https://api.github.com";
 
 /**
  * The only workflow whose attestation `pad update` accepts: pinned here, in the program, so a file

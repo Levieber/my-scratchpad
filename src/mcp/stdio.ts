@@ -7,8 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { Client } from "@/client/client";
-import { ClientConfig, type SignIn } from "@/config/client";
-import { optional } from "@/config/env";
+import { ClientConfig, givenAuthor, type SignIn } from "@/config/client";
 import { authorMiddleware, modelMiddleware } from "@/mcp/author";
 import { NoteTools, operationMiddleware } from "@/mcp/calls";
 import { Handlers } from "@/mcp/handlers";
@@ -17,7 +16,7 @@ import { serverOptions } from "@/mcp/server";
 // The client names itself in its handshake (clientInfo.name).
 const Author = Layer.unwrap(
   Effect.gen(function* () {
-    const fixed = yield* optional("PAD_AUTHOR");
+    const fixed = yield* givenAuthor;
     const { profile } = yield* ClientConfig;
     return authorMiddleware(
       Option.getOrUndefined(profile),
