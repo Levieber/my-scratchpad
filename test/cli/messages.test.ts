@@ -6,7 +6,10 @@ import { join } from "node:path";
 
 import { finished } from "@test/cli/support";
 import { apiOn, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
+import * as Effect from "effect/Effect";
 
+import { Client } from "@/client/client";
+import { ClientConfig } from "@/config/client";
 import { SCOPES } from "@/modules/access/domain/scopes";
 import { LIST_LIMIT, LIST_MOST } from "@/modules/search/domain/search-filters";
 
@@ -115,6 +118,26 @@ describe("a list that was cut", () => {
     await large.stop();
   });
 
+  test("is told as cut when a note moves from one answer to the next meanwhile", async () => {
+    const note = (i: number) => ({ id: `moving-${i}`, title: `${i}`, tags: [], progress: {} });
+    using moving = Bun.serve({
+      port: 0,
+      fetch: ({ url }) => {
+        const { pathname, searchParams } = new URL(url);
+        if (pathname.endsWith("/count")) return Response.json({ count: 3 * LIST_MOST });
+        const offset = Number(searchParams.get("offset") ?? 0);
+        // The last note of the first answer is pushed into the second.
+        const from = offset ? offset - 1 : 0;
+        return Response.json(Array.from({ length: LIST_MOST }, (_, i) => note(from + i)));
+      },
+    });
+    const { out, err } = await pad(["ls", "--ids", "--limit", `${2 * LIST_MOST}`], {
+      PAD_URL: moving.url.origin,
+    });
+    expect(out.split("\n")).toHaveLength(2 * LIST_MOST - 1);
+    expect(err).toContain(`${2 * LIST_MOST - 1} of ${3 * LIST_MOST} notes`);
+  });
+
   test("still says so when the server can't count", async () => {
     using older = Bun.serve({
       port: 0,
@@ -150,6 +173,19 @@ describe("a command refused for lack of a sign-in", () => {
     expect(code).toBe(1);
     expect(err).toContain("PAD_TOKEN");
     expect(err).not.toContain("padpat_wrong");
+  });
+
+  test("names the file of a sign-in that was chosen by file, which pad login alone doesn't write", async () => {
+    const file = join(dir, "bot.json");
+    writeFileSync(file, JSON.stringify({ url: server.url.origin, token: "padpat_revoked" }));
+    const config = ClientConfig.layerAt({ file });
+    const refused = await Effect.runPromise(
+      Effect.flatMap(Client, (client) => Effect.flip(client.tags())).pipe(
+        Effect.provide(Client.layer("mcp", { author: "bot" }, config)),
+      ),
+    );
+    const command = /`(.+?)`/.exec(refused.message)![1]!;
+    expect(command).toBe(`PAD_TOKEN_FILE="${file}" pad login ${server.url.origin}`);
   });
 
   test("names pad agent add under an agent", async () => {

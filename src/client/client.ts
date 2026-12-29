@@ -386,7 +386,7 @@ const make = Effect.fnUntraced(function* ({
           message:
             res.status === 401 && signIn && Option.isNone(caller)
               ? unsigned()
-              : (message ?? code ?? ""),
+              : (message ?? code ?? `${url} answered ${res.status}, without saying why.`),
           code,
           requestId: res.headers[REQUEST_ID_HEADER],
           details,
@@ -663,13 +663,13 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           url,
           token,
           tokenInEnv,
+          signIn,
           oauth,
           path,
           profile: chosen,
           otherUrl,
         } = yield* ClientConfig;
         const profile = Option.getOrUndefined(chosen);
-        const setup = profile && `pad agent add ${profile.name}`;
         // An MCP server only inherits its shell's PAD_URL: nobody typed it for this.
         const other = client === "pad" ? Option.getOrUndefined(otherUrl) : undefined;
         const base = {
@@ -679,13 +679,13 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           operation,
           author: profile?.author ?? author,
           caller: profile?.caller,
-          signIn: setup ?? `pad login ${url}`,
+          signIn,
           tokenInEnv,
           ...(other && {
             refusal: `PAD_URL is ${other}, and ${profile ? `the agent ${profile.name}` : path} is signed in to ${url}: nothing was sent. For ${other} with your own sign-in, run it with \`env -u ${profile ? "PAD_AGENT" : "PAD_TOKEN_FILE"} pad …\` and no --agent; for ${url}, unset PAD_URL.`,
           }),
           ...(profile?.missing && {
-            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${setup}\`.`,
+            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${signIn}\`.`,
           }),
         };
         if (Option.isNone(oauth)) return yield* make({ ...base, token });

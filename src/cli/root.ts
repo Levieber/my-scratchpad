@@ -146,6 +146,9 @@ export const outSaved = (
     for (const problem of saved.problems ?? []) yield* tell(`pad: ${problemText(problem)}`);
   });
 
+/** No server, no sign-in, one that may not do this, and a proxy whose server is gone. */
+const REFUSES_ALL = new Set([0, 401, 403, 502, 503, 504]);
+
 /** What a command did to one thing: its line, its JSON, and what is wrong in what was saved. */
 type Done = { data: object; line: string; problems?: AnsweredNote["problems"] | undefined };
 
@@ -153,8 +156,8 @@ const print = ({ data, line, problems = [] }: Done) => outSaved({ problems }, ()
 
 /**
  * Does the same to each thing named, in order. One that fails is told on stderr, the others are
- * done all the same, and the exit status is 1. It stops only when the server is gone or refuses the
- * sign-in, as each of the others would fail the same way. --json has what one alone would for
+ * done all the same, and the exit status is 1. It stops only at what would refuse each of the
+ * others too (`REFUSES_ALL`). --json has what one alone would for
  * one, and a list of those for several.
  */
 export const doEach = <R>(
@@ -176,7 +179,7 @@ export const doEach = <R>(
         continue;
       }
       const error = result.failure;
-      const isOver = error.status === 0 || error.status === 401;
+      const isOver = REFUSES_ALL.has(error.status);
       yield* failed(error, {
         id: target,
         ...(isOver && left.size > 0 && { not_tried: left.size }),

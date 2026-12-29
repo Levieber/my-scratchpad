@@ -46,8 +46,9 @@ const inputFlag = Flag.String("input").pipe(
 );
 
 /**
- * Up to `most` notes, over as many answers as that takes. The number is always sent, so that a full
- * list is known by its length whatever a server has as its own.
+ * Up to `most` notes, over as many answers as that takes, and whether the last one was full: a note
+ * that moves between two answers leaves fewer than `most` with more to read. The number is always
+ * sent, so that a full answer is known by its length whatever a server has as its own.
  */
 const listUpTo = Effect.fn(function* (most: number, search: ListParams) {
   const client = yield* Client;
@@ -57,7 +58,8 @@ const listUpTo = Effect.fn(function* (most: number, search: ListParams) {
     const size = Math.min(most - offset, LIST_MOST);
     const page = yield* client.list({ ...search, limit: size, ...(offset && { offset }) });
     for (const note of page) found.set(note.id, note);
-    if (page.length < size || offset + size >= most) return [...found.values()];
+    const full = page.length >= size;
+    if (!full || offset + size >= most) return { notes: [...found.values()], full };
   }
 });
 
@@ -152,14 +154,14 @@ export const ls = Command.make(
       yield* out(counted, () => String(counted.count));
     } else {
       const most = Option.getOrElse(a.limit, () => LIST_LIMIT);
-      const notes = yield* listUpTo(most, {
+      const { notes, full } = yield* listUpTo(most, {
         ...search,
         sort: Option.getOrUndefined(a.sort) ?? (viewSort && sortText(viewSort)),
         ...(formula.length && { formula, input }),
       });
       const found = a.ids ? notes.map((note) => note.id) : notes;
       yield* outList(found, notes.map(a.ids ? (note) => note.id : line), "(no notes)");
-      if (notes.length >= most && !(yield* pad).json)
+      if (full && !(yield* pad).json)
         yield* tellCut(notes.length, yield* Effect.option(client.count(search)));
     }
     return undefined;

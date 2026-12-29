@@ -172,6 +172,27 @@ test("a sign-in that ends half way stops it, and says how many are left", async 
   expect(await pad("token", "revoke", b.id, c.id)).toMatchObject({ code: 0, err: "" });
 });
 
+test("what refuses one for all of them is told once: a scope, or a server behind a proxy", async () => {
+  const ids = await notes(3, "refused");
+  const reads = await pad("token", "create", "--name", "reads", "--scope", "notes:read:self");
+  const lacking = await run([...cli, "rm", ...ids], { PAD_TOKEN: reads.out });
+  expect(lacking).toMatchObject({ code: 1, raw: "" });
+  expect(lines(lacking.err)).toEqual([
+    expect.stringMatching(new RegExp(`^pad: ${ids[0]}: .*notes:delete:self`)),
+    "pad: 2 more were not tried.",
+  ]);
+
+  using proxy = Bun.serve({
+    port: 0,
+    fetch: () => new Response("<h1>Bad gateway</h1>", { status: 502 }),
+  });
+  const down = await run([...cli, "rm", ...ids], { PAD_URL: proxy.url.origin });
+  expect(lines(down.err)).toEqual([
+    `pad: ${ids[0]}: ${proxy.url.origin} answered 502, without saying why.`,
+    "pad: 2 more were not tried.",
+  ]);
+});
+
 test("a reader that leaves early doesn't leave half of them done", async () => {
   const ids = await notes(4, "piped");
   const { code } = await shell(`set -o pipefail; pad rm ${ids.join(" ")} | true`);
