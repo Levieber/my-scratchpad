@@ -21,7 +21,7 @@ One person's notes, on a computer and on a phone, often with a poor connection, 
 
 ## 2. Choose the control
 
-**Look in `src/shared/ui/components/` first** (`ls src/shared/ui/components/*`), and at each one in use on `/_dev/components`, under `bun run dev`. A screen imports from there only. Each file says what it is for.
+**Look in `src/shared/ui/components/` first** (`ls src/shared/ui/components/*`), and see them in use on `/_dev/components`, under `bun run dev`. Import from there only in a screen. When neither its name nor its comment says what one is for, look at a screen that uses it.
 
 Choose by what the person does, not by how it looks:
 
@@ -146,7 +146,7 @@ These need no example:
 - **Announce what changes without taking focus,** such as "Saved", in a live region that is on the page before its text is (`useSaid`). One that arrives with its text is often not read out.
 - **Count time that passes with `performance.now()`,** not with the clock: it can be set back, and the wait then doesn't end.
 - **An effect is for what is outside React.** What follows from other values is worked out while drawing.
-- **Load a page of its own when it is opened,** the way `src/app/ui/components/frame/shell.tsx` loads the others. React keeps the fallback of a `Suspense` up for 300 ms however fast the code comes.
+- **Load a page of its own when it is opened,** the way `src/app/ui/components/frame/shell.tsx` loads the others. React can keep the fallback of a `Suspense` up for a moment after the code has come.
 - **Adds a library, something polled, a long list or work at each key:** load `performance` now, and measure before and after.
 
 ## 5. Make it fit and be read by everyone

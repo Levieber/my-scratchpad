@@ -31,7 +31,7 @@ Make one command that shows the problem, and keep what it prints. Building somet
 
 A slow answer can be any of them: a fast query, and then half a second of processor making the answer. When the time isn't where you looked, look at the next one.
 
-**Use enough data.** Made-up workspaces are small, and what is slow grows. `bun run measure --grow <path>` reads with 200 notes, with 2,000, and with 2,000 beside another account with as many. `--notes=20000` and `--accounts=5` change that. When the cost comes from something these notes don't have, such as files or history, add it to them in `scripts/note-shape.ts` while you measure.
+**Use enough data.** Made-up workspaces are small, and what is slow grows. `bun run measure --grow <path>` reads with few notes, with ten times as many, and then beside another account with as many. `--notes=20000` and `--accounts=5` change that. When the cost comes from something these notes don't have, such as files or history, add it to them in `scripts/note-shape.ts` while you measure.
 
 **Is it slow only for the person?** Ask them to run `pad export - | bun run measure --describe` in a terminal of their own. It prints only numbers: how many notes, how long, and how many tags, links and tasks each has. Pass them on with `--grow --like='<what it printed>'`, and the made-up notes have that shape. Don't run the export yourself, and don't ask for the notes.
 
@@ -84,7 +84,7 @@ In the pull request: the command, before and after, how much two runs of the sam
 
 ## In a browser
 
-`bun run test:quick` runs `test/e2e/quick.test.ts`: the app as it ships, on a busy workspace, with the processor slowed 4 times to stand for a phone. It types in the search and prints how long each event took to show its result.
+`bun run test:quick` runs `test/e2e/quick.test.ts`: the app as it ships, on a busy workspace, with the processor slowed to stand for a phone. It types in the search and prints how long each event took to show its result.
 
 1. **Change the part marked "Change this"** to the action you are looking at, and run it twice.
 2. **To see what renders,** put a `console.count("<component>")` in each suspect: it is printed too. Take them out after.
