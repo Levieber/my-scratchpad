@@ -198,12 +198,16 @@ export const tellSearch = (q: string | undefined) =>
     { discard: true },
   );
 
-/** The file's text, or stdin's without a path; refused, naming it, when it can't be read. */
-export const readText = (path?: string) =>
+/** The file's bytes, or stdin's without a path; refused, naming it, when it can't be read. */
+export const readBytes = (path?: string) =>
   Effect.tryPromise({
-    try: () => (path === undefined ? Bun.stdin : Bun.file(path)).text(),
+    try: () => (path === undefined ? Bun.stdin : Bun.file(path)).bytes(),
     catch: () => usage(`Can't read ${path ?? "stdin"}.`),
   });
+
+/** The same, as text. */
+export const readText = (path?: string) =>
+  Effect.map(readBytes(path), (bytes) => new TextDecoder().decode(bytes));
 
 /** A file's or a pipe's last newline ends the input, not the note's text. */
 export const chomp = (text: string) => text.replace(/\r?\n$/, "");

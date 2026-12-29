@@ -24,7 +24,7 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
 
 ## 2. Choose the command
 
-- **A capability is in `pad` when it has a command of its own,** or its reason not to in `contracts/clients.toml`. That an agent can do it through MCP is no reason.
+- **A capability is in `pad` when it has a command of its own,** or its reason not to in `contracts/clients.toml`. That an agent can do it through MCP is no reason, and neither is that `pad api` reaches its endpoint.
 - **Name it like the ones beside it:** `bun run pad --help` lists them. A thing that isn't a note has a noun, which lists, and verbs after it (`pad trash`, `pad trash restore`). The same act has the same verb everywhere, and no two names mean nearly the same.
 - **What it acts on is an argument, and how is a flag.** Take several of the same kind (`<id>...`) when a person would want to. Two arguments of different kinds are easy to swap, so make one a flag.
 - **Use the flag that is there** (`src/cli/flags.ts`), or the name other programs give it: `--limit`, `--output`, `--dry-run`. Give a short letter only to one used all the time.

@@ -47,6 +47,12 @@ A script reads it as much as a person does, so where each thing goes is a promis
 - **A note's control characters are marks on a terminal** (`^[`), since a terminal obeys them and someone else may have written them. Through a pipe the text is as it was saved.
 - **A file it saves replaces the old one only when whole** (`src/cli/save-file.ts`), so a disk that fills half way leaves the good one. That takes a folder it can write in, not only the file.
 
+**`pad api` is the exception to some of these,** since it shows what the API answers and not what a command makes of it. It follows `gh api`, but for an error, which goes to stderr as everywhere in `pad`.
+
+- Its stdout is the body as it came, whatever its type, with or without `--json`, which only makes an error JSON.
+- It asks nothing before a delete, as the request names what goes.
+- The sign-in goes to its server alone: it takes a path and never an address, follows no redirect, and refuses a header that would replace the sign-in, who writes or the site (`src/cli/api-request.ts`).
+
 `src/cli/output.ts` writes to stdout in place of Bun's `console.log`, which drops a failed write without a word.
 
 ## Agents

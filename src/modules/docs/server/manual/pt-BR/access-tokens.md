@@ -1,7 +1,7 @@
 ---
 title: Tokens de acesso para scripts
 summary: Deixe um script ou uma ferramenta que não abre um navegador usar suas notas, só com as permissões de que precisa.
-english: "4836bb6e455c"
+english: "a42c23fad675"
 ---
 
 Um token faz o papel da sua entrada em um script, uma automação ou uma máquina sem navegador. Para um app ou um agente que consegue abrir seu navegador, [conecte-o](connect-an-agent.md) em vez disso.
@@ -46,6 +46,15 @@ Envie-o em um cabeçalho:
 ```sh
 curl -H "Authorization: Bearer $PAD_TOKEN" "https://notes.example.com/api/notes?q=%23market"
 ```
+
+Onde o `pad` já entrou, `pad api` envia o mesmo pedido com a entrada dele, sem você lidar com um token:
+
+```sh
+pad api /api/notes -X GET -f "q=#market"
+pad api /api/notes -f "body=Buy milk" -f "tags[]=market"
+```
+
+Ele não pergunta nada antes de apagar ou mudar algo. `pad api --help` mostra o resto.
 
 Todos os endereços e o que cada um precisa estão na [referência da API](/openapi.json), e `/llms.txt` é um índice curto dela.
 

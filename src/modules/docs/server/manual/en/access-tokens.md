@@ -46,6 +46,15 @@ Send it in a header:
 curl -H "Authorization: Bearer $PAD_TOKEN" "https://notes.example.com/api/notes?q=%23market"
 ```
 
+Where `pad` is signed in, `pad api` sends the same request with its sign-in, and you handle no token:
+
+```sh
+pad api /api/notes -X GET -f "q=#market"
+pad api /api/notes -f "body=Buy milk" -f "tags[]=market"
+```
+
+It asks nothing before it deletes or changes something. `pad api --help` shows the rest.
+
 Every address and what it needs is in the [API reference](/openapi.json), and `/llms.txt` is a short index of it.
 
 - **`401`:** the token is wrong, expired or revoked. Make another.

@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
-import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
@@ -156,8 +155,28 @@ const IMPORT_TIMEOUT: Duration.Input = "10 minutes";
 const EXPORT_TIMEOUT: Duration.Input = "2 minutes";
 // How long an answer that has begun may stop coming; one that is only slow has no limit.
 const STALL: Duration.Input = "30 seconds";
+/** A body longer than this, in bytes, is an archive or a file: no other the API takes is as long. */
+const LARGE_BODY = 2 * 1024 * 1024;
 
-type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+export const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const;
+type Method = (typeof METHODS)[number];
+
+/** A request as someone worded it, for `call`. */
+export type Call = {
+  method: Method;
+  /** From the server's address on, starting with `/`: checked by whoever read it (cli/api-request.ts). */
+  path: string;
+  headers: Record<string, string>;
+  body?: { bytes: Uint8Array; type: string } | undefined;
+};
+
+/** The answer to a `call`, its body still to be read; `refusal` is why it isn't what was asked for. */
+export type Answer = {
+  status: number;
+  headers: Readonly<Record<string, string | undefined>>;
+  body: Stream.Stream<Uint8Array, ApiError>;
+  refusal?: ApiError | undefined;
+};
 
 /** Who a request writes as, and the program driving this client when it isn't the person. */
 export type Writer = { author: string; caller?: string | null | undefined };
@@ -225,6 +244,21 @@ const linkIds = ({ links }: LinkIds = {}) => (links ? `?links=${links}` : "");
 const ifMatching = ({ ifMatch }: IfMatch = {}): Record<string, string> =>
   ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {};
 
+/** The body, once it has all come. */
+const joined = (pieces: Stream.Stream<Uint8Array, ApiError>) =>
+  Effect.flatMap(Stream.runCollect(pieces), (all) =>
+    Effect.promise(() => new Blob(all as Uint8Array<ArrayBuffer>[]).bytes()),
+  );
+
+/** The JSON these bytes are, or an empty object when they are none. */
+const jsonIn = (bytes: Uint8Array): unknown => {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return {};
+  }
+};
+
 /** Which of the scratchpad's own clients this is, as the API records it. */
 type OwnClient = (typeof AGENT_CLIENTS)[number];
 
@@ -280,6 +314,120 @@ const make = Effect.fnUntraced(function* ({
       : `Not signed in to ${url}: run \`${signIn}\`.`;
   };
 
+  /** Sends a request with the sign-in, renewed if need be, and answers before the body is read. */
+  const exchange = Effect.fnUntraced(function* (
+    method: Method,
+    path: string,
+    {
+      body,
+      type,
+      headers = {},
+      within = TIMEOUT,
+      redirect = "follow",
+    }: {
+      body?: unknown;
+      /** What the bytes in `body` are. */
+      type?: string | undefined;
+      headers?: Record<string, string> | undefined;
+      within?: Duration.Input | undefined;
+      redirect?: "follow" | "manual";
+    },
+  ) {
+    const limit = timeout ?? within;
+    const seconds = Duration.toMillis(Duration.fromInputUnsafe(limit)) / 1000;
+    // A write given up on may have reached the server all the same.
+    const unsure =
+      method === "GET" || method === "HEAD"
+        ? ""
+        : " The change may or may not have been made: check before repeating it.";
+    const silent = (told: string) => new ApiError({ status: 0, message: `${told}${unsure}` });
+    if (refusal !== undefined) return yield* new ApiError({ status: 0, message: refusal });
+    const writer: Writer = (yield* WritingAs) ?? { author, caller: program };
+    // As the API would record it: a header can't carry every character an agent may put in its
+    // name, and a change isn't lost over that.
+    const writtenBy = normalizeModel((yield* WritingModel) ?? model);
+    const writes = {
+      "x-pad-author": writer.author,
+      ...(client && { "x-pad-client": client }),
+      ...(writer.caller && { "x-pad-caller": writer.caller }),
+      ...(writtenBy && { "x-pad-model": writtenBy }),
+    };
+    const operation = (yield* Operation) ?? usual;
+    const requestId = yield* RequestId;
+    const traced = {
+      ...(operation && { [OPERATION_HEADER]: operation }),
+      ...(requestId && { [REQUEST_ID_HEADER]: requestId }),
+    };
+    const caller = yield* CallerToken;
+    const send = (with_: Option.Option<Redacted.Redacted>) => {
+      let request = HttpClientRequest.make(method)(url + path).pipe(
+        HttpClientRequest.setHeaders(headers),
+        HttpClientRequest.setHeaders(writes),
+        HttpClientRequest.setHeaders(traced),
+      );
+      if (Option.isSome(with_))
+        request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
+      if (body instanceof Uint8Array)
+        request = HttpClientRequest.bodyUint8Array(request, body, type);
+      else if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
+      return Effect.mapError(http.execute(request), () => unreachable).pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect }),
+        Effect.timeoutOrElse({
+          duration: limit,
+          orElse: () =>
+            Effect.fail(silent(`Scratchpad server at ${url} didn't answer in ${seconds} s.`)),
+        }),
+      );
+    };
+    let res = yield* send(Option.isSome(caller) ? caller : bearer);
+    // A token that was handed in is not the Client's to renew.
+    if (res.status === 401 && renew && Option.isNone(caller)) {
+      const next = yield* Effect.tryPromise({
+        try: renew,
+        catch: (error) =>
+          new ApiError({
+            status: 0,
+            message: `Couldn't renew the sign-in (${error instanceof Error ? error.message : "failed"}): try again.`,
+          }),
+      });
+      if (Option.isNone(next))
+        return yield* new ApiError({
+          status: 401,
+          message: `Signed out: run \`${signIn ?? `pad login ${url}`}\` to sign in again.`,
+          code: "unauthorized",
+        });
+      bearer = next;
+      res = yield* send(next);
+    }
+    const pieces = res.stream.pipe(
+      Stream.catchIf(
+        (e) => e.reason._tag === "EmptyBodyError",
+        () => Stream.empty,
+      ),
+      Stream.mapError(() => unreachable),
+      Stream.timeoutOrElse({
+        duration: timeout ?? STALL,
+        orElse: () =>
+          Stream.fail(silent(`Scratchpad server at ${url} stopped half way through its answer.`)),
+      }),
+    );
+    /** Why the server refused, from the body of its answer. */
+    const refused = Effect.map(joined(pieces), (said) => {
+      const { code, message, ...details } = readError(jsonIn(said));
+      return new ApiError({
+        status: res.status,
+        message:
+          res.status === 401 && signIn && Option.isNone(caller)
+            ? unsigned()
+            : (message ?? code ?? `${url} answered ${res.status}, without saying why.`),
+        code,
+        requestId: res.headers[REQUEST_ID_HEADER],
+        details,
+      });
+    });
+    return { res, pieces, refused };
+  });
+
   // Responses are trusted, not decoded: the CLI and a deployed server are often different
   // versions, and a field one side doesn't know about shouldn't turn into a failure.
   const req = <T>(
@@ -290,111 +438,41 @@ const make = Effect.fnUntraced(function* ({
     within: Duration.Input = TIMEOUT,
     /** `bytes` answers the body as it is, where it isn't JSON. */
     read: "json" | "bytes" = "json",
-  ) => {
-    const limit = timeout ?? within;
-    const seconds = Duration.toMillis(Duration.fromInputUnsafe(limit)) / 1000;
-    // A write given up on may have reached the server all the same.
-    const unsure =
-      method === "GET"
-        ? ""
-        : " The change may or may not have been made: check before repeating it.";
-    const silent = (told: string) => new ApiError({ status: 0, message: `${told}${unsure}` });
-    const bodyOf = (res: HttpClientResponse.HttpClientResponse) =>
-      res.stream.pipe(
-        Stream.catchIf(
-          (e) => e.reason._tag === "EmptyBodyError",
-          () => Stream.empty,
-        ),
-        Stream.mapError(() => unreachable),
-        Stream.timeoutOrElse({
-          duration: timeout ?? STALL,
-          orElse: () =>
-            Stream.fail(silent(`Scratchpad server at ${url} stopped half way through its answer.`)),
-        }),
-        Stream.runCollect,
-        Effect.flatMap((pieces) =>
-          Effect.promise(() => new Blob(pieces as Uint8Array<ArrayBuffer>[]).bytes()),
-        ),
-      );
-    return Effect.gen(function* () {
-      if (refusal !== undefined) return yield* new ApiError({ status: 0, message: refusal });
-      const writer: Writer = (yield* WritingAs) ?? { author, caller: program };
-      // As the API would record it: a header can't carry every character an agent may put in its
-      // name, and a change isn't lost over that.
-      const writtenBy = normalizeModel((yield* WritingModel) ?? model);
-      const writes = {
-        "x-pad-author": writer.author,
-        ...(client && { "x-pad-client": client }),
-        ...(writer.caller && { "x-pad-caller": writer.caller }),
-        ...(writtenBy && { "x-pad-model": writtenBy }),
-      };
-      const operation = (yield* Operation) ?? usual;
-      const requestId = yield* RequestId;
-      const traced = {
-        ...(operation && { [OPERATION_HEADER]: operation }),
-        ...(requestId && { [REQUEST_ID_HEADER]: requestId }),
-      };
-      const caller = yield* CallerToken;
-      const send = (with_: Option.Option<Redacted.Redacted>) => {
-        let request = HttpClientRequest.make(method)(url + path).pipe(
-          HttpClientRequest.setHeaders(headers),
-          HttpClientRequest.setHeaders(writes),
-          HttpClientRequest.setHeaders(traced),
-        );
-        if (Option.isSome(with_))
-          request = HttpClientRequest.bearerToken(request, Redacted.value(with_.value));
-        if (body instanceof Uint8Array) request = HttpClientRequest.bodyUint8Array(request, body);
-        else if (body !== undefined) request = HttpClientRequest.bodyJsonUnsafe(request, body);
-        return Effect.mapError(http.execute(request), () => unreachable).pipe(
-          Effect.timeoutOrElse({
-            duration: limit,
-            orElse: () =>
-              Effect.fail(silent(`Scratchpad server at ${url} didn't answer in ${seconds} s.`)),
-          }),
-        );
-      };
-      let res = yield* send(Option.isSome(caller) ? caller : bearer);
-      // A token that was handed in is not the Client's to renew.
-      if (res.status === 401 && renew && Option.isNone(caller)) {
-        const next = yield* Effect.tryPromise({
-          try: renew,
-          catch: (error) =>
-            new ApiError({
-              status: 0,
-              message: `Couldn't renew the sign-in (${error instanceof Error ? error.message : "failed"}): try again.`,
-            }),
-        });
-        if (Option.isNone(next))
-          return yield* new ApiError({
-            status: 401,
-            message: `Signed out: run \`${signIn ?? `pad login ${url}`}\` to sign in again.`,
-            code: "unauthorized",
-          });
-        bearer = next;
-        res = yield* send(next);
-      }
+  ) =>
+    Effect.gen(function* () {
+      const { res, pieces, refused } = yield* exchange(method, path, { body, headers, within });
       if (res.status === 204) return undefined as T;
-      const said = yield* bodyOf(res);
-      if (read === "bytes" && res.status < 400) return said as T;
-      const data: unknown = yield* Effect.try(() =>
-        JSON.parse(new TextDecoder().decode(said)),
-      ).pipe(Effect.orElseSucceed(() => ({})));
-      if (res.status >= 400) {
-        const { code, message, ...details } = readError(data);
-        return yield* new ApiError({
-          status: res.status,
-          message:
-            res.status === 401 && signIn && Option.isNone(caller)
-              ? unsigned()
-              : (message ?? code ?? `${url} answered ${res.status}, without saying why.`),
-          code,
-          requestId: res.headers[REQUEST_ID_HEADER],
-          details,
-        });
-      }
-      return data as T;
+      if (res.status >= 400) return yield* yield* refused;
+      const said = yield* joined(pieces);
+      return (read === "bytes" ? said : jsonIn(said)) as T;
     });
-  };
+
+  /**
+   * Any request, for what has no method below. A redirect isn't followed: the API makes none, and
+   * the sign-in is for this server alone.
+   */
+  const call = ({ method, path, headers, body }: Call): Effect.Effect<Answer, ApiError> =>
+    Effect.gen(function* () {
+      const { res, pieces, refused } = yield* exchange(method, path, {
+        headers,
+        body: body?.bytes,
+        type: body?.type,
+        within: (body?.bytes.length ?? 0) > LARGE_BODY ? IMPORT_TIMEOUT : EXPORT_TIMEOUT,
+        redirect: "manual",
+      });
+      const { status, headers: told } = res;
+      const answer = { status, headers: told, body: pieces };
+      if (status >= 400) return { ...answer, refusal: yield* refused };
+      if (status >= 300 && status !== 304)
+        return {
+          ...answer,
+          refusal: new ApiError({
+            status,
+            message: `${url} answered ${status}, a redirect to ${told["location"] ?? "nowhere"}, which isn't followed: your sign-in is for ${url} alone.`,
+          }),
+        };
+      return answer;
+    });
 
   /** A server from before notes were read in parts has no such endpoint, which says little. */
   const inParts = <T>(read: Effect.Effect<T, ApiError>) =>
@@ -411,6 +489,7 @@ const make = Effect.fnUntraced(function* ({
     );
 
   return {
+    call,
     /** The live note `name` is the id of, and those titled it: what `pageFor` chooses from. */
     pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named${query({ name })}`),
     list: (q: ListParams = {}) => req<ListedNote[]>("GET", `/api/notes${query(q)}`),
