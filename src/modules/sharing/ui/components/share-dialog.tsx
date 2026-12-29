@@ -62,7 +62,7 @@ function ShareBody({ note }: { note: Note }) {
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
   const set = shareSet(preview);
-  const hidden = textHiddenOf(note.id, preview);
+  const hidden = textHiddenOf(note.id, preview, along && !share);
   const disabled = !online || busy || !preview;
 
   return (

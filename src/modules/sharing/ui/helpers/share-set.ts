@@ -22,15 +22,24 @@ export function shareSet(preview: SharePreview | undefined): ShareSet {
 
 const NAMED = 3;
 
-/** The notes a visitor gets no text of: the note itself, and the others, the first few by name. */
-export function textHiddenOf(id: string, preview: SharePreview | undefined) {
+/**
+ * The notes a visitor gets no text of: the note itself, and the others that have a link, or get one
+ * with it (`along`), the first few by name. One that nobody can open has nothing to warn about.
+ */
+export function textHiddenOf(id: string, preview: SharePreview | undefined, along: boolean) {
   // An older server doesn't say.
   const all = preview?.text_hidden ?? [];
-  const others = all.filter((note) => note.id !== id);
+  const own = all.some((note) => note.id === id);
+  const shared = new Set(
+    [...(preview?.linked ?? []), ...(preview?.embedded ?? [])].flatMap((n) =>
+      n.shared ? n.id : [],
+    ),
+  );
+  const others = all.filter((note) => note.id !== id && (along || shared.has(note.id)));
   const titles = others.slice(0, NAMED).map(({ title }) => title || t.common.untitled);
   return {
-    any: all.length > 0,
-    own: others.length < all.length,
+    any: own || others.length > 0,
+    own,
     others,
     named: titles.join(", ") + (others.length > NAMED ? "…" : ""),
   };

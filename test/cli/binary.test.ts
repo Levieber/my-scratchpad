@@ -555,7 +555,7 @@ describe("compiled pad", () => {
     const preview = await run(["share", id, "--preview"]);
     expect([preview.out, preview.err]).toEqual([
       "(not shared)",
-      expect.stringContaining("sees none of its text"),
+      expect.stringContaining("shows a visitor none of its text"),
     ]);
     const made = await run(["share", id]);
     expect([made.code, made.out]).toEqual([0, expect.stringMatching(/\/s#[\w-]{43}$/)]);

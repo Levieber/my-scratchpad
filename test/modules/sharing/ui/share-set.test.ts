@@ -44,7 +44,8 @@ describe("what sharing a note brings along", () => {
 describe("what a visitor gets no text of", () => {
   test("tells the note itself from the others, and names only the first of many", () => {
     const named = (id: string) => ({ id, title: id.toUpperCase() });
-    const of = (...ids: string[]) => textHiddenOf("a", preview({ text_hidden: ids.map(named) }));
+    const of = (...ids: string[]) =>
+      textHiddenOf("a", preview({ text_hidden: ids.map(named) }), true);
     expect(of()).toMatchObject({ any: false, own: false, named: "" });
     expect(of("a")).toMatchObject({ any: true, own: true, others: [] });
     expect(of("b")).toMatchObject({ any: true, own: false, named: "B" });
@@ -53,7 +54,19 @@ describe("what a visitor gets no text of", () => {
 
   test("says nothing for a server that doesn't tell", () => {
     const { text_hidden: _, ...older } = preview({});
-    expect(textHiddenOf("a", older as SharePreview).any).toBe(false);
+    expect(textHiddenOf("a", older as SharePreview, true).any).toBe(false);
+  });
+
+  test("leaves out a note that has no link and gets none", () => {
+    const linked = [
+      { id: "b", title: "B", shared: false },
+      { id: "c", title: "C", shared: true },
+    ];
+    const both = preview({ linked, text_hidden: linked });
+    expect(textHiddenOf("a", both, true).named).toBe("B, C");
+    expect(textHiddenOf("a", both, false).named).toBe("C");
+    const onlyB = preview({ linked, text_hidden: linked.slice(0, 1) });
+    expect(textHiddenOf("a", onlyB, false).any).toBe(false);
   });
 });
 
