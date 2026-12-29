@@ -17,10 +17,13 @@ import { Store } from "@/shared/ui/helpers/store";
 
 const EMPTY: Share[] = [];
 
-/** The note whose link the person is looking at (share-dialog.tsx). */
-export const sharing = new Store<Note | null>(null);
+/** What the share dialog has to know of a note, which a link in a list says too. */
+export type Sharing = Pick<Note, "id" | "title">;
 
-export const shareNote = (note: Note) => {
+/** The note whose link the person is looking at (share-dialog.tsx). */
+export const sharing = new Store<Sharing | null>(null);
+
+export const shareNote = (note: Sharing) => {
   // What was just typed is part of what the dialog says a visitor gets.
   session.flush();
   sharing.set(note);
@@ -90,6 +93,10 @@ export const useSharePreview = (id: string) => {
   return useQuery({
     queryKey: [...keys.sharePreview(id), saving],
     queryFn: () => api.sharePreview(id),
+    // While it is read again, what the person is looking at stays, unless it is another note's. An
+    // answer from before a save is never brought back.
+    placeholderData: (last, of) => (of?.queryKey.includes(id) ? last : undefined),
+    gcTime: 0,
   });
 };
 

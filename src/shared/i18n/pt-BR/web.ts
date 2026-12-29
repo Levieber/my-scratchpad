@@ -716,6 +716,8 @@ export const web: typeof en = {
     previewOf: (title) => `Pré-visualizar "${title}"`,
     copyLink: "Copiar link",
     copyLinkOf: (title) => `Copiar o link de "${title}"`,
+    edit: "Editar",
+    editOf: (title) => `Editar o link de "${title}"`,
     older: "Link antigo",
     olderExplained:
       "Links antigos funcionam, mas servidores de hospedagem podem registrá-los em seus logs. Renove um deles para trocá-lo por um link mais seguro, ou mantenha-o: o link continua o mesmo, e aplicativos de conversa mostram o título e a primeira linha da nota.",

@@ -1,7 +1,7 @@
 ---
 title: Compartilhando uma nota
 summary: Dê a qualquer pessoa um link que lê uma nota, e encerre-o quando quiser.
-english: "e7eecc8e5023"
+english: "ca1ad7be24d8"
 ---
 
 Abra a nota e escolha <<ui:common.share>>, depois <<ui:share.create>>. Quem tiver o link lê a versão mais recente da nota, sem entrar com uma conta. Não pode mudá-la, nem vê suas tags, autor ou histórico.
@@ -12,7 +12,7 @@ As imagens e os arquivos dela vão junto, e só pelo link: ao revogá-lo, eles t
 
 <<ui:share.previews>> permite que aplicativos de conversa mostrem o título e a primeira linha da nota quando você envia o link. Deixe desativada para o que for privado: o link pode então ficar registrado nos logs dos servidores por onde passa.
 
-<<ui:shell.shared>>, na barra lateral, lista todos os links. Ali, <<ui:share.revoke>> encerra um na hora, e <<ui:share.renew>> o troca por um link novo.
+<<ui:shell.shared>>, na barra lateral, lista todos os links. Ali, <<ui:share.edit>> muda o que é compartilhado com a nota e a prévia do link, <<ui:share.revoke>> encerra um na hora, e <<ui:share.renew>> o troca por um link novo.
 
 Quem visita vê o que um componente como `pad-stat` mostra, e nunca a busca ou a fórmula do bloco. Quando o aplicativo não tem certeza de que um bloco foi retirado por inteiro, ele deixa de fora todo o texto da nota, e avisa você ao compartilhá-la. Corrija a nota e o mesmo link mostra o texto. Confira os blocos dela:
 

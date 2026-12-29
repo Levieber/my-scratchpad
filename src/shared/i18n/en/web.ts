@@ -719,6 +719,8 @@ export const web = {
     previewOf: (title: string) => `Preview "${title}"`,
     copyLink: "Copy link",
     copyLinkOf: (title: string) => `Copy link for "${title}"`,
+    edit: "Edit",
+    editOf: (title: string) => `Edit the link of "${title}"`,
     older: "Older link",
     olderExplained:
       "Older links work, but web hosts can record them in their logs. Renew one to replace it with a safer link, or keep it: the link stays the same, and chat apps show the note's title and first line.",

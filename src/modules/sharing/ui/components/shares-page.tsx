@@ -1,4 +1,4 @@
-import { CopyIcon, ExternalLinkIcon, WifiOffIcon } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, PencilIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
 import { PageNav } from "@/app/ui/components/rail/page-nav";
@@ -12,6 +12,7 @@ import { OlderLink } from "@/modules/sharing/ui/components/older-link";
 import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
+  shareNote,
   useShareActions,
   useShareParents,
   useSharesData,
@@ -143,6 +144,15 @@ export function SharesPage() {
                     >
                       <CopyIcon />
                       {t.share.copyLink}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t.share.editOf(title)}
+                      onClick={() => shareNote({ id: s.note_id, title: s.title })}
+                    >
+                      <PencilIcon />
+                      {t.share.edit}
                     </Button>
                     {s.address === null && (
                       <OlderLink

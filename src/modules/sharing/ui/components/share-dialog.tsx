@@ -1,7 +1,6 @@
 import { CopyIcon, WifiOffIcon } from "lucide-react";
 import { useState } from "react";
 
-import type { Note } from "@/app/ui/helpers/api";
 import { opensElsewhere } from "@/app/ui/helpers/routes";
 import { openDoc } from "@/app/ui/hooks/route.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
@@ -9,6 +8,7 @@ import { PreviewsSwitch, SharePreviews } from "@/modules/sharing/ui/components/s
 import { broughtIn, shareSet, textHiddenOf } from "@/modules/sharing/ui/helpers/share-set";
 import {
   copyLink,
+  type Sharing,
   sharing,
   useShareActions,
   useShareOf,
@@ -43,7 +43,7 @@ const HELP = "sharing";
 export function ShareDialog() {
   const note = useStore(sharing);
   // Still named while the dialog animates out.
-  const [named, setNamed] = useState<Note | null>(null);
+  const [named, setNamed] = useState<Sharing | null>(null);
   if (note && note !== named) setNamed(note);
   return (
     <Dialog open={note !== null} onOpenChange={(open) => !open && sharing.set(null)}>
@@ -54,7 +54,7 @@ export function ShareDialog() {
   );
 }
 
-function ShareBody({ note }: { note: Note }) {
+function ShareBody({ note }: { note: Sharing }) {
   const preview = useSharePreview(note.id).data;
   const share = useShareOf()(note.id) ?? preview?.share ?? null;
   const actions = useShareActions();

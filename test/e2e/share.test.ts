@@ -703,6 +703,20 @@ describeE2E("share links", () => {
     await dialog.getByRole("button", { name: "Share them too" }).waitFor();
     await only.waitFor({ state: "detached" });
     expect(await link.inputValue()).toBe(url);
+
+    // The same from the list of links.
+    await page.goto("/shared");
+    const row = page.getByText("with Later hub");
+    const edit = page.getByRole("button", { name: 'Edit the link of "Later hub"' });
+    await edit.click();
+    await dialog.getByRole("button", { name: "Share them too" }).click();
+    await row.waitFor();
+    await only.click();
+    await row.waitFor({ state: "detached" });
+    expect(await link.inputValue()).toBe(url);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    expect(await edit.evaluate((button) => button === document.activeElement)).toBe(true);
   }, 25_000);
 
   test("what a visitor sees is told of what was just typed, not of what was saved before", async () => {
@@ -741,7 +755,18 @@ describeE2E("share links", () => {
     await open.click();
     await answered;
     await notice.waitFor();
+    // Read again once it is saved: until the answer, what is shown stays, and can still be used.
+    const { promise: seen, resolve: hasSeen } = Promise.withResolvers<void>();
+    await page.route(/\/share\?/, async (route) => {
+      await seen;
+      await route.fallback();
+    });
+    const again = page.waitForRequest(/\/share\?/);
     hasRead();
+    await again;
+    expect(await notice.isVisible()).toBe(true);
+    expect(await page.getByRole("button", { name: "Create link" }).isEnabled()).toBe(true);
+    hasSeen();
     await notice.waitFor({ state: "detached" });
   }, 25_000);
 
