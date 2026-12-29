@@ -152,6 +152,10 @@ export function Combobox<Item>({
         onValueChange={(next, details) => {
           if (details.reason === "escape-key" && !clearOnEscape) {
             details.cancel();
+            // The key goes on to what the field is in, such as a drawer that it closes.
+            details.allowPropagation();
+            // A list still waiting for its items is dismissed too.
+            setInternalOpen(false);
             return;
           }
           const reason: ComboboxReason = details.reason === "item-press" ? "item-press" : "input";

@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { signIn, signInScreen } from "@test/e2e/steps";
 import { describeE2E, test, useApp, violations } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 
 const TOKEN = "correct-horse-battery-staple";
 const REDIRECT = "http://127.0.0.1:43210/callback";
@@ -241,35 +241,41 @@ describeE2E("signing an app in", () => {
     expect((await grant.json()).limit).toBeNull();
   });
 
-  test("clearing the limit before the tags are known doesn't open them later, over the answer", async () => {
-    await app.call("POST", "/api/notes", { body: "In the blog", tags: ["status:published"] });
-    const asked = { scope: "notes:read:self", limit_tag: "status:published" };
-    const { page } = await consentOf("Slow", 1280, asked);
-    const known = Promise.withResolvers<void>();
-    await page.route("**/api/tags", async (route) => {
-      await known.promise;
-      await route.continue();
-    });
-    await page.reload();
-    const field = page.getByRole("combobox", { name: "Only notes with this tag (optional)" });
-    await field.fill("");
-    const answered = page.waitForResponse("**/api/tags");
-    known.resolve();
-    await (await answered).finished();
-    // Long enough for the page to draw them.
-    await page.evaluate(
-      () =>
-        new Promise((done) => {
-          requestAnimationFrame(() => requestAnimationFrame(done));
-        }),
-    );
-    expect(await field.getAttribute("aria-expanded")).toBe("false");
-    // An open list hides the rest of the page from a screen reader, this button too.
-    expect(await page.getByRole("button", { name: "Allow" }).count()).toBe(1);
+  for (const [how, leave] of [
+    ["cleared", (field: Locator) => field.fill("")],
+    ["left with Escape", (field: Locator) => field.press("Escape")],
+  ] as const)
+    test(`a limit ${how} before the tags are known doesn't open them later, over the answer`, async () => {
+      await app.call("POST", "/api/notes", { body: "In the blog", tags: ["status:published"] });
+      const asked = { scope: "notes:read:self", limit_tag: "status:published" };
+      const { page } = await consentOf("Slow", 1280, asked);
+      const known = Promise.withResolvers<void>();
+      await page.route("**/api/tags", async (route) => {
+        await known.promise;
+        await route.continue();
+      });
+      await page.reload();
+      const field = page.getByRole("combobox", { name: "Only notes with this tag (optional)" });
+      await field.focus();
+      await leave(field);
+      const answered = page.waitForResponse("**/api/tags");
+      known.resolve();
+      await (await answered).finished();
+      // Long enough for the page to draw them.
+      await page.evaluate(
+        () =>
+          new Promise((done) => {
+            requestAnimationFrame(() => requestAnimationFrame(done));
+          }),
+      );
+      expect(await field.getAttribute("aria-expanded")).toBe("false");
+      // An open list hides the rest of the page from a screen reader, this button too.
+      expect(await page.getByRole("button", { name: "Allow" }).count()).toBe(1);
 
-    await field.pressSequentially("stat");
-    await page.getByRole("option", { name: "#status:published" }).waitFor();
-  });
+      await field.fill("");
+      await field.pressSequentially("stat");
+      await page.getByRole("option", { name: "#status:published" }).waitFor();
+    });
 
   test("Escape closes the tags and never takes the limit away", async () => {
     await app.call("POST", "/api/notes", { body: "In the blog", tags: ["status:published"] });

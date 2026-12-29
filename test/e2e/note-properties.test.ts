@@ -200,6 +200,16 @@ describeE2E("note properties", () => {
       .waitFor({ state: "detached", timeout: 1000 });
     expect(await page.locator('[data-slot="pad-combobox-content"]').count()).toBe(0);
     expect(await drawer(page).isVisible()).toBe(true);
+
+    // One picked from the list, too, leaves the next Escape to the drawer, and stays in the field.
+    await category.fill(`food-${stamp}`.slice(0, -1));
+    await page.getByRole("option", { name: `food-${stamp}`, exact: true }).waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await eventually(async () => expect(await category.inputValue()).toBe(`food-${stamp}`));
+    await page.locator('[data-slot="pad-combobox-content"]').waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await drawer(page).waitFor({ state: "detached" });
   });
 
   test("calendar supports keyboard grid navigation and quick month/year switching", async () => {
