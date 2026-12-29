@@ -62,7 +62,9 @@ export const padCommandsIn = (text: string) =>
 /** The commands a script runs: at the start of a line, after a setting, a pipe or another command. */
 export const padCommandsRun = (script: string) =>
   [
-    ...script.matchAll(/(?:^|[|;&(])[ \t]*(?:[A-Z_]+=(?:"[^"]*"|\S*)[ \t]+)*(pad [^|;&)#\n]*)/gm),
+    ...script.matchAll(
+      /(?:^|[|;&(])[ \t]*(?:[A-Z_]+=(?:"[^"]*"|\S*)[ \t]+)*(pad (?:[^|;&)#\n$]|\$(?!\())*)/gm,
+    ),
   ].flatMap(([, line]) => commandIn(line!));
 
 /** Those that aren't there. An agent's name is an argument, checked against the names there are. */

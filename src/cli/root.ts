@@ -5,6 +5,7 @@ import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 
 import { agent, json, model } from "@/cli/flags";
 import { forStderr, forStdout, jsonForStderr, jsonForStdout, lostOutput } from "@/cli/output";
@@ -51,31 +52,38 @@ export const notAnAgents = (command: string) =>
     }),
   );
 
+/** Which of several things an error is about, and how many after it weren't tried. */
+type Which = { id: string; not_tried?: number };
+
 /** An error's message, then where in the formula it is and every other field that is wrong. */
-const inWords = ({ told, message, details = {} }: ApiError) => {
+const inWords = ({ told, message, details = {} }: ApiError, of?: Which) => {
   const { formula, position = 0, problems = [] } = details;
   return [
-    `pad: ${told}`,
+    `pad: ${of ? `${of.id}: ` : ""}${told}`,
     ...(formula === undefined
       ? []
       : [`  ${formula.replace(/\s/g, " ")}`, `  ${" ".repeat(position)}^`]),
     ...problems.filter((p) => p.message !== message).map((p) => `pad: ${problemText(p)}`),
+    ...(of?.not_tried
+      ? [`pad: ${of.not_tried} more ${of.not_tried === 1 ? "was" : "were"} not tried.`]
+      : []),
   ].join("\n");
 };
 
-const failed = (e: ApiError) =>
+const failed = (e: ApiError, of?: Which) =>
   Effect.flatMap(pad, ({ json: asJson }) =>
     Console.error(
       asJson
         ? jsonForStderr(
             JSON.stringify({
+              ...of,
               error: e.message,
               code: e.code,
               ...e.details,
               request_id: e.requestId,
             }),
           )
-        : forStderr(inWords(e)),
+        : forStderr(inWords(e, of)),
     ),
   ).pipe(Effect.andThen(Effect.sync(() => void (process.exitCode = 1))));
 
@@ -84,7 +92,12 @@ const failed = (e: ApiError) =>
  * --json) and exit status 1.
  */
 export const reported = <A, E, R>(effect: Effect.Effect<A, E | ApiError, R>) =>
-  Effect.catchIf(effect, (e): e is ApiError => e instanceof ApiError, failed, Effect.fail).pipe(
+  Effect.catchIf(
+    effect,
+    (e): e is ApiError => e instanceof ApiError,
+    (e) => failed(e),
+    Effect.fail,
+  ).pipe(
     Effect.tap(() =>
       Effect.suspend(() => {
         const message = lostOutput();
@@ -131,6 +144,50 @@ export const outSaved = (
   Effect.gen(function* () {
     yield* out(data, human);
     for (const problem of saved.problems ?? []) yield* tell(`pad: ${problemText(problem)}`);
+  });
+
+/** No server, no sign-in, one that may not do this, and a proxy whose server is gone. */
+const REFUSES_ALL = new Set([0, 401, 403, 502, 503, 504]);
+
+/** What a command did to one thing: its line, its JSON, and what is wrong in what was saved. */
+type Done = { data: object; line: string; problems?: AnsweredNote["problems"] | undefined };
+
+const print = ({ data, line, problems = [] }: Done) => outSaved({ problems }, () => line, data);
+
+/**
+ * Does the same to each thing named, in order. One that fails is told on stderr, the others are
+ * done all the same, and the exit status is 1. It stops only at what would refuse each of the
+ * others too (`REFUSES_ALL`). --json has what one alone would for
+ * one, and a list of those for several.
+ */
+export const doEach = <R>(
+  targets: readonly string[],
+  act: (target: string) => Effect.Effect<Done, ApiError, R>,
+) =>
+  Effect.gen(function* () {
+    const [first, ...others] = targets;
+    if (first !== undefined && !others.length) return yield* print(yield* act(first));
+    const { json: asJson } = yield* pad;
+    const done: object[] = [];
+    const left = new Set(targets);
+    for (const target of left) {
+      left.delete(target);
+      const result = yield* Effect.result(act(target));
+      if (Result.isSuccess(result)) {
+        if (asJson) done.push(result.success.data);
+        else yield* print(result.success);
+        continue;
+      }
+      const error = result.failure;
+      const isOver = REFUSES_ALL.has(error.status);
+      yield* failed(error, {
+        id: target,
+        ...(isOver && left.size > 0 && { not_tried: left.size }),
+      });
+      if (isOver) break;
+    }
+    if (asJson) yield* out(done, () => "");
+    return undefined;
   });
 
 /** Says on stderr what is wrong with a search: the notes it finds, or JSON of them, are stdout's. */

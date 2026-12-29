@@ -2,9 +2,9 @@
 import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
-import { id } from "@/cli/flags";
+import { ids } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { out, outList, reported } from "@/cli/root";
+import { doEach, outList, reported } from "@/cli/root";
 import { Client } from "@/client/client";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
 
@@ -19,18 +19,22 @@ export const pins = Command.make(
 
 export const pin = Command.make(
   "pin",
-  { id },
+  { ids },
   Effect.fn(function* (a) {
-    yield* (yield* Client).pin(a.id);
-    yield* out({ pinned: a.id }, () => `pinned ${a.id}`);
+    const client = yield* Client;
+    yield* doEach(a.ids, (id) =>
+      Effect.as(client.pin(id), { data: { pinned: id }, line: `pinned ${id}` }),
+    );
   }, reported),
-).pipe(Command.withDescription(`Pin a note to the home page (at most ${MAX_PINS})`));
+).pipe(Command.withDescription(`Pin notes to the home page (at most ${MAX_PINS})`));
 
 export const unpin = Command.make(
   "unpin",
-  { id },
+  { ids },
   Effect.fn(function* (a) {
-    yield* (yield* Client).unpin(a.id);
-    yield* out({ unpinned: a.id }, () => `unpinned ${a.id}`);
+    const client = yield* Client;
+    yield* doEach(a.ids, (id) =>
+      Effect.as(client.unpin(id), { data: { unpinned: id }, line: `unpinned ${id}` }),
+    );
   }, reported),
-).pipe(Command.withDescription("Unpin a note"));
+).pipe(Command.withDescription("Unpin notes"));

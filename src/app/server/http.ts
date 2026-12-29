@@ -26,6 +26,7 @@ import type { ListQuery } from "@/modules/notes/storage/note-search";
 import { dayIn, isTimeZone, readSort } from "@/modules/properties/domain/properties";
 import { isDayRelative, parseQuery } from "@/modules/search/domain/query";
 import { queryProblems } from "@/modules/search/domain/query-problems";
+import { LIST_LIMIT } from "@/modules/search/domain/search-filters";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { isObject } from "@/modules/views/domain/layouts";
 import {
@@ -371,9 +372,12 @@ export const asked = <In>({ takes, rules }: Pick<Operation<In>, "takes" | "rules
     const body = yield* readJson(yield* HttpServerRequest.HttpServerRequest).pipe(
       Effect.provideService(HttpIncomingMessage.MaxBodySize, SMALL_BODY),
     );
-    return yield* Effect.mapError(decode(body), (error) =>
-      refuse("invalidBody", 400, rules?.[failedField(error) as keyof In] ?? rules?.body),
-    );
+    return yield* Effect.mapError(decode(body), (error) => {
+      const field = failedField(error);
+      const rule = rules?.[field as keyof In] ?? rules?.body;
+      const sent = isObject(body) && field !== undefined ? body[field] : undefined;
+      return refuse("invalidBody", 400, typeof rule === "function" ? rule(sent) : rule);
+    });
   });
 };
 
@@ -625,7 +629,7 @@ export const wholeNumber = <const F extends number | undefined>(
   });
 
 /** How many to answer, `fallback` when the request doesn't say. */
-export const readLimit = (p: URLSearchParams, fallback = 50) =>
+export const readLimit = (p: URLSearchParams, fallback = LIST_LIMIT) =>
   wholeNumber(p, "limit", { least: 1, fallback, rule: "notCount" });
 
 export const readPage = (p: URLSearchParams) =>

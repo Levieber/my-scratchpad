@@ -2,7 +2,7 @@
 // speak OAuth 2.1. Their expiry and what one may be given, without Effect, so the PWA can use it.
 import { type Ruled, ruled } from "@/shared/domain/rules";
 
-import type { Scope } from "./scopes";
+import { type Scope, TOKEN_SCOPES } from "./scopes";
 
 export const TOKEN_EXPIRIES = ["1h", "1d", "30d", "never"] as const;
 export type TokenExpiry = (typeof TOKEN_EXPIRIES)[number];
@@ -24,6 +24,14 @@ export const isTokenExpiry = (value: unknown): value is TokenExpiry =>
  * `Authorization: Bearer` header that carries it can hold.
  */
 export const canBeToken = (text: string) => /^[\x21-\x7e]+$/.test(text);
+
+/** Why what was sent as a new token's scopes can't be: the first that is none, when one is. */
+export const scopesRefusal = (sent: unknown): Ruled => {
+  const wrong = Array.isArray(sent)
+    ? sent.find((scope) => !(TOKEN_SCOPES as readonly unknown[]).includes(scope))
+    : undefined;
+  return typeof wrong === "string" ? ruled("tokenScopeUnknown", wrong) : ruled("tokenScopes");
+};
 
 type Reach = { scopes: readonly Scope[]; expiresAt: string | null };
 

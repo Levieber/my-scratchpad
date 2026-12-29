@@ -29,6 +29,7 @@ import {
 } from "@/modules/formulas/domain/formula";
 import type { ListQuery } from "@/modules/notes/storage/note-search";
 import { dayIn } from "@/modules/properties/domain/properties";
+import { LIST_LIMIT, LIST_MOST } from "@/modules/search/domain/search-filters";
 import type { Note } from "@/shared/domain/domain";
 import { prefixed, ruled } from "@/shared/domain/rules";
 
@@ -210,8 +211,8 @@ export const listComputed = (
         yield* store.tagRows({ ...other, hideRecords: false, ...(onlyShared && { shared: true }) }),
       );
     }
-    const { sort, limit = 50, offset = 0, ...rest } = query;
-    const page = [offset, offset + Math.min(limit, 500)] as const;
+    const { sort, limit = LIST_LIMIT, offset = 0, ...rest } = query;
+    const page = [offset, offset + Math.min(limit, LIST_MOST)] as const;
     const history = historyLoader(
       store,
       [...computing.formulas.values()].flatMap(historyRequestsOf),

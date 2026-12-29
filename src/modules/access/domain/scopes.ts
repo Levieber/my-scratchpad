@@ -57,6 +57,9 @@ export const MEMBER_SCOPES: readonly Scope[] = SCOPES.filter((s) => s.endsWith("
 /** Default scopes of the seeded `admin` role: every non-public scope. */
 export const ADMIN_SCOPES: readonly Scope[] = SCOPES.filter((s) => !s.endsWith(":public"));
 
+/** The scopes a token can be given: a public one needs no token. */
+export const TOKEN_SCOPES = SCOPES.filter((s) => !s.endsWith(":public"));
+
 /**
  * Discord-style rank check: a role strictly outranks another only when its numeric position is
  * higher. Equal or lower positions can never manage, revoke, or assign each other.

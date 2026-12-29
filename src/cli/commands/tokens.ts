@@ -1,12 +1,12 @@
 // Manage personal access tokens (`pad token list|create|revoke`).
-import * as Argument from "effect/cli/Argument";
 import * as Command from "effect/cli/Command";
 import * as Flag from "effect/cli/Flag";
 import * as Effect from "effect/Effect";
 
-import { notAnAgents, out, outList, reported, tell, usage } from "@/cli/root";
+import { ids } from "@/cli/flags";
+import { doEach, notAnAgents, out, outList, reported, tell, usage } from "@/cli/root";
 import { Client } from "@/client/client";
-import type { Scope } from "@/modules/access/domain/scopes";
+import { type Scope, SCOPE_GROUPS } from "@/modules/access/domain/scopes";
 import { isTokenExpiry, TOKEN_EXPIRIES } from "@/modules/access/domain/tokens";
 
 const list = Command.make(
@@ -26,12 +26,15 @@ const list = Command.make(
   }, reported),
 ).pipe(Command.withDescription("List your personal access tokens"));
 
+const CREATES = "Create a personal access token; stdout has only the token, which is shown once";
+const scopeLines = SCOPE_GROUPS.map(({ id, scopes }) => `  ${id}: ${scopes.join(", ")}`).join("\n");
+
 const create = Command.make(
   "create",
   {
     name: Flag.String("name").pipe(Flag.withDescription("Name for the token")),
     scopes: Flag.String("scope").pipe(
-      Flag.withDescription("Scope to grant (repeat for multiple)"),
+      Flag.withDescription("What it may do, from the list above (repeat for multiple)"),
       Flag.atLeast(1),
     ),
     author: Flag.String("author").pipe(
@@ -79,8 +82,9 @@ const create = Command.make(
     return undefined;
   }, reported),
 ).pipe(
+  Command.withShortDescription(CREATES),
   Command.withDescription(
-    "Create a personal access token; stdout has only the token, which is shown once",
+    `${CREATES}.\n\nThe scopes it can have, no more than your own sign-in's:\n${scopeLines}`,
   ),
   Command.withExamples([
     {
@@ -93,13 +97,15 @@ const create = Command.make(
 
 const revoke = Command.make(
   "revoke",
-  { id: Argument.String("id") },
+  { ids },
   Effect.fn(function* (a) {
     yield* notAnAgents("pad token revoke");
-    yield* (yield* Client).revokeToken(a.id);
-    yield* out({ revoked: a.id }, () => `Revoked token ${a.id}`);
+    const client = yield* Client;
+    yield* doEach(a.ids, (id) =>
+      Effect.as(client.revokeToken(id), { data: { revoked: id }, line: `Revoked token ${id}` }),
+    );
   }, reported),
-).pipe(Command.withDescription("Revoke a personal access token"));
+).pipe(Command.withDescription("Revoke personal access tokens"));
 
 export const token = Command.make("token").pipe(
   Command.withDescription("Manage personal access tokens"),

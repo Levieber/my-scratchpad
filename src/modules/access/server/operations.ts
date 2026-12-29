@@ -16,6 +16,7 @@ import {
   ResetPreview,
   TokenSummary,
 } from "@/modules/access/domain/schemas";
+import { scopesRefusal } from "@/modules/access/domain/tokens";
 import { described, operation } from "@/modules/docs/server/api/operation";
 import { idParam, linkHeader, starterLangParam } from "@/modules/docs/server/api/parts";
 import { ruled } from "@/shared/domain/rules";
@@ -43,7 +44,7 @@ export const createToken = operation({
   rules: {
     body: ruled("notObject", "body"),
     name: ruled("emptyText", "name"),
-    scopes: ruled("tokenScopes"),
+    scopes: scopesRefusal,
     expires_in: ruled("tokenExpiry"),
     author: ruled("tokenAuthor"),
     limit: ruled("tokenLimit"),

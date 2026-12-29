@@ -75,7 +75,8 @@ Effect.gen(function* () {
 });
 ```
 
-- **When the server is gone or refuses the sign-in, stop** and say how many are left. Each of the others would fail the same way.
+- **When what refused one would refuse each of the others, stop** and say how many are left: no server, a proxy's error in its place, a refused sign-in, a missing scope.
+- **When it deletes for good, look for all of them first,** and delete nothing if one isn't there: a name that is wrong may mean that the others are too.
 - **When nobody reads the output any more, go on with the change.** With `| head -1` or a full disk, a command that stops there leaves half of it done. A full disk still exits 1 at the end.
 - **With `--json`, stdout is one document,** printed at the end, with what worked. Each failure is a line of JSON on stderr, with its id. A command that starts to take several keeps the shape it had for one.
 
@@ -109,7 +110,7 @@ Effect.gen(function* () {
 });
 ```
 
-**A list that was cut says so on stderr:** how many it printed, how many there are, and the flag that shows more. Someone who counts 50 lines believes that there are 50.
+**A list that was cut says so on stderr:** how many it printed, how many there are, and the flag that shows more. Someone who counts 50 lines believes that there are 50. Then run the advice as it is printed, with more things than one answer of the API holds.
 
 **A refusal says what to do next,** in the words of the person's command and not of the API's fields. Name the value that is wrong and those that are right.
 

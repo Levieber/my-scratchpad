@@ -64,6 +64,7 @@ export const tz = Flag.String("tz").pipe(
   Flag.optional,
 );
 export const id = Argument.String("id");
+export const ids = Argument.String("id").pipe(Argument.atLeast(1));
 export const words = (name: string) => Argument.String(name).pipe(Argument.variadic());
 /** A write based on the note's version (its updated_at): refused if the note changed since. */
 export const ifMatch = Flag.String("if-match").pipe(

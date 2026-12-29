@@ -237,7 +237,8 @@ const make = Effect.fnUntraced(function* ({
   operation: usual,
   token,
   renew,
-  signIn = "pad login <url>",
+  signIn,
+  tokenInEnv = false,
   refusal,
   timeout,
 }: {
@@ -255,8 +256,10 @@ const make = Effect.fnUntraced(function* ({
    * these, or none when the sign-in is over. The request is then sent once more.
    */
   renew?: (() => Promise<Option.Option<Redacted.Redacted>>) | undefined;
-  /** The command that signs in again, for the message that the sign-in is over. */
+  /** The command that signs in, for a refusal to name; without it, the API's own words are kept. */
   signIn?: string | undefined;
+  /** Whether the token is `PAD_TOKEN`'s: a new sign-in wouldn't be used while it is there. */
+  tokenInEnv?: boolean | undefined;
   /** Why nothing can be asked of the API: every request then fails with it, sent nowhere. */
   refusal?: string | undefined;
   timeout?: Duration.Input | undefined;
@@ -267,6 +270,15 @@ const make = Effect.fnUntraced(function* ({
     status: 0,
     message: `Scratchpad server not reachable at ${url}. Start it with \`pad serve\` or \`systemctl --user start scratchpad\`.`,
   });
+
+  /** What to do about a `401`, which the API can't know: it is told no more than a token. */
+  const unsigned = () => {
+    if (tokenInEnv)
+      return `${url} doesn't take the token in PAD_TOKEN: it is wrong, expired or revoked. Set another one there, or unset it to use your own sign-in.`;
+    return Option.isSome(bearer)
+      ? `${url} no longer takes this sign-in: run \`${signIn}\` to sign in again.`
+      : `Not signed in to ${url}: run \`${signIn}\`.`;
+  };
 
   // Responses are trusted, not decoded: the CLI and a deployed server are often different
   // versions, and a field one side doesn't know about shouldn't turn into a failure.
@@ -355,7 +367,7 @@ const make = Effect.fnUntraced(function* ({
         if (Option.isNone(next))
           return yield* new ApiError({
             status: 401,
-            message: `Signed out: run \`${signIn}\` to sign in again.`,
+            message: `Signed out: run \`${signIn ?? `pad login ${url}`}\` to sign in again.`,
             code: "unauthorized",
           });
         bearer = next;
@@ -371,7 +383,10 @@ const make = Effect.fnUntraced(function* ({
         const { code, message, ...details } = readError(data);
         return yield* new ApiError({
           status: res.status,
-          message: message ?? code ?? "",
+          message:
+            res.status === 401 && signIn && Option.isNone(caller)
+              ? unsigned()
+              : (message ?? code ?? `${url} answered ${res.status}, without saying why.`),
           code,
           requestId: res.headers[REQUEST_ID_HEADER],
           details,
@@ -644,9 +659,17 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
     Layer.effect(
       Client,
       Effect.gen(function* () {
-        const { url, token, oauth, path, profile: chosen, otherUrl } = yield* ClientConfig;
+        const {
+          url,
+          token,
+          tokenInEnv,
+          signIn,
+          oauth,
+          path,
+          profile: chosen,
+          otherUrl,
+        } = yield* ClientConfig;
         const profile = Option.getOrUndefined(chosen);
-        const setup = profile && `pad agent add ${profile.name}`;
         // An MCP server only inherits its shell's PAD_URL: nobody typed it for this.
         const other = client === "pad" ? Option.getOrUndefined(otherUrl) : undefined;
         const base = {
@@ -656,12 +679,13 @@ export class Client extends Context.Service<Client, Effect.Success<ReturnType<ty
           operation,
           author: profile?.author ?? author,
           caller: profile?.caller,
-          signIn: setup,
+          signIn,
+          tokenInEnv,
           ...(other && {
             refusal: `PAD_URL is ${other}, and ${profile ? `the agent ${profile.name}` : path} is signed in to ${url}: nothing was sent. For ${other} with your own sign-in, run it with \`env -u ${profile ? "PAD_AGENT" : "PAD_TOKEN_FILE"} pad …\` and no --agent; for ${url}, unset PAD_URL.`,
           }),
           ...(profile?.missing && {
-            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${setup}\`.`,
+            refusal: `No sign-in for the agent "${profile.name}" (${path}): make it with \`${signIn}\`.`,
           }),
         };
         if (Option.isNone(oauth)) return yield* make({ ...base, token });

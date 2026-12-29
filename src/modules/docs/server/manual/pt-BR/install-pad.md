@@ -1,7 +1,7 @@
 ---
 title: Instale e atualize o pad
 summary: Tenha o aplicativo de linha de comando, que lê e escreve suas notas em um terminal e conecta agentes a elas.
-english: "ca4e1fad6a0c"
+english: "0c657ca7c95b"
 ---
 
 O `pad` é um arquivo só, sem mais nada para instalar. Ele também pode ser [o próprio servidor](install-a-server.md).
@@ -54,6 +54,15 @@ pad ls '#market'
 ```
 
 `pad --help` lista todos os comandos, e `pad status` diz qual servidor ele usa. Sem uma entrada, ele usa o servidor deste computador. Em uma máquina sem navegador, entre com [um token de acesso](access-tokens.md).
+
+`pad ls --ids` mostra só os ids, para os comandos que aceitam várias notas. Veja a lista primeiro e depois mova tudo para a lixeira:
+
+```sh
+pad ls '#old'
+pad rm $(pad ls --ids '#old')
+```
+
+Uma lista longa é cortada, e o `pad` diz quantas notas existem e como ver todas.
 
 ## Atualize
 
