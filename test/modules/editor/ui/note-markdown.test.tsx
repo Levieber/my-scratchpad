@@ -7,6 +7,7 @@ import { readNote } from "@/modules/blocks/ui/helpers/note-markdown";
 import { NoteMarkdown } from "@/modules/editor/ui/components/note-markdown";
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import { tasks } from "@/modules/notes/domain/checklist";
+import { asPageReads } from "@/modules/notes/domain/task-text";
 
 const render = (body: string, editable = true) =>
   renderToStaticMarkup(
@@ -491,6 +492,11 @@ describe("code that opens beside a list marker", () => {
     const table = "| a | b |\n| - | - |\n| 1 | 2 |";
     expect(types(`- \`\`\`\n${table}\n  \`\`\`\nx`)).toEqual(["list", "table", "code"]);
     expect(types(`- a\n  \`\`\`\n  x\n${table}\n\n# After`)).toEqual(["list", "table", "heading"]);
+  });
+
+  test("leaves as written a block on a line of its own, which the parser does see", () => {
+    const body = "- \n  ```\n[^1]: x\n- b\n---\n```\n> text\n  ````\n- ";
+    expect(asPageReads(body).text).toBe(body);
   });
 
   test("ends with its item as before, with a closing fence or without", () => {

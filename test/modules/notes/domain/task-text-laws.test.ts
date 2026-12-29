@@ -137,3 +137,28 @@ law("the page's reading: what is added for the parser is never shown", {
     expect(JSON.stringify(shown(parseMarkdown(text)))).not.toContain("\uE001");
   },
 });
+
+law("the page's reading: code that its item ends leaves the links below it working", {
+  statement:
+    "A block in a list item that nothing closes ends with the item: a link or a footnote defined below the item works, whatever the block's lines are.",
+  authority: "src/modules/notes/domain/task-text.ts",
+  limits:
+    "One block, on a line of its own or beside the marker, with no line of code further out than its item.",
+  inputs: fc.record({
+    opens: fc.constantFrom("1. a\n   ", "1. ", "10. a\n    ", "- a\n  ", "- "),
+    fence: fc.constantFrom("```", "~~~", "````js"),
+    code: fc.array(fc.constantFrom("x", "  in", "[a]: b", "[r]: /no", ""), { maxLength: 4 }),
+    after: fc.constantFrom("out", "# title", "---"),
+    ends: fc.constantFrom("\n", "\r\n"),
+  }),
+  runs: 1000,
+  check: ({ opens, fence, code, after, ends }) => {
+    const indent = " ".repeat(/[^\n]*$/.exec(opens)![0].length);
+    const block = [opens + fence, ...code.map((l) => l && indent + l)];
+    const below = ["", after, "", "see [r][] and[^1]", "", "[r]: /yes", "[^1]: foot"];
+    const { text, shown } = asPageReads([...block, ...below].join("\n").replaceAll("\n", ends));
+    const children = shown(parseMarkdown(text).children);
+    expect(JSON.stringify(children)).toContain('"href":"/yes"');
+    expect(children.at(-1)?.type).toBe("footnotes");
+  },
+});
