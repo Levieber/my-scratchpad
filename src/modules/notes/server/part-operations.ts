@@ -8,7 +8,7 @@ const NO_NOTE = "No note has this id (noteNotFound)";
 export const readOutline = operation({
   id: "getNoteOutline",
   summary: "A note's sections in place of its text, to choose what to read of a long one",
-  description: `Each heading outside code has a \`name\` that no other section of the note has: its text, or when that repeats, with the headings it is under or a number (\`May > Tasks\`, \`Tasks (2)\`). A section goes from its heading to the next one of its level or above, so it holds the deeper ones. Text before the first heading is in no section: read it by its lines. At most ${MAX_OUTLINE_SECTIONS} are listed, the deepest left out first, and \`left_out\` says how many more there are; they are read by their lines too. Lines are counted from 1, and characters in UTF-16 units.`,
+  description: `Each heading that the Read view shows, but for one inside a list or a quote, has a \`name\` that no other section of the note has: its text, or when that repeats, with the headings it is under or a number (\`May > Tasks\`, \`Tasks (2)\`). A section goes from its heading to the next one of its level or above, so it holds the deeper ones. Text before the first heading is in no section: read it by its lines. At most ${MAX_OUTLINE_SECTIONS} are listed, the deepest left out first and then the last, and \`left_out\` says how many more there are; they are read by their lines too. Lines are counted from 1, and characters in UTF-16 units.`,
   gives: { status: 200, what: "The note without its text, and its sections", as: NoteOutline },
   refuses: { 404: NO_NOTE },
 });

@@ -33,6 +33,25 @@ describe("the outline of a note", () => {
     expect(names("~~~\n```\n# still code\n~~~\n# After\r\n## Next\r\n")).toEqual(["After", "Next"]);
   });
 
+  test("a # in a step of a list is not one, so the section around it isn't cut short", () => {
+    const body = text(["## Setup", "1. install", "   # as root", "2. run", "## End"]);
+    expect(names(body)).toEqual(["Setup", "End"]);
+    expect(read(body, { section: "Setup" })).toEndWith("2. run");
+  });
+
+  test("backticks written far in open no code, so what follows is still found, at its own line", () => {
+    const body = text([
+      "---",
+      "a: b",
+      "---",
+      "[x]: https://example.com",
+      "    ```",
+      "",
+      "## Usage",
+    ]);
+    expect(outlineOf(body).sections).toMatchObject([{ name: "Usage", from_line: 7 }]);
+  });
+
   test("a repeated heading is named by as much of its path as tells it apart, and any end of the path that is its alone reads it", () => {
     const body = text(["# Log", "## May", "### Tasks", "a", "## June", "### Tasks", "b"]);
     expect(names(body)).toEqual(["Log", "May", "May > Tasks", "June", "June > Tasks"]);
@@ -54,6 +73,8 @@ describe("the outline of a note", () => {
     const [first] = outlineOf(body).sections;
     expect(first!.name.length).toBeLessThan(150);
     expect(read(body, { section: first!.name })).toEndWith("\nrest");
+    const long = `Decision ${"on a long matter ".repeat(12)}`;
+    expect(read(`# ${long}\nyes`, { section: long })).toEndWith("\nyes");
   });
 
   test("past its limit the deepest levels go first, so it still covers the note, and it says how many", () => {
@@ -66,6 +87,11 @@ describe("the outline of a note", () => {
     expect(flat.sections).toHaveLength(MAX_OUTLINE_SECTIONS);
     expect(flat.left_out).toEqual({ sections: MAX_OUTLINE_SECTIONS + 1 });
     expect(outlineOf("# One").left_out).toBeUndefined();
+    // One title over them all would otherwise be all it lists.
+    const titled = outlineOf(text(["# Log", ...days.map((_, i) => `## ${i}`), "## last"]));
+    expect(titled.sections).toHaveLength(MAX_OUTLINE_SECTIONS);
+    expect(titled.sections[1]!.name).toBe("0");
+    expect(titled.left_out).toEqual({ sections: 2 });
   });
 
   test("a note with none has its size, to read it by lines", () => {
@@ -86,6 +112,7 @@ describe("a part of a note", () => {
         part: "## Steps\ntwo\nthree",
       });
     expect(read(body, { section: "Stepz" })).toBe("sectionMissing");
+    expect(read("## of users\na\n## # of users\nb", { section: "# of users" })).toEndWith("\nb");
   });
 
   test("lines: one, a range, to the end, and a range that ends past it", () => {

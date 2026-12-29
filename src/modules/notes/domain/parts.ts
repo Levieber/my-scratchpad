@@ -1,13 +1,12 @@
 // A long note read in parts: its outline, and one section or range of lines. The server answers
 // both, so a section has the same name and the same end in every client.
+import { parseMarkdown } from "@tanstack/markdown/parser";
 import * as Schema from "effect/Schema";
 
 import { Note } from "@/shared/domain/domain";
 import { type Ruled, ruled } from "@/shared/domain/rules";
 
-import { inFences } from "./checklist";
-
-/** Most sections one outline lists: past it, the deepest levels are left out first. */
+/** Most sections one outline lists: past it, the deepest are left out first, then the last ones. */
 export const MAX_OUTLINE_SECTIONS = 100;
 
 /** Most characters of a section's name, or a paragraph written as a heading would fill the outline. */
@@ -76,12 +75,31 @@ const headingText = (raw: string) => {
   return end === 0 || /\s/.test(text[end - 1]!) ? text.slice(0, end).trimEnd() : text;
 };
 
+// A character no note is written with, from the range Unicode leaves to programs.
+const MARK = "\uE000";
+const MARKED = new RegExp(`${MARK}(\\d+)$`);
+
+/**
+ * The headings the Read view shows, but for those inside a list or a quote. Its own parser says
+ * which lines are one, since a `#` may be a comment in code or a step of a list, and it doesn't say
+ * where they are: each line that could be one goes to it with its number at the end.
+ */
 const headingsIn = (lines: readonly string[]): Heading[] => {
-  const code = inFences(lines);
-  return lines.flatMap((line, i) => {
-    const found = code[i] ? null : HEADING.exec(line.replace(/\r$/, ""));
+  const could = new Map<number, Heading>();
+  const marked = lines.map((line, i) => {
+    const found = HEADING.exec(line.replace(/\r$/, ""));
     const text = found && headingText(found[2]!);
-    return text ? [{ text, level: found[1]!.length, line: i }] : [];
+    if (!text) return line;
+    could.set(i, { text, level: found[1]!.length, line: i });
+    return `${found[0]} ${MARK}${i}`;
+  });
+  if (!could.size) return [];
+  const { children } = parseMarkdown(marked.join("\n"), {
+    headingIds: (shown) => MARKED.exec(shown)?.[1] ?? "",
+  });
+  return children.flatMap((node) => {
+    const heading = node.type === "heading" && node.id && could.get(Number(node.id));
+    return heading ? [heading] : [];
   });
 };
 
@@ -160,11 +178,11 @@ export function outlineOf(body: string) {
   const lines = body.split("\n");
   const all = sectionsIn(lines);
   let listed = all;
-  for (let level = 6; level > 1 && listed.length > MAX_OUTLINE_SECTIONS; level--) {
-    const shallower = listed.filter((section) => section.level < level);
-    if (shallower.length) listed = shallower;
+  if (all.length > MAX_OUTLINE_SECTIONS) {
+    // The shallowest cover the whole note; of the level that doesn't fit, the first ones do.
+    const kept = new Set(all.toSorted((a, b) => a.level - b.level).slice(0, MAX_OUTLINE_SECTIONS));
+    listed = all.filter((section) => kept.has(section));
   }
-  listed = listed.slice(0, MAX_OUTLINE_SECTIONS);
   return {
     lines: lines.length,
     chars: body.length,
@@ -177,15 +195,18 @@ type Refused = { refused: Ruled; missing?: true };
 
 const sectionNamed = (lines: readonly string[], asked: string): Found | Refused => {
   const sections = sectionsIn(lines);
-  const keys = new Set([keyOf(asked), keyOf(asked.replace(/^\s*#{1,6}\s+/, ""))]);
-  const named = sections.find(({ name }) => keys.has(keyOf(name)));
-  if (named) return named;
-  const headed = sections.filter(({ paths }) => paths.some((path) => keys.has(keyOf(path))));
-  if (headed.length === 1) return headed[0]!;
-  return {
-    missing: true,
-    refused: headed.length ? ruled("sectionRepeated", `${headed.length}`) : ruled("sectionMissing"),
-  };
+  // As it was typed first: a heading's own text may start with `#`, and a long one is shown cut.
+  const bare = asked.replace(/^\s*#{1,6}\s+/, "");
+  for (const typed of [asked, bare, cut(asked.trim()), cut(bare.trim())]) {
+    const key = keyOf(typed);
+    const named = sections.find(({ name }) => keyOf(name) === key);
+    if (named) return named;
+    const ending = sections.filter(({ paths }) => paths.some((path) => keyOf(path) === key));
+    if (ending.length === 1) return ending[0]!;
+    if (ending.length)
+      return { missing: true, refused: ruled("sectionRepeated", `${ending.length}`) };
+  }
+  return { missing: true, refused: ruled("sectionMissing") };
 };
 
 const linesNamed = (

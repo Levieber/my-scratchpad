@@ -103,7 +103,9 @@ export const show = Command.make(
       Flag.withDefault(false),
     ),
     section: Flag.String("section").pipe(
-      Flag.withDescription('Only this section, raw, by its name in --outline ("May > Tasks")'),
+      Flag.withDescription(
+        'Only this section, raw, by its name in --outline ("May > Tasks"); --section="-v" for one that starts with a dash',
+      ),
       Flag.optional,
     ),
     lines: Flag.String("lines").pipe(

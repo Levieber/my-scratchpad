@@ -16,6 +16,7 @@ const line = fc.oneof(
     )
     .map(([level, name, end]) => `${"#".repeat(level)} ${name}${end}`),
   fc.constantFrom("", "text", "😀😀😀", "- [ ] task", "```", "````", "~~~", "    # code", "#tag"),
+  fc.constantFrom("1. step", "- item", "   # in a step", "    ```", "> # quoted", "---", "[x]: /y"),
 );
 const note = fc.array(line, { maxLength: 25 }).map((lines) => lines.join("\n"));
 
@@ -65,7 +66,7 @@ law("The sections of a note", {
   statement: "are the headings its Read view shows, in order and with their levels",
   authority: "@tanstack/markdown, which draws the Read view",
   limits: "headings in a list or a quote, and one with no text, which aren't sections",
-  inputs: note.filter((body) => !/^\s*- /m.test(body)),
+  inputs: note,
   runs: 300,
   check: (body) => {
     const shown = parseMarkdown(body).children.flatMap((node) =>
