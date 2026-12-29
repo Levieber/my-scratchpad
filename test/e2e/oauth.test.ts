@@ -271,6 +271,20 @@ describeE2E("signing an app in", () => {
     await page.getByRole("option", { name: "#status:published" }).waitFor();
   });
 
+  test("Escape closes the tags and never takes the limit away", async () => {
+    await app.call("POST", "/api/notes", { body: "In the blog", tags: ["status:published"] });
+    const asked = { scope: "notes:read:self", limit_tag: "status:published" };
+    const { page } = await consentOf("Kept", 1280, asked);
+    const field = page.getByRole("combobox", { name: "Only notes with this tag (optional)" });
+    await field.focus();
+    await page.getByRole("option", { name: "#status:published" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("listbox").waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    expect(await field.inputValue()).toBe("status:published");
+  });
+
   test("a tag is said to reach nothing in an account without tags too, once that is known", async () => {
     const page = await app.open(1280, "/account/tokens");
     const known = Promise.withResolvers<void>();

@@ -61,6 +61,8 @@ export type ComboboxProps<Item> = {
   open?: boolean | undefined;
   /** Open the suggestion popup whenever the input receives focus and has matching items. */
   openOnFocus?: boolean | undefined;
+  /** Escape empties the field once its list is closed, as a search does. Otherwise it keeps its text. */
+  clearOnEscape?: boolean | undefined;
   onOpenChange?: ((open: boolean, reason: ComboboxReason) => void) | undefined;
   onValueChange?:
     | ((value: string, details: { reason: ComboboxReason; selectionStart: number | null }) => void)
@@ -80,6 +82,7 @@ export function Combobox<Item>({
   defaultValue,
   open,
   openOnFocus = false,
+  clearOnEscape = false,
   onOpenChange,
   onValueChange,
   children,
@@ -147,6 +150,10 @@ export function Combobox<Item>({
           onOpenChange?.(next, reason);
         }}
         onValueChange={(next, details) => {
+          if (details.reason === "escape-key" && !clearOnEscape) {
+            details.cancel();
+            return;
+          }
           const reason: ComboboxReason = details.reason === "item-press" ? "item-press" : "input";
           if (reason === "item-press") {
             interactingRef.current = false;

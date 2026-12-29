@@ -29,7 +29,10 @@ describeE2E("search operators", () => {
       'Did you mean "author:"?',
     );
     expect(await violations(page)).toEqual([]);
+    // Once for a list that is open, and once to empty the box.
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await eventually(async () => expect(await search.inputValue()).toBe(""));
     await search.fill("author:bob");
     await eventually(async () => expect(await told.count()).toBe(0));
   }, 30_000);
