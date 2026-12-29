@@ -75,6 +75,38 @@ export const modelApart = <H extends object>(handlers: H): H =>
     ]),
   ) as H;
 
+/** The API's messages that name what a tool doesn't take, or not what it was given, in its words. */
+const inWords = (tool: string, args: Record<string, unknown>, error: ApiError) => {
+  const id = args["id"] ?? args["note"];
+  if (error.code === "noteChanged")
+    return "The note changed since the version in `if_match`. Read it again with scratchpad_get, make your change on what it says now, and pass its new `updated_at` as `if_match` (scratchpad_diff with your old version as `since` shows what changed).";
+  if (error.code === "noteNotFound" && typeof id === "string")
+    return tool === "scratchpad_restore"
+      ? `No note in the trash has the id "${id}" (scratchpad_trash lists them).`
+      : `No note has the id "${id}" (scratchpad_search finds one by its words, and scratchpad_trash lists the deleted ones).`;
+  return error.message;
+};
+
+/** `handlers`, whose failures say what to do next with the tools and arguments an agent has. */
+export const worded = <H extends object>(handlers: H): H =>
+  Object.fromEntries(
+    Object.entries(handlers).map(([name, handle]) => [
+      name,
+      (args: Record<string, unknown>, ...rest: unknown[]) =>
+        Effect.mapError(
+          handle(args, ...rest) as Effect.Effect<unknown, ApiError>,
+          (e) =>
+            new ApiError({
+              status: e.status,
+              code: e.code,
+              requestId: e.requestId,
+              details: e.details,
+              message: inWords(name, args ?? {}, e),
+            }),
+        ),
+    ]),
+  ) as H;
+
 const INVALID = "invalidArguments";
 
 const wordIssues = SchemaIssue.makeFormatterStandardSchemaV1();

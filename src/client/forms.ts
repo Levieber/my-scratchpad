@@ -7,9 +7,9 @@ import { ApiError, type Client } from "@/client/client";
 import { formsInBody } from "@/modules/blocks/domain/components";
 import { type FormIssue, formEntry, pageFor } from "@/modules/blocks/domain/forms";
 import { dayIn } from "@/modules/properties/domain/properties";
-import type { Note } from "@/shared/domain/domain";
+import type { AnsweredNote } from "@/shared/domain/domain";
 
-export type Submitted = { ok: true; note: Note } | { ok: false; errors: FormIssue[] };
+export type Submitted = { ok: true; note: AnsweredNote } | { ok: false; errors: FormIssue[] };
 
 /**
  * Fills in, through `client`, the `form`th (1-based) form of note `noteId` with `answers`. Wrong answers come back as

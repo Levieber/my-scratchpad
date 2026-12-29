@@ -118,12 +118,16 @@ const connectWith = async (accessToken: string, url = base) => {
   return client;
 };
 
+/** A note made through `client`, as it is read back. */
 const createNote = async (client: McpClient, body: string) => {
-  const result = (await client.callTool({
-    name: "scratchpad_create",
-    arguments: { body },
-  })) as { content: { text: string }[]; isError?: boolean };
-  return JSON.parse(result.content[0]?.text ?? "{}") as { id: string; author: string };
+  const answerOf = async (name: string, args: Record<string, unknown>) => {
+    const result = (await client.callTool({ name, arguments: args })) as {
+      content: { text: string }[];
+    };
+    return JSON.parse(result.content[0]?.text ?? "{}") as { id: string; author: string };
+  };
+  const { id } = await answerOf("scratchpad_create", { body });
+  return answerOf("scratchpad_get", { id });
 };
 
 describe("discovery", () => {
@@ -388,9 +392,7 @@ describe("the log of tool calls", () => {
       ["/api/notes/:id", "mcp", "scratchpad_get"],
       ["/mcp", "unknown", undefined],
     ]);
-    expect(missing.content[0]!.text).toBe(
-      `Note not found (request ${String(calls[1]!["requestId"])})`,
-    );
+    expect(missing.content[0]!.text).toEndWith(`(request ${String(calls[1]!["requestId"])})`);
     expect(JSON.stringify(api.logs.slice(since))).not.toContain("zebra");
     await mcp.close();
   });

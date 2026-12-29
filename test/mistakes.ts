@@ -51,7 +51,10 @@ export type Refusal = {
   clients: {
     api: { method: string; path: string; body?: unknown };
     pad: readonly string[] | { never: string };
-    mcp: readonly [tool: string, args: Record<string, unknown>] | { never: string };
+    /** With what the tool says instead, where every client's message lacks what an agent does next. */
+    mcp:
+      | readonly [tool: string, args: Record<string, unknown>, instead?: string]
+      | { never: string };
     raycast: ((api: Api) => Promise<unknown>) | { never: string };
   };
 };
@@ -373,7 +376,11 @@ export const REFUSALS: readonly Refusal[] = [
     clients: {
       api: { method: "GET", path: "/api/notes/nobody" },
       pad: ["show", "nobody"],
-      mcp: ["scratchpad_get", { id: "nobody" }],
+      mcp: [
+        "scratchpad_get",
+        { id: "nobody" },
+        'No note has the id "nobody" (scratchpad_search finds one by its words, and scratchpad_trash lists the deleted ones).',
+      ],
       raycast: (api) => api.getNote("nobody"),
     },
   },
