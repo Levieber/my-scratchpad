@@ -26,7 +26,7 @@ The PWA, `pad` and MCP offer both kinds of address ([http.md](http.md#links-that
 
 ## Errors and waiting
 
-- **`pad` and MCP give up on a request that takes too long.** The PWA waits, since it shows what it has and sends edits again by itself.
+- **Every client stops waiting for a slow answer,** the PWA soonest, since a person is looking at it. It then says that the action may still finish, and doesn't undo it on the screen. Edits to notes are sent again by themselves.
 - **A failure of the server's (`5xx`) shows its request's id** in every client, which finds it in [the log](deployment.md#logs--builds). `pad` and MCP show it on a refusal too.
 - **`pad` and MCP say everything that is wrong,** for a script or an agent to correct: every field, and the place in a formula. The PWA words the first one, in the person's language. `test/mistakes.ts` has what each client tells of the same mistakes.
 - **Languages:** the PWA is in English and Portuguese, and everything else in English.
@@ -38,7 +38,7 @@ The PWA, `pad` and MCP offer both kinds of address ([http.md](http.md#links-that
 **Each agent has a sign-in of its own, and can't widen it:**
 
 - It is a file that only the person can read, named by `pad mcp --agent <name>` or `PAD_AGENT`. The secret is never in the agent's own configuration, in an argument or in the environment.
-- By default it reads and saves notes, and can't delete for good, share, export or manage sign-ins (`AGENT_SCOPES` in `src/modules/access/domain/oauth.ts`). The person widens it with `--scope`, which replaces what it had. An agent connected before a default was added gets a `403` for it until it is set up again.
+- By default it reads and saves notes, and can't delete, share, export or manage sign-ins (`AGENT_SCOPES` in `src/modules/access/domain/oauth.ts`). The person widens it with `--scope`, which replaces what it had. An agent connected before a default was added gets a `403` for it until it is set up again.
 - `pad agent add` and `remove`, `pad login` and `logout` refuse to run as an agent.
 
 **An agent's `pad` never falls back to acting as the person.** It ignores `PAD_TOKEN`, `PAD_TOKEN_FILE`, `PAD_AUTHOR` and the person's sign-in, and fails when its own file is missing. It refuses to run when `PAD_URL` names another server, so that nothing meant for one reaches the other. `pad mcp` inherits that variable from whatever shell started it, so there it is only ignored. `--token-file` keeps a program without an adapter apart in the same way.
@@ -52,7 +52,7 @@ The PWA, `pad` and MCP offer both kinds of address ([http.md](http.md#links-that
 
 **The skill says how to reach the scratchpad and what is safe.** What a feature does is a page that the agent looks up, so that it can't go out of date on someone's computer.
 
-**Who a local MCP server writes as** is the author its sign-in was approved with. On a server without sign-in, it is the one `pad agent add` chose, then `PAD_AUTHOR`, then the name the program gives itself.
+**Who a local MCP server writes as** is the agent whose sign-in it uses. Without one of those, it is `PAD_AUTHOR`, then the name that the program gives itself (`src/mcp/author.ts`).
 
 ### Remote MCP
 
