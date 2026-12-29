@@ -95,6 +95,10 @@ export function NotesList({
   } = usePromise(async (id: string | undefined) => (id ? getNote(id) : undefined), [focusNoteId], {
     onError: failed("Could not open the note"),
   });
+  // A list still loading when a form opens would say it failed over what the form says of the save.
+  const hush = () => {
+    quiet.current = true;
+  };
   // The focused note comes from its own fetch: a note past the list's first page is shown from it,
   // so it reloads too, or an edit would send a version that is no longer the note's.
   const reload: Reload = ({ quiet: quietly } = { quiet: false }) => {
@@ -219,6 +223,7 @@ export function NotesList({
               <Action.Push
                 title="New Note"
                 icon={Icon.Plus}
+                onPush={hush}
                 target={<CreateNoteForm onCreated={reload} />}
               />
             </ActionPanel>
@@ -261,6 +266,7 @@ export function NotesList({
                     title="Edit"
                     icon={Icon.Pencil}
                     shortcut={Keyboard.Shortcut.Common.Edit}
+                    onPush={hush}
                     target={<EditNoteForm note={note} onSaved={reload} />}
                   />
                   <Action.Push
@@ -270,6 +276,7 @@ export function NotesList({
                       macOS: { modifiers: ["cmd", "shift"], key: "a" },
                       Windows: { modifiers: ["ctrl", "shift"], key: "a" },
                     }}
+                    onPush={hush}
                     target={<AppendForm note={note} onAppended={reload} />}
                   />
                   <Action.Push
@@ -322,12 +329,14 @@ export function NotesList({
                       macOS: { modifiers: ["cmd", "shift"], key: "e" },
                       Windows: { modifiers: ["ctrl", "shift"], key: "e" },
                     }}
+                    onPush={hush}
                     target={<RenameForm note={note} onRenamed={reload} />}
                   />
                   <Action.Push
                     title="New Note"
                     icon={Icon.Plus}
                     shortcut={Keyboard.Shortcut.Common.New}
+                    onPush={hush}
                     target={<CreateNoteForm onCreated={reload} />}
                   />
                   <Action

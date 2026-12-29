@@ -18,9 +18,12 @@ type Values = { title: string; body: string; tags: string[] };
 // `onCreated` when pushed from the list: it goes back there instead of closing Raycast.
 export function CreateNoteForm({ onCreated }: { onCreated?: Reload }) {
   const { pop } = useNavigation();
-  const { data: tags = [], isLoading } = usePromise(listTags, [], {
-    failureToastOptions: { title: "Could not load tags" },
-  });
+  // A toast of its own would replace the one that says how the save went, with its Copy Text.
+  const {
+    data: tags = [],
+    isLoading,
+    error: tagsError,
+  } = usePromise(listTags, [], { onError: () => {} });
 
   const { handleSubmit, itemProps } = useForm<Values>({
     async onSubmit(values) {
@@ -75,7 +78,11 @@ export function CreateNoteForm({ onCreated }: { onCreated?: Reload }) {
     >
       <Form.TextField title="Title" placeholder="Note title" {...itemProps.title} />
       <Form.TextArea title="Body" placeholder="Markdown" enableMarkdown {...itemProps.body} />
-      <Form.TagPicker title="Tags" placeholder="Choose tags" {...itemProps.tags}>
+      <Form.TagPicker
+        title="Tags"
+        placeholder={tagsError ? "Could not load tags" : "Choose tags"}
+        {...itemProps.tags}
+      >
         {tags.map(({ tag }) => (
           <Form.TagPicker.Item key={tag} value={tag} title={tag} />
         ))}

@@ -53,7 +53,12 @@ type Values = { title: string; body: string; tags: string[] };
 
 export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: Reload }) {
   const { pop } = useNavigation();
-  const { data: tags = [], isLoading } = usePromise(listTags, []);
+  // A toast of its own would replace the one that says how the save went, with its Copy Text.
+  const {
+    data: tags = [],
+    isLoading,
+    error: tagsError,
+  } = usePromise(listTags, [], { onError: () => {} });
   // Keep the note's own tags pickable even before the list arrives.
   const choices = [...new Set([...note.tags, ...tags.map((t) => t.tag)])];
 
@@ -99,7 +104,11 @@ export function EditNoteForm({ note, onSaved }: { note: Note; onSaved: Reload })
     >
       <Form.TextField title="Title" placeholder="Note title" {...itemProps.title} />
       <Form.TextArea title="Body" placeholder="Markdown" enableMarkdown {...itemProps.body} />
-      <Form.TagPicker title="Tags" placeholder="Choose tags" {...itemProps.tags}>
+      <Form.TagPicker
+        title="Tags"
+        placeholder={tagsError ? "Could not load tags" : "Choose tags"}
+        {...itemProps.tags}
+      >
         {choices.map((tag) => (
           <Form.TagPicker.Item key={tag} value={tag} title={tag} />
         ))}
