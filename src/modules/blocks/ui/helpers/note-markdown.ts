@@ -16,7 +16,7 @@ import {
 } from "@/modules/blocks/domain/shared-placeholders";
 import { splitFiles } from "@/modules/files/ui/helpers/file-blocks";
 import { tasks } from "@/modules/notes/domain/checklist";
-import { taskTextAsText } from "@/modules/notes/domain/task-text";
+import { asPageReads } from "@/modules/notes/domain/task-text";
 import { noteLinks } from "@/modules/notes/ui/helpers/note-links";
 
 /** The element the document asks for in place of a task's checkbox. */
@@ -130,7 +130,9 @@ const placeFiles = (blocks: BlockNode[]): BlockNode[] =>
 const autolinks = autolinksExtension();
 
 export function readNote(body: string): ReadNote {
-  const document = parseMarkdown(taskTextAsText(body), { extensions: [autolinks, noteLinks] });
+  const document = parseMarkdown(asPageReads(body), {
+    extensions: [autolinks, noteLinks],
+  });
   const rendered: boolean[] = [];
   numberTasks(document.children, rendered);
   embedComponents(document.children);

@@ -167,6 +167,21 @@ describe("cardBody", () => {
     expect(cardBody(n, 7)).toBe(n.body);
   });
 
+  test("the lines lose the indent they share, so that items stay beside each other", () => {
+    const card = (body: string) => cardBody(note({ title: "Trip", body: `Trip\n\n${body}\n` }));
+    expect(card("\t- milk\n\t- bread")).toBe("- milk\n- bread");
+    expect(card("\t- milk\n\n\t\t- oat\n- bread")).toBe("\t- milk\n\n\t\t- oat\n- bread");
+    expect(card("\t## Day one\n\n\ttext")).toBe("## Day one\n\ntext");
+    expect(card("\t## Day one\n- a")).toBe("## Day one\n- a");
+  });
+
+  test("a rule left first by the title doesn't hide the text up to the next one", () => {
+    const card = cardBody(note({ title: "Trip", body: "# Trip\n\n---\nintro\n---\nmore" }));
+    expect(card).toBe("\n---\nintro\n---\nmore");
+    const matter = "---\nstatus: draft\n---\nHello";
+    expect(cardBody(note({ title: "T", body: matter }))).toBe(matter);
+  });
+
   test("an empty body has nothing to show", () => {
     expect(cardBody(note({ title: "T", body: "\n\n" }))).toBe("");
   });

@@ -112,3 +112,10 @@ describe("tasks", () => {
     });
   });
 });
+
+test("counting the tasks of a long note below a deep list doesn't hold the server up", () => {
+  const deep = Array.from({ length: 115 }, (_, i) => " ".repeat(i * 128) + "- ".repeat(64) + "a");
+  const start = performance.now();
+  tasks(`${deep.join("\n")}\n${"x\n".repeat(400_000)}`);
+  expect(performance.now() - start).toBeLessThan(2000);
+});

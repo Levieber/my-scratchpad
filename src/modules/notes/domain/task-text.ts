@@ -1,6 +1,6 @@
 // The text beside a checkbox, kept as text. The Read view and what a visitor is given of a shared note
 // (sharing/server/shared-body.ts) read a body through this, so that both see the same blocks in it.
-import { inFences } from "./checklist";
+import { inFences, tabsAsSpaces } from "./checklist";
 
 const TASK_LINE = /^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+)(.*)$/;
 const ORDERED_START = /^(\d{1,9})([.)])(?=\s|$)/;
@@ -12,10 +12,9 @@ const BLOCK_START = /^(?:#{1,6}(?=\s|$)|[-*+](?=\s|$)|([-*_])(?:\s*\1){2,}\s*$|>
  * a block keeps it the text it reads as, beside its box. Lines stay where they were, so the boxes
  * still map to `tasks`; the stored body is never touched.
  */
-export function taskTextAsText(body: string) {
-  const lines = body.split("\n");
-  const code = inFences(lines);
-  return lines
+export function taskTextAsText(body: string, code = inFences(body.split("\n"))) {
+  return body
+    .split("\n")
     .map((line, i) => {
       const m = code[i] ? null : TASK_LINE.exec(line);
       if (!m) return line;
@@ -25,3 +24,10 @@ export function taskTextAsText(body: string) {
     })
     .join("\n");
 }
+
+/**
+ * A body as the page has the parser read it. What is code is found once, in the body as written:
+ * with its tabs turned into spaces, a line of code that keeps one could look like the end of it.
+ */
+export const asPageReads = (body: string) =>
+  taskTextAsText(tabsAsSpaces(body), inFences(body.split("\n")));

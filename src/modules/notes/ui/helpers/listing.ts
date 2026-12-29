@@ -67,10 +67,21 @@ export function cardBody(note: Note, lines = 12): string {
   if (start === -1) return "";
   if (same(stripLine(all[start]!), note.title)) start++;
   const kept = all.slice(start, start + lines);
-  return kept
+  const shown = kept
     .slice(0, unclosedFence(kept) ?? kept.length)
     .join("\n")
-    .trim();
+    .replace(/^(?:[^\S\n]*\n)+/, "")
+    .split("\n");
+  // Without the indent they share, and not without the first line's alone: the items beside it
+  // would look nested in it.
+  const [first = "", ...rest] = shown.filter((line) => line.trim());
+  let shared = /^[ \t]*/.exec(first)![0];
+  for (const line of rest) while (!line.startsWith(shared)) shared = shared.slice(0, -1);
+  const [top = "", ...below] = shown.map((line) => line.slice(shared.length));
+  const isItem = /^\s*(?:[-*+]|\d+[.)])\s/.test(top);
+  const card = [isItem ? top : top.trimStart(), ...below].join("\n").trimEnd();
+  // A rule that wasn't first in the note would make front matter of what follows, which isn't shown.
+  return start > 0 && card.startsWith("---") ? `\n${card}` : card;
 }
 
 export type Group = { label: string; notes: Note[] };

@@ -6,7 +6,7 @@ import { law } from "@test/laws";
 import * as fc from "fast-check";
 
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
-import { progress, tasks } from "@/modules/notes/domain/checklist";
+import { progress, tabsAsSpaces, tasks } from "@/modules/notes/domain/checklist";
 
 /** A line of a body, and what it is outside a code fence. */
 type Row =
@@ -202,7 +202,7 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
     "tasks() finds as many tasks as the Read view's parser finds boxes, ticked alike and in the same order, wherever a code fence is indented.",
   authority: "src/modules/notes/domain/checklist.ts",
   limits:
-    "Bodies of up to 8 lines from a fixed set, without tabs, which the parser doesn't count as columns, or definitions, which it finds in code too.",
+    "Bodies of up to 8 lines from a fixed set, without definitions, which the parser finds in code too, or lists that start past 1, which it reads in its own way right below code left open: checklist.test.ts has examples of both.",
   inputs: fc.array(
     fc.constantFrom(
       "- [ ] a",
@@ -215,9 +215,6 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
       "  - sub",
       "- - sub",
       "-",
-      "10.",
-      "10. ten",
-      "2. two",
       "* * *",
       "# title",
       "> quote",
@@ -237,6 +234,21 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
       "    ```",
       "    ```",
       "      ```",
+      "\t- [ ] f",
+      "\t\t- [x] g",
+      "\t\t\t- [ ] h",
+      "\t\t\t\t- [x] i",
+      "\t- sub",
+      "-\ttab",
+      "-\t- ```",
+      "-\t```",
+      "\ttext",
+      "\t```",
+      "\t```",
+      "\t\t```",
+      " \t```",
+      "\t\t\t\t```",
+      "-\t```",
     ),
     { maxLength: 8 },
   ),
@@ -254,11 +266,11 @@ law("checklists: the tasks counted are the boxes the Read view shows", {
       input: ["1. step", "    ```", "    - [x] d", "    ```", "- [ ] a"],
     },
   ],
-  model: (lines) => boxes(parseMarkdown(lines.join("\n")).children),
+  model: (lines) => boxes(parseMarkdown(tabsAsSpaces(lines.join("\n"))).children),
   run: (lines, reach: (state: Fenced) => void) => {
     const body = lines.join("\n");
     const found = tasks(body);
-    const { children } = parseMarkdown(body);
+    const { children } = parseMarkdown(tabsAsSpaces(body));
     if (found.length < lines.filter((text) => text.includes("[")).length) reach("task-in-code");
     if (lines.includes("    ```") && !JSON.stringify(children).includes('"code"'))
       reach("indented-backticks-are-text");

@@ -15,6 +15,8 @@ const FOOTNOTE = /^ {0,3}\[\^[^\]]+\]:[ \t]*(.*)$/;
 const REFERENCE = /^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*\S/;
 /** The column a footnote's lines after its first start at. */
 const FOOTNOTE_TEXT = 4;
+/** How far in from the text around it the Read view still finds a marker. */
+const MARKER_REACH = 8;
 /** Most items read from one line (`- - a` is two): as deep as the Read view goes. */
 const MAX_NESTED = 64;
 
@@ -44,8 +46,12 @@ function columnAfter(text: string, column = 0): number {
   return at;
 }
 
-/** A list item around a line: the columns its marker and its text start at. */
-type Item = { from: number; to: number };
+/**
+ * A list item around a line: the columns its marker and its text start at, and how many of them
+ * `tabsAsSpaces` leaves out. A tab after the marker counts as one column in `to`, as the Read view
+ * reads it, so that what is under `1.<tab>text` is in it with two or three spaces too.
+ */
+type Item = { from: number; to: number; without: number };
 
 /** Where in `text` what is left of it is a rule (`* * *`), as the first place and the last. */
 function ruleAt(text: string): [number, number] {
@@ -60,7 +66,10 @@ function ruleAt(text: string): [number, number] {
   return [first, last];
 }
 
-/** The items that a line opens, and what is left of it after their markers. */
+/** The space after a marker, as it is written and counted. */
+const gapOf = (space: string) => (space === "" || space.includes("\t") ? " " : space);
+
+/** The items that a line opens, what is left of it after their markers, and its column. */
 function opensItems(text: string, isItem: (from: number, number: string | undefined) => boolean) {
   const items: Item[] = [];
   let at = 0;
@@ -72,13 +81,18 @@ function opensItems(text: string, isItem: (from: number, number: string | undefi
     if (!marker || (!items.length && !isItem(from, marker[1]))) break;
     rule ??= ruleAt(text);
     if (at >= rule[0] && at <= rule[1]) break;
-    const to = columnAfter(marker[0].trimStart(), from);
-    // A marker alone has its text one space after it, on the lines below.
-    items.push({ from, to: /\s$/.test(marker[0]) ? to : to + 1 });
+    const mark = marker[0].trim();
+    const gap = gapOf(marker[0].trimStart().slice(mark.length));
+    items.push({ from, to: from + mark.length + gap.length, without: 0 });
     at += marker[0].length;
-    from = to;
+    from = columnAfter(marker[0].trimStart(), from);
   }
-  return { items, rest: text.slice(at) };
+  const rest = text.slice(at);
+  // Beside a fence the whole gap counts, and is written: the lines of its code are indented to it,
+  // and further out the parser would take one like `[a]: b` for a definition.
+  const last = items.at(-1);
+  if (last && OPEN.test(rest)) last.to = from;
+  return { items, rest, end: from };
 }
 
 /**
@@ -97,69 +111,178 @@ function fenceWalker() {
   /** What was around a footnote, which the Read view takes out before it reads the rest. */
   let outside: { around: Item[]; goesOn: boolean; afterBlank: boolean } | undefined;
   let opened = -1;
+  /** The column the text of the code starts at, which its lines are indented to. */
+  let codeColumn = 0;
   let line = -1;
   const textColumn = (depth = 1) => around.at(-depth)?.to ?? 0;
+  /** The column that `tabsAsSpaces` writes for `column`: on the same side of each item's text. */
+  const placed = (column: number) => {
+    // Searched by halves: a long note can have each of its lines below a list nested deep.
+    let [inside, after] = [-1, around.length];
+    while (after - inside > 1) {
+      const middle = (inside + after) >> 1;
+      if (around[middle]!.to <= column) inside = middle;
+      else after = middle;
+    }
+    const next = around[inside + 1];
+    const at = column - (around[inside]?.without ?? 0);
+    return next ? Math.min(at, next.to - next.without - 1) : at;
+  };
+  /** The column that the text of the innermost item is written at. */
+  const writtenText = () => textColumn() - (around.at(-1)?.without ?? 0);
+  let indent = 0;
+  let codeIndent = 0;
+  /** The column that a fence has to be near to close the one that is open. */
+  let closesAt = 0;
+  /** The column written for a fence that opens on the line, beside a marker. */
+  let besideMarker: number | null = null;
+  /** Whether the line is the text of code, or the fence that ends it. */
+  let isText = false;
   const leaveFootnote = () => {
     if (!outside) return;
     ({ around, goesOn, afterBlank } = outside);
     outside = undefined;
     fence = null;
   };
-  // Right below text or code only a list's first number starts one: "in\n2024. Then" is text.
+  // Right below text or code, or further out than the item above, only a list's first number starts
+  // one: "in\n2024. Then" is text.
   const isItem = (from: number, number: string | undefined) =>
-    !goesOn ||
+    (!goesOn && (afterBlank || from >= textColumn())) ||
     number === undefined ||
     Number(number) === 1 ||
     around.some((item) => item.from === from);
   const read = (text: string): boolean => {
     const space = /^\s*/.exec(text)![0];
     if (space.length === text.length) {
-      leaveFootnote();
+      indent = columnAfter(space);
+      if (indent < FOOTNOTE_TEXT) leaveFootnote();
       afterBlank = true;
       goesOn = false;
-      return fence !== null;
+      isText = fence !== null;
+      return isText;
     }
     const column = columnAfter(space);
+    indent = column;
+    isText = false;
     if (column < FOOTNOTE_TEXT) leaveFootnote();
     if (!fence && REFERENCE.test(text)) return false;
     const footnote = fence ? null : FOOTNOTE.exec(text);
     if (footnote) {
       outside = { around, goesOn, afterBlank };
-      around = [{ from: 0, to: FOOTNOTE_TEXT }];
+      around = [{ from: 0, to: FOOTNOTE_TEXT, without: 0 }];
       goesOn = false;
-      return footnote[1]!.trim() !== "" && read(" ".repeat(FOOTNOTE_TEXT) + footnote[1]!);
+      const opens = footnote[1]!.trim() !== "" && read(" ".repeat(FOOTNOTE_TEXT) + footnote[1]!);
+      indent = column;
+      return opens;
     }
-    const { items, rest } = opensItems(text, isItem);
+    const { items, rest, end } = opensItems(text, isItem);
     const starts = STARTS_BLOCK.test(text) || RULE.test(text);
+    let left: Item | undefined;
     while (column < textColumn()) {
       // Plain text right below an item goes on with it, however little it is indented.
       if (!afterBlank && !items.length && !(starts && column - textColumn(2) < 4)) break;
-      around.pop();
+      left = around.pop();
       fence = null;
     }
     afterBlank = false;
+    indent = placed(column);
+    // Beside the marker of the item it leaves, it is written beside it too.
+    if (left && column >= left.from)
+      indent = Math.min(column - left.without, left.to - left.without - 1);
     if (fence) {
+      isText = true;
       const close = /^\s*(`{3,}|~{3,})\s*$/.exec(text)?.[1];
       const closes = close && close[0] === fence[0] && close.length >= fence.length;
-      if (closes && column - textColumn() < 4) fence = null;
+      if (closes && column - closesAt < 4) fence = null;
       goesOn = fence !== null;
       return true;
     }
-    const mayOpen = items.length > 0 || column - textColumn() < 4;
-    around.push(...items);
+    const mayOpen = items.length > 0 || indent - writtenText() < 4;
+    if (items.length) {
+      indent = Math.min(indent, writtenText() + MARKER_REACH);
+      let at = indent;
+      for (const item of items) {
+        around.push({ ...item, without: item.from - at });
+        at += item.to - item.from;
+      }
+    }
     fence = mayOpen ? (OPEN.exec(rest)?.[1] ?? null) : null;
-    if (fence) opened = line;
+    if (fence) {
+      opened = line;
+      codeColumn = items.length ? end : Math.max(column, textColumn());
+      if (items.length) besideMarker = writtenText();
+      codeIndent = items.length
+        ? writtenText()
+        : codeColumn === column
+          ? indent
+          : placed(codeColumn);
+      closesAt = codeColumn - codeIndent + writtenText();
+    }
     goesOn = fence !== null || (!(starts && mayOpen) && rest !== "");
     return fence !== null;
   };
   return {
     isCode(text: string) {
       line++;
+      besideMarker = null;
       return read(text.replace(/\r$/, ""));
     },
+    isText: () => isText,
+    besideMarker: () => besideMarker,
+    /** The column to write the line at. */
+    indent: () => indent,
+    /** Where the text of the code starts, and the column to write what is at `column` of it. */
+    codeColumn: () => codeColumn,
+    codeAt: (column: number) =>
+      column < codeColumn ? Math.min(placed(column), codeIndent) : codeIndent,
     /** The line the fence still open after the last line opened on, if one is. */
     unclosed: () => (fence ? opened : null),
   };
+}
+
+/** What the parser takes out of the text, wherever it is, as the definition of a link or footnote. */
+const DEFINES = /^ {0,3}\[[^\]]+\]:/;
+
+/** What a line starts with that says which list item it is in: spaces, tabs and markers. */
+const LEAD = /^([^\S\r]*)((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)/;
+
+/**
+ * The body with the tabs that indent its lines as the spaces they stand for, for the Markdown
+ * parser: it doesn't count a tab as indentation, so a list nested with tabs comes out flat. Only
+ * what is read to be shown goes through here, never what is saved. A tab in the text of a code
+ * block stays, and so does one in a quote. A marker further in than the parser looks for one is
+ * brought to where it does, with all that is in its item. Whatever looks for the blocks that the
+ * app shows reads the body through this too, or it could miss one that a visitor would see.
+ */
+export function tabsAsSpaces(body: string): string {
+  if (!body.includes("\t")) return body;
+  const fences = fenceWalker();
+  return body
+    .split("\n")
+    .map((text) => {
+      fences.isCode(text);
+      if (fences.isText()) {
+        const upTo = fences.codeColumn();
+        let [column, taken] = [0, 0];
+        for (; column < upTo && (text[taken] === "\t" || text[taken] === " "); taken++)
+          column += text[taken] === "\t" ? 4 - (column % 4) : 1;
+        const past = Math.max(0, column - upTo);
+        const line = " ".repeat(fences.codeAt(column) + past) + text.slice(taken);
+        // Level with its code instead, where the parser doesn't take it for a definition.
+        return DEFINES.test(line) && !DEFINES.test(text)
+          ? " ".repeat(fences.codeAt(upTo)) + text.slice(taken)
+          : line;
+      }
+      const [lead, space, markers] = LEAD.exec(text) as unknown as [string, string, string];
+      if (!lead.includes("\t") && fences.indent() === space.length) return text;
+      const written = " ".repeat(fences.indent()) + markers.replace(/[ \t]+/g, gapOf);
+      const fenceAt = fences.besideMarker();
+      const start = fenceAt === null ? written : written.trimEnd().padEnd(fenceAt);
+      const line = start + text.slice(lead.length);
+      // Too far in to define a link or a footnote as it is written, it is still text further out.
+      return DEFINES.test(line) && !DEFINES.test(text) ? line.replace("[", "\\[") : line;
+    })
+    .join("\n");
 }
 
 /** Whether each of `lines` is a fence or inside one. */

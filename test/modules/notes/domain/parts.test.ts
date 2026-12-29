@@ -97,6 +97,11 @@ describe("the outline of a note", () => {
   test("a note with none has its size, to read it by lines", () => {
     expect(outlineOf("a\nb")).toEqual({ lines: 2, chars: 3, sections: [] });
   });
+
+  test("a comment in code indented with a tab, or a heading in a list, isn't a section", () => {
+    expect(names("- a\n\n\t```sh\n\t# install\n  # setup\n\t```\n\n# Real")).toEqual(["Real"]);
+    expect(names("- a\n\t- b\n  # In the list\n\n# Real")).toEqual(["Real"]);
+  });
 });
 
 describe("a part of a note", () => {
