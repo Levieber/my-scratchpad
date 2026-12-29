@@ -17,6 +17,13 @@ describe("progress", () => {
     expect(progress("- [ ] real\n```md\n- [x] example\n```")).toEqual({ done: 0, total: 1 });
   });
 
+  test("counts them with Windows line endings too", () => {
+    expect(progress("- [ ] one\r\n- [x] two\r\n- [ ]\r\n- [ ] three")).toEqual({
+      done: 1,
+      total: 3,
+    });
+  });
+
   test("a note without checkboxes has none", () => {
     expect(progress("just text")).toEqual({ done: 0, total: 0 });
   });
@@ -79,7 +86,7 @@ describe("tasks", () => {
       expect(held("10.", 4)).toEqual([4]);
       expect(held("- - - a", 6)).toEqual([4]);
       expect(held("[^1]: note", 4)).toEqual([4]);
-      expect(lines("10. step\r\n    ```\r\n    - [ ] fake\r\n    ```\r\n- [ ] real")).toEqual([4]);
+      expect(lines("10.\r\n    ```\r\n    - [ ] fake\r\n    ```\r\n- [ ] real")).toEqual([4]);
     });
 
     test("a definition is apart from the lines around it, and a footnote may start with code", () => {

@@ -1,7 +1,7 @@
 // Markdown task lists (`- [ ] item`), read out of note bodies. Pure, so storage and clients share it.
 import { hasRole } from "@/modules/access/domain/roles";
 
-const BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/;
+const BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*?))?\r?$/;
 
 // A fence opens with three or more backticks or tildes (a backtick fence's info string has no
 // backtick) and closes on the same character, at least as many, with nothing after them.
