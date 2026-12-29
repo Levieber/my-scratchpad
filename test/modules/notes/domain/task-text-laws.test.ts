@@ -41,15 +41,19 @@ const LINES = [
   "",
 ];
 
+/** What a body can start with that the page skips, with a fence that would open code in the rest. */
+const FRONT = [[], [], [], ["---", "```", "---"], ["---", "- ~~~", "\t- a", "---"]];
+
 /** A body of these lines, as a file from any system has them. */
 const bodyOf = (lines: readonly string[]) =>
   fc
     .record({
+      front: fc.constantFrom(...FRONT),
       lines: fc.array(fc.constantFrom(...lines), { maxLength: 9 }),
       ends: fc.constantFrom("\n", "\n", "\r\n"),
       mark: fc.constantFrom("", "", "\uFEFF"),
     })
-    .map(({ lines: of, ends, mark }) => mark + of.join(ends));
+    .map(({ front, lines: of, ends, mark }) => mark + [...front, ...of].join(ends));
 
 const readAs = (blocks: BlockNode[]) =>
   // How many blank lines end a code block that nothing closes isn't seen.
@@ -97,7 +101,7 @@ law("the page's reading: closed code beside a marker keeps its lines, and what i
       ),
       { maxLength: 6 },
     ),
-    above: fc.constantFrom("", "text\n\n", "- a\n", "```\nx\n```\n\n"),
+    above: fc.constantFrom("", "text\n\n", "- a\n", "```\nx\n```\n\n", "---\n```\n---\n"),
     ends: fc.constantFrom("\n", "\r\n"),
   }),
   runs: 2000,

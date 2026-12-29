@@ -66,9 +66,11 @@ export function cardBody(note: Note, lines = 12): string {
   let start = all.findIndex((l) => l.trim() !== "");
   if (start === -1) return "";
   if (same(stripLine(all[start]!), note.title)) start++;
-  const kept = all.slice(start, start + lines);
+  // A rule that isn't first in the note opens no front matter: the line above it stays, to say so.
+  const above = start > 0 ? [""] : [];
+  const kept = [...above, ...all.slice(start, start + lines)];
   const shown = kept
-    .slice(0, unclosedFence(kept) ?? kept.length)
+    .slice(above.length, unclosedFence(kept) ?? kept.length)
     .join("\n")
     .replace(/^(?:[^\S\n]*\n)+/, "")
     .split("\n");

@@ -20,7 +20,19 @@ const MARKER_REACH = 8;
 /** Most items read from one line (`- - a` is two): as deep as the Read view goes. */
 const MAX_NESTED = 64;
 
+/** What front matter starts and ends with: this alone, or it is any other rule. */
+const FRONT_RULE = /^---\r?$/;
+
 export type Task = { /** 0-based line in the body. */ line: number; done: boolean };
+
+/**
+ * How many of a note's first lines are front matter, its two `---` included. The Markdown parser
+ * leaves them out before it reads the rest, so nothing in them is a task or opens code.
+ */
+export function frontMatterLines(lines: readonly string[]): number {
+  if (!FRONT_RULE.test(lines[0]!.replace(/^\uFEFF/, ""))) return 0;
+  return lines.findIndex((line, i) => i > 0 && FRONT_RULE.test(line)) + 1;
+}
 
 /**
  * Each checkbox item outside code fences, in order. An example in a fence isn't a task, and
@@ -30,9 +42,11 @@ export type Task = { /** 0-based line in the body. */ line: number; done: boolea
  */
 export function tasks(body: string): Task[] {
   const found: Task[] = [];
-  const fences = fenceWalker();
-  for (const [line, text] of body.split("\n").entries()) {
-    if (fences.isCode(text)) continue;
+  const lines = body.split("\n");
+  const front = frontMatterLines(lines);
+  const fences = fenceWalker(front);
+  for (const [line, text] of lines.entries()) {
+    if (fences.isCode(text) || line < front) continue;
     const m = BOX.exec(text);
     if (m && (m[2] ?? "").trim()) found.push({ line, done: m[1] !== " " });
   }
@@ -99,9 +113,10 @@ function opensItems(text: string, isItem: (from: number, number: string | undefi
  * Follows lines through code fences: `isCode` says whether a line is a fence or inside one. A
  * fence is indented by three spaces at most, counted from the text of the list item or footnote it
  * is in. Further in, its backticks are only text, and taking them for a fence hides every task
- * below. It ends with that item, even when nothing closes it.
+ * below. It ends with that item, even when nothing closes it. The first `front` lines are front
+ * matter, which it only counts.
  */
-function fenceWalker() {
+function fenceWalker(front: number) {
   let fence: string | null = null;
   /** The items around the line, outermost first. */
   let around: Item[] = [];
@@ -225,7 +240,7 @@ function fenceWalker() {
     isCode(text: string) {
       line++;
       besideMarker = null;
-      return read(text.replace(/\r$/, ""));
+      return line >= front && read(text.replace(/\r$/, ""));
     },
     isText: () => isText,
     besideMarker: () => besideMarker,
@@ -258,11 +273,13 @@ const LEAD = /^([^\S\r]*)((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)/;
  */
 export function tabsAsSpaces(body: string): string {
   if (!body.includes("\t")) return body;
-  const fences = fenceWalker();
-  return body
-    .split("\n")
-    .map((text) => {
+  const lines = body.split("\n");
+  const front = frontMatterLines(lines);
+  const fences = fenceWalker(front);
+  return lines
+    .map((text, i) => {
       fences.isCode(text);
+      if (i < front) return text;
       if (fences.isText()) {
         const upTo = fences.codeColumn();
         let [column, taken] = [0, 0];
@@ -289,7 +306,7 @@ export function tabsAsSpaces(body: string): string {
 
 /** What each of `lines` is to a code block: the fence that opens or closes it, its text, or null. */
 export function fenceLines(lines: readonly string[]): ("open" | "text" | "close" | null)[] {
-  const fences = fenceWalker();
+  const fences = fenceWalker(frontMatterLines(lines));
   return lines.map((text) => {
     if (!fences.isCode(text)) return null;
     if (!fences.isText()) return "open";
@@ -299,13 +316,13 @@ export function fenceLines(lines: readonly string[]): ("open" | "text" | "close"
 
 /** Whether each of `lines` is a fence or inside one. */
 export function inFences(lines: readonly string[]): boolean[] {
-  const fences = fenceWalker();
+  const fences = fenceWalker(frontMatterLines(lines));
   return lines.map((text) => fences.isCode(text));
 }
 
 /** Where a code fence that `lines` leave open starts, or null: cutting there keeps code whole. */
 export function unclosedFence(lines: readonly string[]): number | null {
-  const fences = fenceWalker();
+  const fences = fenceWalker(frontMatterLines(lines));
   for (const text of lines) fences.isCode(text);
   return fences.unclosed();
 }
