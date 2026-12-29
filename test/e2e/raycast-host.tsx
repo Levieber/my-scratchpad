@@ -14,13 +14,21 @@ type ToastOptions = {
   secondaryAction?: Button | undefined;
 };
 type ToastShown = ToastOptions & { hide: () => Promise<void> };
-type Asked = { url: string; approve: (code: string) => void };
+type Asked = { url: string; approve: (code: string) => void; refuse: () => void };
 type Alerted = { title: string; button: string; answer: (yes: boolean) => void };
 
 /** What a test reads and does beyond the page, as `window.raycast`. */
-export type Raycast = { copied: string[]; settingsOpened: number; asked?: Asked | undefined };
+export type Raycast = {
+  copied: string[];
+  /** The short messages left over a closed window. */
+  said: string[];
+  settingsOpened: number;
+  /** A command without a screen has done all it does. */
+  ended?: boolean;
+  asked?: Asked | undefined;
+};
 
-const raycast: Raycast = { copied: [], settingsOpened: 0 };
+const raycast: Raycast = { copied: [], said: [], settingsOpened: 0 };
 Object.assign(window, { raycast });
 
 const root = createRoot(document.querySelector("main")!);
@@ -77,6 +85,18 @@ export function run(Command: ComponentType<never>) {
   draw();
 }
 
+/** Runs a command that has no screen, with `?text=` as whatever it takes: typed, selected or copied. */
+export async function runWithoutScreen(
+  action: (props: { arguments: { text: string } }) => Promise<void>,
+) {
+  draw();
+  await action({ arguments: { text: givenText() } });
+  raycast.ended = true;
+}
+const givenText = () => new URLSearchParams(location.search).get("text") ?? "";
+export const getSelectedText = async () => givenText();
+export const showHUD = async (message: string) => void raycast.said.push(message);
+
 export async function popToRoot() {
   command = undefined;
   pushed = [];
@@ -132,23 +152,44 @@ export const confirmAlert = (asked: { title: string; primaryAction: { title: str
     draw();
   });
 
-export const Clipboard = { copy: async (text: string) => void raycast.copied.push(text) };
+export const Clipboard = {
+  copy: async (text: string) => void raycast.copied.push(text),
+  readText: async () => givenText(),
+};
 export const open = async () => {};
 export const openExtensionPreferences = async () => void raycast.settingsOpened++;
 export const getPreferenceValues = () => ({ url: location.origin });
 
-const stored = new Map<string, string>();
+/** What the extension keeps, in the browser's storage: a command and the widget are two pages, and share it. */
+const kept = (place: string) => ({
+  get: (key: string) => localStorage.getItem(`${place} ${key}`) ?? undefined,
+  set: (key: string, value: string) => localStorage.setItem(`${place} ${key}`, value),
+  remove: (key: string) => localStorage.removeItem(`${place} ${key}`),
+});
+
+const stored = kept("stored");
 export const LocalStorage = {
   getItem: async (key: string) => stored.get(key),
-  setItem: async (key: string, value: string) => void stored.set(key, value),
-  removeItem: async (key: string) => void stored.delete(key),
+  setItem: async (key: string, value: string) => stored.set(key, value),
+  removeItem: async (key: string) => stored.remove(key),
 };
 
 export class Cache {
-  readonly #kept = new Map<string, string>();
+  readonly #kept;
+  readonly #heard = new Set<() => void>();
+  constructor({ namespace = "" }: { namespace?: string | undefined } = {}) {
+    this.#kept = kept(`cache ${namespace}`);
+  }
   get = (key: string) => this.#kept.get(key);
-  set = (key: string, value: string) => void this.#kept.set(key, value);
-  remove = (key: string) => this.#kept.delete(key);
+  set = (key: string, value: string) => {
+    this.#kept.set(key, value);
+    for (const hear of this.#heard) hear();
+  };
+  remove = (key: string) => this.#kept.remove(key);
+  subscribe = (hear: () => void) => {
+    this.#heard.add(hear);
+    return () => void this.#heard.delete(hear);
+  };
 }
 
 type Request = {
@@ -165,15 +206,18 @@ const base64url = (bytes: Uint8Array) =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
+const TOKENS = "tokens";
+
 class PKCEClient {
-  #tokens: (Tokens & { updatedAt: Date }) | undefined;
-  getTokens = async () => this.#tokens;
-  setTokens = async (tokens: Tokens) => {
-    this.#tokens = { ...tokens, updatedAt: new Date() };
+  getTokens = async () => {
+    const tokens = stored.get(TOKENS);
+    if (!tokens) return undefined;
+    const { updatedAt, ...rest } = JSON.parse(tokens) as Tokens & { updatedAt: string };
+    return { ...rest, updatedAt: new Date(updatedAt) };
   };
-  removeTokens = async () => {
-    this.#tokens = undefined;
-  };
+  setTokens = async (tokens: Tokens) =>
+    stored.set(TOKENS, JSON.stringify({ ...tokens, updatedAt: new Date() }));
+  removeTokens = async () => stored.remove(TOKENS);
   authorizationRequest = async ({ endpoint, clientId, scope, extraParameters }: Request) => {
     const codeVerifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
     const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier));
@@ -192,13 +236,20 @@ class PKCEClient {
   };
   /** Waits on the sign-in screen until the test approves, as Raycast waits for the browser. */
   authorize = ({ url }: { url: string }) =>
-    new Promise<{ authorizationCode: string }>((done) => {
-      const approve = (authorizationCode: string) => {
+    new Promise<{ authorizationCode: string }>((done, failed) => {
+      const close = () => {
         raycast.asked = undefined;
         draw();
+      };
+      const approve = (authorizationCode: string) => {
+        close();
         done({ authorizationCode });
       };
-      raycast.asked = { url, approve };
+      const refuse = () => {
+        close();
+        failed(new Error("Authorization cancelled"));
+      };
+      raycast.asked = { url, approve, refuse };
       draw();
     });
 }
@@ -212,14 +263,12 @@ const anything: object = new Proxy(
 export const Icon = anything;
 export const Keyboard = anything;
 
+export const LaunchType = { UserInitiated: "userInitiated", Background: "background" };
+export const environment = { launchType: LaunchType.UserInitiated, commandMode: "view" };
+export const launchCommand = async () => {};
+
 // Raycast's library asks for these as it loads, for hooks that no screen here uses.
-export {
-  anything as AI,
-  anything as Color,
-  anything as environment,
-  anything as LaunchType,
-  anything as MenuBarExtra,
-};
+export { anything as AI, anything as Color, anything as MenuBarExtra };
 
 type Inside = { children?: ReactNode };
 type Titled = Inside & { title: string };
@@ -338,3 +387,29 @@ export const Form = Object.assign(
     TagPicker: Object.assign(Tags, { Item: Tag }),
   },
 );
+
+type Card = { title: string; subtitle?: string; actions?: ReactNode };
+const Row = ({ title, subtitle, actions }: Card) => (
+  <li aria-label={title}>
+    {title} {subtitle} {actions}
+  </li>
+);
+const Empty = ({ title, subtitle }: Card) => (
+  <div>
+    <h2>{title}</h2> {subtitle}
+  </div>
+);
+
+export const Widget = {
+  List: Object.assign(
+    ({ children, actions }: Inside & { actions: ReactNode }) => (
+      <div>
+        <ul>{children}</ul> {actions}
+      </div>
+    ),
+    { Item: Row },
+  ),
+  EmptyState: Empty,
+  // The card of a widget set to one note, which the tests leave at its usual count.
+  Status: Nothing,
+};
