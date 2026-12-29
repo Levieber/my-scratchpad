@@ -186,7 +186,7 @@ function fenceWalker() {
       goesOn = fence !== null;
       return true;
     }
-    const mayOpen = items.length > 0 || column - textColumn() < 4;
+    const mayOpen = items.length > 0 || indent - writtenText() < 4;
     if (items.length) {
       indent = Math.min(indent, writtenText() + MARKER_REACH);
       let at = indent;
@@ -200,12 +200,12 @@ function fenceWalker() {
       opened = line;
       codeColumn = items.length ? end : Math.max(column, textColumn());
       besideMarker = items.length > 0;
-      closesAt = items.length ? end : textColumn();
       codeIndent = items.length
         ? writtenText()
         : codeColumn === column
           ? indent
           : placed(codeColumn);
+      closesAt = codeColumn - codeIndent + writtenText();
     }
     goesOn = fence !== null || (!(starts && mayOpen) && rest !== "");
     return fence !== null;
