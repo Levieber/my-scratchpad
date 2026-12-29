@@ -34,6 +34,11 @@ const REFERENCES: Record<string, string> = {};
 /** What examples import that is made up on purpose, so that it stays true when the code changes. */
 const MADE_UP = new Set(["@/modules/labels/domain/labels"]);
 
+/** Projects whose issues a comment or a document may link, each with what we depend on it for. */
+const OUTSIDE_ISSUES: Record<string, string> = {
+  "TanStack/markdown": "It reads and draws a note's Markdown, so its gaps show in our notes.",
+};
+
 /** Whether a path is there, as written or as an import leaves out its extension. */
 const isThere = (path: string) =>
   ["", ".ts", ".tsx"].some((end) => existsSync(join(ROOT, path + end)));
@@ -318,6 +323,45 @@ test("no text the app, the API, pad, MCP or an agent's setup shows names a file 
       return named.some(({ index }) => !comments.some((c) => c.start <= index && index < c.end));
     });
   expect(naming).toEqual([]);
+});
+
+describe("references to issues", () => {
+  const ISSUE = /github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull|discussions)\/\d+/g;
+  const NUMBER = /(?:^|[\s(])#\d+\b/g;
+
+  /** What a text refers to that it may not: a number of ours, or a project that isn't listed. */
+  const refused = (text: string) => [
+    ...[...text.matchAll(NUMBER)].map(([number]) => number.trim().replace("(", "")),
+    ...[...text.matchAll(ISSUE)].filter(([, repo]) => !OUTSIDE_ISSUES[repo!]).map(([link]) => link),
+  ];
+
+  test("only another project's, by its link, when that project is listed", () => {
+    const listed = Object.keys(OUTSIDE_ISSUES)[0]!;
+    expect(refused(`Tabs: https://github.com/${listed}/issues/1.`)).toEqual([]);
+    expect(refused("Fixed in #12 (#13).")).toEqual(["#12", "#13"]);
+    expect(refused("https://github.com/some/project/pull/3")).toEqual([
+      "github.com/some/project/pull/3",
+    ]);
+  });
+
+  test("no comment or document refers to one of ours, or to a project that isn't listed", () => {
+    const documents = [...DOC_GLOBS, "src/modules/docs/server/manual/**/*.md"].flatMap((g) => [
+      ...new Glob(g).scanSync({ cwd: ROOT, dot: true }),
+    ]);
+    const code = [...new Glob("{src,test,scripts,integrations}/**/*.{ts,tsx}").scanSync(ROOT)];
+    const wrong = [
+      ...documents.map((file) => [file, withoutCode(read(file))] as const),
+      ...code
+        .filter((file) => !file.includes("node_modules/"))
+        .map((file) => {
+          const { comments } = parseSync(file, read(file));
+          return [file, comments.map(({ value }) => value).join("\n")] as const;
+        }),
+    ].flatMap(([file, text]) => refused(text).map((reference) => `${file}: ${reference}`));
+    // Say why without the number: git has the story. Another project's issue is linked whole,
+    // and its project goes in OUTSIDE_ISSUES with its reason.
+    expect(wrong).toEqual([]);
+  });
 });
 
 describe("OpenAPI matches live server /api routes", () => {
