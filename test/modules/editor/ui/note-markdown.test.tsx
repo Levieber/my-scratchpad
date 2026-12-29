@@ -439,6 +439,11 @@ describe("code that opens beside a list marker", () => {
     }
   });
 
+  test("keeps them below a line of code that is further out than its item", () => {
+    for (const body of ["- ````md\n  ```yaml\n  a: 1\nb: 2\n  [section]: value\n  ```\n  ````"])
+      expect(JSON.stringify(readNote(body).document.children)).toContain("[section]: value");
+  });
+
   test("doesn't hide the links and footnotes defined below it", () => {
     for (const code of ["- ```\n  x\n  ```", "- ````md\n  ```\n  ````", "1. ~~~\n   ```\n   ~~~"]) {
       const { children } = readNote(

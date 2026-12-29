@@ -28,7 +28,8 @@ export function taskTextAsText(body: string, code = inFences(body.split("\n"))) 
 // A character no note is written with, from the range Unicode leaves to programs.
 const HIDDEN = "\uE001";
 const FENCE = /^ {0,3}(`{3,}|~{3,})([^]*)$/;
-const MARKER = /^ *(?:[-*+]|\d+[.)]) /;
+/** The line below the head of a table. */
+const TABLE_RULE = /^[\s|:]*-[\s|:-]*$/;
 /** How far in a line is for the parser, which counts no other kind of space. */
 const spacesBefore = (line: string) => /^ */.exec(line)![0].length;
 /** What is before a fence beside a marker, a task's box aside: as far in as the item's text. */
@@ -43,7 +44,7 @@ const BEFORE_FENCE = /^(.*?)(?:\[[ xX]\] +)?(?:`{3}|~{3})/;
  * - The closing fence is written further in, which an item leaves room for.
  * - Code that its item ends gets a closing fence.
  *
- * A line further out than the code can end the item, as a table does, or be a definition: from
+ * A definition further out than the code is one to read, and a table there ends the item: from
  * there on, the code is left as written. `open` is the fence that the parser has open there.
  */
 function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | null)[]) {
@@ -57,7 +58,11 @@ function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | nul
   let missing: { below: number; fence: string } | undefined;
   /** The last line with text. */
   let above = "";
-  const isInside = (line: string) => !line.trim() || spacesBefore(line) >= textAt;
+  const endsCode = (i: number) => {
+    const line = lines[i]!;
+    if (!line.trim() || spacesBefore(line) >= textAt) return false;
+    return DEFINES.test(line) || (line.includes("|") && TABLE_RULE.test(lines[i + 1] ?? ""));
+  };
   for (const [i, line] of lines.entries()) {
     const [, fence, info = ""] = FENCE.exec(line) ?? [];
     const kind = kinds[i];
@@ -69,16 +74,16 @@ function hideCode(text: string, kinds: readonly ("open" | "text" | "close" | nul
       // Without one, it is as far in as only an item's text is.
       unseen = !fence && (besideMarker || before.startsWith("    "));
       textAt = besideMarker ? before.length : Math.min(before.length, 2);
-      if (fence && !open && (isInside(lineAbove) || MARKER.test(lineAbove))) {
+      if (fence && !open && !lineAbove.includes("|")) {
         let end = i + 1;
-        while (kinds[end] === "text" && isInside(lines[end]!)) end++;
+        while (kinds[end] === "text" && !endsCode(end)) end++;
         const isLeft = kinds[end] !== "text" && kinds[end] !== "close";
         if (isLeft && /^ *\S/.test(lines[end] ?? "")) {
           while (!lines[end - 1]!.trim()) end--;
           missing = { below: end - 1, fence: line.slice(0, line.indexOf(fence)) + fence };
         }
       }
-    } else if (kind && !isInside(line)) unseen = false;
+    } else if (kind && endsCode(i)) unseen = false;
     if (kind && kind !== "open" && unseen && !open && (fence || DEFINES.test(line))) {
       read.push(
         kind === "close"
