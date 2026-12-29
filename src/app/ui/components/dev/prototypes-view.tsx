@@ -12,17 +12,19 @@ import { ListMessage } from "@/shared/ui/components/messages/list-message";
 export function PrototypesView({
   slug,
   bare = false,
+  state,
   onNavigate,
 }: {
   slug: string | null;
   bare?: boolean;
+  state?: string | undefined;
   onNavigate: (path: string) => void;
 }) {
   if (slug !== null) {
     const entry = prototypeBySlug(slug);
     if (entry) {
       const Screen = entry.Component;
-      return <Screen bare={bare} />;
+      return <Screen bare={bare} state={state} />;
     }
     return (
       <Page

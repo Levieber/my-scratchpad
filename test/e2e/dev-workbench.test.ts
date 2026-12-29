@@ -44,6 +44,11 @@ describeE2E("dev workbench in development", () => {
     return page;
   };
 
+  test("a sketch opens in the state its address names", async () => {
+    const page = await open(1280, "/_dev/prototypes/starter?bare=1&state=empty");
+    await page.getByText("Nothing here yet.").waitFor();
+  });
+
   test("a label cut to one line keeps the whole height of its letters", async () => {
     const page = await open(1280, "/_dev/components");
     await page.getByRole("heading", { level: 1, name: "Components" }).waitFor();
