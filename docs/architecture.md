@@ -72,7 +72,7 @@ The decisions that the code alone doesn't explain, and that someone would otherw
 
 Each edit writes a version in the same transaction. Quick edits by one author through one program are one version, except an edit that goes back to an earlier one, so that restoring never loses the text it replaces. Undoing (`src/modules/activity/storage/revert.ts`) is an ordinary write, made only while the note is still as the change left it. A new kind of activity needs a way to undo it there.
 
-## The PWA
+## State in the PWA
 
 - **Reads go through TanStack Query,** because it drops an answer that arrives after a newer one.
 - **Edits to notes go only through a list kept on the device** (`src/modules/offline/ui/helpers/outbox.ts`), one for each account and tab. It sends them when it can, and joins them with what changed meanwhile.

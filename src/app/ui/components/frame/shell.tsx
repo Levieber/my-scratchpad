@@ -16,7 +16,7 @@ import { NoteLoading, PageLoading } from "@/shared/ui/components/messages/loadin
 
 // Most visits never open Settings, Agents, Shared, Trash or Docs: chunks of their own, loaded when opened,
 // wherever the bundler splits (Bun.build with `splitting`). Bun.serve's HTML import doesn't split
-// yet, so the server still sends them in the one chunk (docs/architecture.md, "The PWA").
+// yet, so the server still sends them in the one chunk (docs/architecture.md, "State in the PWA").
 const Settings = lazy(() =>
   import("@/app/ui/components/settings/settings").then((m) => ({ default: m.Settings })),
 );
