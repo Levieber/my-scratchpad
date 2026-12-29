@@ -1,6 +1,6 @@
 // Unified Alchemy IaC stack declaring both the Railway origin (project, web service, SQLite
-// volume, backup bucket, custom domain) and the Cloudflare edge (proxied DNS, WAF, rate limits,
-// cache rules).
+// volume, backup bucket, custom domain) and the Cloudflare edge (proxied DNS, TLS settings, WAF,
+// rate limits, cache rules).
 //
 // Zero hardcoded domains, zone IDs, or secrets: every value comes from environment variables.
 // Every zone-level Cloudflare rule filters strictly on `http.host eq "<hostname>"`.
@@ -173,6 +173,20 @@ export default Alchemy.Stack(
       content: txtRecord.pipe(Output.map((record) => record.value)),
       ttl: "1",
       comment: `Managed by Alchemy (scratchpad verify ${hostname})`,
+    });
+
+    // Pin TLS 1.3 (which carries Cloudflare's default X25519MLKEM768 hybrid post-quantum key
+    // exchange) and drop deprecated TLS 1.0/1.1 across the zone.
+    yield* Cloudflare.Zone.Setting("tls13", {
+      zoneId: zone.zoneId,
+      settingId: "tls_1_3",
+      value: "on",
+    });
+
+    yield* Cloudflare.Zone.Setting("minTlsVersion", {
+      zoneId: zone.zoneId,
+      settingId: "min_tls_version",
+      value: "1.2",
     });
 
     const wafRules = yield* Cloudflare.Ruleset.Ruleset("wafRules", {

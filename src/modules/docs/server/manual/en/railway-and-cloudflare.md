@@ -19,7 +19,7 @@ bun install --cwd .infra
 
 3. Make a token on each side:
    - **Railway:** a token for your workspace.
-   - **Cloudflare:** a token for your domain alone, with Zone: Read, DNS: Edit, Firewall Services: Edit, Zone WAF: Edit and Cache Rules: Edit.
+   - **Cloudflare:** a token for your domain alone, with Zone: Read, Zone Settings: Edit, DNS: Edit, Firewall Services: Edit, Zone WAF: Edit and Cache Rules: Edit.
 4. Say what is yours. Each `read` waits for you to paste a token and press Enter, without showing it or keeping it in the terminal's history. The account id is on your domain's page in Cloudflare:
 
 ```sh
