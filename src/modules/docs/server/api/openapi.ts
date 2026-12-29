@@ -21,7 +21,12 @@ import { SPACE_TAG } from "@/modules/notes/domain/spaces";
 import { TEMPLATE_TAG } from "@/modules/notes/domain/templates";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { partPaths } from "@/modules/notes/server/part-operations";
-import { NOTE_FILTERS, WRITER_FILTERS } from "@/modules/search/domain/search-filters";
+import {
+  LIST_LIMIT,
+  LIST_MOST,
+  NOTE_FILTERS,
+  WRITER_FILTERS,
+} from "@/modules/search/domain/search-filters";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
 import { sharePaths } from "@/modules/sharing/server/operations";
 import {
@@ -2166,7 +2171,11 @@ export const openapi = {
             description:
               "Order by a column of the table (`title`, `tags`, `author`, `progress`, `updated`, which are reserved names) or by a property (the tags `<property>:<value>`), `-<name>` for descending. A property sorts dates, then numbers, then money by currency code, then text; a note with several values sorts by the earliest, and notes without the property come last. `abs(<property>)` or `-abs(<property>)` orders by magnitude, sign aside, keeping money grouped by currency; a date or text value counts as none. Without it, the latest updated first, which also breaks ties",
           },
-          { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 500 } },
+          {
+            name: "limit",
+            in: "query",
+            schema: { type: "integer", default: LIST_LIMIT, maximum: LIST_MOST },
+          },
           { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
           formulaParam,
           inputParam,

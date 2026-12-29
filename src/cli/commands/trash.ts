@@ -4,7 +4,7 @@ import * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
 import { day } from "@/cli/format";
-import { out, outList, outSaved, reported } from "@/cli/root";
+import { doEach, outList, reported } from "@/cli/root";
 import { ApiError, Client } from "@/client/client";
 import { type Trash, TRASH_DAYS } from "@/modules/notes/domain/trash";
 
@@ -18,8 +18,7 @@ const trashLines = (t: Trash) => [
 ];
 
 /** The note (by id) or the view (by id or name) in the trash that `target` names. */
-const inTrash = Effect.fn(function* (target: string) {
-  const trash = yield* (yield* Client).trash();
+const inTrash = Effect.fn(function* (trash: Trash, target: string) {
   const note = trash.notes.find((n) => n.id === target);
   if (note) return { kind: "note" as const, id: note.id, label: note.title };
   const name = target.replace(/^@/, "").toLowerCase();
@@ -31,7 +30,7 @@ const inTrash = Effect.fn(function* (target: string) {
   });
 });
 
-const target = Argument.String("id-or-view-name");
+const targets = Argument.String("id-or-view-name").pipe(Argument.atLeast(1));
 
 export const trash = Command.make(
   "trash",
@@ -45,36 +44,43 @@ export const trash = Command.make(
   Command.withSubcommands([
     Command.make(
       "restore",
-      { target },
+      { targets },
       Effect.fn(function* (a) {
-        const found = yield* inTrash(a.target);
         const client = yield* Client;
-        const { problems } = yield* found.kind === "note"
-          ? client.restore(found.id)
-          : client.restoreView(found.id);
-        yield* outSaved({ problems }, () => `restored ${found.label}`, {
-          restored: found.id,
-          kind: found.kind,
-          problems,
-        });
+        const held = yield* client.trash();
+        yield* doEach(
+          a.targets,
+          Effect.fnUntraced(function* (target) {
+            const { id, kind, label } = yield* inTrash(held, target);
+            const { problems } = yield* kind === "note"
+              ? client.restore(id)
+              : client.restoreView(id);
+            return { data: { restored: id, kind, problems }, line: `restored ${label}`, problems };
+          }),
+        );
       }, reported),
-    ).pipe(Command.withDescription("Bring a note (by id) or a view (by name) back")),
+    ).pipe(Command.withDescription("Bring notes (by id) or views (by name) back")),
     Command.make(
       "purge",
-      { target },
+      { targets },
       Effect.fn(function* (a) {
-        const found = yield* inTrash(a.target);
         const client = yield* Client;
-        if (found.kind === "note") yield* client.purge(found.id);
-        else yield* client.purgeView(found.id);
-        yield* out(
-          { purged: found.id, kind: found.kind },
-          () => `deleted ${found.label} permanently (it stays in backups until they expire)`,
+        const held = yield* client.trash();
+        yield* doEach(
+          a.targets,
+          Effect.fnUntraced(function* (target) {
+            const { id, kind, label } = yield* inTrash(held, target);
+            yield* kind === "note" ? client.purge(id) : client.purgeView(id);
+            return {
+              data: { purged: id, kind },
+              line: `deleted ${label} permanently (it stays in backups until they expire)`,
+            };
+          }),
         );
       }, reported),
     ).pipe(
       Command.withDescription(
-        "Delete a note or view in the trash permanently; it stays in backups until they expire",
+        "Delete notes or views in the trash permanently, without asking; they stay in backups until those expire",
       ),
     ),
   ]),

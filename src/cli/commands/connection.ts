@@ -18,6 +18,9 @@ import type { StoredOAuth } from "@/modules/access/domain/oauth";
 import { canBeToken } from "@/modules/access/domain/tokens";
 import { openCommand } from "@/shared/domain/platform";
 
+/** Someone is waiting to know whether it answers: past this, it doesn't. */
+const STATUS_WAIT = "5 seconds";
+
 export const status = Command.make(
   "status",
   {},
@@ -25,7 +28,7 @@ export const status = Command.make(
     const config = yield* ClientConfig;
     const profile = Option.getOrUndefined(config.profile);
     const who = profile?.author ?? (yield* Author);
-    const health = yield* (yield* Client).health().pipe(Effect.option);
+    const health = yield* (yield* Client).health().pipe(Effect.timeout(STATUS_WAIT), Effect.option);
     const ok = Option.isSome(health);
     const version = Option.getOrUndefined(health)?.version ?? null;
     const token = Option.isSome(config.token);
@@ -45,10 +48,11 @@ export const status = Command.make(
     yield* out(
       info,
       () =>
-        `${config.url}  ${other ? "not asked" : ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}${profile ? ` (agent ${profile.name}${profile.missing ? ", not signed in" : ""})` : ""}${other ? `\nPAD_URL names another server, ${other}: commands are refused until one of the two goes` : ""}`,
+        `${config.url}  ${other || profile?.missing ? "not asked" : ok ? "reachable" : "UNREACHABLE"}${version ? ` (${version})` : ""}${token ? " (token set)" : auth === "browser" ? " (signed in with the browser)" : ""}  as ${who}${profile ? ` (agent ${profile.name}${profile.missing ? ", not signed in" : ""})` : ""}${other ? `\nPAD_URL names another server, ${other}: commands are refused until one of the two goes` : ""}`,
     );
+    if (!ok) process.exitCode = 1;
   }, reported),
-).pipe(Command.withDescription("Show which server is in use"));
+).pipe(Command.withDescription("Show which server is in use; exits 1 when it doesn't answer"));
 
 export const login = Command.make(
   "login",

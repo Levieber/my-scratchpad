@@ -17,14 +17,15 @@ import {
   words,
 } from "@/cli/flags";
 import { line } from "@/cli/format";
-import { pad, out, outList, outSaved, tellSearch, reported, usage } from "@/cli/root";
-import { ApiError, Client } from "@/client/client";
+import { pad, out, outList, outSaved, tell, tellSearch, reported, usage } from "@/cli/root";
+import { ApiError, Client, type ListParams } from "@/client/client";
 import { formatResult, inputParams } from "@/modules/formulas/domain/formula";
 import { TRASH_DAYS } from "@/modules/notes/domain/trash";
 import { timeZoneFor } from "@/modules/search/domain/query";
+import { LIST_LIMIT, LIST_MOST } from "@/modules/search/domain/search-filters";
 import { isObject, LAYOUT_KEYS, readFormulaLines } from "@/modules/views/domain/layouts";
 import { optionOf, readNoteSort, sortOfOption, sortText } from "@/modules/views/domain/sorting";
-import type { View } from "@/shared/domain/domain";
+import type { ListedNote, View } from "@/shared/domain/domain";
 
 const findView = Effect.fn(function* (name: string) {
   const views = yield* (yield* Client).views();
@@ -43,6 +44,32 @@ const inputFlag = Flag.String("input").pipe(
   Flag.withDescription("A value the formulas read, 'name=value' (e.g. usd_brl=5.40); repeat it"),
   Flag.atLeast(0),
 );
+
+/**
+ * Up to `most` notes, over as many answers as that takes. The number is always sent, so that a full
+ * list is known by its length whatever a server has as its own.
+ */
+const listUpTo = Effect.fn(function* (most: number, search: ListParams) {
+  const client = yield* Client;
+  // By id: a note that changes meanwhile can move on to the next answer.
+  const found = new Map<string, ListedNote>();
+  for (let offset = 0; ; offset += LIST_MOST) {
+    const size = Math.min(most - offset, LIST_MOST);
+    const page = yield* client.list({ ...search, limit: size, ...(offset && { offset }) });
+    for (const note of page) found.set(note.id, note);
+    if (page.length < size || offset + size >= most) return [...found.values()];
+  }
+});
+
+/** Says that a full list isn't all there is; `counted` is missing when the server couldn't say. */
+const tellCut = (printed: number, counted: Option.Option<{ count: number }>) =>
+  Option.match(counted, {
+    onNone: () => tell(`${printed} notes, and there may be more: --limit <number> shows more.`),
+    onSome: ({ count }) =>
+      count > printed
+        ? tell(`${printed} of ${count} notes: --limit ${count} shows them all.`)
+        : Effect.void,
+  });
 
 export const ls = Command.make(
   "ls",
@@ -64,7 +91,7 @@ export const ls = Command.make(
       ),
       Flag.withDefault(false),
     ),
-    limit,
+    limit: limit.pipe(Flag.withDescription(`How many at most (default: ${LIST_LIMIT})`)),
     tz,
     sort: Flag.String("sort").pipe(
       Flag.withDescription(
@@ -78,8 +105,13 @@ export const ls = Command.make(
       Flag.withDescription("Print how many notes the search finds (every page), not the notes"),
       Flag.withDefault(false),
     ),
+    ids: Flag.Boolean("ids").pipe(
+      Flag.withDescription("Print only the ids, one per line, for a command that takes several"),
+      Flag.withDefault(false),
+    ),
   },
   Effect.fn(function* (a) {
+    if (a.ids && a.count) return yield* usage("One answer at a time: got --ids and --count.");
     // `@name` stands for a view's query, so it can be combined with more words.
     const expanded = yield* Effect.forEach(
       a.query,
@@ -119,14 +151,18 @@ export const ls = Command.make(
       const counted = yield* client.count(search);
       yield* out(counted, () => String(counted.count));
     } else {
-      const notes = yield* client.list({
+      const most = Option.getOrElse(a.limit, () => LIST_LIMIT);
+      const notes = yield* listUpTo(most, {
         ...search,
         sort: Option.getOrUndefined(a.sort) ?? (viewSort && sortText(viewSort)),
-        limit: Option.getOrUndefined(a.limit),
         ...(formula.length && { formula, input }),
       });
-      yield* outList(notes, notes.map(line), "(no notes)");
+      const found = a.ids ? notes.map((note) => note.id) : notes;
+      yield* outList(found, notes.map(a.ids ? (note) => note.id : line), "(no notes)");
+      if (notes.length >= most && !(yield* pad).json)
+        yield* tellCut(notes.length, yield* Effect.option(client.count(search)));
     }
+    return undefined;
   }, reported),
 ).pipe(Command.withAlias("list"), Command.withDescription("List / search; `@<view>` runs a view"));
 

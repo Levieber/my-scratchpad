@@ -10,10 +10,11 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { id, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
+import { id, ids, ifMatch, many, parent, tag, title, words } from "@/cli/flags";
 import { full, fullRevision, line, sectionLine } from "@/cli/format";
 import {
   chomp,
+  doEach,
   out,
   outSaved,
   outText,
@@ -393,16 +394,20 @@ export const set = Command.make(
 
 export const rm = Command.make(
   "rm",
-  { id, ifMatch },
+  { ids, ifMatch },
   Effect.fn(function* (a) {
-    yield* (yield* Client).delete(a.id, { ifMatch: Option.getOrUndefined(a.ifMatch) });
-    yield* out(
-      { deleted: a.id, trash: true },
-      () =>
-        `moved ${a.id} to the trash for ${TRASH_DAYS} days (pad trash restore ${a.id} brings it back)`,
+    const version = Option.getOrUndefined(a.ifMatch);
+    if (version !== undefined && a.ids.length > 1)
+      return yield* usage("--if-match is one note's version: remove that note by itself.");
+    const client = yield* Client;
+    return yield* doEach(a.ids, (note) =>
+      Effect.as(client.delete(note, { ifMatch: version }), {
+        data: { deleted: note, trash: true },
+        line: `moved ${note} to the trash for ${TRASH_DAYS} days (pad trash restore ${note} brings it back)`,
+      }),
     );
   }, reported),
 ).pipe(
   Command.withAlias("delete"),
-  Command.withDescription(`Delete a note: to the trash for ${TRASH_DAYS} days (pad trash)`),
+  Command.withDescription(`Delete notes: to the trash for ${TRASH_DAYS} days (pad trash)`),
 );

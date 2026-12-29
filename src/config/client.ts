@@ -112,6 +112,8 @@ export class ClientConfig extends Context.Service<
     readonly path: string;
     readonly url: string;
     readonly token: Option.Option<Redacted.Redacted>;
+    /** Whether that token is `PAD_TOKEN`'s, which a new sign-in wouldn't replace. */
+    readonly tokenInEnv: boolean;
     /**
      * The sign-in `pad login` made through the browser, when it is what authenticates: a token
      * from the environment or typed in at login comes first.
@@ -182,6 +184,7 @@ export class ClientConfig extends Context.Service<
           path,
           url: effective,
           token: Option.map(token, Redacted.make),
+          tokenInEnv: Option.isSome(fromEnv.token),
           oauth,
           otherUrl,
           profile: Option.map(Option.fromUndefinedOr(agent), (name): Profile => ({

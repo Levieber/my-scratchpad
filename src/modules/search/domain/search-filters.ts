@@ -5,6 +5,11 @@ import * as Schema from "effect/Schema";
 const filter = <S extends Schema.Top>(schema: S, description: string) =>
   schema.annotate({ description });
 
+/** How many notes a list has when nobody says. */
+export const LIST_LIMIT = 50;
+/** The most one answer has, whatever was asked: the rest is read from an `offset`. */
+export const LIST_MOST = 500;
+
 /** Who wrote and through what: a search's filters and the activity log's. */
 export const WRITER_FILTERS = {
   author: filter(

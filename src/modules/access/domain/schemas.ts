@@ -7,7 +7,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 
 import { limitTag } from "./limit";
-import { SCOPES } from "./scopes";
+import { SCOPES, TOKEN_SCOPES } from "./scopes";
 import { TOKEN_EXPIRIES } from "./tokens";
 
 export const TokenId = Schema.String.pipe(Schema.brand("TokenId"));
@@ -77,12 +77,10 @@ const Name = Schema.String.pipe(
   }),
 );
 
-const GRANTABLE = SCOPES.filter((scope) => !scope.endsWith(":public"));
-
 /** What `POST /api/tokens` takes. */
 export const NewToken = Schema.Struct({
   name: Name,
-  scopes: Schema.Array(Schema.Literals(GRANTABLE)).pipe(Schema.check(Schema.isMinLength(1))),
+  scopes: Schema.Array(Schema.Literals(TOKEN_SCOPES)).pipe(Schema.check(Schema.isMinLength(1))),
   expires_in: or(Schema.Literals(TOKEN_EXPIRIES), "30d"),
   author: or(Schema.Literals(["human", "token"]), "token"),
   client: Said,

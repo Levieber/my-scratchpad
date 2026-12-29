@@ -18,6 +18,7 @@ import {
   type PropertySort,
   sortKeyOf,
 } from "@/modules/properties/domain/properties";
+import { LIST_LIMIT, LIST_MOST } from "@/modules/search/domain/search-filters";
 import { columnOf, orderNotes } from "@/modules/views/domain/sorting";
 import type { Note } from "@/shared/domain/domain";
 import { nowIso, run } from "@/shared/storage/sql";
@@ -204,10 +205,10 @@ export const makeNoteSearch = (
       return yield* inIdOrder(ids);
     });
 
-  const list = ({ limit = 50, offset = 0, sort, ...query }: ListQuery = {}): Effect.Effect<
+  const list = ({ limit = LIST_LIMIT, offset = 0, sort, ...query }: ListQuery = {}): Effect.Effect<
     Note[]
   > => {
-    const size = Math.min(limit, 500);
+    const size = Math.min(limit, LIST_MOST);
     return searching(
       query,
       (from, filter) =>

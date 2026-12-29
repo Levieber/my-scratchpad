@@ -16,8 +16,11 @@ export type Operation<In = unknown, Out = unknown> = {
   open?: true;
   parameters?: readonly object[];
   takes?: Schema.ConstraintDecoder<In>;
-  /** The rule each wrong field breaks; `body`, a body that is no object, and any other field. */
-  rules?: { [Field in keyof In]?: Ruled } & { body: Ruled };
+  /**
+   * The rule each wrong field breaks, or how to tell it from what was sent; `body`, a body that is
+   * no object, and any other field.
+   */
+  rules?: { [Field in keyof In]?: Ruled | ((sent: unknown) => Ruled) } & { body: Ruled };
   gives: {
     status: 200 | 201 | 204;
     what: string;

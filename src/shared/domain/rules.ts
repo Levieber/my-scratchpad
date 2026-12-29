@@ -1,3 +1,4 @@
+import { TOKEN_SCOPES } from "@/modules/access/domain/scopes";
 import {
   PASSWORD_MAX,
   PASSWORD_MIN,
@@ -14,6 +15,8 @@ import { FORMULA_RULES } from "@/modules/formulas/domain/formula-rules";
 import { MAX_PINS } from "@/modules/notes/domain/pins";
 import { LEGACY_KINDS } from "@/modules/notes/domain/reference";
 import { SHARE_ADDRESSES } from "@/modules/sharing/domain/share-address";
+
+import { among, clip } from "./closest";
 
 /** `a, b or c`, with the language's own `or`. */
 export const oneOf = (names: readonly string[], or: string) =>
@@ -187,6 +190,8 @@ const DETAIL_RULES = {
   approvalQuery: () => "The approval goes in the body, not in the address: nothing was approved",
   noSession: () => "This request carries no session",
   tokenScopes: () => "scopes must be a non-empty array of valid non-public scopes",
+  tokenScopeUnknown: (scope: string) =>
+    `"${clip(scope)}" isn't a scope a token can have. ${among(scope, TOKEN_SCOPES).hint}`,
   tokenScopeNotHeld: (scope: string) =>
     `Cannot grant scope ${scope}: your credential or role does not hold it`,
   tokenExpiry: () => "expires_in must be 1h, 1d, 30d, or never",

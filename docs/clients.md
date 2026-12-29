@@ -39,7 +39,10 @@ A script reads it as much as a person does, so where each thing goes is a promis
 - **Stdout has only what the next command reads:** the notes of a list, or the id, the link or the token of what was made.
 - **Stderr has everything said about it:** a warning, a count, what else changed, and the `(no notes)` of a list that found nothing. A list prints nothing on stdout then, since a script would take those words for a note.
 - **`--json` is one document on stdout,** the empty list included. What is said about an answer is a field of it, or left out. An error is JSON on stderr.
-- **The exit status is 1 when anything asked for didn't happen,** output that couldn't be written included. Finding nothing is an answer, so it is 0.
+- **The exit status is 1 when anything asked for didn't happen,** output that couldn't be written included. Finding nothing is an answer, so it is 0. `pad status` asks whether the server answers, so one that doesn't is 1.
+- **Several ids are each tried,** in order: what worked is on stdout, and each failure on stderr with its id. Only a server that is gone, or that refuses the sign-in, stops it, and it says how many are left. With `--json`, one id has the object it always had and several have a list of them, so that a script for one goes on working (`doEach` in `src/cli/root.ts`).
+- **A list that was cut says so on stderr,** with how many there are and the flag that shows them.
+- **A refused sign-in names the command that makes another,** `pad login` or `pad agent add`, or `PAD_TOKEN` when that is what was refused: a new sign-in isn't used while it is set. The API can't say this, since it doesn't know who asks.
 - **Output that can't be written doesn't stop a command,** which would leave a change half done. It goes on, and ends with one line on stderr. When the reader left (`| head -1`), that isn't an error, and nothing is said.
 - **A note's control characters are marks on a terminal** (`^[`), since a terminal obeys them and someone else may have written them. Through a pipe the text is as it was saved.
 - **A file it saves replaces the old one only when whole** (`src/cli/save-file.ts`), so a disk that fills half way leaves the good one. That takes a folder it can write in, not only the file.

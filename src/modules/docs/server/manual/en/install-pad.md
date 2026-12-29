@@ -54,6 +54,15 @@ pad ls '#market'
 
 `pad --help` lists every command, and `pad status` says which server it uses. Without a sign-in it uses the server on this computer. On a machine with no browser, sign in with [an access token](access-tokens.md).
 
+`pad ls --ids` prints only the ids, for the commands that take several notes. Look at the list first, then move all of it to the trash:
+
+```sh
+pad ls '#old'
+pad rm $(pad ls --ids '#old')
+```
+
+A long list is cut, and `pad` says how many notes there are and how to see them all.
+
 ## Update it
 
 ```sh
