@@ -1125,9 +1125,12 @@ describe("what a visitor never learns of the owner's searches and tags", () => {
     expect(await body(`hello\n\n${notes}`)).toContain("hello");
   });
 
-  test("nor is one left for the page to show, even an empty one", async () => {
-    const { share: s } = await share((await post("- ~~~\ntext\n```pad-stat")).id);
-    expect(((await visit(s.path)).data as SharedNote).body).not.toContain("pad-stat");
+  test("nor is one left that is empty, or an example that the page doesn't show", async () => {
+    const example = '````md\n```pad-stat\nquery = "#secret-tag"\n```\n````';
+    for (const body of ["- ~~~\ntext\n```pad-stat", `---\n${example}\n---\nhello`]) {
+      const { share: s } = await share((await post(body)).id);
+      expect(((await visit(s.path)).data as SharedNote).body).not.toContain("pad-stat");
+    }
   });
 
   test("a footnote and an example of a block in code are shown as written", async () => {
