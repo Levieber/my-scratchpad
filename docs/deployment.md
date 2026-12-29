@@ -23,7 +23,7 @@ Attempts to sign in are counted by address, so an address that a caller can choo
 `src/app/server/security-headers.ts` adds them to every answer, and `SECURITY_POLICY` there turns one off alone. Three choices aren't obvious:
 
 - **`Strict-Transport-Security` leaves out `includeSubDomains` and `preload`,** which would decide for the other sites of the same domain.
-- **`/.well-known/` may be read from other sites,** since programs in a browser look there for how to sign in.
+- **`/.well-known/` may be read from other sites,** since programs in a browser look there for how to sign in. So may the app's icons, which a dashboard or a list of links shows beside its address.
 - **`Cross-Origin-Embedder-Policy`, `X-Download-Options` and `Expect-CT` are left out** on purpose.
 
 ## Logs & builds

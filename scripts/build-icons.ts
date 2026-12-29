@@ -3,8 +3,8 @@
 // build:icons`). The PNGs are committed: this only needs running when an SVG changes.
 //
 // Why PNGs at all: iOS ignores SVG for the home-screen icon (it wants `apple-touch-icon` as a
-// PNG), and Android's installer wants PNGs at 192 and 512 px.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+// PNG), and Android's installer wants PNGs at 192 and 512 px. favicon.ico holds a PNG too.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,7 +18,22 @@ const ICONS = [
   { source: "icon.svg", file: "icon-512.png", size: 512 },
   { source: "icon-maskable.svg", file: "icon-maskable-512.png", size: 512 },
   { source: "icon-maskable.svg", file: "apple-touch-icon.png", size: 180 },
+  { source: "icon.svg", file: "favicon.ico", size: 48 },
 ];
+
+/** A PNG as an ICO file with that one image: the file's header, the image's entry, the image. */
+const ico = (png: Buffer, size: number) => {
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(1, 2); // An icon, not a cursor.
+  head.writeUInt16LE(1, 4); // How many images.
+  head.writeUInt8(size, 6);
+  head.writeUInt8(size, 7);
+  head.writeUInt16LE(1, 10); // Color planes.
+  head.writeUInt16LE(32, 12); // Bits per pixel.
+  head.writeUInt32LE(png.length, 14);
+  head.writeUInt32LE(head.length, 18); // Where the image starts.
+  return Buffer.concat([head, png]);
+};
 
 const CHROME = [process.env["CHROME"], "google-chrome", "chromium", "chromium-browser"].filter(
   (c): c is string => Boolean(c),
@@ -33,6 +48,7 @@ if (!chrome) {
 const work = mkdtempSync(join(tmpdir(), "pad-icons-"));
 try {
   for (const { source, file, size } of ICONS) {
+    const shot = join(work, "icon.png");
     const page = join(work, "page.html");
     writeFileSync(
       page,
@@ -47,13 +63,15 @@ try {
       `--user-data-dir=${join(work, "profile")}`,
       "--default-background-color=00000000",
       `--window-size=${size},${size}`,
-      `--screenshot=${join(PUBLIC, file)}`,
+      `--screenshot=${shot}`,
       `file://${page}`,
     ]);
     if (!run.success) {
       console.error(`Rendering ${file} failed:\n${run.stderr.toString()}`);
       process.exit(1);
     }
+    const png = readFileSync(shot);
+    writeFileSync(join(PUBLIC, file), file.endsWith(".ico") ? ico(png, size) : png);
     console.log(`${file}  ${size}x${size}  from ${source}`);
   }
 } finally {

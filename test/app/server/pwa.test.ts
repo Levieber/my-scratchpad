@@ -101,6 +101,7 @@ describe("PWA icons", () => {
       "/icon-512.png",
       "/icon-maskable-512.png",
       "/apple-touch-icon.png",
+      "/favicon.ico",
     ])
       expect([path, (await get(path)).headers.get("cache-control")]).toEqual([
         path,
@@ -140,6 +141,35 @@ describe("PWA icons", () => {
     // Whatever address the bundler gave it, it has to answer with the icon.
     const { width, height } = await png(new URL(href!, new URL("/", server.url)).pathname);
     expect([width, height]).toEqual([180, 180]);
+  });
+
+  test("another site can show the app's icons, and nothing else of it", async () => {
+    const policy = async (path: string) =>
+      (await get(path)).headers.get("cross-origin-resource-policy");
+    for (const path of ["/favicon.ico", "/icon.svg", "/icon-192.png", "/apple-touch-icon.png"])
+      expect([path, await policy(path)]).toEqual([path, "cross-origin"]);
+    for (const path of ["/", "/sw.js", "/manifest.webmanifest", "/api/health"])
+      expect([path, await policy(path)]).toEqual([path, "same-origin"]);
+  });
+
+  test("the page links its tab icon, so what runs no JavaScript finds it too", async () => {
+    const page = await (await get("/")).text();
+    const href = /<link[^>]*rel="icon"[^>]*href="([^"]+)"/.exec(page)?.[1];
+    expect(href).toBeDefined();
+    const icon = await get(new URL(href!, new URL("/", server.url)).pathname);
+    expect([icon.status, icon.headers.get("content-type")]).toEqual([200, "image/svg+xml"]);
+    expect(await icon.text()).toBe(await (await get("/icon.svg")).text());
+  });
+
+  test("what asks for a site's icon without reading its page gets one at /favicon.ico", async () => {
+    const icon = await get("/favicon.ico");
+    expect([icon.status, icon.headers.get("content-type")]).toEqual([200, "image/x-icon"]);
+    const bytes = Buffer.from(await icon.arrayBuffer());
+    // An icon file with one image, which starts where the file says and is a PNG.
+    expect([bytes.readUInt16LE(2), bytes.readUInt16LE(4)]).toEqual([1, 1]);
+    const [length, start] = [bytes.readUInt32LE(14), bytes.readUInt32LE(18)];
+    expect(start + length).toBe(bytes.length);
+    expect(bytes.subarray(start + 1, start + 4).toString()).toBe("PNG");
   });
 });
 
@@ -317,7 +347,8 @@ describe("a prebuilt PWA", () => {
       expect(await res.text()).toBe(page);
       expect(res.headers.get("content-security-policy")).toBe(contentSecurityPolicy(false));
       // The page names hashed files; the page itself is what changes with a deploy.
-      expect(res.headers.get("cache-control")).toBe("no-cache");
+      // Whatever is in front of the server adds nothing to it, such as a script the policy refuses.
+      expect(res.headers.get("cache-control")).toBe("no-cache, no-transform");
     }
     const shared = await fetchPrebuilt("/s");
     expect([shared.status, await shared.text()]).toEqual([200, page]);
@@ -428,6 +459,14 @@ describe("building the PWA before serving it", () => {
         expect([res.status, res.headers.get("cache-control")]).toEqual([
           200,
           "public, max-age=31536000, immutable",
+        ]);
+        // The build gives the tab's icon a name of its own, and other sites can still show it.
+        const icon = /<link[^>]*rel="icon"[^>]*href="([^"]+)"/.exec(page)?.[1];
+        const policy = async (path: string) =>
+          (await fetch(new URL(path, builtServer.url))).headers.get("cross-origin-resource-policy");
+        expect([await policy(icon!), await policy(script!)]).toEqual([
+          "cross-origin",
+          "same-origin",
         ]);
         // Split: Settings, Shared, Trash, History, the table and the markdown renderer are chunks
         // of their own, prefetched and served.
