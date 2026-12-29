@@ -12,6 +12,7 @@ import {
   type BackupDay,
   byDay,
   dayName,
+  localDay,
   rulesOf,
   startAt,
   timeOf,
@@ -145,6 +146,8 @@ function DayList({ days }: { days: readonly BackupDay[] }) {
 export function BackupDays({ backups }: { backups: readonly Backup[] }) {
   const [chosen, setChosen] = useState("");
   const [start, setStart] = useState(0);
+  // A short list is paged from when the calendar skips a part of it.
+  const [paged, setPaged] = useState(false);
   const days = byDay(backups);
   const [latest] = days;
   if (!latest) return null;
@@ -162,9 +165,12 @@ export function BackupDays({ backups }: { backups: readonly Backup[] }) {
         <DateField
           label={t.backups.goToDay}
           value={chosen}
+          today={localDay()}
           onValueChange={(day) => {
             setChosen(day);
-            setStart(startAt(days, day));
+            const at = startAt(days, day);
+            setStart(at);
+            if (at > 0) setPaged(true);
           }}
           className="w-full"
         />
@@ -177,7 +183,7 @@ export function BackupDays({ backups }: { backups: readonly Backup[] }) {
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-semibold">{t.backups.byDay}</h3>
         <DayList days={page} />
-        {days.length > DAYS && (
+        {(paged || days.length > DAYS) && (
           <BackupPages
             days={page}
             first={from === 0}

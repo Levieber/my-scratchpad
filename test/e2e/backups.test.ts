@@ -25,9 +25,13 @@ const YEAR = ALL.filter((b) => !DROPPED.has(b));
 describeE2E("the backups of an account", () => {
   const { bucket } = memoryBucket();
   const app = useApp({ token: "backups-page-token", bucket });
-  const opened = async (width: number, locale = "en-US") => {
+  const opened = async (
+    width: number,
+    prepare = async (_page: Page): Promise<unknown> => undefined,
+  ) => {
     for (const b of YEAR) await bucket.write(PREFIX + b.name, new Uint8Array(b.bytes), "x/y");
-    const page = await (await app.context(width, locale)).newPage();
+    const page = await (await app.context(width)).newPage();
+    await prepare(page);
     await page.goto("/account/backups");
     await signIn(page, TEST_OWNER.password);
     await signInScreen(page).waitFor({ state: "detached" });
@@ -142,5 +146,52 @@ describeE2E("the backups of an account", () => {
 
     await page.getByRole("button", { name: "Older" }).click();
     await page.getByText(/^No backup is kept/).waitFor({ state: "detached" });
+  });
+
+  /** Has the server answer with one backup on each of these days, at `hour` in UTC. */
+  const only = (page: Page, days: string[], hour = 12) =>
+    page.route("**/api/backups", (route) =>
+      route.fulfill({
+        json: {
+          enabled: true,
+          every_hours: 6,
+          keep: "",
+          backups: days.map((d) => {
+            const taken_at = `${d}T${hour}:00:00.000Z`;
+            return { name: backupName(taken_at, DEFAULT_OWNER_ID), taken_at, bytes: 1 };
+          }),
+        },
+      }),
+    );
+
+  test("days that fit in one page can still be reached after the calendar skipped them", async () => {
+    const recent = [day(0).iso, day(1).iso, day(2).iso];
+    const page = await opened(320, (p) => only(p, recent));
+    await eventually(async () => expect(await rows(page).count()).toBe(3));
+    expect(await page.getByRole("button", { name: "Newer" }).count()).toBe(0);
+    await pick(page, day(2).iso);
+    await eventually(async () => expect(await rows(page).count()).toBe(1));
+    const newer = page.getByRole("button", { name: "Newer" });
+    await newer.focus();
+    await page.keyboard.press("Enter");
+    await eventually(async () => expect(await rows(page).count()).toBe(3));
+    // It stays while the list is this short, or whoever pressed it would lose their place.
+    expect(await newer.evaluate((el) => el === document.activeElement)).toBe(true);
+  });
+
+  test("the calendar opens on the day the list calls today, when it is tomorrow in UTC", async () => {
+    const page = await opened(320, async (p) => {
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send("Emulation.setTimezoneOverride", { timezoneId: "America/Sao_Paulo" });
+      await p.clock.setFixedTime("2027-01-01T01:00:00.000Z");
+      await only(p, ["2026-12-31"], 20);
+    });
+    await rows(page).first().getByText("Today").waitFor();
+    await page.getByRole("button", { name: /^Go to a day/ }).click();
+    const days = page.locator("[data-date]");
+    await days.first().waitFor();
+    expect(await page.locator('[data-date][tabindex="0"]').getAttribute("data-date")).toBe(
+      "2026-12-31",
+    );
   });
 });

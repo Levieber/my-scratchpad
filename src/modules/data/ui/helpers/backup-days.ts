@@ -5,8 +5,8 @@ import { locale, t } from "@/shared/ui/helpers/lang";
 
 export type BackupDay = { day: string; backups: [Backup, ...Backup[]] };
 
-/** The day of `at` here, as `YYYY-MM-DD`: near midnight it isn't the one in UTC. */
-export function localDay(at: string | number) {
+/** The day of `at`, or now, here, as `YYYY-MM-DD`: near midnight it isn't the one in UTC. */
+export function localDay(at: string | number = Date.now()) {
   const date = new Date(at);
   return formatIso(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
@@ -43,7 +43,7 @@ const weekday = dayFormat({ weekday: "short", month: "short", day: "numeric" });
 const withYear = dayFormat({ weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 /** What a row calls its day: today, or its date, with the year when it isn't this one. */
-export function dayName(day: string, today = localDay(Date.now())) {
+export function dayName(day: string, today = localDay()) {
   if (day === today) return t.backups.today;
   return day.slice(0, 4) === today.slice(0, 4) ? weekday(day) : withYear(day);
 }

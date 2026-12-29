@@ -29,6 +29,8 @@ export type DateFieldProps = {
   label: string;
   value: string;
   onValueChange: (iso: string) => void;
+  /** The day it opens on without a value. Defaults to the one in UTC, which isn't everyone's. */
+  today?: string | undefined;
   /** BCP 47 locale tag for weekday, month, and date formatting (defaults to the app's). */
   locale?: string | undefined;
   /** First day of the week (0 = Sunday .. 6 = Saturday). Defaults to Sunday (`0`). */
@@ -48,6 +50,7 @@ export function DateField({
   label,
   value,
   onValueChange,
+  today = todayIso(),
   locale = appLocale,
   weekStart = 0,
   placeholder = t.calendar.pickDate,
@@ -57,11 +60,11 @@ export function DateField({
 }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<CalendarView>("days");
-  const [focused, setFocused] = useState(() => (parseIso(value) ? value : todayIso()));
+  const [focused, setFocused] = useState(() => (parseIso(value) ? value : today));
   const focusPendingRef = useRef(false);
   const gridRef = useRef<HTMLTableElement | null>(null);
 
-  const active = parseIso(focused) ?? parseIso(todayIso())!;
+  const active = parseIso(focused) ?? parseIso(today)!;
   const { year, month, day } = active;
 
   useEffect(() => {
@@ -108,7 +111,7 @@ export function DateField({
         setOpen(next);
         if (next) {
           setView("days");
-          setFocused(parseIso(value) ? value : todayIso());
+          setFocused(parseIso(value) ? value : today);
         }
       }}
     >
