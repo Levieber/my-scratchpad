@@ -75,6 +75,12 @@ try = "Do the task with Tab, arrows, Enter and Escape. A row that moves keeps fo
 test = ["test/e2e/patterns.test.ts", "test/e2e/names.test.ts", "test/e2e/focus.test.ts"]
 
 [[check]]
+area = "What a button opens"
+when = ["src/modules/*/ui/components/**", "src/app/ui/components/**"]
+ask = "Can a form or a panel that opens in the page be closed from its top, and does it leave nothing behind?"
+try = "On a phone and on a computer, open it, make it fail, close it and open it again: the way to close it is in sight without scrolling, focus goes back to the button, and the old error is gone"
+
+[[check]]
 area = "Waiting"
 when = ["src/modules/*/ui/**/*.{ts,tsx}", "src/app/ui/components/**/*.tsx"]
 ask = "Before the first answer, does it say it is loading, and never \"nothing here\" or 0?"

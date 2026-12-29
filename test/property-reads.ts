@@ -2,13 +2,13 @@
 // a file without an import to hold a rule against (test/architecture.test.ts).
 import { parseSync } from "oxc-parser";
 
-type Node = { type: string; [key: string]: unknown };
+export type Node = { type: string; [key: string]: unknown };
 
-const isNode = (value: unknown): value is Node =>
+export const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && "type" in value;
 
 /** A property's name, unless it is worked out as the code runs. */
-const keyOf = (key: Node, computed: unknown) => {
+export const keyOf = (key: Node, computed: unknown) => {
   const name = computed || key.type === "Literal" ? key["value"] : key["name"];
   return typeof name === "string" ? name : undefined;
 };

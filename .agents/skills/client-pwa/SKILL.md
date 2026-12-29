@@ -16,7 +16,7 @@ One person's notes, on a computer and on a phone, often with a poor connection, 
 1. **Use the screen** you will change: `bun run dev`, with made-up notes. Try it at 320 px wide too. Hold what it already does against the rules below, and make a request fail: report what breaks one, even in code you don't touch.
 2. **Read what will be asked:** `bun run checklist screens --all`.
 3. **Look for the same kind of thing elsewhere:** another list with these rows, another dialog that deletes. What works the same looks, reads and is named the same on every screen. Change them together, or say in your report which ones now differ and why.
-4. **Write down every state** of what you will build, before its first line: not read yet, empty, one, many, very long, being changed, failed, offline, and for someone who may not do it. Most mistakes here are a state that nobody drew.
+4. **Write down every state** of what you will build, before its first line: not read yet, empty, one, many, very long, being changed, failed, offline, opened by a button and closed again, and for someone who may not do it. Most mistakes here are a state that nobody drew.
 5. **Compare the request with the rules below,** at both ends of a setting too. Where it would break one, keep the rule and do the rest: text made smaller for reading, and still `1rem` where one types. Say so in your report, and never write a test that expects the broken rule.
 
 ## 2. Choose the control
@@ -141,7 +141,7 @@ useQuery({ queryKey: keys.count(text), queryFn: text === null ? skipToken : coun
 
 These need no example:
 
-- **Dates and numbers are in the app's language,** not the browser's or the server's. Text in another language, such as an error in English, is marked with its `lang`.
+- **Dates and numbers are in the app's language,** not the browser's or the server's, and a moment is shown in the time zone chosen in Settings. Where the server decides by another clock, such as which day a backup counts for, show both. Text in another language, such as an error in English, is marked with its `lang`.
 - **What a person wrote is shown as they wrote it:** a title or a tag is plain text, never read as Markdown or HTML. Changes how a note is shown: load `security` now.
 - **Announce what changes without taking focus,** such as "Saved", in a live region that is on the page before its text is (`useSaid`). One that arrives with its text is often not read out.
 - **Count time that passes with `performance.now()`,** not with the clock: it can be set back, and the wait then doesn't end.
@@ -173,7 +173,7 @@ These need no example:
 
 ## 6. See it work
 
-1. **Test what a person notices,** in a browser (`test/e2e/`): find things by their role and name, as they would. Hold the answer back (`holdNext`), fail it (`failing`), and go offline. A layout gets a test that measures it, and that you saw fail.
+1. **Test what a person notices,** in a browser (`test/e2e/`): find things by their role and name, as they would. Hold the answer back (`holdNext`), fail it (`failing`), and go offline. A layout gets a test that measures it, and that you saw fail. Before you count things or say that one is gone, wait for what shows that the change is over, such as the last row to arrive or a list that has finished closing: a count taken at once passes here and fails on a slower machine.
 2. **Run the area's browser tests, and these:**
 
    ```sh
