@@ -7,6 +7,10 @@ const BOX = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/;
 // backtick) and closes on the same character, at least as many, with nothing after them.
 const OPEN = /^\s*(`{3,}(?=[^`]*$)|~{3,})/;
 
+/** A list item's marker with the space around it, then its text. */
+const ITEM = /^(\s*(?:[-*+]|\d{1,9}[.)])[ \t]+)(\S.*)$/;
+const STARTS_BLOCK = /^\s*(?:`{3}|~{3}|#{1,6}(?:\s|$)|>)/;
+
 export type Task = { /** 0-based line in the body. */ line: number; done: boolean };
 
 /**
@@ -26,20 +30,54 @@ export function tasks(body: string): Task[] {
   return found;
 }
 
-/** Follows lines through code fences: `isCode` says whether a line is a fence or inside one. */
+/** The column a line's text starts at, with a tab reaching the next multiple of four. */
+function columnOf(space: string): number {
+  let column = 0;
+  for (const char of space) column += char === "\t" ? 4 - (column % 4) : 1;
+  return column;
+}
+
+/**
+ * Follows lines through code fences: `isCode` says whether a line is a fence or inside one. A
+ * fence is indented by three spaces at most, counted from the text of the list item it is in.
+ * Further in, its backticks are only text, and taking them for a fence hides every task below. It
+ * ends with that item, even when nothing closes it.
+ */
 function fenceWalker() {
   let fence: string | null = null;
+  /** The column the text of each list item around the line starts at, outermost first. */
+  const items: number[] = [];
+  let afterBlank = true;
   let opened = -1;
   let line = -1;
+  const isFence = (column: number) => column - (items.at(-1) ?? 0) < 4;
   return {
     isCode(text: string) {
       line++;
+      const space = /^\s*/.exec(text)![0];
+      if (space.length === text.length) {
+        afterBlank = true;
+        return fence !== null;
+      }
+      const column = columnOf(space);
+      const item = ITEM.exec(text);
+      // Plain text right below an item goes on with it, however little it is indented.
+      const starts = STARTS_BLOCK.test(text);
+      while (column < (items.at(-1) ?? 0)) {
+        const outside = items.at(-2) ?? 0;
+        if (!afterBlank && !item && !(starts && column - outside < 4)) break;
+        items.pop();
+        fence = null;
+      }
+      afterBlank = false;
       if (fence) {
         const close = /^\s*(`{3,}|~{3,})\s*$/.exec(text)?.[1];
-        if (close && close[0] === fence[0] && close.length >= fence.length) fence = null;
+        if (close && close[0] === fence[0] && close.length >= fence.length && isFence(column))
+          fence = null;
         return true;
       }
-      fence = OPEN.exec(text)?.[1] ?? null;
+      if (item) items.push(columnOf(item[1]!.replace(/\S/g, " ")));
+      fence = item || isFence(column) ? (OPEN.exec(item ? item[2]! : text)?.[1] ?? null) : null;
       if (fence) opened = line;
       return fence !== null;
     },

@@ -55,5 +55,24 @@ describe("tasks", () => {
     test("a fence inside a list item or an indented fence still counts", () => {
       expect(lines("- item\n  ```\n  - [ ] fake\n  ```\n- [ ] real")).toEqual([4]);
     });
+
+    test("backticks indented by four spaces or more are text, and hide no task below them", () => {
+      const body = "- [x] one\n\ntext\n    ```\n\n- [ ] two\n- [ ] three";
+      expect(lines(body)).toEqual([0, 5, 6]);
+      expect(progress(body)).toEqual({ done: 1, total: 3 });
+      expect(lines("```\n    ```\n- [ ] fake\n```\n- [ ] real")).toEqual([4]);
+    });
+
+    test("inside a list they are counted from the item's text, with spaces or a tab", () => {
+      expect(lines("1. step\n    ```\n    - [ ] fake\n    ```\n- [ ] real")).toEqual([4]);
+      expect(lines("- a\n  - b\n\n    ```\n    - [ ] fake\n    ```\n- [ ] real")).toEqual([6]);
+      expect(lines("- a\n\t```\n\t- [ ] fake\n\t```\n- [ ] real")).toEqual([4]);
+      expect(lines("- a\n\ntext\n    ```\n- [ ] real")).toEqual([4]);
+    });
+
+    test("a fence may open beside the item's marker, and ends with its item", () => {
+      expect(lines("- ```\n  - [ ] fake\n  ```\n- [ ] real")).toEqual([3]);
+      expect(lines("- item\n  ```\n  - [ ] fake\n- [ ] real")).toEqual([3]);
+    });
   });
 });

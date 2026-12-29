@@ -1,3 +1,5 @@
+import type { BlockNode } from "@tanstack/markdown";
+import { parseMarkdown } from "@tanstack/markdown/parser";
 // Checklists as laws: which lines of a body are tasks (src/modules/notes/domain/checklist.ts) and what ticking
 // one does (src/modules/editor/ui/helpers/checklist-edit.ts), on bodies built from lines whose role is known.
 import { law } from "@test/laws";
@@ -179,5 +181,80 @@ law("checklists: the tasks are the checkboxes outside code, and a tick changes o
       }),
       beyond: [toggleTask(body, found.length), toggleTask(body, -1)],
     };
+  },
+});
+
+/** Whether each box the Read view's parser finds is ticked, in order. */
+const boxes = (blocks: readonly BlockNode[]): boolean[] =>
+  blocks.flatMap((block) =>
+    block.type === "list"
+      ? block.items.flatMap((item) => [
+          ...(item.checked === undefined ? [] : [item.checked]),
+          ...boxes(item.children),
+        ])
+      : [],
+  );
+
+type Fenced = "task-in-code" | "indented-backticks-are-text" | "fence-in-item";
+
+law("checklists: the tasks counted are the boxes the Read view shows", {
+  statement:
+    "tasks() finds as many tasks as the Read view's parser finds boxes, ticked alike and in the same order, wherever a code fence is indented.",
+  authority: "src/modules/notes/domain/checklist.ts",
+  limits:
+    "Bodies of up to 8 lines from a fixed set, without tabs, which the parser doesn't count as columns.",
+  inputs: fc.array(
+    fc.constantFrom(
+      "- [ ] a",
+      "- [x] b",
+      "  - [ ] c",
+      "    - [x] d",
+      "- item",
+      "1. step",
+      "  - sub",
+      "",
+      "",
+      "text",
+      "  text",
+      "    code",
+      "# title",
+      "~~~",
+      "    ~~~",
+      "- ```",
+      "```",
+      "```",
+      "  ```",
+      "   ```",
+      "    ```",
+      "    ```",
+      "      ```",
+    ),
+    { maxLength: 8 },
+  ),
+  runs: 2000,
+  states: ["task-in-code", "indented-backticks-are-text", "fence-in-item"],
+  constructed: [
+    {
+      name: "backticks too far in to open code, above a task",
+      enters: ["indented-backticks-are-text"],
+      input: ["- [x] b", "", "text", "    ```", "", "- [ ] a"],
+    },
+    {
+      name: "the same backticks inside a step, where they do",
+      enters: ["fence-in-item", "task-in-code"],
+      input: ["1. step", "    ```", "    - [x] d", "    ```", "- [ ] a"],
+    },
+  ],
+  model: (lines) => boxes(parseMarkdown(lines.join("\n")).children),
+  run: (lines, reach: (state: Fenced) => void) => {
+    const body = lines.join("\n");
+    const found = tasks(body);
+    const { children } = parseMarkdown(body);
+    if (found.length < lines.filter((text) => text.includes("[")).length) reach("task-in-code");
+    if (lines.includes("    ```") && !JSON.stringify(children).includes('"code"'))
+      reach("indented-backticks-are-text");
+    if (children.some((b) => b.type === "list" && JSON.stringify(b).includes('"code"')))
+      reach("fence-in-item");
+    return found.map(({ done }) => done);
   },
 });
