@@ -248,7 +248,8 @@ const LEAD = /^([^\S\r]*)((?:(?:[-*+]|\d{1,9}[.)])[ \t]+)*)/;
 
 /**
  * The body with the tabs that indent its lines as the spaces they stand for, for the Markdown
- * parser: it doesn't count a tab as indentation, so a list nested with tabs comes out flat. Only
+ * parser: it doesn't count a tab as indentation, so a list nested with tabs comes out flat
+ * (https://github.com/TanStack/markdown/issues/58). Once it does, this can go. Only
  * what is read to be shown goes through here, never what is saved. A tab in the text of a code
  * block stays, and so does one in a quote. A marker further in than the parser looks for one is
  * brought to where it does, with all that is in its item. Whatever looks for the blocks that the

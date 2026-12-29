@@ -418,6 +418,7 @@ describe("a tab that indents a line counts as the columns up to the next multipl
   });
 
   // Once this one fails, the parser counts tabs by itself: `tabsAsSpaces` can go, and this with it.
+  // https://github.com/TanStack/markdown/issues/58
   test.failing("the parser counts it without help", () => {
     expect(parseMarkdown("- a\n\t- b").children).toHaveLength(1);
   });
