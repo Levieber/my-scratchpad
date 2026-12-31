@@ -28,11 +28,15 @@ const NON_LITERAL_PATH = /[<>*{}[\]|]|\.\.\.|…|\s|:/;
 /** Add `<!-- docs-ignore -->` on a line to skip an intentional example or placeholder path. */
 const IGNORE_MARKER = "<!-- docs-ignore -->";
 
-/** Files a skill keeps apart, as `<skill>/references/<file>`, each with why only some runs need it. */
+/**
+ * Files a skill keeps apart, as `<skill>/references/<file>`, each with why only some runs need it.
+ * An agent may never open one, so the rule that can't be missed is in the step that names it, and
+ * the file is long enough to be in the way of the other runs.
+ */
 const REFERENCES: Record<string, string> = {};
 
 /** What examples import that is made up on purpose, so that it stays true when the code changes. */
-const MADE_UP = new Set(["@/modules/labels/domain/labels"]);
+const MADE_UP = new Set<string>();
 
 /** Projects whose issues a comment or a document may link, each with what we depend on it for. */
 const OUTSIDE_ISSUES: Record<string, string> = {

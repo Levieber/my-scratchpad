@@ -33,17 +33,15 @@ A slow answer can be any of them: a fast query, and then half a second of proces
 
 **Use enough data.** Made-up workspaces are small, and what is slow grows. `bun run measure --grow <path>` reads a small workspace, one with ten times as much, and then the same beside another account with as much. `--notes=20000` sets how many notes are added, `--each=1000` how many files, shared links, deleted notes and the like, and `--accounts=5` how many accounts. When the cost comes from something the workspace doesn't have, add it in `test/e2e/busy-account.ts`, and keep it: the pictures then show it too.
 
-**See the same workspace.** `bun run screenshots:busy` takes the same `--notes`, `--each` and `--like`, so what was slow to answer can be looked at, and what looks wrong can be measured.
-
 **Is it slow only for the person?** Ask them to run `pad export - | bun run measure --describe` in a terminal of their own. It prints only numbers: how many notes, how long, and how many tags, links and tasks each has. Pass them on with `--grow --like='<what it printed>'`, and the made-up notes have that shape. Don't run the export yourself, and don't ask for the notes.
 
-**Compare like with like.** Measure `main` in a worktree of its own (`git worktree add --detach .worktrees/measure-main origin/main`, then `bun install` there) and your branch in yours: the same command, one after the other. Run each twice. A difference smaller than the one between two runs of the same code is noise.
+**Compare like with like.** Measure `main` in a worktree of its own (`git worktree add --detach .worktrees/measure-main origin/main`, then `bun install` there) and your branch in yours: the same command, one after the other, twice each. A difference smaller than the one between two runs of the same code is noise.
 
-**A busy computer spoils every time you measure,** and the same key press can take 30 ms or 1,000. `bun run measure` and `bun run test:quick` warn when it is busy. For anything else, look at `top` first. In a virtual machine, such as WSL, none of them sees what runs outside it, so no warning isn't proof: two runs that disagree are a busy computer too.
+**A busy computer spoils every time you measure.** `bun run measure` and `bun run test:quick` warn when it is busy. For anything else, look at `top` first. In a virtual machine, such as WSL, none of them sees what runs outside it: two runs that disagree are a busy computer too.
 
 - **Start nothing beside a measurement:** no tests, build, server, second agent or measurement of the other branch. Wait for what you started before.
 - **Busy with something that isn't yours?** Don't stop it. Ask the user, or go on with what a busy computer doesn't change: how many queries, their plans, bytes, and what renders.
-- **Can't get it quiet?** Take turns, `main`, yours, `main`, yours, at least three times each, and compare the medians. Say in the report that it was busy. If the ranges overlap, you don't know which is faster: say that.
+- **Can't get it quiet?** Take turns, `main`, yours, `main`, yours, at least three times each, and compare the medians. If the ranges overlap, you don't know which is faster: say that.
 
 ## 3. Find the cause
 
@@ -52,11 +50,10 @@ A slow answer can be any of them: a fast query, and then half a second of proces
 Look where the measurement points:
 
 - **Time to answer:** a query for each row, or one that reads far more rows than it answers with ("In the database" below). Waiting for one thing after another when they could go together.
-- **Processor:** the same work for every row, key press or poll, such as parsing the same text again, sorting inside a loop, or making an answer that didn't change.
+- **Processor:** the same work for every row, key press or poll, or making an answer that didn't change.
 - **Memory:** a whole file or every note held at once instead of a part at a time. Something that is added to and never cleared: a cache with no limit, a listener, an object URL. Run it 20 times: memory that keeps growing is held by something.
 - **What the app shows:** state kept high up, so that one key redraws the page. Rows drawn past the screen. A placeholder that stays up longer than its wait.
 - **What the app downloads:** a library for one function, or code for a screen that isn't open.
-- **Anywhere:** work that nobody sees, such as fields the reader doesn't use.
 
 ## 4. Make it cheaper
 
@@ -65,10 +62,8 @@ Take the largest cost first, and only that one. Prefer the first of these that i
 1. **Don't do it,** or do it once instead of once per row.
 2. **Do less:** a limit, fewer fields, only what changed.
 3. **Do it later,** when someone opens it.
-4. **Do it a better way:** a `Map` instead of a search in a loop, a part at a time instead of all in memory, a built-in instead of a library, an index in the database. An index slows every write, and it is a migration: load `risky-change` now.
+4. **Do it a better way.** An index in the database slows every write, and it is a migration: load `risky-change` now.
 5. **Keep the result.** A cache is the last choice, because it can be wrong: it needs whose data it is in its key, a limit, and what clears it.
-
-**Watch what you pay with.** Less time often costs memory, and a smaller download costs a wait later. Measure that one too.
 
 **What it answers stays the same.** Before you rewrite a query, have a test with the cases that are easy to lose: none, two that tie, upper and lower case, one in the trash, and another account's. **Never drop the account's filter to save time.**
 
@@ -96,19 +91,7 @@ Don't time the development build: it is slower, and renders twice on purpose.
 
 ## In the database
 
-**A query inside a loop is the first suspect.** Each is quick alone, and there is one for every note:
-
-```ts
-// Wrong: 2,000 cards, 2,001 queries
-const cards = yield * store.cards(ownerId);
-for (const card of cards) card.folder = yield * store.folder(ownerId, card.folder_id);
-
-// Right: two, however many cards
-const cards = yield * store.cards(ownerId);
-const ids = cards.map((card) => card.folder_id);
-const folders = yield * store.foldersById(ownerId, ids);
-for (const card of cards) card.folder = folders.get(card.folder_id);
-```
+**A query inside a loop is the first suspect.** Each is quick alone, and there is one for every note. Read what all the rows need with one query, by their ids, and put it together in memory.
 
 **Then a query that reads too many rows.** Its plan says so. `bun run measure --grow <path>` prints the plan of each query a route runs, and how many times it ran. For one that no route runs yet, this uses the real tables, empty, and reads nobody's data:
 
