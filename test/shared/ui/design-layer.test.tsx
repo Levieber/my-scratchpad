@@ -30,7 +30,12 @@ import {
 import { DateField } from "@/shared/ui/components/controls/date-field";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { IconButton } from "@/shared/ui/components/controls/icon-button";
-import { InputGroup } from "@/shared/ui/components/controls/input-group";
+import {
+  InputGroup,
+  InputGroupSign,
+  isNegativeText,
+  toggleSign,
+} from "@/shared/ui/components/controls/input-group";
 import { FilterMultiSelect, MultiSelect } from "@/shared/ui/components/controls/multi-select";
 import { FilterSelect, InputGroupSelect, Select } from "@/shared/ui/components/controls/select";
 import { Switch } from "@/shared/ui/components/controls/switch";
@@ -496,6 +501,7 @@ describe("design layer", () => {
             onValueChange={() => {}}
             search={{ label: "Find a currency", empty: "No currency is called" }}
           />
+          <InputGroupSign label="Amount negative" negative={false} onToggle={() => {}} />
           <Input aria-label="Amount" value="10" onValueChange={() => {}} />
         </InputGroup>
         <MultiSelect
@@ -566,5 +572,16 @@ describe("design layer", () => {
       />,
     );
     expect(slotsOf(html).filter((s) => !s.startsWith("pad-"))).toEqual([]);
+  });
+
+  test("InputGroupSign toggles the leading minus on empty, positive and negative text", () => {
+    expect(isNegativeText("")).toBe(false);
+    expect(isNegativeText("10")).toBe(false);
+    expect(isNegativeText("-")).toBe(true);
+    expect(isNegativeText("-10.5")).toBe(true);
+    expect(toggleSign("")).toBe("-");
+    expect(toggleSign("-")).toBe("");
+    expect(toggleSign("10.5")).toBe("-10.5");
+    expect(toggleSign("-10.5")).toBe("10.5");
   });
 });

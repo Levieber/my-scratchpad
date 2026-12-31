@@ -4,7 +4,7 @@
 // tags (`amount:brl-42.50`), free text goes into the body, since a tag can't hold it.
 import { sameTitle } from "@/modules/notes/domain/links";
 import { deriveTitle } from "@/modules/notes/domain/title";
-import { readValue } from "@/modules/properties/domain/properties";
+import { joinMoney, readValue, splitMoney } from "@/modules/properties/domain/properties";
 import { normTags } from "@/modules/properties/domain/tags";
 import { type Ruled, type RuleName, ruled } from "@/shared/domain/rules";
 
@@ -59,16 +59,29 @@ export const FIELD_NAME = /^[a-z][a-z0-9_-]*$/;
 export const CHOICE_VALUE = /^[^\s,:]+$/;
 
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
-const MONEY = /^([a-z]{3})-(-?\d+(?:\.\d+)?)$/;
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
 /** What a field holds before anyone types: its default, `today` read as the day given. */
 export const defaultAnswer = (field: FormField, today: string): string =>
   field.default === "today" && field.type === "date" ? today : (field.default ?? "");
 
-/** Every field's starting answer, for a form shown empty. */
-export const defaultAnswers = (form: PadFormData, today: string): Record<string, string> =>
-  Object.fromEntries(form.fields.map((f) => [f.name, defaultAnswer(f, today)]));
+/**
+ * Every field's starting answer, for a form shown empty. A plain money default gets the field's
+ * currency, else the `currency` given, so what is sent is what the form shows.
+ */
+export const defaultAnswers = (
+  form: PadFormData,
+  today: string,
+  currency: string,
+): Record<string, string> =>
+  Object.fromEntries(
+    form.fields.map((f) => {
+      const answer = defaultAnswer(f, today);
+      if (f.type !== "money") return [f.name, answer];
+      const money = splitMoney(answer, f.currency ?? currency);
+      return [f.name, joinMoney(money.currency, money.amount)];
+    }),
+  );
 
 const fail = (rule: RuleName, ...params: string[]) => ({
   ok: false as const,
@@ -85,9 +98,8 @@ function tagValue(
     return NUMBER.test(text) ? { ok: true, value: text } : fail("formNumber");
   if (field.type === "money") {
     const lower = text.toLowerCase();
-    if (MONEY.test(lower) && readValue(lower).type === "money") return { ok: true, value: lower };
-    if (NUMBER.test(text) && field.currency)
-      return { ok: true, value: `${field.currency}-${text}` };
+    if (readValue(lower).type === "money") return { ok: true, value: lower };
+    if (NUMBER.test(text) && field.currency) return { ok: true, value: `${field.currency}${text}` };
     if (NUMBER.test(text)) return fail("formCurrency");
     return fail("formAmount");
   }

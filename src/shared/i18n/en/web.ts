@@ -1140,6 +1140,7 @@ export const web = {
     add: "Add property…",
     names: "Property names",
     currency: (name: string) => `${name} currency`,
+    negative: (name: string) => `${name} negative`,
     pickCurrency: "Pick a currency",
     currencies: "Currencies",
     findCurrency: "Find a currency",

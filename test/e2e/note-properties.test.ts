@@ -131,6 +131,13 @@ describeE2E("note properties", () => {
     await page.getByRole("radio", { name: "EUR", exact: true }).click();
     await waitForTags(app, note.id, (tags) => tags.includes("amount:eur-42.50"));
 
+    // The sign toggle flips a money property without leaving the decimal keypad.
+    const sign = drawer(page).getByRole("button", { name: "amount negative" });
+    expect(await sign.getAttribute("aria-pressed")).toBe("true");
+    await sign.click();
+    expect(await sign.getAttribute("aria-pressed")).toBe("false");
+    await waitForTags(app, note.id, (tags) => tags.includes("amount:eur42.50"));
+
     // Typing in the text value offers the values other notes already use.
     await drawer(page).getByLabel("place", { exact: true }).fill("cafe");
     await page.getByRole("option", { name: `cafe-${stamp}`, exact: true }).waitFor();

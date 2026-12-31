@@ -90,13 +90,14 @@ describeE2E("language", () => {
     });
     const page = await openPtBr(app, `/notes/${id}`);
     const form = page.locator("[data-slot=pad-form]");
-    await form.getByRole("button").first().click();
+    const submit = form.getByRole("button", { name: "Adicionar" });
+    await submit.click();
     await form.getByText("Obrigatório", { exact: true }).waitFor();
     await form.getByRole("textbox").fill("dez");
-    await form.getByRole("button").first().click();
+    await submit.click();
     await form.getByText("Digite um número, como 42.5").waitFor();
     await form.getByRole("textbox").fill("10");
-    await form.getByRole("button").first().click();
+    await submit.click();
     await form.getByText("Nenhuma nota tem o título “Página que não existe”").waitFor();
     // One voice for each: the element says its language, and nothing of the other is in it.
     const failed = page.locator("[data-slot=pad-progress] [lang=en]");

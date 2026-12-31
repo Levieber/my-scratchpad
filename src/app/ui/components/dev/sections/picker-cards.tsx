@@ -3,7 +3,13 @@ import { useState } from "react";
 import { DateMultiCard } from "@/app/ui/components/dev/sections/date-multi-card";
 import { ShowcaseCard, StateRow } from "@/app/ui/components/dev/workbench-frame";
 import { FormField } from "@/shared/ui/components/controls/form-field";
-import { GROUP_INPUT, InputGroup } from "@/shared/ui/components/controls/input-group";
+import {
+  GROUP_INPUT,
+  InputGroup,
+  InputGroupSign,
+  isNegativeText,
+  toggleSign,
+} from "@/shared/ui/components/controls/input-group";
 import {
   FilterSelect,
   InputGroupSelect,
@@ -97,7 +103,7 @@ export function PickerCards() {
             onValueChange={noop}
           />
         </StateRow>
-        <FormField label="Amount (InputGroup + InputGroupSelect)">
+        <FormField label="Amount (InputGroup + InputGroupSelect + InputGroupSign)">
           <InputGroup>
             <InputGroupSelect
               label="Currency"
@@ -105,6 +111,11 @@ export function PickerCards() {
               value={currency}
               onValueChange={setCurrency}
               search={{ label: "Find a currency", empty: "No currency is called" }}
+            />
+            <InputGroupSign
+              label="Amount negative"
+              negative={isNegativeText(amount)}
+              onToggle={() => setAmount(toggleSign(amount))}
             />
             <Input
               value={amount}

@@ -7,6 +7,7 @@ import {
   formTemplate,
   type PadFormData,
 } from "@/modules/blocks/domain/forms";
+import { readValue } from "@/modules/properties/domain/properties";
 import { ruled } from "@/shared/domain/rules";
 
 const form: PadFormData = {
@@ -29,6 +30,25 @@ const form: PadFormData = {
 };
 
 const today = "2026-12-15";
+
+describe("defaultAnswers", () => {
+  const starting = (field: { default?: string; currency?: string }) =>
+    defaultAnswers(
+      {
+        ...form,
+        fields: [{ name: "amount", label: "Amount", type: "money", required: true, ...field }],
+      },
+      today,
+      "usd",
+    )["amount"];
+
+  test("a plain money default starts in the currency the form shows", () => {
+    expect(starting({ default: "-50", currency: "brl" })).toBe("brl-50");
+    expect(starting({ default: "-50" })).toBe("usd-50");
+    expect(starting({ default: "eur7", currency: "brl" })).toBe("eur7");
+    expect(starting({ currency: "brl" })).toBe("");
+  });
+});
 
 describe("formEntry", () => {
   test("makes properties from typed answers and the title from the title field", () => {
@@ -58,13 +78,21 @@ describe("formEntry", () => {
     expect(result.ok && result.entry.title).toBe("**What:** Lunch");
   });
 
-  test("reads a plain amount in the field's currency", () => {
+  test("an amount keeps the sign it was typed with", () => {
     const withCurrency = {
       ...form,
       fields: form.fields.map((f) => (f.name === "amount" ? { ...f, currency: "brl" } : f)),
     };
-    const result = formEntry(withCurrency, { description: "x", amount: "10" }, today);
-    expect(result.ok && result.entry.tags).toContain("amount:brl-10");
+    const kept = (amount: string): unknown => {
+      const result = formEntry(withCurrency, { description: "x", amount }, today);
+      const tag = result.ok && result.entry.tags.find((t) => t.startsWith("amount:"));
+      return tag ? readValue(tag.slice("amount:".length)) : result;
+    };
+    const brl = (number: number) => ({ type: "money", currency: "brl", number });
+    expect(kept("10")).toEqual(brl(10));
+    expect(kept("-10")).toEqual(brl(-10));
+    expect(kept("brl42.50")).toEqual(brl(42.5));
+    expect(kept("BRL-42.50")).toEqual(brl(-42.5));
   });
 
   test("reports each wrong field", () => {
@@ -86,7 +114,7 @@ describe("formEntry", () => {
   });
 
   test("starts a date at today", () => {
-    expect(defaultAnswers(form, today)["when"]).toBe(today);
+    expect(defaultAnswers(form, today, "usd")["when"]).toBe(today);
   });
 });
 

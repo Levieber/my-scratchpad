@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   compileRules,
   isHalfCondition,
+  joinMoney,
   matcherOf,
   parseCondition,
   propertyOf,
@@ -10,6 +11,7 @@ import {
   readValue,
   ruleFor,
   sortNotes,
+  splitMoney,
 } from "@/modules/properties/domain/properties";
 
 describe("readValue", () => {
@@ -31,6 +33,27 @@ describe("readValue", () => {
     expect(readValue("brl-42.50")).toEqual({ type: "money", currency: "brl", number: -42.5 });
     expect(readValue("usd1200")).toEqual({ type: "money", currency: "usd", number: 1200 });
     for (const text of ["abc12", "brl", "brl-", "brlx1"]) expect(readValue(text).type).toBe("text");
+  });
+});
+
+describe("splitMoney and joinMoney", () => {
+  test("splits stored values, partial drafts and plain defaults without losing the sign or currency", () => {
+    expect(splitMoney("", "brl")).toEqual({ currency: "brl", amount: "" });
+    expect(splitMoney("brl-42.50", "usd")).toEqual({ currency: "brl", amount: "-42.50" });
+    expect(splitMoney("BRL42.50", "usd")).toEqual({ currency: "brl", amount: "42.50" });
+    expect(splitMoney("brl-", "usd")).toEqual({ currency: "brl", amount: "-" });
+    expect(splitMoney("-50", "brl")).toEqual({ currency: "brl", amount: "-50" });
+    expect(splitMoney("50", "brl")).toEqual({ currency: "brl", amount: "50" });
+    expect(splitMoney("abc", "brl")).toEqual({ currency: "brl", amount: "abc" });
+  });
+
+  test("joins a currency and amount, keeping a typed currency instead of doubling it", () => {
+    expect(joinMoney("brl", "")).toBe("");
+    expect(joinMoney("brl", "42.50")).toBe("brl42.50");
+    expect(joinMoney("brl", "-42.50")).toBe("brl-42.50");
+    expect(joinMoney("brl", "-")).toBe("brl-");
+    expect(joinMoney("brl", "brl42.50")).toBe("brl42.50");
+    expect(joinMoney("brl", "USD-10")).toBe("usd-10");
   });
 });
 

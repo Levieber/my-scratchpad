@@ -12,25 +12,23 @@ import { CARD_SURFACE } from "@/modules/blocks/ui/components/card-surface";
 import { formToday, submitForm } from "@/modules/blocks/ui/hooks/form.hook";
 import { lastCurrency, rememberCurrency } from "@/modules/editor/ui/helpers/editor-prefs";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
-import { currencyCodes } from "@/modules/properties/domain/properties";
+import { currencyCodes, joinMoney, splitMoney } from "@/modules/properties/domain/properties";
 import { wordRule } from "@/shared/i18n";
 import { Button } from "@/shared/ui/components/controls/button";
 import { DateField } from "@/shared/ui/components/controls/date-field";
 import { FormField } from "@/shared/ui/components/controls/form-field";
-import { GROUP_INPUT, InputGroup } from "@/shared/ui/components/controls/input-group";
+import { SignedInput } from "@/shared/ui/components/controls/input-group";
 import { InputGroupSelect, Select } from "@/shared/ui/components/controls/select";
 import { Input, Textarea } from "@/shared/ui/components/controls/text-input";
 import { dictionary, t } from "@/shared/ui/helpers/lang";
 import { cn } from "@/shared/ui/helpers/utils";
 import { wholeId } from "@/shared/ui/helpers/whole-id";
 
-const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}-${typed.trim()}` : "");
-
 const CURRENCY_CHOICES = currencyCodes.map((c) => ({ value: c, label: c.toUpperCase() }));
 
 /**
- * A money answer is always a currency and an amount (`brl-42.50`): the form's own `currency`
- * starts the picker, else the one used last on this device.
+ * A money answer is always a currency and an amount with its sign (`brl42.50`): the default's
+ * currency or the form's own `currency` starts the picker, else the one used last on this device.
  */
 function MoneyInput({
   field,
@@ -43,33 +41,40 @@ function MoneyInput({
   invalid: boolean;
   onChange: (value: string) => void;
 }) {
-  const [currency, setCurrency] = useState(field.currency ?? lastCurrency());
-  const amount = /^[a-z]{3}-/.test(value) ? value.slice(4) : "";
+  const [fallbackCurrency, setFallbackCurrency] = useState(
+    () => splitMoney(value, field.currency ?? lastCurrency()).currency,
+  );
+  const { currency, amount } = splitMoney(value, fallbackCurrency);
+  const update = (next: string) => {
+    const joined = joinMoney(currency, next);
+    const parsed = splitMoney(joined, currency);
+    if (parsed.currency !== fallbackCurrency) setFallbackCurrency(parsed.currency);
+    onChange(joined);
+  };
   return (
-    <InputGroup>
-      <InputGroupSelect
-        label={t.properties.currency(field.label)}
-        popupLabel={t.properties.pickCurrency}
-        listLabel={t.properties.currencies}
-        options={CURRENCY_CHOICES}
-        value={currency}
-        onValueChange={(next) => {
-          setCurrency(next);
-          rememberCurrency(next);
-          onChange(answerOf(next, amount));
-        }}
-        search={{ label: t.properties.findCurrency, empty: t.properties.noCurrency }}
-      />
-      <Input
-        aria-label={field.label}
-        name={field.name}
-        inputMode="decimal"
-        className={GROUP_INPUT}
-        value={amount}
-        aria-invalid={invalid || undefined}
-        onValueChange={(typed) => onChange(answerOf(currency, typed.replace(",", ".")))}
-      />
-    </InputGroup>
+    <SignedInput
+      label={field.label}
+      signLabel={t.properties.negative(field.label)}
+      name={field.name}
+      value={amount}
+      invalid={invalid}
+      onValueChange={(typed) => update(typed.replace(",", "."))}
+      leading={
+        <InputGroupSelect
+          label={t.properties.currency(field.label)}
+          popupLabel={t.properties.pickCurrency}
+          listLabel={t.properties.currencies}
+          options={CURRENCY_CHOICES}
+          value={currency}
+          onValueChange={(next) => {
+            setFallbackCurrency(next);
+            rememberCurrency(next);
+            onChange(joinMoney(next, amount));
+          }}
+          search={{ label: t.properties.findCurrency, empty: t.properties.noCurrency }}
+        />
+      }
+    />
   );
 }
 
@@ -107,6 +112,17 @@ function FieldInput({
     );
   if (field.type === "money")
     return <MoneyInput field={field} value={value} invalid={invalid} onChange={onChange} />;
+  if (field.type === "number")
+    return (
+      <SignedInput
+        label={field.label}
+        signLabel={t.properties.negative(field.label)}
+        name={field.name}
+        value={value}
+        invalid={invalid}
+        onValueChange={(typed) => onChange(typed.replace(",", "."))}
+      />
+    );
   if (field.type === "date")
     return (
       <DateField
@@ -122,7 +138,6 @@ function FieldInput({
       name={field.name}
       value={value}
       type={field.type === "email" ? "email" : "text"}
-      inputMode={field.type === "number" ? "decimal" : undefined}
       aria-invalid={invalid || undefined}
       onValueChange={onChange}
     />
@@ -142,7 +157,7 @@ export function FormCard({
   host: string;
   nested?: boolean;
 }) {
-  const [answers, setAnswers] = useState(() => defaultAnswers(form, formToday()));
+  const [answers, setAnswers] = useState(() => defaultAnswers(form, formToday(), lastCurrency()));
   const [issues, setIssues] = useState<FormIssue[]>([]);
   const [added, setAdded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -156,7 +171,7 @@ export function FormCard({
     const result = await submitForm(form, host, answers);
     if (result.ok) {
       setIssues([]);
-      setAnswers(defaultAnswers(form, formToday()));
+      setAnswers(defaultAnswers(form, formToday(), lastCurrency()));
       setAdded(result.id);
     } else {
       setIssues(result.issues ?? []);

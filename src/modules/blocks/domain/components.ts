@@ -1728,7 +1728,7 @@ const padFormEntry: RegistryEntry<"pad-form"> = {
         "",
         "[[field]]",
         'name = "amount"',
-        'label = "Amount"',
+        'label = "Amount (minus for an expense)"',
         'type = "money"',
         "required = true",
         "",

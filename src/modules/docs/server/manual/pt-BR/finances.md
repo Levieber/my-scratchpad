@@ -1,7 +1,7 @@
 ---
 title: Finanças
 summary: Registre o que você gasta e ganha, defina orçamentos e confira suas contas com as do banco.
-english: "d9b9cbc706b7"
+english: "656c7fc31573"
 ---
 
 1. Crie uma página chamada Money e escolha <<ui:notes.makeRecords>> no menu dela, para que as entradas fiquem fora das listas do dia a dia.
@@ -66,7 +66,7 @@ Um orçamento é uma nota para cada categoria, com `budget`, `category:food` e `
 ````markdown
 ```pad-total
 label = "Left this month"
-query = "#entry #date:this-month -#transfer"
+query = "#entry #date:this-month -#transfer -#kind:template"
 total = 'Left = total("#budget", sum(limit), match: "category") + sum(amount)'
 group = "category:"
 ```
@@ -81,6 +81,8 @@ group = "category:"
 
 Um aluguel ou uma assinatura é um modelo com `kind:template`, `every:monthly`, `next:2027-01-05` e `into:money`, além das tags da entrada. Dê ao modelo também um `date:`: cada entrada que ele cria recebe então a data do seu próprio dia.
 
+O modelo tem as tags da entrada, então uma busca por `#entry` também o encontra, e um total o contaria como dinheiro gasto. Deixe-o de fora com `-#kind:template`, como fazem as buscas desta página.
+
 ## Moedas
 
 Valores em moedas diferentes nunca são somados. Para vê-los em uma só, digite a taxa e converta:
@@ -94,7 +96,7 @@ value = "5.40"
 ```
 
 ```pad-view
-query = "#entry #date:this-month -#transfer"
+query = "#entry #date:this-month -#transfer -#kind:template"
 layout = "table"
 sort = "date desc"
 formulas = ['in_brl = if(currency(amount) == "usd", money("brl", number(amount) * usd_brl), amount)']
@@ -118,12 +120,12 @@ value = "brl 1500"
 
 ```pad-total
 label = "Difference"
-query = "#entry #account:checking #cleared"
+query = "#entry #account:checking #cleared -#kind:template"
 total = "Difference = sum(amount) - statement"
 ```
 
 ```pad-view
-query = "#entry #account:checking -#cleared"
+query = "#entry #account:checking -#cleared -#kind:template"
 layout = "table"
 sort = "date"
 properties = ["date", "amount"]

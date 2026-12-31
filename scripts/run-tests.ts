@@ -17,6 +17,7 @@ import { $ } from "bun";
 import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
+import { requireBun } from "./check-bun";
 import { ACROSS_BROWSERS, type E2EBrowser, e2eBrowser } from "./e2e-browser";
 import { hearCancelledLoads } from "./playwright-engine";
 
@@ -325,6 +326,7 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
 }
 
 if (import.meta.main) {
+  requireBun();
   const [given, ...extraArgs] = process.argv.slice(2);
   const mode = MODES.find((name) => name === given);
   if (!mode) {
