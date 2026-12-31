@@ -44,7 +44,7 @@ The rules come from the standards for sign-in ([OAuth for native apps](https://w
 - **An address without `https` sends the token in the clear,** unless it is the person's own computer. Say so before they sign in.
 - **Signing out ends it on the server too,** and removes what the app kept.
 
-**Ask for each permission a command uses, and no other,** of the server and of the host. When a command goes, so does its permission.
+**Ask for each permission a command uses, and no other,** of the server and of the host: the page that is open when the person presses the key, not every page. When a command goes, so does its permission.
 
 **Renew once, one at a time.** A refresh token works once, and using it twice ends the sign-in. A command and a widget are often two processes, so one lock covers both, and whoever waited reads what the other left. After a second `401`, stop: only a refusal that says the sign-in has ended asks for a new one. No connection, or a server that fails, doesn't.
 

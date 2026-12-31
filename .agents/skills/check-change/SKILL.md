@@ -22,7 +22,7 @@ git diff --numstat "$(git merge-base origin/main HEAD)" -- src scripts integrati
 - **Over 300 lines:** run your own tool on the changed lines, if you have one (`/simplify` in Claude Code).
 - **Fewer, or no such tool:** go over the changed lines once. Delete what nothing needs, reuse what exists (search for each new helper's verb and noun), flatten, and rename what needs its comment to be understood.
 
-Either way, **leave what looks redundant and isn't:** a filter by whose data it is or by what is deleted, a transaction, a scope, an error code, an accessible name, a pending state, a comment that says why. Never loosen a check or drop a case that a test covers. Then run those tests again.
+Either way, **leave what looks redundant and isn't:** a filter by whose data it is or by what is deleted, a transaction, a scope, an error code, an accessible name, a pending state, a comment that says why. Look for the commit that brought a guard before you remove it. Never loosen a check or drop a case that a test covers. Then run those tests again.
 
 ## 2. Compare it with the request
 
