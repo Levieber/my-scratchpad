@@ -1,6 +1,14 @@
 // Runs `bun test` in parallel, slowest files first, as each run saves how long every file took for
 // the next one. The browser tests share one production build of the PWA.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -51,8 +59,6 @@ const VALUE_FLAGS = new Set([
   "--reporter",
   "--reporter-junit-suites",
   "--reporter-outfile",
-  "--rerun-each",
-  "--retry",
   "--seed",
   "--shard",
   "--test-name-pattern",
@@ -151,17 +157,61 @@ function deleteFolder(path: string) {
 }
 
 /**
- * The run's own temporary folder, named after its process. A test that is killed deletes nothing,
- * and a folder shared by all the files has no last one to delete it, so the run deletes them all.
- * A run that is killed itself leaves its folder to the next one, which deletes it here.
+ * The Linux PID namespace id (`4026532218`), or `"local"` elsewhere. Runs in different PID
+ * namespaces (such as a sandbox and the host) can share `/tmp` while seeing different PIDs, so
+ * `process.kill(pid, 0)` in one reports `ESRCH` for a live process in the other.
+ */
+export function pidNamespace(): string {
+  try {
+    return /\[(\d+)\]/.exec(readlinkSync("/proc/self/ns/pid"))?.[1] ?? "local";
+  } catch {
+    return "local";
+  }
+}
+
+/** A folder from another PID namespace is swept only once old enough that no run still uses it. */
+const FOREIGN_STALE_MS = 60 * 60 * 1000;
+
+/**
+ * Removes temporary folders left by killed runs in `parent`. Same-namespace folders are swept as
+ * soon as their PID is gone; folders from another PID namespace (or with no namespace) are kept
+ * until older than `FOREIGN_STALE_MS`, so a sandboxed run never deletes a live host run's folder.
+ */
+export function cleanTemporaryFolders(
+  parent: string,
+  {
+    ns = pidNamespace(),
+    alive = isRunning,
+    now = Date.now(),
+  }: { ns?: string; alive?: (pid: number) => boolean; now?: number } = {},
+) {
+  for (const name of readdirSync(parent)) {
+    const namespaced = /^pad-tests-([^-]+)-(\d+)-/.exec(name);
+    const unscoped = namespaced ? null : /^pad-tests-(\d+)-/.exec(name);
+    if (!namespaced && !unscoped) continue;
+    const path = join(parent, name);
+    if (namespaced && namespaced[1] === ns) {
+      if (!alive(Number(namespaced[2]))) deleteFolder(path);
+      continue;
+    }
+    try {
+      if (now - statSync(path).mtimeMs > FOREIGN_STALE_MS) deleteFolder(path);
+    } catch {
+      // Already removed by its own run.
+    }
+  }
+}
+
+/**
+ * The run's own temporary folder, named after its PID namespace and process. A test that is killed
+ * deletes nothing, and a folder shared by all the files has no last one to delete it, so the run
+ * deletes them all. A run that is killed itself leaves its folder to a later one, which deletes it.
  */
 function temporaryFolder() {
   const parent = tmpdir();
-  for (const name of readdirSync(parent)) {
-    const pid = /^pad-tests-(\d+)-/.exec(name)?.[1];
-    if (pid && !isRunning(Number(pid))) deleteFolder(join(parent, name));
-  }
-  return mkdtempSync(join(parent, `pad-tests-${process.pid}-`));
+  const ns = pidNamespace();
+  cleanTemporaryFolders(parent, { ns });
+  return mkdtempSync(join(parent, `pad-tests-${ns}-${process.pid}-`));
 }
 
 type LaunchableBrowser = {

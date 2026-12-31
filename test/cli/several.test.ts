@@ -82,22 +82,33 @@ test("the ids of a search go into rm as they are, and none is never all", async 
   expect(await trashed()).toHaveLength(3);
 });
 
-test("rm, trash restore, pin, unpin and trash purge each take several", async () => {
-  const [ids, pinned] = await Promise.all([notes(2), notes(2, "pinned")]);
-  const runEach = async (targets: string[], sequence: readonly (readonly string[])[]) => {
-    for (const command of sequence) {
-      const { code, out, err } = await pad(...command, ...targets);
-      expect([command, code, err, lines(out).length]).toEqual([command, 0, "", 2]);
-      if (command[0] === "pin")
-        expect(((await api("GET", "/api/pins")) as Note[]).map((n) => n.id)).toEqual(targets);
-    }
-  };
-  await Promise.all([
-    runEach(ids, [["rm"], ["trash", "restore"], ["rm"], ["trash", "purge"]]),
-    runEach(pinned, [["pin"], ["unpin"]]),
-  ]);
+test("rm and trash restore each take several", async () => {
+  const ids = await notes(2);
+  for (const command of [["rm"], ["trash", "restore"]] as const) {
+    const { code, out, err } = await pad(...command, ...ids);
+    expect([command, code, err, lines(out).length]).toEqual([command, 0, "", 2]);
+  }
+  expect(await trashed()).not.toContain(ids[0]);
+});
+
+test("trash purge takes several", async () => {
+  const ids = await notes(2, "purged");
+  await Promise.all(ids.map((id) => api("DELETE", `/api/notes/${id}`)));
+  const { code, out, err } = await pad("trash", "purge", ...ids);
+  expect([code, err, lines(out).length]).toEqual([0, "", 2]);
   expect(await trashed()).not.toContain(ids[0]);
   expect((await pad("show", ids[1]!)).code).toBe(1);
+});
+
+test("pin and unpin each take several", async () => {
+  const pinned = await notes(2, "pinned");
+  const pin = await pad("pin", ...pinned);
+  expect([pin.code, pin.err, lines(pin.out).length]).toEqual([0, "", 2]);
+  expect(((await api("GET", "/api/pins")) as Note[]).map((n) => n.id)).toEqual(pinned);
+
+  const unpin = await pad("unpin", ...pinned);
+  expect([unpin.code, unpin.err, lines(unpin.out).length]).toEqual([0, "", 2]);
+  expect(await api("GET", "/api/pins")).toEqual([]);
 });
 
 test("one that fails doesn't stop the others, and exits 1", async () => {
@@ -114,15 +125,16 @@ test("one that fails doesn't stop the others, and exits 1", async () => {
 
 test("trash purge deletes nothing when one of the names isn't in the trash", async () => {
   const [gone, live] = await notes(2);
-  await pad("rm", gone!);
+  await api("DELETE", `/api/notes/${gone}`);
   const refused = await pad("trash", "purge", gone!, live!, "never-there");
   expect(refused).toMatchObject({ code: 1, raw: "" });
   expect(lines(refused.err)).toEqual([
     `pad: Not in the trash: "${live}", "never-there". Nothing was deleted (pad trash lists what is there).`,
   ]);
   expect(await trashed()).toContain(gone!);
-  expect((await pad("show", live!)).code).toBe(0);
-  expect((await pad("trash", "purge", gone!)).code).toBe(0);
+  const [shown, purged] = await Promise.all([pad("show", live!), pad("trash", "purge", gone!)]);
+  expect(shown.code).toBe(0);
+  expect(purged.code).toBe(0);
   expect(await trashed()).not.toContain(gone);
 });
 

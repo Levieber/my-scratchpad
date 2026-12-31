@@ -1,11 +1,18 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ACROSS_BROWSERS, e2eBrowser } from "@scripts/e2e-browser";
-import { planTestRun, type TestMode, TIMINGS, warmBrowser } from "@scripts/run-tests";
+import {
+  cleanTemporaryFolders,
+  pidNamespace,
+  planTestRun,
+  type TestMode,
+  TIMINGS,
+  warmBrowser,
+} from "@scripts/run-tests";
 import { ROOT, spawnEnv } from "@test/support";
 
 const plan = (mode: TestMode, extraArgs: string[] = [], browser: string | null = "chrome") =>
@@ -244,24 +251,47 @@ describe("a run's temporary files", () => {
     );
     mkdirSync(parent, { recursive: true });
     // Of a run that was killed, and of one that is still going: this one.
+    const ns = pidNamespace();
     const ended = Bun.spawnSync(["true"]).pid;
-    for (const pid of [ended, process.pid]) mkdirSync(join(parent, `pad-tests-${pid}-abcdef`));
+    for (const pid of [ended, process.pid])
+      mkdirSync(join(parent, `pad-tests-${ns}-${pid}-abcdef`));
+    // Of a live run in another PID namespace (e.g. host vs sandbox): its PID isn't visible here.
+    mkdirSync(join(parent, "pad-tests-other-999999-abcdef"));
     const { status, stderr } = spawnSync(
       process.execPath,
       ["scripts/run-tests.ts", "unit", file, "--timings=node_modules/.cache/none.json"],
       { cwd: ROOT, env: spawnEnv({ TMPDIR: parent }), encoding: "utf8" },
     );
-    return { status, stderr, left: readdirSync(parent) };
+    return { status, stderr, left: readdirSync(parent).toSorted() };
   };
 
   test.each([
     ["passes", "", 0],
     ["fails", "expect(1).toBe(2);", 1],
   ])("are gone when it %s, with those of a run that was killed", (name, outcome, status) => {
+    const ns = pidNamespace();
     expect(leftBy(name, outcome)).toMatchObject({
       status,
       stderr: expect.stringContaining("Ran 1 test"),
-      left: [`pad-tests-${process.pid}-abcdef`],
+      left: [`pad-tests-${ns}-${process.pid}-abcdef`, "pad-tests-other-999999-abcdef"].toSorted(),
     });
+  });
+
+  test("a folder from another PID namespace is kept while fresh and swept once stale", () => {
+    const parent = mkdtempSync(join(dir, "foreign-"));
+    const fresh = join(parent, "pad-tests-other-999999-fresh1");
+    const stale = join(parent, "pad-tests-other-999999-stale1");
+    const unscopedFresh = join(parent, "pad-tests-999999-fresh2");
+    const unscopedStale = join(parent, "pad-tests-999999-stale2");
+    for (const path of [fresh, stale, unscopedFresh, unscopedStale]) mkdirSync(path);
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(stale, old, old);
+    utimesSync(unscopedStale, old, old);
+
+    cleanTemporaryFolders(parent, { ns: "mine", alive: () => false });
+    expect(readdirSync(parent).toSorted()).toEqual([
+      "pad-tests-999999-fresh2",
+      "pad-tests-other-999999-fresh1",
+    ]);
   });
 });
