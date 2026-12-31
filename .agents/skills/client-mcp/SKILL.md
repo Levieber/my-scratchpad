@@ -91,7 +91,7 @@ These too:
 The setup that `pad agent add` does is in `integrations/agents/`.
 
 - **Allowed without asking:** what only reads, and what saves a note and its history can undo (`integrations/agents/setup/allowed.ts`). Mark a tool as read-only just when it changes nothing at all: that hint is what allows it. Deleting, sharing and changing how the person's app looks always ask.
-- **`pad` too:** a command that does what the tool does has the same rule.
+- **`pad` too:** a command that does what the tool does has the same rule. An adapter with a list of what always asks names those that a wider rule would let through.
 - **Never write a secret in an agent's settings** or in a command line. The entry names whose sign-in to use.
 - **Touch only what is ours.** The person's own entries, comments and order stay, adding twice changes nothing, and removing leaves the file as it was. A file that can't be read is refused, not replaced.
 - **A new agent:** read its documentation for where it keeps its servers, skills, instructions and permissions, and link it in the pull request. Don't guess from another agent's. Say what it lacks.

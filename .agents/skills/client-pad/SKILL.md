@@ -12,7 +12,7 @@ The rules come from the [Command Line Interface Guidelines](https://clig.dev) an
 ## 1. Look before you write
 
 1. **Use the commands near yours** on a server of its own. Leave `bun run rehearse` running in one terminal. In another, run `bun run --silent rehearse pad ls`, with any command in place of `ls`. It has made-up notes, and `--as member` after `pad` is a second account.
-2. **Look at stdout, stderr and the exit status apart:** add `2>/dev/null; echo "exit $?"`.
+2. **Look at stdout, stderr and the exit status apart:** run it with `2>/dev/null; echo "exit $?"`, then with `>/dev/null; echo "exit $?"`.
 3. **Hold what is there against the rules below** before you copy it. Report what breaks a rule, even in code you don't touch.
 4. **Write down what it prints for each case,** on stdout, on stderr and with `--json`, before its first line: one, many, none, more than it shows, refused, some of many failed, no server, no sign-in, stopped with Ctrl+C.
 
@@ -71,7 +71,7 @@ Effect.gen(function* () {
 - **When what refused one would refuse each of the others, stop** and say how many are left: no server, a refused sign-in, a missing scope.
 - **When it deletes for good, look for all of them first,** and delete nothing if one isn't there: a name that is wrong may mean that the others are too.
 - **When nobody reads the output any more, go on with the change.** With `| head -1` or a full disk, a command that stops there leaves half of it done. A full disk still exits 1 at the end.
-- **With `--json`, stdout is one document,** printed at the end, with what worked. Each failure is a line of JSON on stderr, with its id.
+- **With `--json`, stdout is one document,** printed at the end, with what worked. Each failure is a line of JSON on stderr, with its id. A command that starts to take several keeps the shape it had for one.
 
 **Stdout has only what the next command reads.** Everything said about it goes to stderr: advice, a warning, a count, progress, a question. A command that makes one thing prints what the next command needs of it, such as its id.
 
@@ -141,7 +141,7 @@ A new way to delete for good: load `risky-change` before any code.
 
 ## 7. See it work
 
-1. **Test it as a program,** in `test/cli/`: every case you wrote down in step 1, holding stdout, stderr and the exit status apart, against a real server (`testServer`). What only breaks once compiled is tested in `test/cli/binary.test.ts`.
+1. **Test it as a program,** in `test/cli/`: every case you wrote down in step 1, holding stdout, stderr and the exit status apart, against a real server (`testServer`). Start it with `Bun.spawn` and never `Bun.spawnSync`, since the server is in the same process and has to answer. A question needs a terminal, which the `terminal` option gives: test yes, no, and no terminal. What only breaks once compiled is tested in `test/cli/binary.test.ts`.
 2. **Break each guard and see a test fail.** Take out the line that makes it exit 1, then the one that refuses without a terminal, and put each back. Don't skip this: a test that passes without the guard holds nothing.
 3. **Break it by hand,** on `bun run rehearse`, with your command in place of `export`. Pipe it into the command that would come next too:
 

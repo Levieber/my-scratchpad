@@ -13,10 +13,10 @@ Find what would hurt someone if this were merged. Lint, types and formatting are
 
 ## 1. Clean it up
 
-First, since it changes what is reviewed, and from passing tests of what it touches. How much code did it add?
+First, since it changes what is reviewed, and from passing tests of what it touches. How much code did it add? In a stack, put the branch below in place of `origin/main`.
 
 ```sh
-git diff --numstat origin/main -- src scripts integrations ':!*.md' ':!*.json' ':!*.lock' | awk '{n += $1} END {print n + 0}'
+git diff --numstat "$(git merge-base origin/main HEAD)" -- src scripts integrations ':!*.md' ':!*.json' ':!*.lock' | awk '{n += $1} END {print n + 0}'
 ```
 
 - **Over 300 lines:** run your own tool on the changed lines, if you have one (`/simplify` in Claude Code).
@@ -30,7 +30,7 @@ Read the issue or the request, then each line of "Done when": what is missing, h
 
 ## 3. Answer the checklist
 
-Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in a file, and the tests it names. Answer every question by trying it, or say why it doesn't apply. Also ask what this change opens that no question names. Then load, as steps of their own:
+When step 4 starts a review tool, start it first, and do this step while it runs. Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in a file outside the repository, and the tests it names. Answer every question by trying it, or say why it doesn't apply. Also ask what this change opens that no question names. Then load, as steps of their own:
 
 - `security`, when it changes a route, who may do what, sharing, how a note is shown, or a log.
 - `performance`, when it adds a query, something polled, a long list, or code the app loads at first. A cost is two measured numbers, `main`'s and yours.
@@ -41,11 +41,11 @@ Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in 
 
 **Start your own review tool, if you have one** (the `code-review` skill in Claude Code), at the level that fits what the change can hurt:
 
-- **`high`:** saved data, accounts, permissions, sharing, a new route or tool, or several clients at once.
+- **`high`:** saved data, accounts, permissions, sharing, a new route or tool, several clients at once, or the deploy (settings, `Dockerfile`, `.infra/`, workflows).
 - **`medium`:** any other change in what the app, `pad`, the API or a script does, even of one line.
 - **None:** nothing runs differently, as with docs, tests, comments and renames.
 
-Reading the diff yourself doesn't replace it: the two find different things. If you can't start it, ask the user to, and go on. **Commit first, and change nothing in that folder until it ends.** Meanwhile, run the tests and answer the checklist.
+Reading the diff yourself doesn't replace it: the two find different things. If you can't start it, ask the user to, and go on. **Commit first, and change nothing in that folder until it ends.** Meanwhile, do step 3.
 
 It doesn't know what follows, so look for this either way:
 
@@ -60,6 +60,8 @@ It doesn't know what follows, so look for this either way:
   ```sh
   taskset -c 0-3 bun test --parallel=4 --timeout=2500 <file> <file>
   ```
+
+  It halves the limit of the unit tests. A browser test keeps its own of 20 s, so compare its time with the others in its file.
 
   For one that fails, start fewer programs, call the code in the test's own process, make what it needs through the API, or run what doesn't depend on each other at the same time. Never drop a check, and don't give it longer.
 

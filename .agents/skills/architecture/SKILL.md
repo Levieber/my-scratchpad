@@ -101,6 +101,8 @@ And for each of these:
 
 What only one has, such as `Bun.*`, is for when it is better in a way you can show. Keep it in one place, behind a function named after what we need, with a test of what that function promises. `test/portability.test.ts` fails until it is in its list, and says what does the same elsewhere.
 
+**Operating systems too:** join paths with `node:path`, start a program with a list of arguments instead of a line for a shell, and don't count on upper and lower case to tell two files apart.
+
 ## Split, join or reshape modules
 
 Aim for much behaviour behind a small interface, tested through that interface.

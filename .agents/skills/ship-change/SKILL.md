@@ -30,8 +30,8 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 ## 3. Check it
 
 1. **See it work** the way a person would, in the app, in `pad` or through an agent.
-2. **Load `check-change`,** and do the whole of it before the pull request. For documentation or guidelines alone, load `writing-docs` and answer `bun run checklist` instead. For tests alone, do only what it says about tests.
-3. **Run everything once, when nothing is left to edit:** `bun run test:unit && bun run lint`, and the browser tests of the area. When `check-change` ended with this and nothing changed since, it is done. Keep the output in a file and read the failures there. After a fix, run what failed first, then everything once more. A test that fails now and then is a bug: find the cause, and never retry it or give it longer.
+2. **Load `check-change`,** and do the whole of it before the pull request. For documentation or guidelines alone, load `writing-docs` and answer `bun run checklist` instead. For tests alone, answer `bun run checklist` and do only what `check-change` says about tests.
+3. **Run everything once, when nothing is left to edit:** `bun run test:unit && bun run lint`, and the browser tests of the area. When `check-change` ended with this and nothing changed since, it is done. For documentation or guidelines alone, the checks that `writing-docs` names are enough. Keep the output in a file outside the repository and read the failures there. After a fix, run what failed first, then everything once more. A test that fails now and then is a bug: find the cause, and never retry it or give it longer.
 
 ## 4. Open the pull request
 
@@ -78,7 +78,7 @@ When nothing breaks, leave out the `!` and the `BREAKING CHANGE:` line, and writ
 - The user merges, unless they said you may. Even then, never a risky change, one with an open decision, or half a stack.
 - After a merge to `main`, `GET /api/health` answers 200 with the merged commit. If it doesn't, say so at once.
 
-**Stuck, or found a better way?** Push a draft that shows the options, label the issue `needs-decision` (or `blocked`), and wait.
+**Stuck, or found a better way?** Push a draft that shows the options, label the issue `needs-decision` (or `blocked`) in place of `in progress`, and wait.
 
 ## Find the cause
 

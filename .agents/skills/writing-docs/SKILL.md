@@ -74,4 +74,4 @@ It is enough by itself: an agent does the work without opening a doc or another 
 1. **Find what describes it:** `git grep -n "<old name, route, flag or value>" -- ':!repos' ':!CHANGELOG.md'`, and read the comments around the lines you changed.
 2. **Update, move or delete it on the same branch.** A wrong text is worse than none.
 3. **When you remove a passage,** give each fact in it a home, or say in the pull request that it is gone and why.
-4. **Check it:** `bun test test/docs.test.ts test/examples.test.ts test/http.test.ts test/clients.test.ts test/modules/docs && bun run lint`.
+4. **Check it:** `bun test test/docs.test.ts test/examples.test.ts test/http.test.ts test/clients.test.ts test/modules/docs && bun run lint`. Before a pull request, run `bun run checklist` too, and answer its questions.

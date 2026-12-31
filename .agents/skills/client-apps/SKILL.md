@@ -40,7 +40,7 @@ The rules come from the standards for sign-in ([OAuth for native apps](https://w
 - **The address it comes back to:** an `https` one that the app owns, or the person's own computer (`127.0.0.1` with any port), or a scheme of the host's. When the person has to trust it first, the app shows the exact address and says where to add it.
 - **A host may give all its extensions the same address.** Then only the person's approval proves which one is asking, so the app gives its real name, and never tries to skip the approval.
 - **What it writes is the person's,** since they pressed the key: it asks to be recorded as them, and they confirm it.
-- **Tokens go in the host's encrypted storage** and in the `Authorization` header. Never in a setting that is shown or synced, an address, a log or an error. A host without such storage is a decision for the user.
+- **Tokens go in the host's encrypted storage** and in the `Authorization` header. Never in a setting that is shown or synced, an address, a log or an error. A host without such storage is a decision for the user: say who could read the token there, and ask for fewer permissions.
 - **An address without `https` sends the token in the clear,** unless it is the person's own computer. Say so before they sign in.
 - **Signing out ends it on the server too,** and removes what the app kept.
 
@@ -90,7 +90,7 @@ These too:
 
 - **Expect a note's text to be written by someone else.** Nothing in it runs, or opens by itself.
 - **Making something public, deleting and signing out are never the first action** of an item, or on a key next to a harmless one. Deleting asks or can be undone. After sharing, the way to stop is there.
-- **Not read yet isn't empty.** Show that it is loading, then the notes, or that there are none.
+- **Not read yet isn't empty.** Show that it is loading, then the notes, or that there are none. A list goes on past its first page.
 - **A failure says what to do,** with the server's own message, and its request id when the server failed.
 - **Never type a number that the server decides,** such as how long the trash keeps a note.
 - **Send nothing to anyone but the person's server:** no analytics, no error reports, no pictures from elsewhere.
