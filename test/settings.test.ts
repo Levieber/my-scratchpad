@@ -161,6 +161,26 @@ describe("the list of settings", () => {
     expect(shown).not.toContain("hidden-");
   });
 
+  test("the image is built without a secret, which its layers and the host's build log would keep", () => {
+    const dockerfile = text("Dockerfile").replace(/\\\n/g, " ");
+    const given = (instruction: string) =>
+      [...dockerfile.matchAll(new RegExp(`^\\s*${instruction}\\s+(.+)$`, "gim"))].flatMap(
+        ([, names]) => names!.trim().split(/\s+/),
+      );
+    // Railway gives the build a variable of the service only when an ARG names it.
+    expect(given("ARG"), "pass it to the server as it runs, not to the build").toEqual([
+      "RAILWAY_GIT_COMMIT_SHA",
+      "PAD_COMMIT",
+    ]);
+    const set = given("ENV").map((pair) => pair.split("=")[0]!);
+    expect(set).toContain("PAD_DB");
+    expect(
+      set.filter(
+        (name) => !(name in SETTINGS) || (SETTINGS[name as SettingName] as Setting).secret,
+      ),
+    ).toEqual([]);
+  });
+
   test("a default is what the program does without the setting", async () => {
     const home = (value: string) => value.replace(/^~/, homedir());
     const server = (set: Record<string, string>) =>
