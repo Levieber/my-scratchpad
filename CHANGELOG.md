@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.16.0](https://github.com/Levieber/my-scratchpad/compare/v0.15.0...v0.16.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **forms:** an amount sent to a form without a sign is now positive. Type a minus (or tap `±`) for an expense (`-42.50`), and check the entries forms already made: an income may have been saved as negative.
+* **cli:** `pad` exits 1 for flags that it used to ignore: `ls --count` with `--limit`, `--sort`, `--formula` or `--input`; `activity --count` with `--limit` or `--offset`; `share --renew` with `--tz`; `share --preview` with `--embeds` or `--links`; and `files --unused` with `--note`. Take the ignored flag out of the script: except for `files`, the answer is the one it gave before.
+* **cli:** `pad status` exits 1 when the server doesn't answer, or wasn't asked. A script that runs it only to read its output has to allow that.
+* **cli:** `pad` prints on stdout only what the next command reads. A script that reads a new token's id, `(no notes)`, the notes shared along with another, the space files use or "unchanged" from stdout finds them on stderr, or in `--json`. Output that can't be written now exits 1.
+
+### Features
+
+* **cli:** any request to the API can be sent with the sign-in pad has ([#656](https://github.com/Levieber/my-scratchpad/issues/656)) ([3713115](https://github.com/Levieber/my-scratchpad/commit/371311555eb9f36e571efc101c09aa291556d9c1))
+* **cli:** one command acts on several notes, and a refusal says what to do next ([d75d2fe](https://github.com/Levieber/my-scratchpad/commit/d75d2fe44354a7a172fd4afeeb45cfce20efc70a))
+* **cli:** output goes into the next command as it is, and a failed write is never silent ([d35f3cd](https://github.com/Levieber/my-scratchpad/commit/d35f3cdc05ea0bc5582c8e94896c7b4f6eeaee8d))
+* **docs:** a page says what to do when a key or a link leaks ([#683](https://github.com/Levieber/my-scratchpad/issues/683)) ([aa42791](https://github.com/Levieber/my-scratchpad/commit/aa42791cb246bd8272007923ba0d3006dc0475c0))
+* **raycast:** commands go on working with a server of another version, and a missing permission can be added ([#658](https://github.com/Levieber/my-scratchpad/issues/658)) ([85a1888](https://github.com/Levieber/my-scratchpad/commit/85a1888e345da4f93cc3f829b4734f716aa845c4))
+* sharing says when a visitor would see no text, and what is shared with a note can be ended later ([#646](https://github.com/Levieber/my-scratchpad/issues/646)) ([8549865](https://github.com/Levieber/my-scratchpad/commit/85498658bdb9374686f4dcf25906a91979c3258d))
+* **web:** backups are listed by day, and a day is found in a calendar ([#665](https://github.com/Levieber/my-scratchpad/issues/665)) ([4b98492](https://github.com/Levieber/my-scratchpad/commit/4b98492c4338c4c0430ca7dad1f2e8e437efb30f))
+* **web:** on a phone, account pages start at the top, and access tokens list before the form ([#664](https://github.com/Levieber/my-scratchpad/issues/664)) ([79b1a01](https://github.com/Levieber/my-scratchpad/commit/79b1a01d051ac094390fc61eb8d7c4ec803daaf1))
+* **web:** signed-in devices say since when, and a long title shows that there is more ([#663](https://github.com/Levieber/my-scratchpad/issues/663)) ([984ba62](https://github.com/Levieber/my-scratchpad/commit/984ba62705636d00f6c74249a9bd28562dac9d27))
+
+
+### Bug Fixes
+
+* a code fence in a note's front matter no longer hides the tasks below it ([#662](https://github.com/Levieber/my-scratchpad/issues/662)) ([10dc567](https://github.com/Levieber/my-scratchpad/commit/10dc567dc5d479dd489e44d24fb705905756b093))
+* **api:** the playground counts each component it works out ([#647](https://github.com/Levieber/my-scratchpad/issues/647)) ([14b2934](https://github.com/Levieber/my-scratchpad/commit/14b2934cbb4bce3dbb2696d58603ab9b39fe3c1a))
+* **cli:** a flag that would be ignored beside another is refused, and a command's help says which can't go together ([0515101](https://github.com/Levieber/my-scratchpad/commit/0515101b33f5826e206487f9828cf3d678ecd2ba))
+* **forms:** a money answer keeps the sign it was typed with ([3350be3](https://github.com/Levieber/my-scratchpad/commit/3350be3ca641409ea0854c6d544540072b219376))
+* **mcp:** a tool says which of its arguments can't go together ([#668](https://github.com/Levieber/my-scratchpad/issues/668)) ([13dbe92](https://github.com/Levieber/my-scratchpad/commit/13dbe924e52a4bbff4896a8b71f3bbda6eaf8ecb))
+* **mcp:** a wrong name is told with the tool that lists the right ones, and a rename's answer has a limit ([#653](https://github.com/Levieber/my-scratchpad/issues/653)) ([ca24f04](https://github.com/Levieber/my-scratchpad/commit/ca24f04cb51a135ccb4b282f47e802477fc175d2))
+* **raycast:** a save that gets no answer says that it may have been saved, and keeps your text ([#657](https://github.com/Levieber/my-scratchpad/issues/657)) ([f0ad6fe](https://github.com/Levieber/my-scratchpad/commit/f0ad6fea61a219ec071a6d869b67f5f21ec9a9d8))
+* **web:** a list nested with tabs is shown nested ([#643](https://github.com/Levieber/my-scratchpad/issues/643)) ([065004f](https://github.com/Levieber/my-scratchpad/commit/065004f0d16041650a252b1179ee124f10b2d576))
+* **web:** code that opens beside a list marker keeps all its lines ([#645](https://github.com/Levieber/my-scratchpad/issues/645)) ([f4ec1a0](https://github.com/Levieber/my-scratchpad/commit/f4ec1a073be5ebd0d8be9bc0394f70cc6052db19))
+* **web:** Escape never takes away an app's tag limit, and cleared fields keep their suggestions closed ([#666](https://github.com/Levieber/my-scratchpad/issues/666)) ([42bb1e7](https://github.com/Levieber/my-scratchpad/commit/42bb1e7c5d123759939ff34ec02b1865606225e8))
+* **web:** the tab's icon shows without waiting for the app, and Cloudflare adds no script to the page ([#649](https://github.com/Levieber/my-scratchpad/issues/649)) ([0cd995a](https://github.com/Levieber/my-scratchpad/commit/0cd995a97b7c1d7d02caadaa4574f59a29276455))
+
+
+### Performance
+
+* **mcp:** the types of the answers cost an agent a fifth less ([#652](https://github.com/Levieber/my-scratchpad/issues/652)) ([c79ebb7](https://github.com/Levieber/my-scratchpad/commit/c79ebb79076cc25d54c07abec35039048d0622d2))
+
 ## [0.15.0](https://github.com/Levieber/my-scratchpad/compare/v0.14.2...v0.15.0) (2026-12-29)
 
 
