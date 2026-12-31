@@ -95,8 +95,6 @@ Add it to `REFERENCES` in `test/docs.test.ts`, with the reason.
 
 **Read it once more, only for lines that say what the code does today.** Do this as a pass of its own, after the last edit and before anyone else reads it: whoever wrote such a line knows the code, and doesn't notice it while reading for something else. Look for a helper's name, what a file holds, and where to register something. Turn each into what to do, a test whose message says it, or nothing.
 
-**Real work is its trial.** Don't set up made-up tasks to compare versions of it. When a task that uses it goes wrong or costs too much, `retro` finds the line that was missing or not followed. See whether the agent loaded the skill, what it opened besides, and what it guessed. Fix the skill, not the prompt.
-
 ## 4. With every change
 
 1. **Find what describes it:** `git grep -n "<old name, route, flag or value>" -- ':!repos' ':!CHANGELOG.md'`, and read the comments around the lines you changed.
