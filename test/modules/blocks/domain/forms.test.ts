@@ -7,6 +7,7 @@ import {
   formTemplate,
   type PadFormData,
 } from "@/modules/blocks/domain/forms";
+import { readValue } from "@/modules/properties/domain/properties";
 import { ruled } from "@/shared/domain/rules";
 
 const form: PadFormData = {
@@ -58,13 +59,21 @@ describe("formEntry", () => {
     expect(result.ok && result.entry.title).toBe("**What:** Lunch");
   });
 
-  test("reads a plain amount in the field's currency", () => {
+  test("an amount keeps the sign it was typed with", () => {
     const withCurrency = {
       ...form,
       fields: form.fields.map((f) => (f.name === "amount" ? { ...f, currency: "brl" } : f)),
     };
-    const result = formEntry(withCurrency, { description: "x", amount: "10" }, today);
-    expect(result.ok && result.entry.tags).toContain("amount:brl-10");
+    const kept = (amount: string): unknown => {
+      const result = formEntry(withCurrency, { description: "x", amount }, today);
+      const tag = result.ok && result.entry.tags.find((t) => t.startsWith("amount:"));
+      return tag ? readValue(tag.slice("amount:".length)) : result;
+    };
+    const brl = (number: number) => ({ type: "money", currency: "brl", number });
+    expect(kept("10")).toEqual(brl(10));
+    expect(kept("-10")).toEqual(brl(-10));
+    expect(kept("brl42.50")).toEqual(brl(42.5));
+    expect(kept("BRL-42.50")).toEqual(brl(-42.5));
   });
 
   test("reports each wrong field", () => {

@@ -65,7 +65,7 @@ A budget is a note for each category, tagged `budget`, `category:food` and `limi
 ````markdown
 ```pad-total
 label = "Left this month"
-query = "#entry #date:this-month -#transfer"
+query = "#entry #date:this-month -#transfer -#kind:template"
 total = 'Left = total("#budget", sum(limit), match: "category") + sum(amount)'
 group = "category:"
 ```
@@ -80,6 +80,8 @@ group = "category:"
 
 A rent or a subscription is a template tagged `kind:template`, `every:monthly`, `next:2027-01-05` and `into:money`, besides the tags of its entry. Give the template a `date:` as well: each entry it makes then gets the date of its own day.
 
+The template has the entry's tags, so a search for `#entry` finds it too, and a total would count it as money spent. Leave it out with `-#kind:template`, as the searches on this page do.
+
 ## Currencies
 
 Amounts in different currencies are never added together. To see them in one, type the rate and convert:
@@ -93,7 +95,7 @@ value = "5.40"
 ```
 
 ```pad-view
-query = "#entry #date:this-month -#transfer"
+query = "#entry #date:this-month -#transfer -#kind:template"
 layout = "table"
 sort = "date desc"
 formulas = ['in_brl = if(currency(amount) == "usd", money("brl", number(amount) * usd_brl), amount)']
@@ -117,12 +119,12 @@ value = "brl 1500"
 
 ```pad-total
 label = "Difference"
-query = "#entry #account:checking #cleared"
+query = "#entry #account:checking #cleared -#kind:template"
 total = "Difference = sum(amount) - statement"
 ```
 
 ```pad-view
-query = "#entry #account:checking -#cleared"
+query = "#entry #account:checking -#cleared -#kind:template"
 layout = "table"
 sort = "date"
 properties = ["date", "amount"]

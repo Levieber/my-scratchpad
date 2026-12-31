@@ -370,7 +370,18 @@ describeE2E("note components", () => {
     await eventually(async () => {
       const found = await app.call("GET", "/api/notes?q=Lunch");
       const made = (found as { title: string; tags: string[] }[]).find((n) => n.title === "Lunch");
-      expect(made?.tags).toEqual(["transaction", "amount:brl-12.50"]);
+      expect(made?.tags).toEqual(["transaction", "amount:brl12.50"]);
+    });
+
+    await form.getByLabel("What").fill("Refund");
+    const amount = form.getByLabel("Amount", { exact: true });
+    await amount.pressSequentially("-7,25");
+    expect(await amount.inputValue()).toBe("-7.25");
+    await form.getByRole("button", { name: "Add transaction" }).click();
+    await eventually(async () => {
+      const found = await app.call("GET", "/api/notes?q=Refund");
+      const made = (found as { title: string; tags: string[] }[]).find((n) => n.title === "Refund");
+      expect(made?.tags).toEqual(["transaction", "amount:brl-7.25"]);
     });
     expect(await violations(page)).toEqual([]);
   }, 30_000);

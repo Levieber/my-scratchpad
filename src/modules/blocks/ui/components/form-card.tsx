@@ -24,12 +24,12 @@ import { dictionary, t } from "@/shared/ui/helpers/lang";
 import { cn } from "@/shared/ui/helpers/utils";
 import { wholeId } from "@/shared/ui/helpers/whole-id";
 
-const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}-${typed.trim()}` : "");
+const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}${typed.trim()}` : "");
 
 const CURRENCY_CHOICES = currencyCodes.map((c) => ({ value: c, label: c.toUpperCase() }));
 
 /**
- * A money answer is always a currency and an amount (`brl-42.50`): the form's own `currency`
+ * A money answer is always a currency and an amount with its sign (`brl42.50`): the form's own `currency`
  * starts the picker, else the one used last on this device.
  */
 function MoneyInput({
@@ -44,7 +44,7 @@ function MoneyInput({
   onChange: (value: string) => void;
 }) {
   const [currency, setCurrency] = useState(field.currency ?? lastCurrency());
-  const amount = /^[a-z]{3}-/.test(value) ? value.slice(4) : "";
+  const amount = /^[a-z]{3}/.test(value) ? value.slice(3) : "";
   return (
     <InputGroup>
       <InputGroupSelect
