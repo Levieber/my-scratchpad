@@ -92,6 +92,7 @@ These too:
 - **Making something public, deleting and signing out are never the first action** of an item, or on a key next to a harmless one. Deleting asks or can be undone. After sharing, the way to stop is there.
 - **Not read yet isn't empty.** Show that it is loading, then the notes, or that there are none. A list goes on past its first page.
 - **A failure says what to do,** with the server's own message, and its request id when the server failed.
+- **Give up on a server that doesn't answer,** and say that the note may have been saved, or the person saves it twice.
 - **Never type a number that the server decides,** such as how long the trash keeps a note.
 - **Send nothing to anyone but the person's server:** no analytics, no error reports, no pictures from elsewhere.
 - **Wait for the person to stop typing** before a search, and drop the answer to the one before.
