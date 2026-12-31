@@ -80,9 +80,13 @@ describe("pad files", () => {
     const { out } = await pad("files", "add", "Plan [v2].txt");
     const id = /files\/([\w-]+)/.exec(out)![1]!;
     writeFileSync(join(dir, "Plan [v2].txt"), "changed since");
-    expect(await pad("files", "get", id)).toMatchObject({ code: 1 });
+    const [refused, piped] = await Promise.all([
+      pad("files", "get", id),
+      pad("files", "get", id, "-"),
+    ]);
+    expect(refused).toMatchObject({ code: 1 });
     expect(readFileSync(join(dir, "Plan [v2].txt"), "utf8")).toBe("changed since");
-    expect((await pad("files", "get", id, "-")).out).toBe("the plan");
+    expect(piped.out).toBe("the plan");
   });
 
   test("says what uses each file, and deletes only one no note shows", async () => {
@@ -131,11 +135,11 @@ describe("pad files", () => {
   test("an id with a path in it reaches no other endpoint", async () => {
     const note = await noteWith("# Must stay");
     const inside = `../notes/${note.id}`;
-    for (const args of [
-      ["rm", inside],
-      ["get", inside, "taken"],
-    ]) {
-      const refused = await pad("files", ...args);
+    const answers = await Promise.all([
+      pad("files", "rm", inside),
+      pad("files", "get", inside, "taken"),
+    ]);
+    for (const refused of answers) {
       expect(refused).toMatchObject({ code: 1, raw: "" });
       expect(refused.err).toContain("File not found");
     }

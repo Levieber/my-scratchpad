@@ -83,20 +83,19 @@ test("the ids of a search go into rm as they are, and none is never all", async 
 });
 
 test("rm, trash restore, pin, unpin and trash purge each take several", async () => {
-  const ids = await notes(2);
-  for (const command of [
-    ["rm"],
-    ["trash", "restore"],
-    ["pin"],
-    ["unpin"],
-    ["rm"],
-    ["trash", "purge"],
-  ]) {
-    const { code, out, err } = await pad(...command, ...ids);
-    expect([command, code, err, lines(out).length]).toEqual([command, 0, "", 2]);
-    if (command[0] === "pin")
-      expect(((await api("GET", "/api/pins")) as Note[]).map((n) => n.id)).toEqual(ids);
-  }
+  const [ids, pinned] = await Promise.all([notes(2), notes(2, "pinned")]);
+  const runEach = async (targets: string[], sequence: readonly (readonly string[])[]) => {
+    for (const command of sequence) {
+      const { code, out, err } = await pad(...command, ...targets);
+      expect([command, code, err, lines(out).length]).toEqual([command, 0, "", 2]);
+      if (command[0] === "pin")
+        expect(((await api("GET", "/api/pins")) as Note[]).map((n) => n.id)).toEqual(targets);
+    }
+  };
+  await Promise.all([
+    runEach(ids, [["rm"], ["trash", "restore"], ["rm"], ["trash", "purge"]]),
+    runEach(pinned, [["pin"], ["unpin"]]),
+  ]);
   expect(await trashed()).not.toContain(ids[0]);
   expect((await pad("show", ids[1]!)).code).toBe(1);
 });
@@ -180,19 +179,12 @@ test("--if-match is the version of one note, so it is refused with several", asy
 });
 
 test("a sign-in that ends half way stops it, and says how many are left", async () => {
-  const create = async (name: string) => {
-    const made = await pad(
-      "token",
-      "create",
-      "--name",
+  const create = (name: string) =>
+    api<{ id: string; token: string }>("POST", "/api/tokens", {
       name,
-      "--scope",
-      "tokens:manage:self",
-      "--json",
-    );
-    return JSON.parse(made.out) as { id: string; token: string };
-  };
-  const [own, b, c] = [await create("own"), await create("b"), await create("c")];
+      scopes: ["tokens:manage:self"],
+    });
+  const [own, b, c] = await Promise.all([create("own"), create("b"), create("c")]);
   const revoke = (...more: string[]) =>
     run([...cli, "token", "revoke", own.id, b.id, c.id, ...more], { PAD_TOKEN: own.token });
   const { code, out, err } = await revoke();
@@ -208,20 +200,26 @@ test("a sign-in that ends half way stops it, and says how many are left", async 
 });
 
 test("what refuses one for all of them is told once: a scope, or a server behind a proxy", async () => {
-  const ids = await notes(3, "refused");
-  const reads = await pad("token", "create", "--name", "reads", "--scope", "notes:read:self");
-  const lacking = await run([...cli, "rm", ...ids], { PAD_TOKEN: reads.out });
+  const [ids, reads] = await Promise.all([
+    notes(3, "refused"),
+    api<{ token: string }>("POST", "/api/tokens", {
+      name: "reads",
+      scopes: ["notes:read:self"],
+    }),
+  ]);
+  using proxy = Bun.serve({
+    port: 0,
+    fetch: () => new Response("<h1>Bad gateway</h1>", { status: 502 }),
+  });
+  const [lacking, down] = await Promise.all([
+    run([...cli, "rm", ...ids], { PAD_TOKEN: reads.token }),
+    run([...cli, "rm", ...ids], { PAD_URL: proxy.url.origin }),
+  ]);
   expect(lacking).toMatchObject({ code: 1, raw: "" });
   expect(lines(lacking.err)).toEqual([
     expect.stringMatching(new RegExp(`^pad: ${ids[0]}: .*notes:delete:self`)),
     "pad: 2 more were not tried.",
   ]);
-
-  using proxy = Bun.serve({
-    port: 0,
-    fetch: () => new Response("<h1>Bad gateway</h1>", { status: 502 }),
-  });
-  const down = await run([...cli, "rm", ...ids], { PAD_URL: proxy.url.origin });
   expect(lines(down.err)).toEqual([
     `pad: ${ids[0]}: ${proxy.url.origin} answered 502, without saying why.`,
     "pad: 2 more were not tried.",

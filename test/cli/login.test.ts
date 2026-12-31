@@ -184,15 +184,17 @@ describe("an agent's own sign-in", () => {
 
   test("without one, nothing is asked as anybody else", async () => {
     const { xdg } = await agent();
-    for (const [args, env] of [
-      [["ls", "--agent", "opencode"], {}],
-      [["ls"], { PAD_AGENT: "opencode", PAD_TOKEN: TOKEN }],
-    ] as [string[], Record<string, string>][]) {
-      const { code, err } = await run(args, xdg, "", env);
+    const [byFlag, byEnv, badName] = await Promise.all([
+      run(["ls", "--agent", "opencode"], xdg),
+      run(["ls"], xdg, "", { PAD_AGENT: "opencode", PAD_TOKEN: TOKEN }),
+      run(["ls", "--agent", "../config"], xdg),
+    ]);
+    for (const { code, err } of [byFlag, byEnv])
       expect([code, err]).toEqual([1, expect.stringContaining("pad agent add opencode")]);
-    }
-    const { code, err } = await run(["ls", "--agent", "../config"], xdg);
-    expect([code !== 0, err]).toEqual([true, expect.stringContaining("not an agent name")]);
+    expect([badName.code !== 0, badName.err]).toEqual([
+      true,
+      expect.stringContaining("not an agent name"),
+    ]);
   });
 
   test("PAD_URL naming another server is refused, and nothing is sent to either", async () => {
@@ -220,10 +222,12 @@ describe("an agent's own sign-in", () => {
   test("pad login and pad logout leave it alone", async () => {
     const { xdg, path } = await agent();
     const before = readFileSync(path, "utf8");
-    for (const command of [["login", server.url.origin], ["logout"]]) {
-      const { code, err } = await run(command, xdg, "", { PAD_AGENT: "codex" });
+    const answers = await Promise.all([
+      run(["login", server.url.origin], xdg, "", { PAD_AGENT: "codex" }),
+      run(["logout"], xdg, "", { PAD_AGENT: "codex" }),
+    ]);
+    for (const { code, err } of answers)
       expect([code, err]).toEqual([1, expect.stringContaining("your own sign-in")]);
-    }
     expect(readFileSync(path, "utf8")).toBe(before);
   });
 });
@@ -253,7 +257,10 @@ describe("keeping the sign-in alive", () => {
     const results = await Promise.all(Array.from({ length: 4 }, () => run(["ls", "--json"], xdg)));
     expect(results.map((r) => r.code)).toEqual([0, 0, 0, 0]);
     // The grant is alive: a replayed refresh token would have ended it.
-    expect((await run(["ls", "--json"], xdg)).code).toBe(0);
+    const live = await fetch(new URL("/api/notes", server.url), {
+      headers: { authorization: `Bearer ${oauthOf(xdg).access_token}` },
+    });
+    expect(live.status).toBe(200);
   });
 
   test("a sign-in the person ended in Settings says to log in again", async () => {
