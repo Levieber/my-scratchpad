@@ -29,8 +29,8 @@ const answerOf = (code: string, typed: string) => (typed.trim() ? `${code}${type
 const CURRENCY_CHOICES = currencyCodes.map((c) => ({ value: c, label: c.toUpperCase() }));
 
 /**
- * A money answer is always a currency and an amount with its sign (`brl42.50`): the form's own `currency`
- * starts the picker, else the one used last on this device.
+ * A money answer is always a currency and an amount with its sign (`brl42.50`): the form's own
+ * `currency` starts the picker, else the one used last on this device.
  */
 function MoneyInput({
   field,
@@ -63,7 +63,8 @@ function MoneyInput({
       <Input
         aria-label={field.label}
         name={field.name}
-        inputMode="decimal"
+        // The number keypads of an iPhone have no minus, which an expense needs.
+        inputMode="text"
         className={GROUP_INPUT}
         value={amount}
         aria-invalid={invalid || undefined}

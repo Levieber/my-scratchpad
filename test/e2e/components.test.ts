@@ -375,6 +375,8 @@ describeE2E("note components", () => {
 
     await form.getByLabel("What").fill("Refund");
     const amount = form.getByLabel("Amount", { exact: true });
+    // An iPhone's number keypads have no minus.
+    expect(await amount.getAttribute("inputmode")).toBe("text");
     await amount.pressSequentially("-7,25");
     expect(await amount.inputValue()).toBe("-7.25");
     await form.getByRole("button", { name: "Add transaction" }).click();
