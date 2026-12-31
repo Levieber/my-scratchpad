@@ -32,30 +32,38 @@ beforeAll(async () => {
 afterAll(() => server.stop());
 
 test("the outline has a line for each section, whose name --section takes", async () => {
-  const { code, out, err } = await show(id, "--outline");
-  expect([code, err]).toEqual([0, ""]);
-  expect(out.split("\n")).toEqual([
+  const [outline, section, lines, json] = await Promise.all([
+    show(id, "--outline"),
+    show(id, "--section", "bags (2)"),
+    show(id, "--lines", "2-3"),
+    show(id, "--lines", "4", "--json"),
+  ]);
+  expect([outline.code, outline.err]).toEqual([0, ""]);
+  expect(outline.out.split("\n")).toEqual([
     "1-6  39 chars  Trip",
     "3-4  13 chars    Bags (1)",
     "5-6  12 chars    Bags (2)",
   ]);
-  expect((await show(id, "--section", "bags (2)")).raw).toBe("## Bags\nhats\n");
-  expect((await show(id, "--lines", "2-3")).raw).toBe("intro\n## Bags\n");
-  const asked = JSON.parse((await show(id, "--lines", "4", "--json")).out);
-  expect(asked).toMatchObject({ id, part: "socks", from_line: 4 });
+  expect(section.raw).toBe("## Bags\nhats\n");
+  expect(lines.raw).toBe("intro\n## Bags\n");
+  expect(JSON.parse(json.out)).toMatchObject({ id, part: "socks", from_line: 4 });
 });
 
 test("a note without headings prints nothing on stdout, and says how to read it", async () => {
-  expect(await show(plain, "--outline")).toMatchObject({
+  const [outline, json] = await Promise.all([
+    show(plain, "--outline"),
+    show(plain, "--outline", "--json"),
+  ]);
+  expect(outline).toMatchObject({
     code: 0,
     raw: "",
     err: expect.stringContaining("--lines"),
   });
-  expect(JSON.parse((await show(plain, "--outline", "--json")).out).sections).toEqual([]);
+  expect(JSON.parse(json.out).sections).toEqual([]);
 });
 
 test("what can't be read exits 1 with nothing on stdout, never the whole note", async () => {
-  for (const [args, told] of [
+  const cases = [
     [["--section", "Shoes"], '"Shoes": pad show'],
     [["--section", "Bags"], "More than one section"],
     [["--section", ""], "need a value"],
@@ -63,8 +71,11 @@ test("what can't be read exits 1 with nothing on stdout, never the whole note", 
     [["--lines", "2", "--section", "Trip"], "can't go with"],
     [["--outline", "--body"], "can't go with"],
     [["--outline", "--rev", "1"], "--rev"],
-  ] as const) {
-    const { code, raw, err } = await show(id, ...args);
+  ] as const;
+  const answers = await Promise.all(
+    cases.map(async ([args, told]) => ({ args, told, ...(await show(id, ...args)) })),
+  );
+  for (const { args, told, code, raw, err } of answers) {
     expect([args, code, raw]).toEqual([args, 1, ""]);
     expect(err).toContain(told);
   }
