@@ -1,6 +1,14 @@
 // Runs `bun test` in parallel, slowest files first, as each run saves how long every file took for
 // the next one. The browser tests share one production build of the PWA.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -9,7 +17,7 @@ import { $ } from "bun";
 import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
-import { ACROSS_BROWSERS, e2eBrowser } from "./e2e-browser";
+import { ACROSS_BROWSERS, type E2EBrowser, e2eBrowser } from "./e2e-browser";
 import { hearCancelledLoads } from "./playwright-engine";
 
 const MODES = ["all", "unit", "e2e", "changed"] as const;
@@ -18,6 +26,12 @@ export type TestMode = (typeof MODES)[number];
 export type TestPlan = {
   /** Whether every file uses one browser, rather than one of its own (test/e2e/browser.ts). */
   sharesBrowser: boolean;
+  /**
+   * Whether the runner opens and closes the browser once before spawning `bun test`: on a cold
+   * machine, parallel workers faulting the binary and building fontconfig's cache at once can
+   * exceed a file's 30 s `beforeAll` limit.
+   */
+  warmsBrowser: boolean;
   needsPrebuilt: boolean;
   args: string[];
 };
@@ -27,6 +41,43 @@ export const TIMINGS = "node_modules/.cache/test-timings.json";
 
 const hasFlag = (args: string[], ...flags: string[]) =>
   args.some((arg) => flags.some((flag) => arg === flag || arg.startsWith(`${flag}=`)));
+
+// `bun test` flags that require and consume the following argument when written without `=`.
+// Optional-value flags (`--bail`, `--changed`, `--isolate`, `--parallel`) take a value only via `=`.
+const VALUE_FLAGS = new Set([
+  "-r",
+  "-t",
+  "--coverage-dir",
+  "--coverage-reporter",
+  "--environment",
+  "--files-from",
+  "--globals",
+  "--max-concurrency",
+  "--parallel-delay",
+  "--path-ignore-patterns",
+  "--preload",
+  "--reporter",
+  "--reporter-junit-suites",
+  "--reporter-outfile",
+  "--seed",
+  "--shard",
+  "--test-name-pattern",
+  "--timeout",
+  "--timings",
+]);
+
+function hasPositional(args: string[]) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--") return i + 1 < args.length;
+    if (VALUE_FLAGS.has(arg)) {
+      i++;
+      continue;
+    }
+    if (!arg.startsWith("-")) return true;
+  }
+  return false;
+}
 
 /**
  * How many files run at once. With more than four threads, not one on each: two on one core slow
@@ -55,9 +106,11 @@ export function planTestRun({
   const withBrowser = mode !== "unit" && browser !== null;
   // WebKit, opened for each file, now and then never finishes closing on CI's machines.
   const sharesBrowser = withBrowser && browser === "webkit";
+  const warmsBrowser = withBrowser && !sharesBrowser;
   const workers = workersFor(cpus, withBrowser);
   const args = ["test"];
-  if (mode === "e2e") args.push(...(other ? ACROSS_BROWSERS : ["test/e2e"]));
+  const hasTarget = hasPositional(extraArgs) || hasFlag(extraArgs, "--files-from");
+  if (mode === "e2e" && !hasTarget) args.push(...(other ? ACROSS_BROWSERS : ["test/e2e"]));
   if (mode === "unit") args.push("--path-ignore-patterns=test/e2e/**");
   if (mode === "changed" && !hasFlag(extraArgs, "--changed")) args.push("--changed");
   if (!hasFlag(extraArgs, "--parallel"))
@@ -68,7 +121,7 @@ export function planTestRun({
     if (!other && !hasFlag(extraArgs, "-t", "--test-name-pattern")) args.push("--update-timings");
   }
   args.push(...extraArgs);
-  return { sharesBrowser, needsPrebuilt: withBrowser, args };
+  return { sharesBrowser, warmsBrowser, needsPrebuilt: withBrowser, args };
 }
 
 /** A file Bun can read, as it refuses to run with one cut short, or with none it isn't to write. */
@@ -104,17 +157,95 @@ function deleteFolder(path: string) {
 }
 
 /**
- * The run's own temporary folder, named after its process. A test that is killed deletes nothing,
- * and a folder shared by all the files has no last one to delete it, so the run deletes them all.
- * A run that is killed itself leaves its folder to the next one, which deletes it here.
+ * The Linux PID namespace id (`4026532218`), or `"local"` elsewhere. Runs in different PID
+ * namespaces (such as a sandbox and the host) can share `/tmp` while seeing different PIDs, so
+ * `process.kill(pid, 0)` in one reports `ESRCH` for a live process in the other.
+ */
+export function pidNamespace(): string {
+  try {
+    return /\[(\d+)\]/.exec(readlinkSync("/proc/self/ns/pid"))?.[1] ?? "local";
+  } catch {
+    return "local";
+  }
+}
+
+/** A folder from another PID namespace is swept only once old enough that no run still uses it. */
+const FOREIGN_STALE_MS = 60 * 60 * 1000;
+
+/**
+ * Removes temporary folders left by killed runs in `parent`. Same-namespace folders are swept as
+ * soon as their PID is gone; folders from another PID namespace (or with no namespace) are kept
+ * until older than `FOREIGN_STALE_MS`, so a sandboxed run never deletes a live host run's folder.
+ */
+export function cleanTemporaryFolders(
+  parent: string,
+  {
+    ns = pidNamespace(),
+    alive = isRunning,
+    now = Date.now(),
+  }: { ns?: string; alive?: (pid: number) => boolean; now?: number } = {},
+) {
+  for (const name of readdirSync(parent)) {
+    const namespaced = /^pad-tests-([^-]+)-(\d+)-/.exec(name);
+    const unscoped = namespaced ? null : /^pad-tests-(\d+)-/.exec(name);
+    if (!namespaced && !unscoped) continue;
+    const path = join(parent, name);
+    if (namespaced && namespaced[1] === ns) {
+      if (!alive(Number(namespaced[2]))) deleteFolder(path);
+      continue;
+    }
+    try {
+      if (now - statSync(path).mtimeMs > FOREIGN_STALE_MS) deleteFolder(path);
+    } catch {
+      // Already removed by its own run.
+    }
+  }
+}
+
+/**
+ * The run's own temporary folder, named after its PID namespace and process. A test that is killed
+ * deletes nothing, and a folder shared by all the files has no last one to delete it, so the run
+ * deletes them all. A run that is killed itself leaves its folder to a later one, which deletes it.
  */
 function temporaryFolder() {
   const parent = tmpdir();
-  for (const name of readdirSync(parent)) {
-    const pid = /^pad-tests-(\d+)-/.exec(name)?.[1];
-    if (pid && !isRunning(Number(pid))) deleteFolder(join(parent, name));
+  const ns = pidNamespace();
+  cleanTemporaryFolders(parent, { ns });
+  return mkdtempSync(join(parent, `pad-tests-${ns}-${process.pid}-`));
+}
+
+type LaunchableBrowser = {
+  options: E2EBrowser["options"];
+  type: {
+    launch: (options: E2EBrowser["options"]) => Promise<{
+      newPage: () => Promise<{ close: () => Promise<unknown> }>;
+      close: () => Promise<unknown>;
+    }>;
+  };
+};
+
+/**
+ * Opens and closes the browser once before parallel workers start, so its binary and libraries
+ * are paged in and its fontconfig cache is built once outside any test's `beforeAll` limit.
+ */
+export async function warmBrowser(browser: LaunchableBrowser) {
+  const first = await browser.type.launch(browser.options);
+  try {
+    await (await first.newPage()).close();
+  } finally {
+    await first.close();
   }
-  return mkdtempSync(join(parent, `pad-tests-${process.pid}-`));
+}
+
+async function launchSharedBrowser(browser: E2EBrowser): Promise<BrowserServer> {
+  // The shared one is out of reach once started; what one opened here changes holds for it too.
+  const first = await browser.type.launch(browser.options);
+  try {
+    await hearCancelledLoads(first);
+  } finally {
+    await first.close();
+  }
+  return browser.type.launchServer(browser.options);
 }
 
 async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
@@ -139,26 +270,38 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
   };
 
   try {
+    const tasks: Promise<unknown>[] = [];
     if (plan.needsPrebuilt && !env["E2E_PREBUILT_DIR"]) {
       const dir = join(temporary, "web");
       // Same production build `test/e2e/support.ts` builds on demand: checkout commit, not PAD_COMMIT.
-      const build = await Bun.build(web(dir, buildInfo({})));
-      if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
-      env["E2E_PREBUILT_DIR"] = dir;
+      tasks.push(
+        Bun.build(web(dir, buildInfo({}))).then((build) => {
+          if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
+          env["E2E_PREBUILT_DIR"] = dir;
+        }),
+      );
     }
 
     // Its screens are drawn in Chrome (test/e2e/raycast.test.ts), from packages with a lockfile of their own.
     if (browser?.name === "chrome")
-      await $`bun install --cwd integrations/apps/raycast --frozen-lockfile`.quiet();
+      tasks.push($`bun install --cwd integrations/apps/raycast --frozen-lockfile`.quiet());
 
-    if (plan.sharesBrowser && browser) {
-      // The shared one is out of reach once started; what one opened here changes holds for it too.
-      const first = await browser.type.launch(browser.options);
-      await hearCancelledLoads(first);
-      await first.close();
-      browserServer = await browser.type.launchServer(browser.options);
+    if (plan.warmsBrowser && browser) tasks.push(warmBrowser(browser));
+
+    const shared = plan.sharesBrowser && browser ? launchSharedBrowser(browser) : null;
+    const [results, sharedResult] = await Promise.all([
+      Promise.allSettled(tasks),
+      shared ? Promise.allSettled([shared]).then(([r]) => r) : null,
+    ]);
+    if (sharedResult?.status === "fulfilled") {
+      browserServer = sharedResult.value;
       env["E2E_BROWSER_WS"] = browserServer.wsEndpoint();
     }
+    const failed = results.find(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+    if (failed) throw failed.reason;
+    if (sharedResult?.status === "rejected") throw sharedResult.reason;
 
     const proc = Bun.spawn(["bun", ...plan.args], {
       env,
