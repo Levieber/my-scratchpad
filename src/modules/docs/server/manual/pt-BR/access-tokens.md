@@ -1,7 +1,7 @@
 ---
 title: Tokens de acesso para scripts
 summary: Deixe um script ou uma ferramenta que não abre um navegador usar suas notas, só com as permissões de que precisa.
-english: "c12c0f35853d"
+english: "4a2018b70b1b"
 ---
 
 Um token faz o papel da sua entrada em um script, uma automação ou uma máquina sem navegador. Para um app ou um agente que consegue abrir seu navegador, [conecte-o](connect-an-agent.md) em vez disso.
@@ -13,7 +13,7 @@ Um token faz o papel da sua entrada em um script, uma automação ou uma máquin
 
 O que ele escreve é assinado com o nome do token, a menos que você escolha <<ui:settings.tokenAuthorHuman>> em <<ui:settings.tokenAuthor>>. A lista diz quando cada um foi usado pela última vez. <<ui:settings.tokenRevoke>> encerra um na hora.
 
-**Quem tem o token pode fazer o que ele permite.** Guarde-o onde a ferramenta guarda os segredos dela. Nunca o coloque em uma nota, em código ou em um endereço da web. Se ele vazou, revogue-o e crie outro.
+**Quem tem o token pode fazer o que ele permite.** Guarde-o onde a ferramenta guarda os segredos dela. Nunca o coloque em uma nota, em código ou em um endereço da web. Se ele vazou, revogue-o e crie outro: veja [Quando uma chave ou um link vaza](leaked-secrets.md).
 
 <!-- advanced -->
 

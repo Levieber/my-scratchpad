@@ -26,6 +26,8 @@ PAD_BACKUP_URL_STYLE=path
 
 The region is `auto` unless you set it. `path` is for servers that don't give each bucket an address of its own, as VersityGW.
 
+The key opens everyone's files and backups. If it leaks, see [When a key or a link leaks](leaked-secrets.md).
+
 4. Restart the server: `docker compose up -d`, or `sudo systemctl restart scratchpad`. With a setting missing it doesn't start, and its log names it.
 5. In **Account & access › Data & backups**, choose **Back up now**. A line says how many accounts were saved.
 
