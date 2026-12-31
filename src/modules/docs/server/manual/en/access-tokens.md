@@ -12,7 +12,7 @@ A token stands in for your sign-in, in a script, an automation or a machine with
 
 What it writes is signed with the token's name, unless you choose <<ui:settings.tokenAuthorHuman>> in <<ui:settings.tokenAuthor>>. The list says when each was last used. <<ui:settings.tokenRevoke>> ends one at once.
 
-**Whoever has the token can do what it allows.** Keep it where the tool keeps its secrets. Never put it in a note, in code or in a web address. If it leaked, revoke it and make another.
+**Whoever has the token can do what it allows.** Keep it where the tool keeps its secrets. Never put it in a note, in code or in a web address. If it leaked, revoke it and make another: see [When a key or a link leaks](leaked-secrets.md).
 
 <!-- advanced -->
 

@@ -20,6 +20,7 @@ import gettingStartedEn from "./en/getting-started.md" with { type: "text" };
 import importingEn from "./en/importing.md" with { type: "text" };
 import installAServerEn from "./en/install-a-server.md" with { type: "text" };
 import installPadEn from "./en/install-pad.md" with { type: "text" };
+import leakedSecretsEn from "./en/leaked-secrets.md" with { type: "text" };
 import notesEn from "./en/notes.md" with { type: "text" };
 import padChartEn from "./en/pad-chart.md" with { type: "text" };
 import padFormEn from "./en/pad-form.md" with { type: "text" };
@@ -55,6 +56,7 @@ import gettingStartedPt from "./pt-BR/getting-started.md" with { type: "text" };
 import importingPt from "./pt-BR/importing.md" with { type: "text" };
 import installAServerPt from "./pt-BR/install-a-server.md" with { type: "text" };
 import installPadPt from "./pt-BR/install-pad.md" with { type: "text" };
+import leakedSecretsPt from "./pt-BR/leaked-secrets.md" with { type: "text" };
 import notesPt from "./pt-BR/notes.md" with { type: "text" };
 import padChartPt from "./pt-BR/pad-chart.md" with { type: "text" };
 import padFormPt from "./pt-BR/pad-form.md" with { type: "text" };
@@ -109,6 +111,7 @@ const SOURCES: Record<DocsGroup, Record<string, Record<Lang, string>>> = {
     "files-and-backups-bucket": { en: filesAndBackupsBucketEn, "pt-BR": filesAndBackupsBucketPt },
     backups: { en: backupsEn, "pt-BR": backupsPt },
     "server-sign-in": { en: serverSignInEn, "pt-BR": serverSignInPt },
+    "leaked-secrets": { en: leakedSecretsEn, "pt-BR": leakedSecretsPt },
     "railway-and-cloudflare": { en: railwayAndCloudflareEn, "pt-BR": railwayAndCloudflarePt },
     settings: { en: settingsEn, "pt-BR": settingsPt },
     "update-a-server": { en: updateAServerEn, "pt-BR": updateAServerPt },
