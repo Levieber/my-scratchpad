@@ -91,4 +91,41 @@ describeE2E("inputs and formulas", () => {
       expect(saved).toContain('when = "= converted > 100"');
     });
   }, 40_000);
+
+  test("a number's sign can be pressed while typing, and again from the keyboard", async () => {
+    const body = [
+      "```pad-input",
+      'name = "markup"',
+      'label = "Markup"',
+      'kind = "number"',
+      'value = "1"',
+      "```",
+    ].join("\n");
+    const note = await app.api.create({ title: "Sign note", body });
+    const page = await app.open(1280);
+    await openNote(page, "Sign note");
+    const field = page.getByRole("textbox", { name: "Markup" });
+    const sign = page.getByRole("button", { name: "Markup negative" });
+    const saved = (value: string) =>
+      eventually(async () =>
+        expect((await app.api.get(note.id)).body).toContain(`value = "${value}"`),
+      );
+    const focused = (at: typeof field) => at.evaluate((el) => el === document.activeElement);
+
+    // Pressing the sign leaves the field, which saves it: the press still counts.
+    await field.fill("3");
+    await sign.click();
+    await saved("-3");
+    expect(await field.inputValue()).toBe("-3");
+
+    await sign.focus();
+    await page.keyboard.press("Space");
+    await saved("3");
+    expect(await focused(sign)).toBe(true);
+    await page.keyboard.press("Space");
+    await saved("-3");
+
+    await page.getByText("Markup", { exact: true }).click();
+    expect(await focused(field)).toBe(true);
+  }, 30_000);
 });

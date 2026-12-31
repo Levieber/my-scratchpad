@@ -31,6 +31,25 @@ const form: PadFormData = {
 
 const today = "2026-12-15";
 
+describe("defaultAnswers", () => {
+  const starting = (field: { default?: string; currency?: string }) =>
+    defaultAnswers(
+      {
+        ...form,
+        fields: [{ name: "amount", label: "Amount", type: "money", required: true, ...field }],
+      },
+      today,
+      "usd",
+    )["amount"];
+
+  test("a plain money default starts in the currency the form shows", () => {
+    expect(starting({ default: "-50", currency: "brl" })).toBe("brl-50");
+    expect(starting({ default: "-50" })).toBe("usd-50");
+    expect(starting({ default: "eur7", currency: "brl" })).toBe("eur7");
+    expect(starting({ currency: "brl" })).toBe("");
+  });
+});
+
 describe("formEntry", () => {
   test("makes properties from typed answers and the title from the title field", () => {
     const result = formEntry(
@@ -95,7 +114,7 @@ describe("formEntry", () => {
   });
 
   test("starts a date at today", () => {
-    expect(defaultAnswers(form, today)["when"]).toBe(today);
+    expect(defaultAnswers(form, today, "usd")["when"]).toBe(today);
   });
 });
 

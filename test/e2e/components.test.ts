@@ -466,5 +466,14 @@ describeE2E("note components", () => {
       );
       expect(made?.tags).toEqual(["bill", "amount:brl-50"]);
     });
+
+    // Another currency is for one answer: the next starts from the default, shown as it is saved.
+    const currency = form.getByLabel("Amount currency");
+    await form.getByLabel("What").fill("Hosting");
+    await form.getByLabel("Amount", { exact: true }).fill("usd-9");
+    await eventually(async () => expect(await currency.textContent()).toContain("USD"));
+    await form.getByRole("button", { name: "Add bill" }).click();
+    await eventually(async () => expect(await currency.textContent()).toContain("BRL"));
+    expect(await form.getByLabel("Amount", { exact: true }).inputValue()).toBe("-50");
   }, 30_000);
 });

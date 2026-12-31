@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import type { PadInputData } from "@/modules/blocks/domain/components";
 import { useNoteInputs } from "@/modules/blocks/ui/components/note-inputs";
@@ -28,7 +28,7 @@ export function InputCard({ input, nested }: { input: PadInputData; nested: bool
       onSubmit={(e) => e.preventDefault()}
     >
       <Field
-        key={`${input.name}:${input.value}`}
+        key={input.name}
         label={input.label}
         type={input.type}
         value={input.value}
@@ -54,7 +54,15 @@ function Field({
   value: string;
   onSave: (value: string) => void;
 }) {
+  const id = useId();
   const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  // The field follows its saved value without being rebuilt: leaving it saves, and a rebuild there
+  // would lose the press on the sign that left it, and the keyboard's place after each sign.
+  if (value !== seen) {
+    setSeen(value);
+    setDraft(value);
+  }
   const bad = !isInputValue(type, draft);
   const save = (next = draft) => {
     if (isInputValue(type, next) && next.trim() !== value.trim()) onSave(next);
@@ -62,7 +70,9 @@ function Field({
   if (type === "number") {
     return (
       <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
-        <span className="truncate">{label}</span>
+        <label htmlFor={id} className="truncate">
+          {label}
+        </label>
         <InputGroup className="w-36 max-w-full" invalid={bad || undefined}>
           <InputGroupSign
             label={t.properties.negative(label)}
@@ -74,7 +84,7 @@ function Field({
             }}
           />
           <Input
-            aria-label={label}
+            id={id}
             className={GROUP_INPUT}
             type="text"
             inputMode="decimal"

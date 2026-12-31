@@ -157,7 +157,7 @@ export function FormCard({
   host: string;
   nested?: boolean;
 }) {
-  const [answers, setAnswers] = useState(() => defaultAnswers(form, formToday()));
+  const [answers, setAnswers] = useState(() => defaultAnswers(form, formToday(), lastCurrency()));
   const [issues, setIssues] = useState<FormIssue[]>([]);
   const [added, setAdded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -171,7 +171,7 @@ export function FormCard({
     const result = await submitForm(form, host, answers);
     if (result.ok) {
       setIssues([]);
-      setAnswers(defaultAnswers(form, formToday()));
+      setAnswers(defaultAnswers(form, formToday(), lastCurrency()));
       setAdded(result.id);
     } else {
       setIssues(result.issues ?? []);
