@@ -199,7 +199,7 @@ Say in your report on which systems you tried it.
    bun run --silent rehearse pad export > /dev/full; echo $?  # a full disk, on Linux: one line, and 1
    ```
 
-   For a command that changes things, look at what it left behind each time. Then end the server and run it again. Read its `--help` as someone who has never seen it.
+   In a script of yours, start it with `timeout 60` and `</dev/null`: a command that asks a question otherwise waits for an answer that nobody gives. For a command that changes things, look at what it left behind each time. Then end the server and run it again. Read its `--help` as someone who has never seen it.
 
 5. **Run the tests of the area:**
 

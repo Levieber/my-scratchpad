@@ -13,7 +13,7 @@ Find what would hurt someone if this were merged. Lint, types and formatting are
 
 ## 1. Clean it up
 
-First, since it changes what is reviewed. Start from passing tests, so that a failure is yours.
+First, since it changes what is reviewed. Start from passing tests of what the change touches, so that a failure is yours.
 
 Use your own tool for this if you have one (`/simplify` in Claude Code), on the changed lines alone. Otherwise go over them once:
 
@@ -24,7 +24,7 @@ Use your own tool for this if you have one (`/simplify` in Claude Code), on the 
 
 Whoever does it, **leave what looks redundant and isn't:** an `owner_id` or deleted-notes filter, a transaction, a scope, an error code, an accessible name, a pending state, a comment that says why. Look for the commit that brought a guard before you remove it. Never loosen a check or drop a case that a test covers. Size alone is no reason to split a file. Stop when the next edit only moves code.
 
-Done when the tests pass again and the diff is smaller, or you can say what got clearer.
+Done when those tests pass again and the diff is smaller, or you can say what got clearer.
 
 ## 2. Compare it with the request
 
@@ -32,7 +32,7 @@ Read the issue or the request, then each line of "Done when": what is missing, h
 
 ## 3. Answer the checklist
 
-Run `bun run checklist` (`--base=<branch>` in a stack) and the tests it names. Answer every question by trying it, or say why it doesn't apply. It is where to start, so also ask what this change opens that no question names. Then load, as steps of their own:
+Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in a file, since it is long, and the tests it names. Answer every question by trying it, or say why it doesn't apply. It is where to start, so also ask what this change opens that no question names. Then load, as steps of their own:
 
 - `security`, when it changes a route, who may do what, sharing, how a note is shown, or a log. No account may see or change what is another's.
 - `performance`, when it adds a query, something polled, a long list, or code the app loads at first, a few KB included. No query inside a loop over notes, and a cost is two measured numbers, `main`'s and yours: one alone says nothing, and an estimate isn't a measurement.
@@ -42,7 +42,7 @@ Run `bun run checklist` (`--base=<branch>` in a stack) and the tests it names. A
 
 **Start your own review tool first, if you have one:** in Claude Code, the `code-review` skill at the `high` level. Don't skip it because you mean to read the diff yourself: the two find different things. If you can't start it, ask the user to, and go on.
 
-**Commit first, and change nothing in that folder until it ends.** It reads the files as they are, so an edit half way mixes what it reviewed with what it didn't. Meanwhile, read, answer the checklist, or work in another worktree.
+**Commit first, and change nothing in that folder until it ends.** It reads the files as they are, so an edit half way mixes what it reviewed with what it didn't. Meanwhile, run the tests, read, answer the checklist, or work in another worktree.
 
 It doesn't know what follows, so look for this either way:
 
@@ -72,6 +72,6 @@ Worst first, each with `file:line`, what goes wrong and for whom, and the smalle
 
 Leave out taste. End with what you checked and what you didn't, and whether your own review tool ran: with no findings, that is the report.
 
-**On your own branch,** fix what must be fixed: a test that fails, then the fix, then `bun run test:unit && bun run lint` and the browser tests of the area. A mistake that a machine could have found gets a test or a lint rule, and one that takes judgement an item in `checklists/`.
+**On your own branch,** fix what must be fixed: a test that fails, then the fix. When the last one is in, run `bun run test:unit && bun run lint` and the browser tests of the area, once for all of them. A mistake that a machine could have found gets a test or a lint rule, and one that takes judgement an item in `checklists/`.
 
 _Adapted in part from `code-review` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, © 2026 Matt Pocock)._

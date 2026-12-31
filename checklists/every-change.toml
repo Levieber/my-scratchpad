@@ -12,7 +12,7 @@ test = "test/app/storage/isolation-laws.test.ts"
 [[check]]
 area = "What is already saved"
 ask = "Do data, exports, links and an installed `pad` from before it still work after it, and after going back?"
-try = "Open a database and import an archive made by `main`; call the changed server with `main`'s `pad`"
+try = "Open a database and import an archive made by `main`; call the changed server with `main`'s `pad`; undo a change logged by `main` on something that has a value in the new field, and see the value stay"
 test = ["test/app/storage/migrations.test.ts", "test/modules/data/server/export-example.test.ts"]
 
 [[check]]

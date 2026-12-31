@@ -69,7 +69,7 @@ On our real case, with our code. A list of features doesn't show what fails here
 
 ### 5. Recommend a mix
 
-One line for each part: the answer, its reason, and the second-best option with why it lost. Say what you ran and what you only read. **The user decides,** before anything is added. Their decision and the reasons go in the issue or the pull request, not in a file here.
+Start with the whole answer in a sentence or two. Then one line for each part: the answer, its reason, and the second-best option with why it lost. The parts that we don't need share one line. Say what you ran and what you only read. **The user decides,** before anything is added. Their decision and the reasons go in the issue or the pull request, not in a file here.
 
 ### 6. Add it
 

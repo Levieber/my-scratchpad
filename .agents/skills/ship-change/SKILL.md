@@ -26,9 +26,10 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 
 ## 3. Check it
 
-1. `bun run test:unit && bun run lint`, and the browser tests of the area (`bun test test/e2e/<file>`). A test that fails now and then is a bug: find the cause, and never retry it or give it longer.
+1. **While you build, run only the tests of what you touched,** or `bun run test:changed`. Give several browser files to one command, `bun test --parallel=4 test/e2e/<file> test/e2e/<file>`, since one after the other is slower.
 2. **See it work** the way a person would, in the app, in `pad` or through an agent.
 3. **Load `check-change`** before you commit code, for its cleanup, and do the whole of it before the pull request. It isn't needed for docs or tests alone.
+4. **Run everything once, when nothing is left to edit:** `bun run test:unit && bun run lint`, and the browser tests of the area. When `check-change` ended with this and nothing changed since, it is done. Keep the output in a file and read the failures from there, instead of running it again to see them. After a fix, run what failed and the tests of what the fix touched, then everything once more. A test that fails now and then is a bug: find the cause, and never retry it or give it longer.
 
 ## 4. Open the pull request
 
