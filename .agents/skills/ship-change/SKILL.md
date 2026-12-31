@@ -30,7 +30,7 @@ Something is broken? Do "Find the cause" first. Asked only why, stop there and r
 ## 3. Check it
 
 1. **See it work** the way a person would, in the app, in `pad` or through an agent.
-2. **Load `check-change`,** and do the whole of it before the pull request. It isn't needed for docs or tests alone.
+2. **Load `check-change`,** and do the whole of it before the pull request. It isn't needed for docs alone. For tests alone, do only what it says about tests.
 3. **Run everything once, when nothing is left to edit:** `bun run test:unit && bun run lint`, and the browser tests of the area. When `check-change` ended with this and nothing changed since, it is done. Keep the output in a file and read the failures there. After a fix, run what failed first, then everything once more. A test that fails now and then is a bug: find the cause, and never retry it or give it longer.
 
 ## 4. Open the pull request
@@ -71,7 +71,7 @@ END_COMMIT_OVERRIDE
 
 When nothing breaks, leave out the `!` and the `BREAKING CHANGE:` line, and write `upgrade: <what to do>` in its place.
 
-**When a picture or a page shows it better than words,** write it in a `.md` or `.html` file in `dist/`, with made-up data only, and link what `bun run pr:artifact <pr> <file>` publishes (it needs `gh extension install github/gh-pr-artifact` once).
+**When a picture or a page shows it better than words,** load `capture`: its "Show it" says how to publish one and link it.
 
 ## 5. Merge it, and see it live
 

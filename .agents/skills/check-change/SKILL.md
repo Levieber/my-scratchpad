@@ -54,6 +54,13 @@ It doesn't know what follows, so look for this either way:
 - **Time:** month ends and time zones, two requests together, an answer that comes late.
 - **Versions apart:** an older `pad`, a page kept offline and an older server each lack the new field.
 - **Tests that prove nothing:** break the code each new test is about, and see it fail. An isolation test needs the other account to have something to leak.
+- **Tests that pass only on a fast machine:** most tests that fail now and then in CI ran out of time or of processor there. Run each test file you added or changed on four cores, with half the usual time (`taskset` is for Linux):
+
+  ```sh
+  taskset -c 0-3 bun test --parallel=4 --timeout=2500 <file> <file>
+  ```
+
+  For one that fails, start fewer programs, call the code in the test's own process, make what it needs through the API, or run what doesn't depend on each other at the same time. Never drop a check, and don't give it longer.
 
 ## 5. Prove each finding
 
