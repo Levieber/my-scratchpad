@@ -13,18 +13,16 @@ Find what would hurt someone if this were merged. Lint, types and formatting are
 
 ## 1. Clean it up
 
-First, since it changes what is reviewed. Start from passing tests of what the change touches, so that a failure is yours.
+First, since it changes what is reviewed, and from passing tests of what it touches. How much code did it add?
 
-Use your own tool for this if you have one (`/simplify` in Claude Code), on the changed lines alone. Otherwise go over them once:
+```sh
+git diff --numstat origin/main -- src scripts integrations ':!*.md' ':!*.json' ':!*.lock' | awk '{n += $1} END {print n + 0}'
+```
 
-- **Delete** what nothing calls, an option with one value, a fallback for what can't happen, code for later, an edit nobody asked for.
-- **Reuse** what exists: search for each new helper's verb and noun, then look at what Bun and the platform have. Share a piece of code at its third copy, or at the second when both must change together.
-- **Flatten:** return early, inline a wrapper used once, derive a value instead of keeping it.
-- **Rename** what needs its comment to be understood.
+- **Over 300 lines:** run your own tool on the changed lines, if you have one (`/simplify` in Claude Code).
+- **Fewer, or no such tool:** go over the changed lines once. Delete what nothing needs, reuse what exists (search for each new helper's verb and noun), flatten, and rename what needs its comment to be understood.
 
-Whoever does it, **leave what looks redundant and isn't:** an `owner_id` or deleted-notes filter, a transaction, a scope, an error code, an accessible name, a pending state, a comment that says why. Look for the commit that brought a guard before you remove it. Never loosen a check or drop a case that a test covers. Size alone is no reason to split a file. Stop when the next edit only moves code.
-
-Done when those tests pass again and the diff is smaller, or you can say what got clearer.
+Either way, **leave what looks redundant and isn't:** a filter by whose data it is or by what is deleted, a transaction, a scope, an error code, an accessible name, a pending state, a comment that says why. Never loosen a check or drop a case that a test covers. Then run those tests again.
 
 ## 2. Compare it with the request
 
@@ -32,29 +30,30 @@ Read the issue or the request, then each line of "Done when": what is missing, h
 
 ## 3. Answer the checklist
 
-Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in a file, since it is long, and the tests it names. Answer every question by trying it, or say why it doesn't apply. It is where to start, so also ask what this change opens that no question names. Then load, as steps of their own:
+Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in a file, and the tests it names. Answer every question by trying it, or say why it doesn't apply. Also ask what this change opens that no question names. Then load, as steps of their own:
 
-- `security`, when it changes a route, who may do what, sharing, how a note is shown, or a log. No account may see or change what is another's.
-- `performance`, when it adds a query, something polled, a long list, or code the app loads at first, a few KB included. No query inside a loop over notes, and a cost is two measured numbers, `main`'s and yours: one alone says nothing, and an estimate isn't a measurement.
+- `security`, when it changes a route, who may do what, sharing, how a note is shown, or a log.
+- `performance`, when it adds a query, something polled, a long list, or code the app loads at first. A cost is two measured numbers, `main`'s and yours.
 - `risky-change`, when it could lose data, show it to another account or break the deploy, a new way to delete included. Its backup and rehearsal come before the merge.
 
 ## 4. Look for bugs
 
-**Start your own review tool first, if you have one:** in Claude Code, the `code-review` skill at the `high` level. Don't skip it because you mean to read the diff yourself: the two find different things. If you can't start it, ask the user to, and go on.
+**Start your own review tool, if you have one** (the `code-review` skill in Claude Code), at the level that fits what the change can hurt:
 
-**Commit first, and change nothing in that folder until it ends.** It reads the files as they are, so an edit half way mixes what it reviewed with what it didn't. Meanwhile, run the tests, read, answer the checklist, or work in another worktree.
+- **`high`:** saved data, accounts, permissions, sharing, a new route or tool, or several clients at once.
+- **`medium`:** any other change in what the app, `pad`, the API or a script does, even of one line.
+- **None:** nothing runs differently, as with docs, tests, comments and renames.
+
+Reading the diff yourself doesn't replace it: the two find different things. If you can't start it, ask the user to, and go on. **Commit first, and change nothing in that folder until it ends.** Meanwhile, run the tests and answer the checklist.
 
 It doesn't know what follows, so look for this either way:
 
 - **Read each changed function whole, and its callers.** Read the removed lines as closely as the added ones: what did they guard?
 - **Data:** a check and its write outside one transaction; an `If-Match` accepted and ignored; an edit of a note that leaves no revision; something in the trash that is listed or changed.
 - **Many at once:** when some of several fail, does the person learn what was done and what wasn't? Try none, one, many, and a page's last item.
-- **Time:** month ends and time zones, two requests together, an answer that comes late, a connection lost half way.
-- **Versions apart:** an older `pad`, a page kept offline and an older server each lack the new field. Look at what each client shows.
-- **Every way in:** the API's description, each client, and the comments, docs and skills that describe it.
+- **Time:** month ends and time zones, two requests together, an answer that comes late.
+- **Versions apart:** an older `pad`, a page kept offline and an older server each lack the new field.
 - **Tests that prove nothing:** break the code each new test is about, and see it fail. An isolation test needs the other account to have something to leak.
-- **Limits that only go down:** a number raised in a test, or an entry added to a list of exceptions, is a finding until its reason is written there.
-- **Screens:** use it at a phone's width, in both themes and languages, with long names and many items, by keyboard, and with the request failing.
 
 ## 5. Prove each finding
 
@@ -64,14 +63,10 @@ To break or undo code, edit the lines and put them back. `git stash` is shared b
 
 ## 6. Report
 
-Worst first, each with `file:line`, what goes wrong and for whom, and the smallest fix.
+Worst first, each with `file:line`, what goes wrong and for whom, and the smallest fix. Say which **must be fixed** (someone is hurt, or a promise to a client breaks) and which can wait. End with what you checked and what you didn't, and at which level your own review ran.
 
-- **Must fix:** someone is hurt, or a promise to a client breaks.
-- **Worth fixing:** real, and can wait.
-- **Harder to change later,** as a suggestion: a name that hides what a thing does, one rule in two places, values that always travel together with no type, a layer nothing needs yet.
+**On your own branch,** fix what must be fixed: a test that fails, then the fix. When the last one is in, run `bun run test:unit && bun run lint` and the browser tests of the area, once for all of them.
 
-Leave out taste. End with what you checked and what you didn't, and whether your own review tool ran: with no findings, that is the report.
-
-**On your own branch,** fix what must be fixed: a test that fails, then the fix. When the last one is in, run `bun run test:unit && bun run lint` and the browser tests of the area, once for all of them. A mistake that a machine could have found gets a test or a lint rule, and one that takes judgement an item in `checklists/`.
+**A bug that a lighter review let through isn't a reason for a heavier one.** It gets a regression test, and what would have stopped it where the code is written: a lint rule or a test for the whole kind, an item in `checklists/` when it takes judgement, or a line in the skill for that work.
 
 _Adapted in part from `code-review` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, © 2026 Matt Pocock)._

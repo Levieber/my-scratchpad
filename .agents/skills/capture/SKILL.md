@@ -11,7 +11,7 @@ A picture is evidence: someone decides from it without running the app. So it sh
 
 ## 1. Choose what proves it
 
-Write one sentence for each picture before you take any: "this shows that…". Without a sentence, it isn't needed.
+Write one sentence for each picture before you take any: "this shows that…".
 
 - **How something looks:** a picture. For a change, the same screen before and after, with the same notes and size.
 - **Scrolling, a height, a sticky header, a table, a board, or a dialog with much in it:** pictures with `scrollbars: true`, at a computer's size. Put in enough to scroll, and take it at the top, in the middle and at the end. Scrollbars are left out otherwise, and a second one, or one in the wrong place, is then missed. A phone draws its own over the page, so leave the option out there.
@@ -64,7 +64,6 @@ bun scripts/screenshots.ts <scenario.ts> <out-dir>
 
 - **`act` waits for what the picture is about,** by its text or its role and name. A picture taken too early shows a screen that is still loading, and looks like a bug.
 - **The other fields** are described in `scripts/screenshots.ts`, at `Shot` and `Scenario`: signing in, a step through the API before one picture, a fixed date, a sharper or a lighter picture.
-- **Make the window smaller** to show a short dialog, and don't cut the picture.
 - **For before and after,** take the "before" first, before you change anything, and run the same scenario again at the end, into another folder. Changed it already? Run the scenario in a worktree of what the change starts from (`git worktree add --detach .worktrees/before origin/main`, or the branch below in a stack, then `bun install` there), and remove that worktree when you are done. Never draw the "before" from memory.
 
 **A video** has `clips` in place of `shots`, and `act` does what a person would:
@@ -113,7 +112,7 @@ Take it again when one of these fails. Use a new folder for each run, since what
 
 **Two to four pictures decide it.** Show those, before and after first, each with a line that says what to look at. Say how many others there are, and in which folder. Say what you didn't take: a size, a theme, a state.
 
-**One of them is the worst you saw,** such as a button over the end of a line, and its line says so. Whoever decides from good pictures alone finds it after saying yes. This holds even when you think it is fine: say why, and let them choose.
+**One of them is the worst you saw,** such as a button over the end of a line, and its line says so.
 
 Share only when asked to, or as a part of opening a pull request or an issue. The repository's readers see it, and what was once public can't be taken back, so look for a real name, note or token once more.
 

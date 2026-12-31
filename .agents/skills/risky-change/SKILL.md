@@ -39,8 +39,7 @@ Is the only way to do it to remove or rewrite what is saved? Stop and ask the us
 
 **Delete to the trash.** Delete for good only when that is what was asked, and then:
 
-- Ask the person first, in every client, and say how much will go.
-- Delete what the person was shown, and not whatever is there when they answer: another device may have added to it meanwhile.
+- Ask the person first, in every client, and say how much will go. Delete what they were shown, and not whatever is there when they answer.
 - When some of many fail, say what is gone and what isn't.
 - Find everything that points at what goes, such as a file, a pin, a link or a page under it, and decide what becomes of each.
 

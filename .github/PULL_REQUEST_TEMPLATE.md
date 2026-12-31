@@ -12,4 +12,8 @@
 
 <!-- Open choices for the maintainer, or "none". -->
 
-<!-- Add `## Risk`, `## Release note`, `## Tooling`, or `## Screenshots` (last) only when they apply. -->
+## Friction log
+
+<!-- What got in the way, a bullet each: what you were doing, what happened, what it cost, a possible fix. Or "nothing". -->
+
+<!-- Add `## Risk`, `## Release note`, or `## Screenshots` (last) only when they apply. -->
