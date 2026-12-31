@@ -3,7 +3,12 @@
 import { useRef, useState } from "react";
 
 import { lastCurrency, rememberCurrency } from "@/modules/editor/ui/helpers/editor-prefs";
-import { currencyCodes, readValue } from "@/modules/properties/domain/properties";
+import {
+  currencyCodes,
+  joinMoney,
+  readValue,
+  splitMoney,
+} from "@/modules/properties/domain/properties";
 import {
   Combobox,
   ComboboxContent,
@@ -11,9 +16,8 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/shared/ui/components/controls/combobox";
-import { GROUP_INPUT, InputGroup } from "@/shared/ui/components/controls/input-group";
+import { SignedInput } from "@/shared/ui/components/controls/input-group";
 import { InputGroupSelect } from "@/shared/ui/components/controls/select";
-import { Input } from "@/shared/ui/components/controls/text-input";
 import { locale, t } from "@/shared/ui/helpers/lang";
 
 /** How many suggestions a field offers under it. */
@@ -30,8 +34,6 @@ const moneyFormat = (currency: string) => {
   }
   return format;
 };
-
-const moneyOf = (currency: string, amount: string) => `${currency}${amount}`;
 
 /** The value to store for what was typed, or null when it isn't one yet. */
 const numberOf = (text: string): string | null => {
@@ -75,40 +77,41 @@ export function MoneyField({
   onSet: (value: string) => void;
 }) {
   const parsed = readValue(value);
+  const split = splitMoney(value, lastCurrency());
   const [currency, setCurrency] = useState(() =>
     parsed.type === "money" ? parsed.currency : lastCurrency(),
   );
   const [typed, onChange] = useTyped(
-    parsed.type === "money" ? value.slice(3) : "",
+    parsed.type === "money" ? split.amount : "",
     numberOf,
-    (amount) => onSet(moneyOf(currency, amount)),
+    (amount) => onSet(joinMoney(currency, amount)),
   );
   const amount = numberOf(typed);
+  const invalid = typed.trim() !== "" && amount === null;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <InputGroup>
-        <InputGroupSelect
-          label={t.properties.currency(name)}
-          popupLabel={t.properties.pickCurrency}
-          listLabel={t.properties.currencies}
-          options={CURRENCY_CHOICES}
-          value={currency}
-          onValueChange={(next) => {
-            setCurrency(next);
-            rememberCurrency(next);
-            if (amount !== null) onSet(moneyOf(next, amount));
-          }}
-          search={{ label: t.properties.findCurrency, empty: t.properties.noCurrency }}
-        />
-        <Input
-          aria-label={name}
-          aria-invalid={typed.trim() !== "" && amount === null}
-          inputMode="decimal"
-          className={GROUP_INPUT}
-          value={typed}
-          onValueChange={onChange}
-        />
-      </InputGroup>
+      <SignedInput
+        label={name}
+        signLabel={t.properties.negative(name)}
+        value={typed}
+        invalid={invalid}
+        onValueChange={onChange}
+        leading={
+          <InputGroupSelect
+            label={t.properties.currency(name)}
+            popupLabel={t.properties.pickCurrency}
+            listLabel={t.properties.currencies}
+            options={CURRENCY_CHOICES}
+            value={currency}
+            onValueChange={(next) => {
+              setCurrency(next);
+              rememberCurrency(next);
+              if (amount !== null) onSet(joinMoney(next, amount));
+            }}
+            search={{ label: t.properties.findCurrency, empty: t.properties.noCurrency }}
+          />
+        }
+      />
       {amount !== null && (
         // Its own line under the controls: the amount never wraps the row.
         <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
@@ -176,13 +179,13 @@ export function NumberField({
   onSet: (value: string) => void;
 }) {
   const [typed, onChange] = useTyped(value, numberOf, onSet);
+  const invalid = typed.trim() !== "" && numberOf(typed) === null;
   return (
-    <Input
-      aria-label={name}
-      aria-invalid={typed.trim() !== "" && numberOf(typed) === null}
-      inputMode="decimal"
-      className="h-9 w-full min-w-0"
+    <SignedInput
+      label={name}
+      signLabel={t.properties.negative(name)}
       value={typed}
+      invalid={invalid}
       onValueChange={onChange}
     />
   );

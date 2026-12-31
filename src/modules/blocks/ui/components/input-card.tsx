@@ -3,6 +3,13 @@ import { useState } from "react";
 import type { PadInputData } from "@/modules/blocks/domain/components";
 import { useNoteInputs } from "@/modules/blocks/ui/components/note-inputs";
 import { isInputValue } from "@/modules/formulas/domain/formula";
+import {
+  GROUP_INPUT,
+  InputGroup,
+  InputGroupSign,
+  isNegativeText,
+  toggleSign,
+} from "@/shared/ui/components/controls/input-group";
 import { Input } from "@/shared/ui/components/controls/text-input";
 import { t } from "@/shared/ui/helpers/lang";
 
@@ -49,20 +56,50 @@ function Field({
 }) {
   const [draft, setDraft] = useState(value);
   const bad = !isInputValue(type, draft);
-  const save = () => {
-    if (!bad && draft.trim() !== value.trim()) onSave(draft);
+  const save = (next = draft) => {
+    if (isInputValue(type, next) && next.trim() !== value.trim()) onSave(next);
   };
+  if (type === "number") {
+    return (
+      <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+        <span className="truncate">{label}</span>
+        <InputGroup className="w-36 max-w-full" invalid={bad || undefined}>
+          <InputGroupSign
+            label={t.properties.negative(label)}
+            negative={isNegativeText(draft)}
+            onToggle={() => {
+              const next = toggleSign(draft);
+              setDraft(next);
+              save(next);
+            }}
+          />
+          <Input
+            aria-label={label}
+            className={GROUP_INPUT}
+            type="text"
+            inputMode="decimal"
+            value={draft}
+            aria-invalid={bad || undefined}
+            onValueChange={(typed) => setDraft(typed.replace(",", "."))}
+            onBlur={() => save()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") save();
+            }}
+          />
+        </InputGroup>
+      </div>
+    );
+  }
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
       <span className="truncate">{label}</span>
       <Input
         className="w-36 max-w-full"
         type={type === "date" ? "date" : "text"}
-        inputMode={type === "number" ? "decimal" : undefined}
         value={draft}
         aria-invalid={bad || undefined}
         onValueChange={setDraft}
-        onBlur={save}
+        onBlur={() => save()}
         onKeyDown={(e) => {
           if (e.key === "Enter") save();
         }}

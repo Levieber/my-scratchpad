@@ -59,7 +59,6 @@ export const FIELD_NAME = /^[a-z][a-z0-9_-]*$/;
 export const CHOICE_VALUE = /^[^\s,:]+$/;
 
 const NUMBER = /^-?\d+(?:\.\d+)?$/;
-const MONEY = /^[a-z]{3}-?\d+(?:\.\d+)?$/;
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
 /** What a field holds before anyone types: its default, `today` read as the day given. */
@@ -85,7 +84,7 @@ function tagValue(
     return NUMBER.test(text) ? { ok: true, value: text } : fail("formNumber");
   if (field.type === "money") {
     const lower = text.toLowerCase();
-    if (MONEY.test(lower) && readValue(lower).type === "money") return { ok: true, value: lower };
+    if (readValue(lower).type === "money") return { ok: true, value: lower };
     if (NUMBER.test(text) && field.currency) return { ok: true, value: `${field.currency}${text}` };
     if (NUMBER.test(text)) return fail("formCurrency");
     return fail("formAmount");

@@ -1140,6 +1140,7 @@ export const web: typeof en = {
     add: "Adicionar propriedade…",
     names: "Nomes de propriedades",
     currency: (name) => `Moeda de ${name}`,
+    negative: (name) => `${name} negativo`,
     pickCurrency: "Escolha uma moeda",
     currencies: "Moedas",
     findCurrency: "Procurar uma moeda",

@@ -82,10 +82,12 @@ describeE2E("inputs and formulas", () => {
     await page.getByRole("textbox", { name: "Markup" }).fill("2");
     await page.getByRole("textbox", { name: "Markup" }).press("Enter");
     await eventually(async () => expect(await row.textContent()).toContain("240"));
+    await page.getByRole("button", { name: "Markup negative" }).click();
+    await eventually(async () => expect(await row.textContent()).toContain("-240"));
     await eventually(async () => {
       const saved = (await app.api.get(note.id)).body;
       expect(saved).toContain('value = "12"');
-      expect(saved).toContain('name = "markup"\nlabel = "Markup"\nkind = "number"\nvalue = "2"');
+      expect(saved).toContain('name = "markup"\nlabel = "Markup"\nkind = "number"\nvalue = "-2"');
       expect(saved).toContain('when = "= converted > 100"');
     });
   }, 40_000);

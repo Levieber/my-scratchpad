@@ -359,6 +359,33 @@ export function propertiesIn(notes: readonly { tags: readonly string[] }[]): Pro
 /** The currency codes a money value may name (ISO 4217, lowercase). */
 export const currencyCodes: readonly string[] = [...CURRENCIES];
 
+/**
+ * Splits a money text (stored or mid-edit, such as `brl-42.50`, `brl-` or `-42.50`) into its
+ * lowercase ISO currency code and amount text, using `fallbackCurrency` when none leads it.
+ */
+export function splitMoney(
+  value: string,
+  fallbackCurrency: string,
+): { currency: string; amount: string } {
+  const text = value.trim();
+  if (!text) return { currency: fallbackCurrency, amount: "" };
+  const head = text.slice(0, 3).toLowerCase();
+  if (text.length > 3 && CURRENCIES.has(head)) return { currency: head, amount: text.slice(3) };
+  return { currency: fallbackCurrency, amount: text };
+}
+
+/**
+ * Joins a currency code and typed amount into a money answer (`brl-42.50`, `brl42.50`). A typed
+ * value that already names a currency (`usd42.50`) keeps its own instead of doubling it.
+ */
+export function joinMoney(currency: string, typed: string): string {
+  const text = typed.trim();
+  if (!text) return "";
+  const lower = text.toLowerCase();
+  if (readValue(lower).type === "money") return lower;
+  return `${currency}${text}`;
+}
+
 /** A property's name as a heading: capitalized, as the built-in columns are. */
 export const propertyHeading = (name: string, locale?: string) =>
   name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);

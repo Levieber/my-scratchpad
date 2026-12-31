@@ -375,9 +375,15 @@ describeE2E("note components", () => {
 
     await form.getByLabel("What").fill("Refund");
     const amount = form.getByLabel("Amount", { exact: true });
-    // An iPhone's number keypads have no minus.
-    expect(await amount.getAttribute("inputmode")).toBe("text");
-    await amount.pressSequentially("-7,25");
+    const sign = form.getByRole("button", { name: "Amount negative" });
+    // Keeps the decimal keypad on mobile; the sign toggle lets iPhone users enter a minus.
+    expect(await amount.getAttribute("inputmode")).toBe("decimal");
+    expect(await sign.getAttribute("aria-pressed")).toBe("false");
+    await sign.click();
+    expect(await sign.getAttribute("aria-pressed")).toBe("true");
+    expect(await amount.inputValue()).toBe("-");
+    await amount.focus();
+    await amount.pressSequentially("7,25");
     expect(await amount.inputValue()).toBe("-7.25");
     await form.getByRole("button", { name: "Add transaction" }).click();
     await eventually(async () => {
@@ -385,6 +391,62 @@ describeE2E("note components", () => {
       const made = (found as { title: string; tags: string[] }[]).find((n) => n.title === "Refund");
       expect(made?.tags).toEqual(["transaction", "amount:brl-7.25"]);
     });
+
+    // Typing or pasting a currency-prefixed amount switches currency instead of doubling it.
+    await form.getByLabel("What").fill("Domain");
+    await amount.fill("usd15");
+    expect(await amount.inputValue()).toBe("15");
+    await form.getByRole("button", { name: "Add transaction" }).click();
+    await eventually(async () => {
+      const found = await app.call("GET", "/api/notes?q=Domain");
+      const made = (found as { title: string; tags: string[] }[]).find((n) => n.title === "Domain");
+      expect(made?.tags).toEqual(["transaction", "amount:usd15"]);
+    });
     expect(await violations(page)).toEqual([]);
+  }, 30_000);
+
+  test("a pad-form money field shows a plain default with its sign", async () => {
+    await app.api.create({
+      title: "Rent form",
+      body: [
+        "```pad-form",
+        'tags = ["bill"]',
+        'title = "what"',
+        'button = "Add bill"',
+        "",
+        "[[field]]",
+        'name = "what"',
+        'label = "What"',
+        'type = "text"',
+        "required = true",
+        "",
+        "[[field]]",
+        'name = "amount"',
+        'label = "Amount"',
+        'type = "money"',
+        'currency = "brl"',
+        'default = "-50"',
+        "required = true",
+        "```",
+      ].join("\n"),
+    });
+    const page = await app.open(1280);
+    await openNote(page, "Rent form");
+
+    const form = page.locator('[data-slot="pad-form"]');
+    await form.waitFor();
+    expect(await form.getByLabel("Amount", { exact: true }).inputValue()).toBe("-50");
+    expect(
+      await form.getByRole("button", { name: "Amount negative" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    await form.getByLabel("What").fill("Internet");
+    await form.getByRole("button", { name: "Add bill" }).click();
+    await eventually(async () => {
+      const found = await app.call("GET", "/api/notes?q=Internet");
+      const made = (found as { title: string; tags: string[] }[]).find(
+        (n) => n.title === "Internet",
+      );
+      expect(made?.tags).toEqual(["bill", "amount:brl-50"]);
+    });
   }, 30_000);
 });
