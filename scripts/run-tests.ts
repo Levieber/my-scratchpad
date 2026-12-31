@@ -34,6 +34,45 @@ export const TIMINGS = "node_modules/.cache/test-timings.json";
 const hasFlag = (args: string[], ...flags: string[]) =>
   args.some((arg) => flags.some((flag) => arg === flag || arg.startsWith(`${flag}=`)));
 
+// `bun test` flags that require and consume the following argument when written without `=`.
+// Optional-value flags (`--bail`, `--changed`, `--isolate`, `--parallel`) take a value only via `=`.
+const VALUE_FLAGS = new Set([
+  "-r",
+  "-t",
+  "--coverage-dir",
+  "--coverage-reporter",
+  "--environment",
+  "--files-from",
+  "--globals",
+  "--max-concurrency",
+  "--parallel-delay",
+  "--path-ignore-patterns",
+  "--preload",
+  "--reporter",
+  "--reporter-junit-suites",
+  "--reporter-outfile",
+  "--rerun-each",
+  "--retry",
+  "--seed",
+  "--shard",
+  "--test-name-pattern",
+  "--timeout",
+  "--timings",
+]);
+
+function hasPositional(args: string[]) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--") return i + 1 < args.length;
+    if (VALUE_FLAGS.has(arg)) {
+      i++;
+      continue;
+    }
+    if (!arg.startsWith("-")) return true;
+  }
+  return false;
+}
+
 /**
  * How many files run at once. With more than four threads, not one on each: two on one core slow
  * each other, and a test then runs into its time limit. A browser keeps more than one thread busy.
@@ -64,7 +103,8 @@ export function planTestRun({
   const warmsBrowser = withBrowser && !sharesBrowser;
   const workers = workersFor(cpus, withBrowser);
   const args = ["test"];
-  if (mode === "e2e") args.push(...(other ? ACROSS_BROWSERS : ["test/e2e"]));
+  const hasTarget = hasPositional(extraArgs) || hasFlag(extraArgs, "--files-from");
+  if (mode === "e2e" && !hasTarget) args.push(...(other ? ACROSS_BROWSERS : ["test/e2e"]));
   if (mode === "unit") args.push("--path-ignore-patterns=test/e2e/**");
   if (mode === "changed" && !hasFlag(extraArgs, "--changed")) args.push("--changed");
   if (!hasFlag(extraArgs, "--parallel"))

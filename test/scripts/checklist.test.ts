@@ -168,7 +168,14 @@ describe("bun run checklist", () => {
   test("a branch's files are those whose code it changed, committed or not, and not what its base did since", async () => {
     const dir = mkdtempSync(join(tmpdir(), "pad-checklist-"));
     const git = (...args: string[]) => {
-      const who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+      const who = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.com",
+        "-c",
+        "commit.gpgsign=false",
+      ];
       expect(Bun.spawnSync(["git", ...who, ...args], { cwd: dir }).exitCode).toBe(0);
     };
     const commit = async (...files: string[]) => {

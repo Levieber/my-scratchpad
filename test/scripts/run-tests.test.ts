@@ -106,6 +106,33 @@ describe("planTestRun", () => {
       ...SAVED,
       "--changed=origin/main",
     ]);
+    expect(plan("e2e", ["test/e2e/navigation.test.ts"]).args).toEqual([
+      "test",
+      "--parallel=4",
+      ...SAVED,
+      "test/e2e/navigation.test.ts",
+    ]);
+    expect(plan("e2e", ["--bail", "test/e2e/navigation.test.ts"]).args).toEqual([
+      "test",
+      "--parallel=4",
+      ...SAVED,
+      "--bail",
+      "test/e2e/navigation.test.ts",
+    ]);
+    expect(plan("e2e", ["-t", "contrast"]).args).toEqual([
+      "test",
+      "test/e2e",
+      "--parallel=4",
+      `--timings=${TIMINGS}`,
+      "-t",
+      "contrast",
+    ]);
+    expect(plan("e2e", ["--files-from=list.txt"]).args).toEqual([
+      "test",
+      "--parallel=4",
+      ...SAVED,
+      "--files-from=list.txt",
+    ]);
   });
 
   test("a machine with many cores keeps some free, as two files on one core run into time limits", () => {
