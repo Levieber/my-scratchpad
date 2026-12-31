@@ -35,6 +35,7 @@ Run `bun run checklist` (`--base=<branch>` in a stack) once, with its output in 
 - `security`, when it changes a route, who may do what, sharing, how a note is shown, or a log.
 - `performance`, when it adds a query, something polled, a long list, or code the app loads at first. A cost is two measured numbers, `main`'s and yours.
 - `risky-change`, when it could lose data, show it to another account or break the deploy, a new way to delete included. Its backup and rehearsal come before the merge.
+- `writing-docs`, when it changes documentation, a skill, a checklist, `AGENTS.md` or comments, or makes any of them wrong.
 
 ## 4. Look for bugs
 
