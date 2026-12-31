@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { ACROSS_BROWSERS, e2eBrowser } from "@scripts/e2e-browser";
-import { planTestRun, type TestMode, TIMINGS } from "@scripts/run-tests";
+import { planTestRun, type TestMode, TIMINGS, warmBrowser } from "@scripts/run-tests";
 import { ROOT, spawnEnv } from "@test/support";
 
 const plan = (mode: TestMode, extraArgs: string[] = [], browser: string | null = "chrome") =>
@@ -64,6 +64,19 @@ describe("planTestRun", () => {
     expect(shared("unit", "webkit")).toBe(false);
   });
 
+  test("an unshared browser is warmed once before parallel workers start", () => {
+    const warmed = (mode: TestMode, browser: string | null) => plan(mode, [], browser).warmsBrowser;
+    expect(["chrome", "firefox", "webkit", null].map((name) => warmed("e2e", name))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(warmed("unit", "chrome")).toBe(false);
+    expect(warmed("all", "chrome")).toBe(true);
+    expect(warmed("changed", "chrome")).toBe(true);
+  });
+
   test("the one WebKit gets two files at once at most, as it opens each page slower with more", () => {
     const workers = (cpus: number) =>
       planTestRun({ mode: "e2e", extraArgs: [], cpus, browser: "webkit" }).args;
@@ -108,6 +121,48 @@ describe("planTestRun", () => {
       "--parallel=4",
       "--parallel=6",
     ]);
+  });
+});
+
+describe("warmBrowser", () => {
+  test("launches the browser, opens and closes a page, and closes the browser", async () => {
+    const events: string[] = [];
+    await warmBrowser({
+      options: { headless: true },
+      type: {
+        launch: async (options) => {
+          events.push(`launch:${JSON.stringify(options)}`);
+          return {
+            newPage: async () => {
+              events.push("newPage");
+              return { close: async () => void events.push("page.close") };
+            },
+            close: async () => void events.push("browser.close"),
+          };
+        },
+      },
+    });
+    expect(events).toEqual(['launch:{"headless":true}', "newPage", "page.close", "browser.close"]);
+  });
+
+  test("closes the browser even when opening the page fails", async () => {
+    let closed = false;
+    await expect(
+      warmBrowser({
+        options: {},
+        type: {
+          launch: async () => ({
+            newPage: async () => {
+              throw new Error("boom");
+            },
+            close: async () => {
+              closed = true;
+            },
+          }),
+        },
+      }),
+    ).rejects.toThrow("boom");
+    expect(closed).toBe(true);
   });
 });
 

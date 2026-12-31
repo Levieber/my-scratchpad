@@ -9,7 +9,7 @@ import { $ } from "bun";
 import type { BrowserServer } from "playwright-core";
 
 import { buildInfo, web } from "./builds";
-import { ACROSS_BROWSERS, e2eBrowser } from "./e2e-browser";
+import { ACROSS_BROWSERS, type E2EBrowser, e2eBrowser } from "./e2e-browser";
 import { hearCancelledLoads } from "./playwright-engine";
 
 const MODES = ["all", "unit", "e2e", "changed"] as const;
@@ -18,6 +18,12 @@ export type TestMode = (typeof MODES)[number];
 export type TestPlan = {
   /** Whether every file uses one browser, rather than one of its own (test/e2e/browser.ts). */
   sharesBrowser: boolean;
+  /**
+   * Whether the runner opens and closes the browser once before spawning `bun test`: on a cold
+   * machine, parallel workers faulting the binary and building fontconfig's cache at once can
+   * exceed a file's 30 s `beforeAll` limit.
+   */
+  warmsBrowser: boolean;
   needsPrebuilt: boolean;
   args: string[];
 };
@@ -55,6 +61,7 @@ export function planTestRun({
   const withBrowser = mode !== "unit" && browser !== null;
   // WebKit, opened for each file, now and then never finishes closing on CI's machines.
   const sharesBrowser = withBrowser && browser === "webkit";
+  const warmsBrowser = withBrowser && !sharesBrowser;
   const workers = workersFor(cpus, withBrowser);
   const args = ["test"];
   if (mode === "e2e") args.push(...(other ? ACROSS_BROWSERS : ["test/e2e"]));
@@ -68,7 +75,7 @@ export function planTestRun({
     if (!other && !hasFlag(extraArgs, "-t", "--test-name-pattern")) args.push("--update-timings");
   }
   args.push(...extraArgs);
-  return { sharesBrowser, needsPrebuilt: withBrowser, args };
+  return { sharesBrowser, warmsBrowser, needsPrebuilt: withBrowser, args };
 }
 
 /** A file Bun can read, as it refuses to run with one cut short, or with none it isn't to write. */
@@ -117,6 +124,40 @@ function temporaryFolder() {
   return mkdtempSync(join(parent, `pad-tests-${process.pid}-`));
 }
 
+type LaunchableBrowser = {
+  options: E2EBrowser["options"];
+  type: {
+    launch: (options: E2EBrowser["options"]) => Promise<{
+      newPage: () => Promise<{ close: () => Promise<unknown> }>;
+      close: () => Promise<unknown>;
+    }>;
+  };
+};
+
+/**
+ * Opens and closes the browser once before parallel workers start, so its binary and libraries
+ * are paged in and its fontconfig cache is built once outside any test's `beforeAll` limit.
+ */
+export async function warmBrowser(browser: LaunchableBrowser) {
+  const first = await browser.type.launch(browser.options);
+  try {
+    await (await first.newPage()).close();
+  } finally {
+    await first.close();
+  }
+}
+
+async function launchSharedBrowser(browser: E2EBrowser): Promise<BrowserServer> {
+  // The shared one is out of reach once started; what one opened here changes holds for it too.
+  const first = await browser.type.launch(browser.options);
+  try {
+    await hearCancelledLoads(first);
+  } finally {
+    await first.close();
+  }
+  return browser.type.launchServer(browser.options);
+}
+
 async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
   const browser = mode === "unit" ? null : e2eBrowser();
   const plan = planTestRun({
@@ -139,26 +180,38 @@ async function run(mode: TestMode, extraArgs: string[]): Promise<number> {
   };
 
   try {
+    const tasks: Promise<unknown>[] = [];
     if (plan.needsPrebuilt && !env["E2E_PREBUILT_DIR"]) {
       const dir = join(temporary, "web");
       // Same production build `test/e2e/support.ts` builds on demand: checkout commit, not PAD_COMMIT.
-      const build = await Bun.build(web(dir, buildInfo({})));
-      if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
-      env["E2E_PREBUILT_DIR"] = dir;
+      tasks.push(
+        Bun.build(web(dir, buildInfo({}))).then((build) => {
+          if (!build.success) throw new AggregateError(build.logs, "the PWA didn't build");
+          env["E2E_PREBUILT_DIR"] = dir;
+        }),
+      );
     }
 
     // Its screens are drawn in Chrome (test/e2e/raycast.test.ts), from packages with a lockfile of their own.
     if (browser?.name === "chrome")
-      await $`bun install --cwd integrations/apps/raycast --frozen-lockfile`.quiet();
+      tasks.push($`bun install --cwd integrations/apps/raycast --frozen-lockfile`.quiet());
 
-    if (plan.sharesBrowser && browser) {
-      // The shared one is out of reach once started; what one opened here changes holds for it too.
-      const first = await browser.type.launch(browser.options);
-      await hearCancelledLoads(first);
-      await first.close();
-      browserServer = await browser.type.launchServer(browser.options);
+    if (plan.warmsBrowser && browser) tasks.push(warmBrowser(browser));
+
+    const shared = plan.sharesBrowser && browser ? launchSharedBrowser(browser) : null;
+    const [results, sharedResult] = await Promise.all([
+      Promise.allSettled(tasks),
+      shared ? Promise.allSettled([shared]).then(([r]) => r) : null,
+    ]);
+    if (sharedResult?.status === "fulfilled") {
+      browserServer = sharedResult.value;
       env["E2E_BROWSER_WS"] = browserServer.wsEndpoint();
     }
+    const failed = results.find(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+    if (failed) throw failed.reason;
+    if (sharedResult?.status === "rejected") throw sharedResult.reason;
 
     const proc = Bun.spawn(["bun", ...plan.args], {
       env,
