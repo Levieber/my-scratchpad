@@ -94,15 +94,21 @@ describe("the answer", () => {
     ]);
     expect(upload).toMatchObject({ code: 0, err: "" });
     const { id } = JSON.parse(upload.out) as { id: string };
-    for (const path of [`/api/notes/${note.id}`, "/llms.txt", `/api/files/${id}`]) {
-      const sent = await fetch(new URL(path, server.url), {
-        headers: { authorization: `Bearer ${TOKEN}` },
-      });
-      const printed = await run([path]);
+    const paths = [`/api/notes/${note.id}`, "/llms.txt", `/api/files/${id}`] as const;
+    const answers = await Promise.all(
+      paths.map(async (path) => {
+        const [sent, printed] = await Promise.all([
+          fetch(new URL(path, server.url), { headers: { authorization: `Bearer ${TOKEN}` } }),
+          run([path]),
+        ]);
+        return { path, expected: await sent.bytes(), printed };
+      }),
+    );
+    for (const { expected, printed } of answers) {
       expect(printed).toMatchObject({ code: 0, err: "" });
-      expect(printed.bytes).toEqual(await sent.bytes());
+      expect(printed.bytes).toEqual(expected);
     }
-    expect((await run([`/api/files/${id}`])).bytes).toEqual(bytes);
+    expect(answers[2]!.printed.bytes).toEqual(bytes);
     const deleted = await run([`/api/notes/${note.id}`, "-X", "delete"]);
     expect(deleted).toMatchObject({ code: 0, out: "", err: "" });
   });
@@ -175,19 +181,18 @@ describe("the request", () => {
   };
 
   test("is a GET, and with fields a POST of their JSON", async () => {
-    expect(await sentBy(["api/notes?limit=1"])).toMatchObject({
-      method: "GET",
-      path: "/api/notes?limit=1",
-      body: "",
-    });
     const text = file("body.md", "# Trip\n");
-    const sent = await sentBy(
-      ["/x", "-f", "title=1=1", "-f", "n=5", "-f", "tags[]=a", "-f", "tags[]=b"].concat(
-        ["-f", "view[sort][by]=title", "-F", "limit=5", "-F", "on=true", "-F", "none=null"],
-        ["-F", `body=@${text}`, "-F", "more=@-", "-F", "empty[]"],
+    const [got, sent] = await Promise.all([
+      sentBy(["api/notes?limit=1"]),
+      sentBy(
+        ["/x", "-f", "title=1=1", "-f", "n=5", "-f", "tags[]=a", "-f", "tags[]=b"].concat(
+          ["-f", "view[sort][by]=title", "-F", "limit=5", "-F", "on=true", "-F", "none=null"],
+          ["-F", `body=@${text}`, "-F", "more=@-", "-F", "empty[]"],
+        ),
+        "piped",
       ),
-      "piped",
-    );
+    ]);
+    expect(got).toMatchObject({ method: "GET", path: "/api/notes?limit=1", body: "" });
     expect(sent.method).toBe("POST");
     expect(sent.headers["content-type"]).toBe("application/json");
     expect(JSON.parse(sent.body)).toEqual({
@@ -205,25 +210,30 @@ describe("the request", () => {
   });
 
   test("has its fields in the query with GET, and beside a body", async () => {
-    const read = await sentBy(
-      ["/x?a=1", "--method", "GET", "-f", "q=#a&b", "-f", "tag[]=x"].concat("-F", "tag[]=y"),
-    );
+    const put = ["/x", "-X", "PUT", "-f", "name=a b", "--input", "-", "-H", "content-type: a/b"];
+    const [read, sent, json] = await Promise.all([
+      sentBy(
+        ["/x?a=1", "--method", "GET", "-f", "q=#a&b", "-f", "tag[]=x"].concat("-F", "tag[]=y"),
+      ),
+      sentBy(put, "as it is\n"),
+      sentBy(["/x", "--input", file("n.json", "[1]")]),
+    ]);
     expect(read).toMatchObject({ method: "GET", body: "" });
     expect(read.path).toBe("/x?a=1&q=%23a%26b&tag=x&tag=y");
-    const put = ["/x", "-X", "PUT", "-f", "name=a b", "--input", "-", "-H", "content-type: a/b"];
-    const sent = await sentBy(put, "as it is\n");
     expect(sent).toMatchObject({ method: "PUT", path: "/x?name=a+b", body: "as it is\n" });
     expect(sent.headers["content-type"]).toBe("a/b");
-    const json = await sentBy(["/x", "--input", file("n.json", "[1]")]);
     expect(json).toMatchObject({ method: "POST", body: "[1]" });
     expect(json.headers["content-type"]).toBe("application/json");
   });
 
   test("carries the headers it was given", async () => {
-    const sent = await sentBy(["/x", "-H", 'If-Match: "a:b"', "-H", "Accept: text/plain"]);
+    const [sent, link] = await Promise.all([
+      sentBy(["/x", "-H", 'If-Match: "a:b"', "-H", "Accept: text/plain"]),
+      sentBy(["/x", "-H", "X-Pad-Link: abc"]),
+    ]);
     expect(sent.headers).toMatchObject({ "if-match": '"a:b"', accept: "text/plain" });
     // Its name is like those `pad` sets, but it opens a shared link.
-    expect((await sentBy(["/x", "-H", "X-Pad-Link: abc"])).headers["x-pad-link"]).toBe("abc");
+    expect(link.headers["x-pad-link"]).toBe("abc");
   });
 
   test("has the text of a file as PowerShell writes it, in UTF-16", async () => {
@@ -324,15 +334,25 @@ describe("the sign-in goes to its server alone", () => {
     using there = listener();
     using here = listener();
     const host = there.url.replace("http:", "");
-    for (const path of [there.url, `${there.url}/api/notes`, host, host.replaceAll("/", "\\")]) {
-      const { code, out, err } = await run([path], { PAD_URL: here.url });
+    const refused = [there.url, `${there.url}/api/notes`, host, host.replaceAll("/", "\\")];
+    // What would end the server's name, or go on from it, is a part of the path.
+    const allowed = [`@${host.slice(2)}/x`, ".example.com/x"];
+    const [refusedAnswers, allowedAnswers] = await Promise.all([
+      Promise.all(
+        refused.map(async (path) => ({ path, ...(await run([path], { PAD_URL: here.url })) })),
+      ),
+      Promise.all(
+        allowed.map(async (path) => ({ path, ...(await run([path], { PAD_URL: here.url })) })),
+      ),
+    ]);
+    for (const { path, code, out, err } of refusedAnswers) {
       expect([path, code, out]).toEqual([path, 1, ""]);
       expect(err).toContain("only a path");
     }
-    // What would end the server's name, or go on from it, is a part of the path.
-    for (const path of [`@${host.slice(2)}/x`, ".example.com/x"])
-      expect((await run([path], { PAD_URL: here.url })).code).toBe(0);
-    expect(here.seen.map(({ path }) => path)).toEqual([`/@${host.slice(2)}/x`, "/.example.com/x"]);
+    for (const { code } of allowedAnswers) expect(code).toBe(0);
+    expect(here.seen.map(({ path }) => path).toSorted()).toEqual(
+      [`/@${host.slice(2)}/x`, "/.example.com/x"].toSorted(),
+    );
     expect(there.seen).toEqual([]);
   });
 
@@ -475,8 +495,10 @@ describe("whose sign-in", () => {
 
   test("the server's log names the command, and nothing that was typed", async () => {
     const before = server.logs.length;
-    await run(["/api/notes?q=zebra", "-X", "GET", "-f", "tag=zebra"]);
-    await run(["/api/notes", "-f", "body=zebra"]);
+    await Promise.all([
+      run(["/api/notes?q=zebra", "-X", "GET", "-f", "tag=zebra"]),
+      run(["/api/notes", "-f", "body=zebra"]),
+    ]);
     const logged = server.logs.slice(before);
     const requests = logged.map(({ annotations }) => annotations).filter((a) => a["operation"]);
     expect(requests).toHaveLength(2);

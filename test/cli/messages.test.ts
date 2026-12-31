@@ -107,14 +107,15 @@ describe("a list that was cut", () => {
       })),
     );
     const at = { PAD_URL: large.url.origin, PAD_TOKEN: "" };
-    const [all, cut] = await Promise.all([
+    const [all, cut, zero] = await Promise.all([
       pad(["ls", "--ids", "--limit", `${many}`], at),
       pad(["ls", "--ids", "--limit", `${many - 1}`], at),
+      pad(["ls", "--limit", "0"], at),
     ]);
     expect(new Set(all.out.split("\n")).size).toBe(many);
     expect(all).toMatchObject({ code: 0, err: "" });
     expect(cut.err).toBe(`${many - 1} of ${many} notes: --limit ${many} shows them all.`);
-    expect((await pad(["ls", "--limit", "0"], at)).code).toBe(1);
+    expect(zero.code).toBe(1);
     await large.stop();
   });
 
@@ -158,10 +159,12 @@ describe("a list that was cut", () => {
 
 describe("a command refused for lack of a sign-in", () => {
   test("names the command that signs in, and the server", async () => {
-    const { code, raw, err } = await pad(["ls"], { PAD_TOKEN: "" });
+    const [{ code, raw, err }, json] = await Promise.all([
+      pad(["ls"], { PAD_TOKEN: "" }),
+      pad(["ls", "--json"], { PAD_TOKEN: "" }),
+    ]);
     expect([code, raw]).toEqual([1, ""]);
     expect(err).toContain(`pad login ${server.url.origin}`);
-    const json = await pad(["ls", "--json"], { PAD_TOKEN: "" });
     expect(JSON.parse(json.err)).toMatchObject({
       code: "unauthorized",
       error: expect.stringContaining("pad login"),
@@ -194,8 +197,14 @@ describe("a command refused for lack of a sign-in", () => {
       join(dir, "scratchpad", "agents", "codex.json"),
       JSON.stringify({ url: server.url.origin, token: "padpat_revoked" }),
     );
-    for (const name of ["codex", "never-added"]) {
-      const { code, err } = await pad(["ls", "--agent", name], { PAD_URL: "", PAD_TOKEN: "" });
+    const names = ["codex", "never-added"];
+    const answers = await Promise.all(
+      names.map(async (name) => ({
+        name,
+        ...(await pad(["ls", "--agent", name], { PAD_URL: "", PAD_TOKEN: "" })),
+      })),
+    );
+    for (const { name, code, err } of answers) {
       expect(code).toBe(1);
       expect(err).toContain(`pad agent add ${name}`);
       expect(err).not.toContain("pad login");

@@ -69,8 +69,11 @@ describe("bun run setup", () => {
   });
 
   test("a mistyped or retired flag is refused rather than ignored", async () => {
-    for (const flag of ["--uninstal", "--no-service"]) {
-      const { code, err: stderr } = await setup(home(), [flag, "--agent", "codex"]);
+    const flags = ["--uninstal", "--no-service"];
+    const answers = await Promise.all(
+      flags.map(async (flag) => ({ flag, ...(await setup(home(), [flag, "--agent", "codex"])) })),
+    );
+    for (const { flag, code, err: stderr } of answers) {
       expect(code).toBe(1);
       expect(stderr).toContain(flag);
       expect(stderr).toContain("Flags:");
@@ -162,17 +165,19 @@ describe("bun run setup", () => {
         calls: files.get("systemctl-calls") ?? "",
       };
     };
-    expect(
-      await uninstalled(
+    const [ours, theirs] = await Promise.all([
+      uninstalled(
         join(ROOT, "dist", "pad"),
         `[Unit]\nDescription=Scratchpad API + PWA (local)\n\n[Service]\nWorkingDirectory=${ROOT}\n`,
       ),
-    ).toEqual({
+      uninstalled("/opt/pad/pad", "[Unit]\nDescription=mine\n"),
+    ]);
+    expect(ours).toEqual({
       pad: false,
       service: false,
       calls: expect.stringContaining("disable --now scratchpad.service"),
     });
-    expect(await uninstalled("/opt/pad/pad", "[Unit]\nDescription=mine\n")).toEqual({
+    expect(theirs).toEqual({
       pad: true,
       service: true,
       calls: "",

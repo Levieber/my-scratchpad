@@ -102,10 +102,15 @@ test("a new token goes through a pipe into a sign-in, unchanged", async () => {
 });
 
 test("what can't be a token is refused as that, and not as a server that is gone", async () => {
-  for (const wrong of ["padpat_abc\n\nId: 1", "two words", "padpat_\u00e9"]) {
-    const home = join(dir, "refused");
-    const args = ["login", server.url.origin, "--token-stdin"];
-    const refused = await pad(args, { XDG_CONFIG_HOME: home }, wrong);
+  const args = ["login", server.url.origin, "--token-stdin"];
+  const wrongTokens = ["padpat_abc\n\nId: 1", "two words", "padpat_\u00e9"];
+  const answers = await Promise.all(
+    wrongTokens.map(async (wrong, i) => {
+      const home = join(dir, `refused-${i}`);
+      return { wrong, home, refused: await pad(args, { XDG_CONFIG_HOME: home }, wrong) };
+    }),
+  );
+  for (const { wrong, home, refused } of answers) {
     expect(refused).toMatchObject({ code: 1, raw: "" });
     expect(refused.err).toContain("needs the token alone");
     expect(refused.err).not.toContain(wrong);
@@ -232,12 +237,15 @@ describe("output that can't be written", () => {
 
   onLinux("to a named file says which, for each kind of export", async () => {
     mkdirSync(join(dir, "taken.tar"));
-    for (const [file, why] of [
+    const cases = [
       ["/dev/full", "no space left on device"],
       ["/proc/x.json", "no such file or directory"],
       ["taken.tar", "director"],
-    ] as const) {
-      const { code, raw, err } = await pad(["export", file]);
+    ] as const;
+    const answers = await Promise.all(
+      cases.map(async ([file, why]) => ({ file, why, ...(await pad(["export", file])) })),
+    );
+    for (const { file, why, code, raw, err } of answers) {
       expect([file, code, raw]).toEqual([file, 1, ""]);
       expect(err.split("\n")).toEqual([expect.stringContaining(`pad: Can't write ${file}: `)]);
       expect(err).toContain(why);
@@ -280,21 +288,31 @@ describe("a file that is saved", () => {
   const mode = (path: string) => statSync(path).mode & 0o777;
 
   test("makes its folder, whatever its kind", async () => {
-    for (const file of ["new-a/deep/x.json", "new-b/deep/x.tar"]) {
-      expect(await pad(["export", file])).toMatchObject({ code: 0, err: expect.any(String) });
+    const files = ["new-a/deep/x.json", "new-b/deep/x.tar"];
+    const answers = await Promise.all(
+      files.map(async (file) => ({ file, res: await pad(["export", file]) })),
+    );
+    for (const { file, res } of answers) {
+      expect(res).toMatchObject({ code: 0, err: expect.any(String) });
       expect(statSync(join(dir, file)).size).toBeGreaterThan(0);
     }
   });
 
   onLinux("leaves the old one whole when the disk fills half way", async () => {
     const file = join(dir, "limited.json");
-    for (const [path, args] of [
+    const cases = [
       [file, `export ${file}`],
       [`${file}.tar`, `export ${file}.tar`],
-    ] as const) {
-      await Bun.write(path, "a good one");
-      // A limit on a file's size is met half way through, as a full disk is.
-      const { code, err } = await shell(`trap '' XFSZ; ulimit -f 1; pad ${args}`);
+    ] as const;
+    await Promise.all(cases.map(([path]) => Bun.write(path, "a good one")));
+    // A limit on a file's size is met half way through, as a full disk is.
+    const answers = await Promise.all(
+      cases.map(async ([path, args]) => ({
+        path,
+        ...(await shell(`trap '' XFSZ; ulimit -f 1; pad ${args}`)),
+      })),
+    );
+    for (const { path, code, err } of answers) {
       expect([path, code]).toEqual([path, 1]);
       expect(err).toContain(`Can't write ${path}: `);
       expect(readFileSync(path, "utf8")).toBe("a good one");
