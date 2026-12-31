@@ -402,6 +402,24 @@ describeE2E("note components", () => {
       const made = (found as { title: string; tags: string[] }[]).find((n) => n.title === "Domain");
       expect(made?.tags).toEqual(["transaction", "amount:usd15"]);
     });
+
+    // The server's totals read the saved signs back as positive and negative (+12.50 - 7.25 = 5.25).
+    const summed = (await app.call(
+      "GET",
+      `/api/totals?${new URLSearchParams({ q: "#transaction", total: "Net = sum(amount)" })}`,
+    )) as { totals: { name: string; value: unknown }[] };
+    expect(summed.totals).toEqual([
+      {
+        name: "Net",
+        value: {
+          type: "money",
+          amounts: [
+            { currency: "brl", amount: "5.25" },
+            { currency: "usd", amount: "15.00" },
+          ],
+        },
+      },
+    ]);
     expect(await violations(page)).toEqual([]);
   }, 30_000);
 
