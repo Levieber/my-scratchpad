@@ -22,7 +22,9 @@ export function findRetryViolations(path: string, content: string): string[] {
   const issues: string[] = [];
   if (path.startsWith("test/") && /\.(ts|tsx)$/.test(path)) {
     const code = stripCommentsAndStrings(content);
-    if (/(?:\{|,)\s*retry\s*:/.test(code)) issues.push(`${path} uses a test retry option`);
+    // `false` and `0` turn retries off, as a query of TanStack Query in a test does.
+    if (/(?:\{|,)\s*retry\s*:(?!\s*(?:false|0)\s*[,}])/.test(code))
+      issues.push(`${path} uses a test retry option`);
   }
   if (path === "bunfig.toml" && /^\s*retry\s*=/m.test(content))
     issues.push(`${path} sets retry in bunfig.toml`);
@@ -62,6 +64,10 @@ describe("no retries", () => {
     expect(
       findRetryViolations("test/a.test.ts", 'test("x", () => {}, { timeout: 5000, retry: 1 });'),
     ).toHaveLength(1);
+    for (const on of ["true", "0.5", "0 || 2", "falsey", "retries"])
+      expect(findRetryViolations("test/a.test.ts", `query({ retry: ${on} });`)).toHaveLength(1);
+    for (const off of ["{ retry: false }", "{ retry: 0, x }", "{ x, retry: false, }"])
+      expect(findRetryViolations("test/a.test.ts", `query(${off});`)).toEqual([]);
     expect(findRetryViolations("test/a.test.ts", 'test("safe to retry", () => {});')).toEqual([]);
     expect(findRetryViolations("bunfig.toml", "retry = 2\n")).toHaveLength(1);
     expect(findRetryViolations("package.json", `"test": "bun test ${RETRY_FLAG}=2"`)).toHaveLength(
