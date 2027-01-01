@@ -40,6 +40,8 @@ export function SharePreviews({
   disabled: boolean;
 }) {
   const [asking, setAsking] = useState(false);
+  // The link may be ending: asked about it still, a yes would be for a link that is gone.
+  if (asking && disabled) setAsking(false);
   return (
     <>
       <PreviewsSwitch

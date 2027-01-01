@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { hashKey, useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,8 +12,10 @@ import { syncer } from "@/modules/offline/ui/helpers/storage";
 import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";
 import { sharedNote } from "@/modules/sharing/ui/helpers/shared-note";
 import type { ShareInput } from "@/shared/domain/domain";
+import { failedHashes } from "@/shared/ui/helpers/failed-reads";
 import { t } from "@/shared/ui/helpers/lang";
 import { Store } from "@/shared/ui/helpers/store";
+import { useStore } from "@/shared/ui/hooks/store.hook";
 
 const EMPTY: Share[] = [];
 
@@ -89,6 +91,10 @@ export function useShareOf() {
  */
 export const useSharePreview = (id: string) =>
   useQuery({ queryKey: keys.sharePreview(id), queryFn: () => api.sharePreview(id) });
+
+/** Whether that read has failed: another of the page's says nothing of this link. */
+export const usePreviewFailed = (id: string) =>
+  useStore(failedHashes).has(hashKey(keys.sharePreview(id)));
 
 // Again once an edit is saved, of this note or of one it shows. What was read stays until then, and
 // when that fails.

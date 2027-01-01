@@ -34,6 +34,9 @@ export const failedFor = (query: Query, times: number) => {
 /** Whether any read is failed now: what the notice follows. */
 export const failedReads = new Store(false);
 
+/** The hashes of the failed reads, for a place that shows only its own. */
+export const failedHashes = new Store<ReadonlySet<string>>(new Set());
+
 /** The failure the notice gives the id of: the first, so its words don't change at every poll. */
 export const firstFailure = new Store<unknown>(undefined);
 
@@ -43,6 +46,7 @@ const tellsFailure = (e: unknown) =>
 
 const sync = () => {
   failedReads.set(failed.size > 0);
+  failedHashes.set(new Set(failed.keys()));
   firstFailure.set([...failed.values()].find((error) => reportableId(error)));
 };
 
