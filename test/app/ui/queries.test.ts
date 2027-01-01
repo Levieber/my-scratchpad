@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
+import { QueryObserver } from "@tanstack/react-query";
 import { freshHour } from "@test/shared/ui/fresh-hour";
 
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
@@ -66,6 +67,33 @@ describe("a read of the list", () => {
       return read;
     };
     expect(await told(dropped)).toEqual({ logged: [], failed: false });
+  });
+
+  test("dropped with nothing to show yet is asked again at once, and one with content isn't", async () => {
+    const asked = { empty: 0, shown: 0 };
+    const shownKey = keys.list("shown", 50);
+    queryClient.setQueryData(shownKey, []);
+    const never = () => new Promise<never>(() => {});
+    const observers = [
+      new QueryObserver(queryClient, {
+        queryKey: KEY,
+        queryFn: () => (++asked.empty === 1 ? never() : Promise.resolve([])),
+      }),
+      new QueryObserver(queryClient, {
+        queryKey: shownKey,
+        queryFn: () => (++asked.shown, never()),
+      }),
+    ];
+    const stops = observers.map((observer) => observer.subscribe(() => {}));
+    try {
+      expect(asked).toEqual({ empty: 1, shown: 1 });
+      settle(DELETED);
+      await Bun.sleep(0);
+      expect(asked).toEqual({ empty: 2, shown: 1 });
+      expect(queryClient.getQueryData(KEY)).toEqual([]);
+    } finally {
+      stops.forEach((stop) => stop());
+    }
   });
 
   test("that the server doesn't answer is logged, and told on the screen", async () => {

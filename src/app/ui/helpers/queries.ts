@@ -189,15 +189,28 @@ export const queryClient = new QueryClient({
 watchReads(queryClient);
 
 /**
+ * Drops the reads under way. One with nothing to show yet is asked again at once: the run may end
+ * only when a later save times out. The others wait for that end, as a run can send many edits.
+ */
+async function dropReads(queryKey: readonly unknown[]) {
+  const empty = new Set(
+    queryClient
+      .getQueryCache()
+      .findAll({ queryKey, type: "active", fetchStatus: "fetching" })
+      .filter((query) => query.state.data === undefined),
+  );
+  await queryClient.cancelQueries({ queryKey }, { revert: false });
+  await queryClient.refetchQueries({ predicate: (query) => empty.has(query) });
+}
+
+/**
  * A save or delete the server accepted, in the cache at once: the outbox forgets the entry the
  * moment it lands, so without this the list would show the note as it was until the next poll.
  * A read already under way started before the write and would bring the old note back: it is
  * dropped (cancelled, keeping what is cached), and the sync run's end asks again.
  */
 export function settle(outcome: Outcome) {
-  void queryClient.cancelQueries({ queryKey: keys.notes }, { revert: false });
-  void queryClient.cancelQueries({ queryKey: keys.pins }, { revert: false });
-  void queryClient.cancelQueries({ queryKey: keys.spaces }, { revert: false });
+  for (const queryKey of [keys.notes, keys.pins, keys.spaces]) void dropReads(queryKey);
   for (const [key, list] of queryClient.getQueriesData<Note[]>({
     queryKey: [...keys.notes, "list"],
   }))

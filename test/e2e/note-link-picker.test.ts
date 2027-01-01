@@ -283,35 +283,44 @@ describeE2E("note link picker", () => {
     expect(await page.getByRole("listbox", { name: "Link to a note" }).count()).toBe(0);
   }, 30_000);
 
-  test("the notes still load when a save lands meanwhile and the next one gets no answer", async () => {
-    const [landing, unanswered] = [
-      await app.api.create({ title: "Edit that lands", body: "a" }),
-      await app.api.create({ title: "Edit with no answer", body: "b" }),
-    ];
-    await app.api.create({ title: "Zeppelin", body: "to link" });
-    const page = await app.open(1280);
-    const lost = (id: string) => `**/api/notes/${id}`;
-    const drop = (route: Route) =>
-      route.request().method() === "PATCH" ? route.abort() : route.fallback();
-    for (const { id } of [landing, unanswered]) await page.route(lost(id), drop);
-    for (const { title } of [landing, unanswered]) {
-      await openNote(page, title);
-      await page.getByRole("tab", { name: "Write" }).click();
-      await page.getByLabel("Body").fill("edited [[");
-      await page.keyboard.press("Escape");
-      await page.getByText("Saved on this device").first().waitFor();
-    }
-    const choices = await holdNext(page, /\/api\/notes\?(?=.*q=zeppelin)/);
-    await page.getByLabel("Body").fill("");
-    await page.getByLabel("Body").pressSequentially("[[zeppelin");
-    await choices.started;
-    await page.unroute(lost(landing.id), drop);
-    await poll(page);
-    await eventually(async () => expect((await app.api.get(landing.id)).body).toContain("edited"));
-    await page
-      .getByRole("listbox", { name: "Link to a note" })
-      .getByRole("option", { name: /^Zeppelin/ })
-      .waitFor();
-    await choices.release();
-  });
+  for (const [name, next] of [
+    ["gets no answer", (route: Route) => route.abort()],
+    ["hangs", () => {}],
+  ] as const)
+    test(`the notes still load when a save lands meanwhile and the next one ${name}`, async () => {
+      const [landing, unanswered] = [
+        await app.api.create({ title: `Edit that lands, then one ${name}`, body: "a" }),
+        await app.api.create({ title: `Edit that ${name}`, body: "b" }),
+      ];
+      await app.api.create({ title: `Zeppelin ${name}`, body: "to link" });
+      const page = await app.open(1280);
+      const lost = (id: string) => `**/api/notes/${id}`;
+      const drop = (route: Route) =>
+        route.request().method() === "PATCH" ? route.abort() : route.fallback();
+      for (const { id } of [landing, unanswered]) await page.route(lost(id), drop);
+      for (const { title } of [landing, unanswered]) {
+        await openNote(page, title);
+        await page.getByRole("tab", { name: "Write" }).click();
+        await page.getByLabel("Body").fill("edited [[");
+        await page.keyboard.press("Escape");
+        await page.getByText("Saved on this device").first().waitFor();
+      }
+      const choices = await holdNext(page, /\/api\/notes\?(?=.*q=zeppelin)/);
+      await page.getByLabel("Body").fill("");
+      await page.getByLabel("Body").pressSequentially("[[zeppelin");
+      await choices.started;
+      await page.route(lost(unanswered.id), (route) =>
+        route.request().method() === "PATCH" ? next(route) : route.fallback(),
+      );
+      await page.unroute(lost(landing.id), drop);
+      await poll(page);
+      await eventually(async () =>
+        expect((await app.api.get(landing.id)).body).toContain("edited"),
+      );
+      await page
+        .getByRole("listbox", { name: "Link to a note" })
+        .getByRole("option", { name: `Zeppelin ${name}` })
+        .waitFor();
+      await choices.release();
+    });
 });
