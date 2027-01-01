@@ -18,13 +18,19 @@ import { ROOT } from "@test/support";
 import type * as Command from "effect/cli/Command";
 import * as Effect from "effect/Effect";
 
+import { listPath } from "@/app/ui/helpers/api-query";
 import { commands } from "@/cli/commands/all";
 import { Client } from "@/client/client";
 import { reporting } from "@/mcp/calls";
 import { Notes } from "@/mcp/tools";
-import { parseComponentBlock } from "@/modules/blocks/domain/components";
+import {
+  COMPONENT_DOCS,
+  COMPONENT_NAMES,
+  parseComponentBlock,
+} from "@/modules/blocks/domain/components";
 import { embedOptions, readEmbed } from "@/modules/blocks/domain/embeds";
 import { openapi } from "@/modules/docs/server/api/openapi";
+import { SPECIAL_TAGS } from "@/modules/properties/domain/special-tags";
 import {
   GROUP_BY_SHAPES,
   GroupRulesOption,
@@ -39,6 +45,7 @@ import {
   REQUEST_ID_HEADER,
 } from "@/shared/domain/operations";
 import { isAppAddress } from "@/shared/domain/pages";
+import { en } from "@/shared/i18n";
 import { answerOf, explain } from "@/shared/ui/helpers/api-error";
 
 const raycastApiSource = readFileSync(
@@ -111,8 +118,74 @@ function pwaEndpoints(): Set<string> {
   return found;
 }
 
-const isRouteToken = (token: string) =>
-  token === "/" || /^\/(?:[a-z]+(?:\/[a-z]+)*|s#<token>|invite#<token>)$/.test(token);
+/** Every string value in `en.web`; `unused-text.test.ts` holds that live PWA code reads each one. */
+function pwaLabels(): Set<string> {
+  const found = new Set<string>();
+  const walk = (value: unknown) => {
+    if (typeof value === "string") found.add(value);
+    else if (value && typeof value === "object") Object.values(value).forEach(walk);
+  };
+  walk(en.web);
+  return found;
+}
+
+const PWA_LABELS = pwaLabels();
+const PWA_SOURCES = pwaFiles().map((rel) => [rel, readFileSync(join(ROOT, rel), "utf8")] as const);
+const PWA_SOURCE = PWA_SOURCES.map(([, src]) => src).join("\n");
+const PWA_COMPONENT_FIELDS = new Set(
+  COMPONENT_DOCS.flatMap((doc) => doc.fields.map((field) => field.name)),
+);
+const PWA_LIST_PARAMS = new Set(
+  new URLSearchParams(
+    listPath({ pages: true, space: "s", sort: "title", q: "x", parent: "p", records: true }).split(
+      "?",
+    )[1],
+  ).keys(),
+);
+
+/** Whether a backticked PWA token names a live route, component, field, special tag, param or symbol. */
+function isPwaToken(token: string): boolean {
+  if (token.startsWith("/")) {
+    const [sample = ""] = token.replace("<token>", "tok").split("#");
+    return sample !== "" && isAppAddress(sample);
+  }
+  if ((COMPONENT_NAMES as readonly string[]).includes(token)) return true;
+  if (PWA_COMPONENT_FIELDS.has(token)) return true;
+  if (token in SPECIAL_TAGS) return true;
+  if (token.includes("=")) {
+    const parts = token.split("=");
+    if (parts.length !== 2) return false;
+    const [param, value] = parts as [string, string];
+    if (!PWA_LIST_PARAMS.has(param)) return false;
+    return !value || listPath({ [param]: value === "true" ? true : value }).includes(token);
+  }
+  if (/^[a-zA-Z_$]\w*$/.test(token))
+    return new RegExp(`\\bexport\\s+(?:async\\s+)?(?:function|const|class)\\s+${token}\\b`).test(
+      PWA_SOURCE,
+    );
+  return false;
+}
+
+const doubleQuoted = (text: string) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+
+/** What is wrong in a PWA cell: missing references, unknown labels/tokens, or unquoted labels. */
+function pwaProblems(text: string): string[] {
+  const labels = doubleQuoted(text);
+  const tokens = quoted(text);
+  const prose = text.replace(/"[^"]*"/g, "").replace(/`[^`]*`/g, "");
+  return [
+    ...(labels.length === 0 && tokens.length === 0
+      ? ["names no quoted UI label or code token"]
+      : []),
+    ...labels
+      .filter((label) => !PWA_LABELS.has(label))
+      .map((label) => `unknown UI label "${label}"`),
+    ...tokens.filter((token) => !isPwaToken(token)).map((token) => `unknown token \`${token}\``),
+    ...[...prose.matchAll(/\b[A-Z][a-z]\w*/g)].map(
+      ([word]) => `unquoted capitalized word "${word}" (quote UI labels so this test checks them)`,
+    ),
+  ];
+}
 
 /** Checks `pad-view` block keys mentioned by the views' features parse cleanly in v1 and TOML blocks. */
 const VIEW_BLOCK_SAMPLES: Record<string, { v1: string; toml: string }> = {
@@ -203,9 +276,9 @@ describe("contracts/clients.toml: API parity", () => {
 
   test("every endpoint in openapi.json has a feature, and every feature names real endpoints", () => {
     const documented = new Set(features.flatMap(({ api }) => api));
-    const alone = features.filter(({ api }) => api.length === 1).map(({ api }) => api[0]);
+    const names = features.map(({ area, name }) => `${area}: ${name}`);
     expect([...documented].toSorted((a, b) => a.localeCompare(b))).toEqual(allOpenApiEndpoints());
-    expect(alone.length).toBe(new Set(alone).size);
+    expect(names.length).toBe(new Set(names).size);
   });
 
   test("each feature names a pad command, an MCP tool and a Raycast method that exist, or says why not", async () => {
@@ -245,24 +318,40 @@ describe("contracts/clients.toml: API parity", () => {
     expect([...documented].toSorted()).toEqual([...raycast.keys()].toSorted());
   });
 
-  test("what the PWA does matches its real routes and API calls", () => {
+  test("the PWA check catches missing, unknown and unquoted controls", () => {
+    expect(pwaProblems("editor saves, checkboxes, Move under page")).toEqual([
+      "names no quoted UI label or code token",
+      expect.stringContaining('unquoted capitalized word "Move"'),
+    ]);
+    expect(pwaProblems('autosave in "Write", Move under page')).toEqual([
+      expect.stringContaining('unquoted capitalized word "Move"'),
+    ]);
+    expect(pwaProblems('autosave in "Write", "Move under page"')).toEqual([
+      'unknown UI label "Move under page"',
+    ]);
+    expect(pwaProblems("`/nowhere`, `pad-nope`, `useNope`, `bogus=1`")).toEqual([
+      "unknown token `/nowhere`",
+      "unknown token `pad-nope`",
+      "unknown token `useNope`",
+      "unknown token `bogus=1`",
+    ]);
+    expect(pwaProblems('"Account & access" › "Devices" (`/account/devices`): "Sign out"')).toEqual(
+      [],
+    );
+  });
+
+  test("what the PWA does matches its real controls, routes, components and API calls", () => {
     const live = pwaEndpoints();
     expect(live.size).toBeGreaterThan(0);
-    for (const { area, name: feature, api, pwa } of features) {
-      const calls = !refused(pwa);
-      for (const endpoint of api)
-        expect([area, feature, "PWA calls it", endpoint, live.has(endpoint)]).toEqual([
-          area,
-          feature,
-          "PWA calls it",
-          endpoint,
-          calls,
-        ]);
-      for (const token of namesIn(pwa)) {
-        if (!isRouteToken(token)) continue;
-        const [sample] = token.replace("<token>", "tok").split("#");
-        expect([area, feature, token, isAppAddress(sample!)]).toEqual([area, feature, token, true]);
-      }
+    const pwaCalled = new Set(
+      features.filter(({ pwa }) => !refused(pwa)).flatMap(({ api }) => api),
+    );
+    expect([...live].toSorted((a, b) => a.localeCompare(b))).toEqual(
+      [...pwaCalled].toSorted((a, b) => a.localeCompare(b)),
+    );
+    for (const { area, name: feature, pwa } of features) {
+      if (refused(pwa)) continue;
+      expect([area, feature, pwaProblems(pwa)]).toEqual([area, feature, []]);
     }
   });
 
@@ -274,9 +363,8 @@ describe("contracts/clients.toml: API parity", () => {
       ].map((m) => m[1]!),
     );
     expect(methods.length).toBeGreaterThan(0);
-    const corpus = pwaFiles()
-      .filter((rel) => !apiFiles.includes(rel))
-      .map((rel) => readFileSync(join(ROOT, rel), "utf8"))
+    const corpus = PWA_SOURCES.filter(([rel]) => !apiFiles.includes(rel))
+      .map(([, src]) => src)
       .join("\n");
     const unused = methods.filter((name) => !new RegExp(`\\.${name}\\b`).test(corpus));
     expect(unused).toEqual([]);
@@ -396,6 +484,13 @@ describe("contracts/view-options.toml", () => {
     expect(options.map(({ name }) => name).toSorted((a, b) => a.localeCompare(b))).toEqual(
       optionFields().toSorted((a, b) => a.localeCompare(b)),
     );
+  });
+
+  test("each view option names real PWA control labels", () => {
+    for (const { name: field, pwa } of options) {
+      if (refused(pwa)) continue;
+      expect([field, pwaProblems(pwa)]).toEqual([field, []]);
+    }
   });
 
   test("a pad-view block sets each one with the key its entry names", () => {

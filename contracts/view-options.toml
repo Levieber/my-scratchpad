@@ -3,93 +3,93 @@
 # The promise: an option can be set in the PWA and in a `pad-view` block, or says here why it can't.
 # `pad` (`--options`) and MCP (`options`) take them all, as the API does.
 # Who relies on it: whoever adds an option, and the PWA's pickers and blocks, which must not differ.
-# Held by: `test/clients.test.ts`, against `KnownViewOptions` (`src/shared/domain/domain.ts`) and what
-# a block reads.
+# Held by: `test/clients.test.ts`, against `KnownViewOptions` (`src/shared/domain/domain.ts`), the
+# PWA's labels and what a block reads.
 #
-# `block` is the key that sets it: `key:` when both formats of a block have it, a bare key when
-# only TOML does.
+# `pwa` names each control label in double quotes as it appears in the app. `block` is the key that
+# sets it: `key:` when both formats of a block have it, a bare key when only TOML does.
 
 [[option]]
 name = "sort.by"
-pwa = "Sort control, table headers"
+pwa = '"Sort" control, table headers'
 block = "sort:"
 
 [[option]]
 name = "sort.desc"
-pwa = "Sort direction, header toggle"
+pwa = '"Sort" "Direction", header toggle'
 block = "sort:"
 
 [[option]]
 name = "groupBy.by"
-pwa = "Columns picker"
+pwa = '"Columns" picker'
 block = "group:"
 
 [[option]]
 name = "groupBy.prefix"
-pwa = "Columns picker"
+pwa = '"Columns" picker: "Tag prefix"'
 block = "group:"
 
 [[option]]
 name = "groupBy.property"
-pwa = "Columns & Sections pickers (Month)"
+pwa = '"Columns" & "Sections" pickers ("Month")'
 block = "group:"
 
 [[option]]
 name = "groupBy.columns"
-pwa = "Columns picker"
+pwa = '"Columns" picker: "First columns, in order"'
 block = "columns:"
 
 [[option]]
 name = "groupBy.tags"
-pwa = "Columns picker"
+pwa = '"Columns" picker: "A column per tag, in order"'
 block = "columns:"
 
 [[option]]
 name = "groupBy.hideNone"
-pwa = 'Columns picker: Show "No status"'
+pwa = '"Columns" picker: show "No group" / "No date" / "None of these"'
 block = "none:"
 
 [[option]]
 name = "groups.limit"
-pwa = "Columns picker: At most"
+pwa = '"Columns" picker: "At most"'
 block = "limit:"
 
 [[option]]
 name = "groups.latest"
-pwa = "Columns picker: Show latest"
+pwa = '"Columns" picker: "Show latest"'
 block = "latest:"
 
 [[option]]
 name = "rowsBy"
-pwa = "Columns picker: Board rows"
+pwa = '"Columns" picker: "Board rows"'
 block = "rows:"
 
 [[option]]
 name = "tableColumns"
-pwa = "Properties picker: Table columns"
+pwa = '"Properties" picker: "Table columns"'
 block = "table_columns"
 
 [[option]]
 name = "tableNarrow"
-pwa = "Properties picker: On a phone"
+pwa = '"Properties" picker: "On a phone"'
 block = "table_narrow"
 
 [[option]]
 name = "properties"
-pwa = "Properties picker"
+pwa = '"Properties" picker'
 block = "properties"
 
 [[option]]
 name = "highlight"
-pwa = "Properties picker: Highlights"
+pwa = '"Properties" picker: "Highlights"'
 block = "highlight"
 
 [[option]]
 name = "totals"
-pwa = "Properties picker: Totals"
+pwa = '"Properties" picker: "Totals"'
 block = "totals"
 
 [[option]]
 name = "formulas"
-pwa = "Properties picker: Formulas"
+pwa = '"Properties" picker: "Formulas"'
 block = "formulas"
