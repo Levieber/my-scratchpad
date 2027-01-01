@@ -52,8 +52,11 @@ test("a template that repeats a long title makes no note, on demand or on its da
   const now = await call("POST", `/api/recurring/${id}/run`);
   expect([now.status, now.data.error]).toEqual(TOO_LARGE);
 
-  // The account's other rules run.
-  await create({ title: "Fine", tags: ["kind:template", "every:yearly", "next:2026-01-01"] });
+  // The account's other rules run; `until:` bounds catch-up to one note in any year.
+  await create({
+    title: "Fine",
+    tags: ["kind:template", "every:yearly", "next:2026-01-01", "until:2026-01-01"],
+  });
   const run = await call("POST", "/api/recurring/run");
   expect(run.status).toBe(200);
   const { data } = await call("GET", "/api/notes?q=author:schedule");
