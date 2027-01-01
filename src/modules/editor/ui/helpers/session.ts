@@ -18,7 +18,9 @@ export const session = new EditorSession({
   newId,
   modes: editorModes,
   onSynced: (result) => {
-    if (result.status === "done" || result.status === "error") void refetchNotes();
+    // A save that landed dropped the reads under way (`settle`), even if the next got no answer.
+    const landed = result.status === "offline" && result.landed;
+    if (landed || result.status === "done" || result.status === "error") void refetchNotes();
   },
 });
 

@@ -154,7 +154,7 @@ describe("Syncer", () => {
     server.state.offline = true;
     outbox.save("offline-1", fields({ body: "made on the train" }), null);
     outbox.save("offline-1", fields({ body: "made on the train, edited" }), null);
-    expect(await syncer.run()).toEqual({ status: "offline" });
+    expect(await syncer.run()).toEqual({ status: "offline", landed: false });
     expect(outbox.all()).toHaveLength(1);
 
     server.state.offline = false;
@@ -164,11 +164,39 @@ describe("Syncer", () => {
     expect(outbox.all()).toEqual([]);
   });
 
+  test("a run that stops offline says whether the server took an entry before", async () => {
+    const { server, outbox, syncer } = setup();
+    const { create } = server.remote;
+    server.remote.create = async (note) => {
+      const made = await create(note);
+      server.state.offline = true;
+      return made;
+    };
+    outbox.save("lands-one", fields({ body: "lands" }), null);
+    outbox.save("waits-one", fields({ body: "waits" }), null);
+    expect(await syncer.run()).toEqual({ status: "offline", landed: true });
+    expect(await syncer.run()).toEqual({ status: "offline", landed: false });
+  });
+
+  test("so does one asked for again while it ran, whose second pass is what stops", async () => {
+    const { server, outbox, syncer } = setup();
+    const { create } = server.remote;
+    server.remote.create = async (note) => {
+      const made = await create(note);
+      outbox.save("typed-since", fields({ body: "typed since" }), null);
+      void syncer.run();
+      server.state.offline = true;
+      return made;
+    };
+    outbox.save("lands-one", fields({ body: "lands" }), null);
+    expect(await syncer.run()).toEqual({ status: "offline", landed: true });
+  });
+
   test("a create whose answer was lost is not made twice, even with an edit typed since", async () => {
     const { server, outbox, syncer } = setup();
     server.state.losesAnswer = true;
     outbox.save("dup-note", fields({ body: "first try", tags: ["Work"] }), null);
-    expect(await syncer.run()).toEqual({ status: "offline" });
+    expect(await syncer.run()).toEqual({ status: "offline", landed: false });
     // The server fills in what a note leaves out, so its copy isn't letter for letter what was sent.
     server.edit("dup-note", { title: "first try", tags: ["work"] });
 
