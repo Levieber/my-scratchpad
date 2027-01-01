@@ -69,6 +69,8 @@ It doesn't know what follows, so look for this either way:
 
 Write the input and the wrong result, and run it: a test that fails, a request to a throwaway server (`bun run rehearse`), a screenshot. Drop what you can't show, or ask it as a question. That goes for what your own review found too. Then look for the same mistake elsewhere in the diff.
 
+**Setting one aside takes the same proof.** "Rare", "only for a moment" and "recovers by itself" are claims too: run the case on `main` and on your branch, and time it. A case that your change makes worse must be fixed. Any other that you would leave goes to the user as a decision, with what you measured, and no answer isn't a yes.
+
 To break or undo code, edit the lines and put them back. `git stash` is shared by every worktree here.
 
 ## 6. Report
