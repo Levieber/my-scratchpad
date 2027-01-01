@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { retriedTests } from "@test/retry-options";
 import { Glob } from "bun";
 
 const ROOT = join(import.meta.dir, "..");
@@ -9,23 +10,13 @@ const FLAKE_WORKFLOW = ".github/workflows/flakes.yml";
 const RETRY_FLAG = ["--", "retry"].join("");
 const RERUN_FLAG = ["--rerun", "each"].join("-");
 
-/** Strips line/block comments and quoted strings so prose or regex literals don't trip the scan. */
-function stripCommentsAndStrings(source: string): string {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\/\/[^\n]*/g, " ")
-    .replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, " ");
-}
-
 /** Finds any retry options or flags forbidden outside the scheduled flake workflow. */
 export function findRetryViolations(path: string, content: string): string[] {
   const issues: string[] = [];
-  if (path.startsWith("test/") && /\.(ts|tsx)$/.test(path)) {
-    const code = stripCommentsAndStrings(content);
-    // `false` and `0` turn retries off, as a query of TanStack Query in a test does.
-    if (/(?:\{|,)\s*retry\s*:(?!\s*(?:false|0)\s*[,}])/.test(code))
-      issues.push(`${path} uses a test retry option`);
-  }
+  // Parsing every test file takes longer than looking for the word first.
+  if (path.startsWith("test/") && /\.(ts|tsx)$/.test(path) && content.includes("retry"))
+    for (const call of retriedTests(path, content))
+      issues.push(`${path} gives a test a retry option: ${call.split("\n")[0]}`);
   if (path === "bunfig.toml" && /^\s*retry\s*=/m.test(content))
     issues.push(`${path} sets retry in bunfig.toml`);
   if (content.includes(RETRY_FLAG)) issues.push(`${path} passes ${RETRY_FLAG}`);
@@ -57,18 +48,39 @@ describe("no retries", () => {
     expect(violations).toEqual([]);
   });
 
-  test("the scanner catches retry options and flags while ignoring prose", () => {
-    expect(
-      findRetryViolations("test/a.test.ts", 'test("x", () => {}, { retry: 2 });'),
-    ).toHaveLength(1);
-    expect(
-      findRetryViolations("test/a.test.ts", 'test("x", () => {}, { timeout: 5000, retry: 1 });'),
-    ).toHaveLength(1);
-    for (const on of ["true", "0.5", "0 || 2", "falsey", "retries"])
-      expect(findRetryViolations("test/a.test.ts", `query({ retry: ${on} });`)).toHaveLength(1);
-    for (const off of ["{ retry: false }", "{ retry: 0, x }", "{ x, retry: false, }"])
-      expect(findRetryViolations("test/a.test.ts", `query(${off});`)).toEqual([]);
-    expect(findRetryViolations("test/a.test.ts", 'test("safe to retry", () => {});')).toEqual([]);
+  test("a test or a group that retries is caught, however it is written", () => {
+    for (const source of [
+      'test("x", () => {}, { retry: 2 });',
+      'test("x", { timeout: 5000, retry: 1 }, () => {});',
+      'it("x", () => {}, { "retry": 1 });',
+      'describe("x", () => { test("y", () => {}, { retry: 1 }); });',
+      'describeE2E("x", { retry: 1 }, () => {});',
+      'testIn("chrome")("x", () => {}, { retry: 1 });',
+      'test.each([1])("x", () => {}, { retry: 1 });',
+      'test.skipIf(slow)("x", () => {}, { retry: times });',
+      'import { test as check } from "bun:test"; check("x", () => {}, { retry: 1 });',
+      'const often = { retry: 3 } as const; test("x", () => {}, often);',
+      'const often = { retry: 3 }; test("x", () => {}, { ...often, timeout: 5 });',
+    ])
+      expect([source, findRetryViolations("test/a.test.ts", source)]).toEqual([
+        source,
+        [expect.stringContaining("gives a test a retry option")],
+      ]);
+  });
+
+  test("a retry that isn't a test's own is left alone", () => {
+    for (const source of [
+      'test("x", () => client.query({ retry: 2 }), { timeout: 5 });',
+      'test("x", () => {}, { retry: 0 });',
+      'test("x", () => {}, { retry: false });',
+      'test("retry: 2", () => {}); // { retry: 2 }',
+      "const often = { retry: 3 }; client.query(often);",
+      "testServer({ retry: 2 });",
+    ])
+      expect([source, findRetryViolations("test/a.test.ts", source)]).toEqual([source, []]);
+  });
+
+  test("the flags and the settings that retry are caught outside the flake workflow", () => {
     expect(findRetryViolations("bunfig.toml", "retry = 2\n")).toHaveLength(1);
     expect(findRetryViolations("package.json", `"test": "bun test ${RETRY_FLAG}=2"`)).toHaveLength(
       1,
