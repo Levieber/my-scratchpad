@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { CancelledError, notifyManager, QueryObserver } from "@tanstack/react-query";
 import { serverNote } from "@test/modules/offline/ui/fake-server";
 import { freshHour } from "@test/shared/ui/fresh-hour";
+import { settled } from "@test/shared/ui/settled";
 
 import { baseOf, fieldsOf } from "@/modules/offline/ui/helpers/outbox";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
@@ -134,11 +135,11 @@ describe("a read of the list", () => {
         expect(answers).toHaveLength(asked);
       }
       answers[1]!([]);
-      await Bun.sleep(5);
+      await settled();
       expect(queryClient.getQueryData(KEY)).toEqual([]);
       expect(answers).toHaveLength(3);
       answers[2]!([]);
-      await Bun.sleep(5);
+      await settled();
       expect(answers).toHaveLength(3);
     } finally {
       stop();
@@ -184,7 +185,7 @@ describe("a read of the list", () => {
         serverNote({ id: "other", title: "Deleted" }),
         serverNote({ id: "kept", title: "From before" }),
       ]);
-      await Bun.sleep(5);
+      await settled();
       expect(shown.length).toBeGreaterThan(0);
       for (const titles of shown) expect(titles).toEqual(["As saved"]);
     } finally {
@@ -212,7 +213,7 @@ describe("a read of the list", () => {
     const saved = serverNote({ id: "open", title: "As saved" });
     try {
       settle(DELETED);
-      await Bun.sleep(5);
+      await settled();
       settle(DELETED);
       settle({
         ...DELETED,
@@ -222,7 +223,7 @@ describe("a read of the list", () => {
       answers.get("open")!(serverNote({ id: "open", title: "From before" }));
       answers.get("page")!(serverNote({ id: "page", title: "Above it" }));
       expect((await page).title).toBe("Above it");
-      await Bun.sleep(5);
+      await settled();
       expect(queryClient.getQueryData<Note>(keys.note("open"))?.title).toBe("As saved");
     } finally {
       stop();
@@ -242,13 +243,13 @@ describe("a read of the list", () => {
     const stop = observer.subscribe(() => {});
     try {
       settle(DELETED);
-      await Bun.sleep(5);
+      await settled();
       settle(DELETED);
       await queryClient.cancelQueries({ queryKey: keys.pins });
       void queryClient.invalidateQueries({ queryKey: keys.pins });
-      await Bun.sleep(5);
+      await settled();
       answers.at(-1)!([pinned]);
-      await Bun.sleep(5);
+      await settled();
       expect(queryClient.getQueryData<Note[]>(keys.pins)).toEqual([pinned]);
     } finally {
       stop();
