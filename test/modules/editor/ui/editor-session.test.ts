@@ -251,6 +251,86 @@ describe("EditorSession", () => {
     expect(server.notes.has(note.id)).toBe(false);
   });
 
+  test("a note deleted from a copy read before its last save from here is deleted all the same", async () => {
+    const { server, session, seed } = setup();
+    const note = await seed("bye");
+    await session.open(async () => note);
+    session.edit({ body: "bye, saved while the dialog asked" });
+    await settle();
+    session.remove(note);
+    await settle();
+    expect(server.notes.has(note.id)).toBe(false);
+  });
+
+  test("what comes in behind the dialog isn't what the person was deleting", async () => {
+    const { server, session, seed } = setup();
+    const note = await seed("bye");
+    await session.open(async () => note);
+    server.edit(note.id, { body: "bye, and a page more" });
+    session.receive(server.notes.get(note.id)!);
+    session.remove(note);
+    await settle();
+    expect(server.notes.get(note.id)?.body).toBe("bye, and a page more");
+  });
+
+  test("a note read again in a list, after its editor was closed, is deleted as the list has it", async () => {
+    const { server, session, seed } = setup();
+    const note = await seed("bye");
+    await session.open(async () => note);
+    session.close();
+    server.edit(note.id, { body: "bye, and a page more" });
+    session.remove(server.notes.get(note.id));
+    await settle();
+    expect(server.notes.has(note.id)).toBe(false);
+  });
+
+  test("a note opened while its delete waits has what was typed in it, and typing keeps that", async () => {
+    const { server, session, seed } = setup();
+    const note = await seed("first");
+    await session.open(async () => note);
+    server.state.offline = true;
+    session.edit({ body: "first, typed" });
+    session.remove();
+    await settle();
+    await session.open(async () => note);
+    expect(session.getSnapshot().draft.body).toBe("first, typed");
+    session.edit({ body: "first, typed, and more" });
+    server.state.offline = false;
+    await session.save();
+    expect(server.notes.get(note.id)?.body).toBe("first, typed, and more");
+  });
+
+  test("a note made here, opened while its delete waits, keeps what someone else wrote", async () => {
+    const { server, outbox, session } = setup();
+    server.state.losesAnswer = true;
+    session.create("A");
+    session.edit({ body: "A" });
+    await session.save();
+    const { id } = session.getSnapshot().current!;
+    server.state.offline = true;
+    session.edit({ body: "B" });
+    session.remove();
+    await settle();
+    expect(outbox.get(id)?.op).toBe("delete");
+    server.edit(id, { body: "A, and theirs" });
+    await session.open(async () => server.notes.get(id)!);
+    session.edit({ body: `${session.getSnapshot().draft.body}, typed` });
+    server.state.offline = false;
+    await session.save();
+    expect(server.notes.get(id)?.body).toBe("A, and theirs, typed");
+  });
+
+  test("text typed right before a delete that leaves the note isn't lost", async () => {
+    const { server, session, seed } = setup();
+    const note = await seed("first\n\nlast");
+    await session.open(async () => note);
+    session.edit({ body: "first\n\nlast, typed" });
+    server.edit(note.id, { body: "first, changed\n\nlast" });
+    session.remove();
+    await settle();
+    expect(server.notes.get(note.id)?.body).toBe("first, changed\n\nlast, typed");
+  });
+
   test("history opens on what was just saved; restoring edits the note back", async () => {
     const { server, session, seed, state } = setup();
     const note: Note = await seed("now");

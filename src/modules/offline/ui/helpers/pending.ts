@@ -28,7 +28,7 @@ export function localNote(id: string, fields: Fields): Note {
 
 /**
  * The list as it will be once the outbox is sent: pending edits applied, pending deletes gone,
- * and (`withNew`) notes made here that the server hasn't seen on top.
+ * and (`withNew`) notes the server doesn't list yet on top: made here, or back from the trash.
  */
 export function withPending(notes: Note[], pending: readonly Pending[], withNew: boolean): Note[] {
   const byId = new Map(pending.map((p) => [p.id, p]));
@@ -43,7 +43,7 @@ export function withPending(notes: Note[], pending: readonly Pending[], withNew:
   if (!withNew) return shown;
   const known = new Set(notes.map((n) => n.id));
   const fresh = pending.flatMap((p) =>
-    p.op === "save" && p.base === null && !known.has(p.id) ? [localNote(p.id, p.fields)] : [],
+    p.op === "save" && (!p.base || p.back) && !known.has(p.id) ? [localNote(p.id, p.fields)] : [],
   );
   return [...fresh.toReversed(), ...shown];
 }
@@ -59,18 +59,18 @@ const pick = ({ author, created_at, updated_at, subpages, space_id }: Note) => (
 
 /**
  * A list as the server has it once `outcome` landed: the saved note in place of the listed one
- * (on top when it is new and `withNew`), a deleted one gone. The outbox forgets an entry the
+ * (on top when it is new and `withNew`), a deleted one gone unless it was left alone. The outbox forgets an entry the
  * moment the server accepts it, so without this the list would show the note as it was until the
  * next refresh arrives.
  */
 export function withSettled(notes: Note[], { sent, note }: Outcome, withNew: boolean): Note[] {
-  if (sent.op === "delete") return notes.filter((n) => n.id !== sent.id);
-  if (!note) return notes;
+  if (!note) return sent.op === "delete" ? notes.filter((n) => n.id !== sent.id) : notes;
   const cleaned = note.id !== sent.id ? notes.filter((n) => n.id !== sent.id) : notes;
   const at = cleaned.findIndex((n) => n.id === note.id);
   // A list read after someone wrote it again is newer than this write.
   if (at >= 0) return cleaned[at]!.updated_at > note.updated_at ? cleaned : cleaned.with(at, note);
-  return withNew && (sent.base === null || note.id !== sent.id) ? [note, ...cleaned] : cleaned;
+  const isNew = sent.op === "save" && (!sent.base || sent.back || note.id !== sent.id);
+  return withNew && isNew ? [note, ...cleaned] : cleaned;
 }
 
 /** Whether `note` is under `parent` (a page's id, or `none` for the top). */

@@ -539,6 +539,8 @@ export const web = {
     cutShort: (n: number) => `The ${n} most recently changed are shown here: search for the rest.`,
     moved: (title: string, to: string) => `Moved “${title}” to ${to}`,
     deleted: (title: string) => `Deleted "${title}"`,
+    notDeleted: (title: string) =>
+      `"${title}" wasn’t deleted: it changed somewhere else after you last saw it.`,
     embeddedView: (label: string) => `Embedded view: ${label}`,
     noSavedView: (name: string) => `No saved view is named “${name}”.`,
     openAsSearch: "Open as search",

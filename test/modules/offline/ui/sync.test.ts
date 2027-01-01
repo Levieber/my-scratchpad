@@ -7,10 +7,17 @@ import {
   serverNote,
 } from "@test/modules/offline/ui/fake-server";
 
-import { baseOf, type Fields, fieldsOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import {
+  baseOf,
+  type Fields,
+  fieldsOf,
+  Outbox,
+  type Pending,
+} from "@/modules/offline/ui/helpers/outbox";
+import { localNote } from "@/modules/offline/ui/helpers/pending";
 import { mergeFields, type Outcome, Syncer } from "@/modules/offline/ui/helpers/sync";
 import type { NoteInput } from "@/shared/domain/domain";
-import { ApiError } from "@/shared/ui/helpers/api-error";
+import { ApiError, Offline } from "@/shared/ui/helpers/api-error";
 import { t } from "@/shared/ui/helpers/lang";
 
 function setup() {
@@ -109,10 +116,10 @@ describe("Outbox", () => {
       outbox.save("n1", fields({ body: "v2" }), base);
       const sent = outbox.get("n1")!;
       outbox.delete("n1");
-      const queued = outbox.get("n1");
+      const queued = outbox.get("n1")!;
       outbox.settle(sent, answer("v2"), false);
-      expect(outbox.get("n1")).toBe(queued);
-      expect(queued).toMatchObject({ op: "delete" });
+      const { updated_at: version } = answer("v2");
+      expect(outbox.get("n1")).toMatchObject({ op: "delete", seq: queued.seq, seen: { version } });
     });
 
     test("a save queued while a delete was in flight stays queued, with its own base", () => {
@@ -307,7 +314,7 @@ describe("Syncer", () => {
     expect(outbox.all()).toEqual([]);
   });
 
-  test("a delete typed while the create is answered needs no check, whatever changed since", async () => {
+  test("a delete asked for while the create is answered takes what that create made, and no more", async () => {
     const { server, outbox, syncer } = setup();
     outbox.save("answered", fields({ body: "mine" }), null);
     const { create } = server.remote;
@@ -317,9 +324,213 @@ describe("Syncer", () => {
       return note;
     };
     await syncer.run();
-    server.edit("answered", { body: "mine, and an agent's" });
     await syncer.run();
     expect(server.notes.size).toBe(0);
+  });
+
+  describe("a delete", () => {
+    const deleting = async (edit?: string) => {
+      const s = setup();
+      const note = await s.server.remote.create({ id: "note-0001", ...fields({ body: "seen" }) });
+      if (edit) s.outbox.save(note.id, fields({ body: edit }), baseOf(note));
+      s.outbox.delete(note.id, baseOf(note));
+      return { ...s, note, there: () => s.server.notes.get(note.id)?.body };
+    };
+
+    test("leaves a note that someone changed since it was read, and says what it is now", async () => {
+      for (const edit of [undefined, "seen, and typed here"]) {
+        const { server, outbox, syncer, outcomes, there } = await deleting(edit);
+        server.edit("note-0001", { body: "seen, and a page more" });
+        expect(await syncer.run()).toEqual({ status: "done" });
+        expect(outcomes.find((o) => o.sent.op === "delete")).toMatchObject({
+          note: { body: "seen, and a page more" },
+        });
+        // What was typed and not sent yet is an edit again.
+        expect(there()).toContain("and a page more");
+        if (edit) expect(there()).toContain("and typed here");
+        expect(outbox.all()).toEqual([]);
+      }
+    });
+
+    test("takes one that was only saved again or moved", async () => {
+      const { server, syncer, outcomes, there } = await deleting();
+      server.edit("note-0001", { parent_id: "another-page" });
+      await syncer.run();
+      expect(there()).toBeUndefined();
+      expect(outcomes.at(-1)?.note).toBeNull();
+    });
+
+    test("takes one whose last save from here got through without an answer", async () => {
+      const { server, syncer, there } = await deleting("typed here");
+      server.edit("note-0001", { body: "typed here" });
+      await syncer.run();
+      expect(there()).toBeUndefined();
+    });
+
+    test("takes one that holds an earlier save from here, which got no answer either", async () => {
+      const { server, outbox, syncer } = setup();
+      const note = await server.remote.create({ id: "note-0001", ...fields({ body: "seen" }) });
+      const { update } = server.remote;
+      server.remote.update = async (...args) => {
+        await update(...args);
+        throw new Offline();
+      };
+      outbox.save(note.id, fields({ body: "typed" }), baseOf(note));
+      await syncer.run();
+      outbox.save(note.id, fields({ body: "typed on" }), baseOf(note));
+      outbox.delete(note.id, baseOf(note));
+      await syncer.run();
+      expect(server.notes.size).toBe(0);
+    });
+
+    test("asked for again after reading what changed takes that too", async () => {
+      const { server, outbox, syncer, note, there } = await deleting();
+      server.edit(note.id, { body: "changed" });
+      outbox.delete(note.id, baseOf(server.notes.get(note.id)!));
+      await syncer.run();
+      expect(there()).toBeUndefined();
+    });
+
+    test("taken back leaves the note as it was, with what was typed in it", async () => {
+      for (const edit of [undefined, "seen, and typed here"])
+        for (const when of ["waiting", "unanswered", "done"]) {
+          const { server, outbox, syncer, note, there } = await deleting(edit);
+          if (when === "unanswered") server.state.losesNext = true;
+          if (when !== "waiting") await syncer.run();
+          expect(server.trash.size).toBe(when === "waiting" ? 0 : 1);
+          outbox.undelete(note);
+          server.state.offline = true;
+          await syncer.run();
+          server.state.offline = false;
+          await syncer.run();
+          expect(there()).toBe(edit ?? "seen");
+          expect(outbox.all()).toEqual([]);
+        }
+    });
+
+    test("taken back, a note made here is made after all, and once", async () => {
+      for (const made of ["never sent", "offline", "unanswered"])
+        for (const gone of ["waiting", "unanswered", "done"]) {
+          const { server, outbox, syncer } = setup();
+          const note = localNote("note-0001", fields({ body: "typed" }));
+          outbox.save(note.id, fields({ body: "typed" }), null);
+          server.state.offline = made === "offline";
+          server.state.losesNext = made === "unanswered";
+          if (made !== "never sent") await syncer.run();
+          server.state.offline = false;
+          outbox.delete(note.id, baseOf(note));
+          server.state.losesNext = gone === "unanswered" && made === "unanswered";
+          if (gone !== "waiting") await syncer.run();
+          server.state.losesNext = false;
+          outbox.undelete(note);
+          await syncer.run();
+          expect([...server.notes.values()].map((n) => [n.id, n.body])).toEqual([
+            ["note-0001", "typed"],
+          ]);
+        }
+    });
+
+    test("taken back brings nothing of an earlier delete", async () => {
+      const { server, outbox, syncer, note, there } = await deleting("an old draft");
+      await syncer.run();
+      await server.remote.restore(note.id);
+      server.edit(note.id, { body: "rewritten" });
+      const now = server.notes.get(note.id)!;
+      outbox.delete(note.id, baseOf(now));
+      await syncer.run();
+      outbox.undelete(now);
+      await syncer.run();
+      expect(there()).toBe("rewritten");
+    });
+
+    test("taken back, a page made here comes before the notes under it", async () => {
+      const { server, outbox, syncer } = setup();
+      const page = localNote("page-0001", fields({ body: "a page" }));
+      outbox.save("page-0001", fields({ body: "a page" }), null);
+      outbox.save("note-0001", fields({ body: "under it", parent_id: "page-0001" }), null);
+      outbox.delete(page.id, baseOf(page));
+      outbox.undelete(page);
+      await syncer.run();
+      expect(server.notes.get("note-0001")?.parent_id).toBe("page-0001");
+    });
+
+    test("taken back, a page leaves the trash before a note moves under it", async () => {
+      const { server, outbox, syncer } = setup();
+      const page = await server.remote.create({ id: "page-0001", ...fields({ body: "a page" }) });
+      const note = await server.remote.create({ id: "note-0001", ...fields({ body: "seen" }) });
+      outbox.delete(page.id, baseOf(page));
+      await syncer.run();
+      outbox.save(note.id, { ...fieldsOf(note), body: "typed" }, baseOf(note));
+      outbox.undelete(page);
+      outbox.save(note.id, { ...fieldsOf(note), body: "typed", parent_id: page.id }, baseOf(note));
+      await syncer.run();
+      expect(server.notes.get(note.id)?.parent_id).toBe(page.id);
+    });
+
+    test("asked for again while it is being taken back still deletes", async () => {
+      const { server, outbox, syncer } = setup();
+      const note = localNote("note-0001", fields({ body: "typed" }));
+      outbox.save(note.id, fields({ body: "typed" }), null);
+      outbox.delete(note.id, baseOf(note));
+      outbox.undelete(note);
+      const { restore } = server.remote;
+      server.remote.restore = (id) => {
+        outbox.delete(note.id, baseOf(note));
+        return restore(id);
+      };
+      await syncer.run();
+      await syncer.run();
+      expect(server.notes.size).toBe(0);
+      expect(outbox.all()).toEqual([]);
+    });
+
+    test("that leaves the note gives back its text under the id its page was saved with", async () => {
+      const { server, outbox, syncer } = setup();
+      await server.remote.create({ id: "page-0001", ...fields({ body: "another's" }) });
+      const note = await server.remote.create({ id: "note-0001", ...fields({ body: "seen" }) });
+      outbox.save("page-0001", fields({ body: "a page" }), null);
+      const typed = { ...fieldsOf(note), body: "seen\n\ntyped", parent_id: "page-0001" };
+      outbox.save(note.id, typed, baseOf(note));
+      outbox.delete(note.id);
+      server.edit(note.id, { body: "theirs\n\nseen" });
+      await syncer.run();
+      const page = [...server.notes.values()].find((n) => n.body === "a page")!;
+      expect(page.id).not.toBe("page-0001");
+      expect(server.notes.get(note.id)?.parent_id).toBe(page.id);
+    });
+
+    test("queued before it held what was seen goes as it did", async () => {
+      const { server, outbox, syncer, note, there } = await deleting();
+      outbox.delete(note.id);
+      const { seen: _, ...old } = outbox.get(note.id) as Pending & { op: "delete" };
+      const storage = memoryStorage();
+      storage.setItem("pad-outbox", JSON.stringify([old]));
+      server.edit("note-0001", { body: "changed" });
+      await new Syncer(new Outbox(storage), server.remote).run();
+      await syncer.run();
+      expect(there()).toBeUndefined();
+    });
+
+    test("asked for while a save is on its way goes by what that save made", async () => {
+      for (const [since, left] of [
+        [undefined, undefined],
+        ["someone's", "someone's"],
+      ]) {
+        const { server, outbox } = setup();
+        const note = await server.remote.create({ id: "note-0001", ...fields({ body: "seen" }) });
+        outbox.save(note.id, fields({ body: "typed" }), baseOf(note));
+        const update: typeof server.remote.update = async (...args) => {
+          const saved = await server.remote.update(...args);
+          outbox.delete(note.id, baseOf(note));
+          return saved;
+        };
+        const syncer = new Syncer(outbox, { ...server.remote, update });
+        await syncer.run();
+        if (since) server.edit(note.id, { body: since });
+        await syncer.run();
+        expect(server.notes.get(note.id)?.body).toBe(left);
+      }
+    });
   });
 
   test("gives up on ids that keep repeating, and the note stays here to be sent", async () => {

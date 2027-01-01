@@ -41,6 +41,8 @@ export function fakeServer() {
     offline: false,
     /** The next create gets through and its answer doesn't. */
     losesAnswer: false,
+    /** The next write of any kind gets through and its answer doesn't. */
+    losesNext: false,
     calls: [] as string[],
   };
   const stamp = () => new Date(Date.UTC(2026, 8, 29, 12, 0, 0, ++clock)).toISOString();
@@ -128,10 +130,12 @@ export function fakeServer() {
         if (!cur) throw missing();
         return cur;
       },
-      delete: async (id: string) => {
+      delete: async (id: string, ifMatch?: string) => {
         guard("delete");
         const cur = notes.get(id);
         if (!cur) throw missing();
+        if (ifMatch && ifMatch !== cur.updated_at)
+          throw new ApiError(412, "noteChanged", "changed");
         notes.delete(id);
         trash.set(id, cur);
         server.writes.push(`delete ${id}`);
@@ -149,6 +153,19 @@ export function fakeServer() {
       },
     },
   };
+  const { remote } = server;
+  const answered =
+    <A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
+    async (...args: A) => {
+      const answer = await write(...args);
+      if (!state.losesNext) return answer;
+      state.losesNext = false;
+      throw new Offline();
+    };
+  remote.create = answered(remote.create);
+  remote.update = answered(remote.update);
+  remote.delete = answered(remote.delete);
+  remote.restore = answered(remote.restore);
   return server;
 }
 

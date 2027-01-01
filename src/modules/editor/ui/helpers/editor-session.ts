@@ -153,7 +153,7 @@ export class EditorSession {
     const note = await load();
     if (seq !== this.openSeq) return;
     const waiting = this.deps.outbox.get(note.id);
-    this.display(note, toDraft(waiting?.op === "save" ? waiting.fields : note));
+    this.display(note, toDraft(this.deps.outbox.typed(note.id) ?? note));
     this.set({ saveState: waiting ? "local" : "" });
   };
 
@@ -195,6 +195,8 @@ export class EditorSession {
   /** Deletes `note`, or the open one (which may be a new note never saved). */
   remove = (note = this.latest.current) => {
     if (!note || note.id === this.latest.current?.id) {
+      // What was typed last waits as an edit, in case the note stays.
+      if (note) this.commit();
       this.openSeq++;
       clearTimeout(this.timer);
       this.latest.dirty = false;
@@ -202,7 +204,7 @@ export class EditorSession {
       this.set({ open: false, titleConflict: null });
     }
     if (note) {
-      this.deps.outbox.delete(note.id);
+      this.deps.outbox.delete(note.id, baseOf(note));
       void this.sync();
     }
   };

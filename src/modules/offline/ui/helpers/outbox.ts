@@ -3,8 +3,8 @@ import type { Note } from "@/app/ui/helpers/api";
 // so nothing typed is lost to a dropped connection, a closed tab, or someone else's write: an
 // edit carries the version it started from, and if the note changed since, the two are merged
 // (sync.ts). Kept apart from React so it can be tested directly.
-import { withStoredKind } from "@/modules/notes/domain/reference";
 import { deriveTitle } from "@/modules/notes/domain/title";
+import { upgraded } from "@/modules/offline/ui/helpers/stored-edits";
 import { normTags } from "@/modules/properties/domain/tags";
 import { hash } from "@/shared/domain/hash";
 
@@ -22,24 +22,35 @@ export type Fields = {
 /** The server's version an edit started from: its content to merge against, its version for If-Match. */
 export type Base = Fields & { updated_at: string };
 
-export type Pending =
-  /** `base` null: a note made here that the server hasn't seen yet. */
-  | {
-      op: "save";
-      id: string;
-      seq: number;
-      fields: Fields;
-      base: Base | null;
-      /** What each create sent and not answered held (`contentKey`), so the server may have it. */
-      tried?: readonly string[];
-    }
-  | {
-      op: "delete";
-      id: string;
-      seq: number;
-      /** Of a note made here whose create was never answered: the only one this may delete. */
-      tried?: readonly string[];
-    };
+/** A note as it was known here: its version, and each text of it that is nobody else's change. */
+export type Seen = { version: string; texts: readonly string[] };
+
+type Save = {
+  op: "save";
+  id: string;
+  seq: number;
+  fields: Fields;
+  /** Null: a note made here that the server hasn't seen yet. */
+  base: Base | null;
+  /** What each save sent and not answered held (`contentKey`), so the server may have it. */
+  tried?: readonly string[];
+  /** Its delete was taken back, and may have reached the server: it leaves the trash first. */
+  back?: true;
+};
+
+type Delete = {
+  op: "delete";
+  id: string;
+  seq: number;
+  /** Of a note made here whose create was never answered: the only one this may delete. */
+  tried?: readonly string[];
+  /** What the person was deleting; an entry queued before this was kept has none. */
+  seen?: Seen;
+  /** What was typed and not sent, an edit again if the note stays. */
+  edit?: Save;
+};
+
+export type Pending = Save | Delete;
 
 export const fieldsOf = (n: Fields): Fields => ({
   title: n.title,
@@ -59,27 +70,21 @@ export const contentKey = ({ title, body, tags }: Fields) =>
 // Never a note's updated_at, so a write sent with it is refused and goes through a merge.
 const STALE = "stale";
 
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
-
-/**
- * Fields as this device stored them. An edit queued before kinds were retired carries a
- * `kind` beside tags read before the migration gave every reference its tag: the kind becomes the
- * tag again, or sending those tags would take it off.
- */
-const current = ({ kind, ...rest }: Fields & { kind?: unknown }): Fields => ({
-  ...rest,
-  tags: withStoredKind(rest.tags, kind),
-});
-
-function upgraded(p: Pending): Pending {
-  if (p.op !== "save") return p;
-  const { base } = p;
+/** An edit typed on top of `sent`, once the server answered that with `note`. */
+function onTop(edit: Save, sent: Save, note: Note, merged: boolean): Save {
+  const { tried: _, ...typed } = edit;
+  const base = merged ? { ...sent.fields, updated_at: STALE } : baseOf(note);
+  // It moves nothing unless it names another page: the note's, gone or changed since, is its own.
+  const page = typed.fields.parent_id === sent.fields.parent_id && { parent_id: note.parent_id };
   return {
-    ...p,
-    fields: current(p.fields),
-    base: base && { ...current(base), updated_at: base.updated_at },
+    ...typed,
+    fields: { ...typed.fields, ...page },
+    id: note.id,
+    base: { ...base, ...page },
   };
 }
+
+type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 
 export class Outbox {
   private entries = new Map<string, Pending>();
@@ -87,6 +92,10 @@ export class Outbox {
   private snapshot: readonly Pending[] = [];
   private seq = 0;
   private listeners = new Set<() => void>();
+  /** The last text saved from here in each note, which whoever deletes it knows. */
+  private saved = new Map<string, [string]>();
+  /** What was typed in notes now deleted and never sent, which the trash doesn't have, for Undo. */
+  private gone = new Map<string, Save>();
 
   constructor(
     private storage: Storage | null,
@@ -104,6 +113,16 @@ export class Outbox {
   all = (): readonly Pending[] => this.snapshot;
   get = (id: string): Pending | undefined => this.entries.get(id);
 
+  /**
+   * What was typed in the note and waits here, behind its delete too; not in one made here, which
+   * has nothing to merge with what the server holds.
+   */
+  typed(id: string): Fields | undefined {
+    const waiting = this.entries.get(id);
+    if (waiting?.op !== "delete") return waiting?.fields;
+    return waiting.edit?.base ? waiting.edit.fields : undefined;
+  }
+
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
     return () => void this.listeners.delete(fn);
@@ -115,13 +134,17 @@ export class Outbox {
    * elsewhere meanwhile isn't moved by typing in it.
    */
   save(id: string, { parent_id, ...typed }: Fields, base: Base | null) {
-    const prev = this.entries.get(id);
+    const waiting = this.entries.get(id);
+    const unsent =
+      waiting?.op === "delete" && base && waiting.edit?.base ? waiting.edit : undefined;
+    // Typed in again while its delete waits, a note goes on from what was typed in it before.
+    const prev = waiting?.op === "save" ? waiting : unsent;
     const moves = parent_id !== base?.parent_id;
-    const page = prev?.op === "save" && !moves ? prev.fields.parent_id : parent_id;
+    const page = prev && !moves ? prev.fields.parent_id : parent_id;
     const fields = { ...typed, ...(page !== undefined && { parent_id: page }) };
-    const kept = prev?.op === "save" ? prev.base : base;
-    const tried = prev?.op === "save" ? prev.tried : undefined;
-    this.set({ op: "save", id, seq: ++this.seq, fields, base: kept, ...(tried && { tried }) });
+    const { tried, back } = prev ?? {};
+    const more = { ...(tried && { tried }), ...(back && { back }) };
+    this.set({ op: "save", id, seq: ++this.seq, fields, base: prev ? prev.base : base, ...more });
   }
 
   /** Stores that a create of `sent` is about to leave, before it can get lost on its way back. */
@@ -132,16 +155,50 @@ export class Outbox {
     if (tried.size !== cur.tried?.length) this.set({ ...cur, tried: [...tried] });
   }
 
-  delete(id: string) {
+  /** Queues a delete of a note as it was read (`base`), or as the edit waiting for it knew it. */
+  delete(id: string, base: Base | null = null) {
     const prev = this.entries.get(id);
+    this.gone.delete(id);
     // Made here and never sent: a note the server has under this id is another one.
     if (prev?.op === "save" && !prev.base && !prev.tried) {
+      this.gone.set(id, prev);
       this.entries.delete(id);
       this.persist();
       return;
     }
-    const tried = prev && !(prev.op === "save" && prev.base) ? prev.tried : undefined;
-    this.set({ op: "delete", id, seq: ++this.seq, ...(tried && { tried }) });
+    const edit = prev?.op === "save" ? prev : prev?.edit;
+    if (prev && !(prev.op === "save" && prev.base) && prev.tried) {
+      this.set({ op: "delete", id, seq: ++this.seq, tried: prev.tried, ...(edit && { edit }) });
+      return;
+    }
+    // A list shows a note with the edit waiting for it under the version the server has by then.
+    const read = prev?.op === "save" ? prev.base : base;
+    const before = prev?.op === "delete" ? prev.seen : undefined;
+    const sent = [...(edit?.tried ?? []), ...(this.saved.get(id) ?? [])];
+    const texts = new Set([...(before?.texts ?? []), ...sent]);
+    for (const known of [read, edit?.base, edit?.fields]) if (known) texts.add(contentKey(known));
+    const version = read?.updated_at ?? before?.version;
+    this.set({
+      op: "delete",
+      id,
+      seq: ++this.seq,
+      ...(version && { seen: { version, texts: [...texts] } }),
+      ...(edit && { edit }),
+    });
+  }
+
+  /**
+   * Takes back the delete of `note`, sent or not. Whether it reached the server can't be known
+   * without an answer, so this is an edit that waits like any other, and restores the note first.
+   */
+  undelete(note: Note) {
+    const prev = this.entries.get(note.id);
+    // Left alone by its delete, and what was typed in it is an edit again.
+    if (prev?.op === "save") return;
+    const unsent = prev?.edit ?? this.gone.get(note.id);
+    this.gone.delete(note.id);
+    const edit = unsent ?? { op: "save", id: note.id, fields: fieldsOf(note), base: baseOf(note) };
+    this.set({ ...edit, seq: ++this.seq, back: true });
   }
 
   /**
@@ -152,28 +209,33 @@ export class Outbox {
    */
   settle(sent: Pending, note: Note | null, merged: boolean) {
     if (note && note.id !== sent.id) this.follow(sent.id, note.id);
+    if (note && sent.op === "save" && !merged) this.saved.set(note.id, [contentKey(note)]);
     const cur = this.entries.get(sent.id);
     if (!cur) return;
     if (cur.seq === sent.seq) {
+      const edit = cur.op === "delete" ? cur.edit : undefined;
       this.entries.delete(sent.id);
+      // Left alone by its delete, the note is edited as it was going to be.
+      if (edit && note) return this.set({ ...edit, seq: ++this.seq });
+      if (edit) this.gone.set(sent.id, edit);
       this.persist();
-    } else if (cur.op === "save" && sent.op === "save" && note) {
-      if (note.id !== sent.id) this.entries.delete(sent.id);
-      const { tried: _, ...rest } = cur;
+      return;
+    }
+    if (sent.op !== "save" || !note) return;
+    if (note.id !== sent.id) this.entries.delete(sent.id);
+    const typed = cur.op === "save" ? cur : cur.edit?.seq === sent.seq ? undefined : cur.edit;
+    const next = typed && onTop(typed, sent, note, merged);
+    if (cur.op === "save") this.set(next!);
+    else {
       const base = merged ? { ...sent.fields, updated_at: STALE } : baseOf(note);
-      // Typed on top of `sent`, it moves nothing: the note's page, gone or changed since, is its own.
-      const stays = cur.fields.parent_id === sent.fields.parent_id;
-      const page = stays && { parent_id: note.parent_id };
+      const texts = new Set([...(cur.seen?.texts ?? []), contentKey(base)]);
       this.set({
-        ...rest,
-        fields: { ...cur.fields, ...page },
+        op: "delete",
         id: note.id,
-        base: { ...base, ...page },
+        seq: cur.seq,
+        seen: { version: base.updated_at, texts: [...texts] },
+        ...(next && { edit: next }),
       });
-    } else if (cur.op === "delete" && note && (cur.tried || note.id !== sent.id)) {
-      // Answered: the note to delete is known, whatever it says by then.
-      this.entries.delete(sent.id);
-      this.set({ op: "delete", id: note.id, seq: cur.seq });
     }
   }
 
@@ -182,9 +244,14 @@ export class Outbox {
    * already under `from` on the server stays there.
    */
   private follow(from: string, to: string) {
-    for (const p of this.snapshot)
-      if (p.op === "save" && p.fields.parent_id === from && p.base?.parent_id !== from)
-        this.set({ ...p, fields: { ...p.fields, parent_id: to } });
+    const under = (p: Save): Save =>
+      p.fields.parent_id === from && p.base?.parent_id !== from
+        ? { ...p, fields: { ...p.fields, parent_id: to } }
+        : p;
+    for (const p of this.snapshot) {
+      const next = p.op === "save" ? under(p) : p.edit ? { ...p, edit: under(p.edit) } : p;
+      if (next !== p) this.set(next);
+    }
   }
 
   /** Keeps the list under `key` from here on: the account it belongs to became known. */

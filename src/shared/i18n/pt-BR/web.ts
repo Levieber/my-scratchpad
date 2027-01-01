@@ -537,6 +537,8 @@ export const web: typeof en = {
     cutShort: (n) => `Aqui aparecem as ${n} alteradas mais recentemente: busque as demais.`,
     moved: (title, to) => `“${title}” movida para ${to}`,
     deleted: (title) => `"${title}" excluída`,
+    notDeleted: (title) =>
+      `"${title}" não foi excluída: ela mudou em outro lugar depois que você a viu.`,
     embeddedView: (label) => `Visualização incorporada: ${label}`,
     noSavedView: (name) => `Nenhuma visualização salva se chama “${name}”.`,
     openAsSearch: "Abrir como busca",

@@ -84,6 +84,19 @@ describe("withSettled", () => {
     expect(withSettled([b], outcome, false)).toEqual([b]);
   });
 
+  test("a note that changed, so its delete left it alone, is listed as it is now", () => {
+    const sent = { op: "delete", id: "a", seq: 1 } as const;
+    const changed = listed("a", "theirs");
+    const outcome: Outcome = { sent, note: changed, merged: false, conflict: false };
+    for (const withNew of [true, false]) {
+      expect(withSettled([listed("a", "x"), listed("b", "y")], outcome, withNew)).toEqual([
+        changed,
+        listed("b", "y"),
+      ]);
+      expect(withSettled([listed("b", "y")], outcome, withNew)).toEqual([listed("b", "y")]);
+    }
+  });
+
   test("a deleted note is gone", () => {
     const outcome: Outcome = {
       sent: { op: "delete", id: "a", seq: 1 },

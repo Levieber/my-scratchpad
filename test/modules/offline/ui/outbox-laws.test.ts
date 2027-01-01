@@ -6,6 +6,7 @@ import { fakeServer, fields, memoryStorage } from "@test/modules/offline/ui/fake
 import * as fc from "fast-check";
 
 import { baseOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { localNote } from "@/modules/offline/ui/helpers/pending";
 import { Syncer } from "@/modules/offline/ui/helpers/sync";
 import type { Note } from "@/shared/domain/domain";
 
@@ -252,7 +253,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
       else {
         if (outbox.get(op.id)) reach("coalesced");
         const note = s.notes.get(op.id);
-        if (op.type === "delete") outbox.delete(op.id);
+        if (op.type === "delete") outbox.delete(op.id, note ? baseOf(note) : null);
         else outbox.save(op.id, fields({ body: op.body }), !op.fresh && note ? baseOf(note) : null);
       }
     }
@@ -513,7 +514,7 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
       } else if (op.type === "sync") await syncer.run();
       else {
         const note = s.notes.get(op.id);
-        if (op.type === "delete") outbox.delete(op.id);
+        if (op.type === "delete") outbox.delete(op.id, note ? baseOf(note) : null);
         else outbox.save(op.id, fields({ body: op.body }), note ? baseOf(note) : null);
         // Deleted before it was ever sent, it waits for nothing.
         const seq = outbox.get(op.id)?.seq;
@@ -525,5 +526,156 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
     const end = now();
     await syncer.run();
     return { seen, end, notes: bodies(s.notes), misnumbered };
+  },
+});
+
+// ── A delete takes only what the person had seen ────────────────────────────────────────────────
+
+type Deleting =
+  | Net
+  /** The next write gets through and its answer doesn't. */
+  | { type: "lose-answer" }
+  /** The list is read again, as a poll does. */
+  | { type: "read" }
+  | { type: "type"; text: string }
+  | { type: "delete" }
+  | { type: "undo" }
+  /** Someone else writes in the note, on the server. */
+  | { type: "change"; text: string };
+
+const step = fc.oneof(
+  net,
+  fc.constantFrom<Deleting>(
+    { type: "read" },
+    { type: "delete" },
+    { type: "undo" },
+    { type: "lose-answer" },
+  ),
+  fc.record({ type: fc.constant("type" as const), text: fc.constantFrom("draft", "plan") }),
+  fc.record({ type: fc.constant("change" as const), text: fc.constantFrom("a", "b") }),
+);
+
+law("outbox: a delete takes no text the person hadn't seen, and Undo brings all of it back", {
+  statement:
+    "A note in the trash says only what the person had read or typed by the time they deleted it. One that stays, or whose delete was undone, is there once, with what they typed last. Nothing waits once everything is sent.",
+  authority: "src/modules/offline/ui/helpers/outbox.ts delete() and undelete(), sync.ts push()",
+  limits:
+    "One note, the server's or made here. Someone else's change is an added line that no other has, so a text that was seen can't come back by chance, and none comes before the server answered for a note made here: that one is another note then.",
+  inputs: fc.record({
+    made: fc.boolean(),
+    ops: fc.array<Deleting>(step, { maxLength: 16 }),
+  }),
+  states: ["deleted", "left-alone", "typed-then-deleted", "undone-unanswered", "undone-made"],
+  constructed: [
+    {
+      name: "a note as it was read",
+      enters: ["deleted"],
+      input: { made: false, ops: [{ type: "delete" }] },
+    },
+    {
+      name: "a note that changed since",
+      enters: ["left-alone"],
+      input: { made: false, ops: [{ type: "change", text: "a" }, { type: "delete" }] },
+    },
+    {
+      name: "one typed in and deleted offline, changed meanwhile",
+      enters: ["typed-then-deleted", "left-alone"],
+      input: {
+        made: false,
+        ops: [
+          { type: "offline" },
+          { type: "type", text: "draft" },
+          { type: "delete" },
+          { type: "change", text: "b" },
+        ],
+      },
+    },
+    {
+      name: "a delete whose answer was lost, undone",
+      enters: ["undone-unanswered"],
+      input: {
+        made: false,
+        ops: [{ type: "delete" }, { type: "lose-answer" }, { type: "sync" }, { type: "undo" }],
+      },
+    },
+    {
+      name: "a note made here, deleted and undone with no answer to any of it",
+      enters: ["undone-made"],
+      input: {
+        made: true,
+        ops: [
+          { type: "lose-answer" },
+          { type: "sync" },
+          { type: "delete" },
+          { type: "lose-answer" },
+          { type: "sync" },
+          { type: "undo" },
+        ],
+      },
+    },
+  ],
+  model: () => ({ unseen: [] as string[], lost: false, elsewhere: [] as string[], pending: 0 }),
+  run: async ({ made, ops }, reach) => {
+    const s = fakeServer();
+    const ID = "the-note";
+    const outbox = new Outbox(memoryStorage(), KEY);
+    const syncer = new Syncer(outbox, s.remote, copyIds());
+    let known = localNote(ID, fields({ body: "start" }));
+    let answered = !made;
+    if (made) outbox.save(ID, fields({ body: "start" }), null);
+    else known = await s.remote.create({ id: ID, body: "start" });
+    const seen = new Set(["start"]);
+    const see = (body: string) => body.split("\n").forEach((each) => seen.add(each));
+    let deleted = false;
+    let typed = "";
+    let others = 0;
+    syncer.onSettled(({ sent, note }) => {
+      if (sent.op === "delete") reach(note ? "left-alone" : "deleted");
+      else if (note && !answered) {
+        answered = true;
+        known = note;
+      }
+    });
+    for (const op of ops) {
+      const there = s.notes.get(ID);
+      if (op.type === "offline" || op.type === "online") s.state.offline = op.type === "offline";
+      else if (op.type === "lose-answer") s.state.losesNext = true;
+      else if (op.type === "sync") await send(syncer, outbox, () => {});
+      else if (op.type === "change") {
+        if (there && answered) s.edit(ID, { body: `${there.body}\n${op.text} ${++others}` });
+      } else if (op.type === "undo") {
+        if (!deleted) continue;
+        if (outbox.get(ID) && s.trash.has(ID)) reach("undone-unanswered");
+        if (!answered) reach("undone-made");
+        outbox.undelete(known);
+        deleted = false;
+      } else if (deleted) continue;
+      else if (op.type === "read") {
+        if (!there || outbox.get(ID) || s.state.offline) continue;
+        known = there;
+        see(there.body);
+      } else if (op.type === "type") {
+        const body = `${op.text}\n${known.body}`;
+        outbox.save(ID, fields({ body }), answered ? baseOf(known) : null);
+        typed = op.text;
+        see(body);
+      } else {
+        if (outbox.get(ID)) reach("typed-then-deleted");
+        outbox.delete(ID, baseOf(known));
+        deleted = true;
+      }
+    }
+    s.state.offline = false;
+    s.state.losesNext = false;
+    await syncer.run();
+    await syncer.run();
+    const gone = s.trash.get(ID)?.body.split("\n") ?? [];
+    const kept = s.notes.get(ID)?.body;
+    return {
+      unseen: gone.filter((each) => !seen.has(each)),
+      lost: kept === undefined ? !deleted : !kept.includes(typed),
+      elsewhere: [...s.notes.keys()].filter((id) => id !== ID),
+      pending: outbox.all().length,
+    };
   },
 });

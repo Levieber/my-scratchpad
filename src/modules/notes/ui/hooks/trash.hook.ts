@@ -7,6 +7,7 @@ import { done, handle, thenRead } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient, refetchNotes } from "@/app/ui/helpers/queries";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
+import { outbox, syncer } from "@/modules/offline/ui/helpers/storage";
 import { t } from "@/shared/ui/helpers/lang";
 
 /** How long a delete offers Undo; Trash (/trash) keeps it for 30 days after. */
@@ -55,10 +56,12 @@ export function offerUndo(
   message: string,
   deleted: Promise<unknown>,
   undo: () => Promise<unknown>,
+  id?: string,
 ) {
   // A delete that failed was already reported where it was made; Undo then has nothing to undo.
   deleted.catch(() => {});
   toast(message, {
+    ...(id && { id }),
     duration: UNDO_MS,
     action: {
       label: t.common.undo,
@@ -75,14 +78,35 @@ export function offerUndo(
   });
 }
 
+const deletedToast = (id: string) => `deleted-${id}`;
+
 /** After the person confirmed a note's delete (delete-dialog.tsx): it goes, with Undo offered. */
 export function deleteNote(note: Note) {
   session.remove(note);
-  offerUndo(t.notes.deleted(note.title || t.common.untitled), session.sync(), async () => {
-    await api.restore(note.id);
-    void openNote(note.id);
-  });
+  const undo = async () => {
+    outbox.undelete(note);
+    // Deleted for good meanwhile, it comes back as a note of its own.
+    let { id } = note;
+    const off = syncer.onSettled((outcome) => {
+      if (outcome.sent.id === note.id && outcome.note) ({ id } = outcome.note);
+    });
+    await session.sync().finally(off);
+    void openNote(id);
+  };
+  const said = t.notes.deleted(note.title || t.common.untitled);
+  offerUndo(said, session.sync(), undo, deletedToast(note.id));
 }
+
+// Takes the place of "Deleted", and stays: made offline, the delete may be long past by now.
+syncer.onSettled(({ sent, note }) => {
+  if (sent.op !== "delete" || !note) return;
+  toast.warning(t.notes.notDeleted(note.title || t.common.untitled), {
+    id: deletedToast(sent.id),
+    duration: Infinity,
+    closeButton: true,
+    action: { label: t.agents.openNote, onClick: () => void openNote(note.id) },
+  });
+});
 
 /** What the trash is doing: one item, or everything. */
 export type TrashWork =

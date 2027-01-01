@@ -136,6 +136,9 @@ async function req<T>(
 
 export { params };
 
+const matching = (version?: string): Record<string, string> =>
+  version ? { "if-match": ifMatchHeader(version) } : {};
+
 export const api = {
   signOut: async () => {
     await req<void>("DELETE", "/api/session");
@@ -163,23 +166,14 @@ export const api = {
   previewRenameLinks: (id: string, from: string) =>
     req<Note[]>("GET", `/api/notes/${id}/links/rename?from=${encodeURIComponent(from)}`),
   renameLinks: (id: string, from: string, ifMatch?: string) =>
-    req<Note[]>(
-      "POST",
-      `/api/notes/${id}/links/rename`,
-      { from },
-      ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {},
-    ),
+    req<Note[]>("POST", `/api/notes/${id}/links/rename`, { from }, matching(ifMatch)),
   create: (input: NoteInput) => req<Note>("POST", "/api/notes", input),
   /** With `ifMatch` (the updated_at the edit started from), refused if the note changed since. */
   update: (id: string, patch: NoteInput, ifMatch?: string) =>
-    req<Note>(
-      "PATCH",
-      `/api/notes/${id}`,
-      patch,
-      ifMatch ? { "if-match": ifMatchHeader(ifMatch) } : {},
-    ),
-  /** To the trash, for TRASH_DAYS; `restore` brings it back. */
-  delete: (id: string) => req<void>("DELETE", `/api/notes/${id}`),
+    req<Note>("PATCH", `/api/notes/${id}`, patch, matching(ifMatch)),
+  /** To the trash, for TRASH_DAYS; `restore` brings it back. Refused with `ifMatch`, as `update` is. */
+  delete: (id: string, ifMatch?: string) =>
+    req<void>("DELETE", `/api/notes/${id}`, undefined, matching(ifMatch)),
   restore: (id: string) => req<Note>("POST", `/api/notes/${id}/restore`),
   tags: () => req<Tag[]>("GET", "/api/tags"),
   properties: () => req<PropertyUse[]>("GET", "/api/properties"),
