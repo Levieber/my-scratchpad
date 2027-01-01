@@ -14,7 +14,7 @@ import {
   useApp,
 } from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
-import type { Page, Route } from "playwright-core";
+import type { Locator, Page, Route } from "playwright-core";
 
 import type { Note } from "@/shared/domain/domain";
 
@@ -42,6 +42,14 @@ const watchNotice = (page: Page) =>
     }).observe(document.body, { childList: true, subtree: true });
   });
 
+/**
+ * Waits for `there`, or for it to go, with the page's clock moved past the app's own waits: between
+ * tries, and between polls. Its context has the clock installed.
+ */
+async function sooner(page: Page, there: Locator, shown = true) {
+  while ((await there.count()) > 0 !== shown) await page.clock.runFor(500);
+}
+
 describeE2E("failed reads", () => {
   const app = useApp();
 
@@ -58,10 +66,11 @@ describeE2E("failed reads", () => {
   ] as const)
     test(`${name} says the load failed, once, and never that it is empty`, async () => {
       const context = await app.context();
+      await context.clock.install();
       await failing(context);
       const page = await context.newPage();
       await page.goto(path);
-      await notice(page).first().waitFor({ timeout: 15_000 });
+      await sooner(page, notice(page));
       expect(await notice(page).count()).toBe(1);
       expect(await notice(page).getByRole("button", { name: "Retry" }).count()).toBe(1);
       expect(await claimed(page)).toBeNull();
@@ -70,35 +79,36 @@ describeE2E("failed reads", () => {
 
   test("the notice stays across polls, and goes by itself when the server answers", async () => {
     const context = await app.context();
+    await context.clock.install();
     const heal = await failing(context);
     const page = await context.newPage();
     await page.goto("/notes");
-    await notice(page).waitFor({ timeout: 15_000 });
-    // Past a poll, 5 s: no flicker.
-    let gone = 0;
-    const watch = setInterval(
-      () =>
-        void notice(page)
-          .count()
-          .then((n) => n === 0 && gone++),
-      200,
-    );
-    await page.waitForTimeout(6_500);
-    clearInterval(watch);
-    expect(gone).toBe(0);
+    await sooner(page, notice(page));
+    // Past a poll, 5 s, and its tries: no flicker.
+    await page.evaluate(() => {
+      const shown = () => document.querySelector("[data-slot=pad-failed-notice]");
+      new MutationObserver(() => {
+        if (!shown()) document.documentElement.dataset["lostNotice"] = "yes";
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const polled = page.waitForRequest(LIST);
+    for (let ms = 0; ms < 10_000; ms += 500) await page.clock.runFor(500);
+    await polled;
+    expect(await page.locator("html[data-lost-notice]").count()).toBe(0);
     await app.api.create({ title: "Back again", body: "x" });
     await heal();
-    await page.getByText("Back again").first().waitFor({ timeout: 15_000 });
-    await eventually(async () => expect(await notice(page).count()).toBe(0), 10_000);
+    await sooner(page, page.getByText("Back again"));
+    await sooner(page, notice(page), false);
   });
 
   test("Retry asks again, shows it is doing so, and brings the content", async () => {
     await app.api.create({ title: "After retry", body: "x" });
     const context = await app.context();
+    await context.clock.install();
     const heal = await failing(context);
     const page = await context.newPage();
     await page.goto("/notes");
-    await notice(page).waitFor({ timeout: 15_000 });
+    await sooner(page, notice(page));
     // Focused before the server answers again, so a poll can't take the notice away first.
     await notice(page).getByRole("button", { name: "Retry" }).focus();
     await heal();
@@ -174,22 +184,24 @@ describeE2E("failed reads", () => {
 
   test("a notice is announced to screen readers", async () => {
     const context = await app.context();
+    await context.clock.install();
     await failing(context);
     const page = await context.newPage();
     await page.goto("/notes");
     const said = notice(page).getByRole("status");
-    await said.waitFor({ timeout: 15_000 });
+    await sooner(page, said);
     await eventually(async () => expect(await said.innerText()).toContain("Couldn’t load this"));
   });
 
   for (const width of [320, 390, 1280])
     test(`the notice keeps its icon beside its words, with no sideways scroll, at ${width} px`, async () => {
       const context = await app.context(width);
+      await context.clock.install();
       await failing(context);
       const page = await context.newPage();
       await page.goto("/notes");
       const card = notice(page);
-      await card.waitFor({ timeout: 15_000 });
+      await sooner(page, card);
       await eventually(async () => expect(await card.getByRole("status").innerText()).not.toBe(""));
       const icon = await card.locator("svg").first().boundingBox();
       const title = await card.getByText("Couldn’t load this").boundingBox();
@@ -205,6 +217,7 @@ describeE2E("failed reads", () => {
     const ID = "a7jsK2-HSf-QO28ixzqRJA";
     const note = await app.api.create({ title: "Reported", body: "x" });
     const context = await app.context(320);
+    await context.clock.install();
     const page = await context.newPage();
     const fail = (url: string) =>
       context.route(url, (route) =>
@@ -217,7 +230,7 @@ describeE2E("failed reads", () => {
     /** The words of `within`, and whether they take a single line. */
     const lined = async () => {
       const within = page.getByText(ID).last();
-      await within.waitFor({ timeout: 15_000 });
+      await sooner(page, within);
       return within.evaluate((el) => {
         const text = document.createRange();
         text.selectNodeContents(el);
@@ -234,7 +247,7 @@ describeE2E("failed reads", () => {
     expect(await lined()).toEqual([`${ID})`, true]);
 
     // Longer than a toast that goes by itself.
-    await page.waitForTimeout(5_000);
+    await page.clock.runFor(5_000);
     const failure = page.locator("[data-sonner-toast]").filter({ hasText: "Internal error" });
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await failure.getByRole("button", { name: "Copy" }).click();
@@ -244,18 +257,19 @@ describeE2E("failed reads", () => {
 
     await fail("**/api/notes?**");
     await page.goto("/notes");
-    await notice(page).waitFor({ timeout: 15_000 });
+    await sooner(page, notice(page));
     expect(await lined()).toEqual([`${ID})`, true]);
-  }, 40_000);
+  });
 
   test("a menu whose read failed says so in words, with no card of its own", async () => {
     const context = await app.context(1280);
+    await context.clock.install();
     await failing(context, /\/api\/templates/);
     const page = await context.newPage();
     await page.goto("/notes");
     await page.getByRole("button", { name: "New from template" }).click();
     const menu = page.getByRole("menu");
-    await menu.getByText("Couldn’t load this").waitFor({ timeout: 15_000 });
+    await sooner(page, menu.getByText("Couldn’t load this"));
     expect(await menu.locator("[data-slot=pad-failed-notice]").count()).toBe(0);
     expect(await menu.getByText("Loading…").count()).toBe(0);
   });
@@ -263,18 +277,19 @@ describeE2E("failed reads", () => {
   test("a failed refresh keeps what is on screen and says it may be stale, until it answers", async () => {
     await app.api.create({ title: "Kept on screen", body: "x" });
     const context = await app.context();
+    await context.clock.install();
     const page = await context.newPage();
     await page.goto("/notes");
     await page.getByText("Kept on screen").first().waitFor();
     const heal = await failing(context);
-    await notice(page).waitFor({ timeout: 20_000 });
+    await sooner(page, notice(page));
     expect(await notice(page).count()).toBe(1);
     expect(await page.getByText("Kept on screen").count()).toBeGreaterThan(0);
     expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
     await heal();
-    await eventually(async () => expect(await notice(page).count()).toBe(0), 15_000);
+    await sooner(page, notice(page), false);
     expect(await page.getByText("Kept on screen").count()).toBeGreaterThan(0);
-  }, 45_000);
+  });
 
   for (const width of [390, 1280])
     test(`a note on the whole screen at ${width} px tells a failed refresh once, in Read and Write`, async () => {
@@ -283,19 +298,20 @@ describeE2E("failed reads", () => {
         body: '# Alone\n\nWords that stay.\n\n```pad-stat\nlabel = "Open"\nquery = "#open"\n```',
       });
       const context = await app.context(width);
+      await context.clock.install();
       const page = await context.newPage();
       await page.goto(`/notes?note=${note.id}`);
       await page.getByText("Words that stay.").first().waitFor();
       const heal = await failing(context);
-      await notice(page).first().waitFor({ timeout: 20_000 });
+      await sooner(page, notice(page));
       expect(await notice(page).count()).toBe(1);
       expect(await page.getByText("Words that stay.").count()).toBeGreaterThan(0);
       await page.getByRole("tab", { name: "Write" }).click();
       expect(await notice(page).count()).toBe(1);
       await heal();
-      await eventually(async () => expect(await notice(page).count()).toBe(0), 20_000);
+      await sooner(page, notice(page), false);
       expect(await page.getByRole("textbox").count()).toBeGreaterThan(0);
-    }, 60_000);
+    });
 
   test("a server without a token warns on Devices instead of leaving devices out", async () => {
     const page = await app.open(1280, "/account/devices");
@@ -339,6 +355,7 @@ describeE2E("failed reads with a token", () => {
 
   test("Signed-in devices say they failed instead of disappearing", async () => {
     const context = await app.context();
+    await context.clock.install();
     const page = await context.newPage();
     await page.goto("/");
     await signIn(page, TEST_OWNER.password);
@@ -347,7 +364,7 @@ describeE2E("failed reads with a token", () => {
     await page.goto("/account/devices");
     const devices = page.getByRole("region", { name: "Signed-in devices" });
     await devices.waitFor({ timeout: 15_000 });
-    await notice(page).waitFor({ timeout: 15_000 });
+    await sooner(page, notice(page));
     expect(await notice(page).count()).toBe(1);
   });
 
