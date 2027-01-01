@@ -91,12 +91,13 @@ async function push(
   let conflict = false;
   let titleConflict: TitleConflict | null = null;
   let restoredOnce = false;
+  let stays = false;
   // Each retry follows a write that landed between our read and our write; three in a row means
   // the note is busy, and the next sync tries again.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return done(
-        await remote.update(id, moved(write, base), version),
+        await remote.update(id, moved(write, stays ? write : base), version),
         merged,
         conflict,
         titleConflict,
@@ -122,6 +123,12 @@ async function push(
           restoredOnce = true;
           attempt--;
         }
+        continue;
+      }
+      // The page is gone, or under this note: what was typed is saved where the note is.
+      if (isApiError(e, "invalidParent") && !stays) {
+        stays = true;
+        attempt--;
         continue;
       }
       if (!isApiError(e, "noteChanged")) throw e;
