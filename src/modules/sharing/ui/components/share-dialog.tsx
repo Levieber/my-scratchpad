@@ -21,6 +21,7 @@ import { Button } from "@/shared/ui/components/controls/button";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Input } from "@/shared/ui/components/controls/text-input";
+import { FailedNotice } from "@/shared/ui/components/messages/failed-notice";
 import { Notice } from "@/shared/ui/components/messages/notice";
 import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
 import {
@@ -31,6 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/components/overlays/dialog";
+import { failedReads } from "@/shared/ui/helpers/failed-reads";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
@@ -61,6 +63,7 @@ function ShareBody({ note }: { note: Sharing }) {
   const actions = useShareActions();
   const { share: makeLink, unshare, busy, shareAlone, making, revoking, leavingAlone } = actions;
   const online = useOnline();
+  const failed = useStore(failedReads);
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -70,6 +73,8 @@ function ShareBody({ note }: { note: Sharing }) {
   // Ending a link needs nothing of the preview, which can be slow or fail.
   const blocked = !online || busy;
   const disabled = blocked || !preview;
+  // As in `SharePreviews`: the link asked about may be ending.
+  if (leaving && blocked) setLeaving(false);
 
   return (
     <div className="flex flex-col gap-4">
@@ -91,6 +96,9 @@ function ShareBody({ note }: { note: Sharing }) {
           </Button>
         </div>
       )}
+
+      {/* The page's own notice is behind the dialog, and no link can be made meanwhile. */}
+      {failed && !preview && !share && <FailedNotice />}
 
       {hidden.any && (
         <Notice tone="warning">

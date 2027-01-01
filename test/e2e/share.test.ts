@@ -798,6 +798,61 @@ describeE2E("share links", () => {
     await edit.waitFor({ state: "detached" });
   }, 25_000);
 
+  test("a question about a link goes once the link is being ended, and changes nothing", async () => {
+    await app.api.create({ title: "Brought along", body: "x" });
+    const note = await app.api.create({ title: "Ends at once", body: "See [[Brought along]]" });
+    const link = { address: "standard", links: true };
+    for (const asks of ["Link previews", "Share only this note"]) {
+      await app.call("POST", `/api/notes/${note.id}/share`, link);
+      const page = await app.open(1280, "/shared");
+      const sent: string[] = [];
+      const ending = Promise.withResolvers<void>();
+      await page.route(/\/share(\/\w+)?$/, async (route) => {
+        const request = route.request();
+        sent.push(`${request.method()} ${new URL(request.url()).pathname.split("/").at(-1)}`);
+        await ending.promise;
+        await route.continue();
+      });
+      await page.getByRole("button", { name: 'Edit the link of "Ends at once"' }).click();
+      const dialog = page.getByRole("dialog");
+      const ask = dialog.getByRole(asks === "Link previews" ? "switch" : "button", {
+        name: new RegExp(`^${asks}`),
+      });
+      await ask.waitFor();
+      // Both before the question covers the dialog, as a quick second click can.
+      const stop = await dialog.getByRole("button", { name: "Stop sharing" }).elementHandle();
+      await ask.evaluate((el, end) => {
+        (el as HTMLElement).click();
+        (end as HTMLElement).click();
+      }, stop);
+      await eventually(async () => expect(sent).toEqual(["DELETE share"]));
+      await page.getByRole("alertdialog").waitFor({ state: "detached" });
+      ending.resolve();
+      await dialog.waitFor({ state: "detached" });
+      expect(sent).toEqual(["DELETE share"]);
+    }
+  }, 25_000);
+
+  test("what a link would share can't be read: the dialog says so, and asks again", async () => {
+    const note = await app.api.create({ title: "Unread", body: "text" });
+    const page = await app.open(1280, `/notes/${note.id}`);
+    const preview = /\/share\?/;
+    await page.route(preview, (route) =>
+      route.fulfill({ status: 500, json: { error: "internal", message: "No" } }),
+    );
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const notice = dialog.locator("[data-slot=pad-failed-notice]");
+    await notice.waitFor();
+    const create = dialog.getByRole("button", { name: "Create link" });
+    expect(await create.isDisabled()).toBe(true);
+    expect(await violations(page)).toEqual([]);
+    await page.unroute(preview);
+    await notice.getByRole("button", { name: "Retry" }).click();
+    await notice.waitFor({ state: "detached" });
+    expect(await create.isEnabled()).toBe(true);
+  }, 25_000);
+
   test("the owner finds an older link on /shared and renews it, ending the old one", async () => {
     const note = await app.api.create({ title: "Long shared", body: "# Long shared" });
     const { share: s } = await share(note.id);
