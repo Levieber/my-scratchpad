@@ -37,6 +37,16 @@ const longDate = (iso: string) =>
     Date.parse(`${iso}T00:00:00Z`),
   );
 
+/** Picks a day in whichever month an empty date field opened on, so the test holds in any month. */
+async function pickDate(page: Page, property: string) {
+  const cal = page.getByRole("dialog", { name: `${property}, calendar` });
+  const focused = await cal.locator('[data-date][tabindex="0"]').getAttribute("data-date");
+  expect(focused).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const iso = `${focused!.slice(0, 8)}20`;
+  await cal.getByRole("button", { name: longDate(iso), exact: true }).click();
+  return iso;
+}
+
 describeE2E("note properties", () => {
   const app = useApp();
 
@@ -71,11 +81,8 @@ describeE2E("note properties", () => {
     await drawer(page)
       .getByRole("button", { name: `${due}: no date, change` })
       .click();
-    await page
-      .getByRole("dialog", { name: `${due}, calendar` })
-      .getByRole("button", { name: longDate("2026-12-20"), exact: true })
-      .click();
-    await waitForTags(app, note.id, (tags) => tags.includes(`${due}:2026-12-20`));
+    const picked = await pickDate(page, due);
+    await waitForTags(app, note.id, (tags) => tags.includes(`${due}:${picked}`));
 
     // Removing a property removes its tag and keeps the plain ones.
     await drawer(page).getByRole("button", { name: "Remove category" }).click();
@@ -281,10 +288,7 @@ describeE2E("note properties", () => {
     await drawer(page)
       .getByRole("button", { name: `${due}: no date, change` })
       .click();
-    await page
-      .getByRole("dialog", { name: `${due}, calendar` })
-      .getByRole("button", { name: longDate("2026-12-20"), exact: true })
-      .click();
+    const picked = await pickDate(page, due);
     await drawer(page).getByLabel("Property name", { exact: true }).fill(cat);
     await pickType(page, "Text");
     await drawer(page).getByRole("button", { name: "Add", exact: true }).click();
@@ -297,7 +301,7 @@ describeE2E("note properties", () => {
     expect(await drawer(page).getByLabel(cat, { exact: true }).inputValue()).toBe("food");
     expect(
       await drawer(page)
-        .getByRole("button", { name: `${due}: ${longDate("2026-12-20")}, change` })
+        .getByRole("button", { name: `${due}: ${longDate(picked)}, change` })
         .count(),
     ).toBe(1);
   });
