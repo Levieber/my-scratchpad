@@ -1,12 +1,18 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+
+import { freshHour } from "@test/shared/ui/fresh-hour";
 
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
+import { ApiError } from "@/shared/ui/helpers/api-error";
 import { type LoggedError, onErrorEvent } from "@/shared/ui/helpers/error-log";
 import { failedReads } from "@/shared/ui/helpers/failed-reads";
 
 // The cache is keyed by the browser's origin.
 globalThis.location ??= { origin: "http://pad.test" } as Location;
 const { keys, queryClient, settle } = await import("@/app/ui/helpers/queries");
+
+const KEY = keys.list("", 50);
+const DOWN = new ApiError(500, "internal", "boom");
 
 const DELETED: Outcome = {
   sent: { op: "delete", id: "other", seq: 1 },
@@ -15,34 +21,67 @@ const DELETED: Outcome = {
   conflict: false,
 };
 
-afterEach(() => queryClient.clear());
+let steady: ReturnType<typeof spyOn<Performance, "now">>;
+// Each test starts long after the one before, whose failures would else count as repeats.
+beforeEach(() => {
+  steady = spyOn(performance, "now").mockReturnValue(freshHour().getTime());
+});
+afterEach(() => {
+  steady.mockRestore();
+  queryClient.clear();
+});
 
-/** What reading the list logs and marks as failed, when `during` happens before it is answered. */
-async function readingList(read: () => Promise<never>, during = () => {}) {
+/** What `body` has logged, and whether a read is told as failed after it. */
+async function told(body: () => Promise<unknown>) {
   const heard: LoggedError[] = [];
   const stop = onErrorEvent((event) => heard.push(event));
   const printed = spyOn(console, "error").mockImplementation(() => {});
   try {
-    const reading = queryClient
-      .query({ queryKey: keys.list("", 50), queryFn: read, retryDelay: 0 })
-      .catch(() => {});
-    during();
-    await reading;
-    return { logged: heard.map((e) => e.action), failed: failedReads.get() };
+    await body();
+    return { logged: heard.map((e) => e.code), failed: failedReads.get() };
   } finally {
     stop();
     printed.mockRestore();
   }
 }
 
+const broken = () => Promise.reject(DOWN);
+const reading = (queryFn: () => Promise<unknown>, retryDelay = 0) =>
+  queryClient.query({ queryKey: KEY, queryFn, retryDelay }).catch(() => {});
+
+/** The server fails the list, and a write lands before it is asked again. */
+async function failsThenDropped() {
+  const read = reading(broken, 60_000);
+  while (!queryClient.getQueryState(KEY)?.fetchFailureCount) await Bun.sleep(0);
+  settle(DELETED);
+  await read;
+}
+
 describe("a read of the list", () => {
   test("dropped because a write landed isn't a failure: the app asks again by itself", async () => {
     const never = () => new Promise<never>(() => {});
-    expect(await readingList(never, () => settle(DELETED))).toEqual({ logged: [], failed: false });
+    const dropped = () => {
+      const read = reading(never);
+      settle(DELETED);
+      return read;
+    };
+    expect(await told(dropped)).toEqual({ logged: [], failed: false });
   });
 
   test("that the server doesn't answer is logged, and told on the screen", async () => {
-    const broken = () => Promise.reject(new Error("boom"));
-    expect(await readingList(broken)).toEqual({ logged: ["read"], failed: true });
+    expect(await told(() => reading(broken))).toEqual({ logged: ["internal"], failed: true });
+  });
+
+  test("that fails each time it is asked is told, however often a write drops it", async () => {
+    await failsThenDropped();
+    expect(await told(failsThenDropped)).toEqual({ logged: [], failed: false });
+    expect(await told(failsThenDropped)).toEqual({ logged: ["internal"], failed: true });
+  });
+
+  test("starts its count again once the server answers", async () => {
+    await failsThenDropped();
+    await failsThenDropped();
+    await reading(() => Promise.resolve([]));
+    expect(await told(failsThenDropped)).toEqual({ logged: [], failed: false });
   });
 });

@@ -10,7 +10,7 @@ import type { PlaygroundInput } from "@/modules/docs/domain/playground";
 import { withSettled, withSettledUnder } from "@/modules/offline/ui/helpers/pending";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 import { logError } from "@/shared/ui/helpers/error-log";
-import { readAnswered, readFailed, watchReads } from "@/shared/ui/helpers/failed-reads";
+import { failedFor, readAnswered, readFailed, watchReads } from "@/shared/ui/helpers/failed-reads";
 
 // Every key starts with the server, so a cache never answers for another one.
 const server = location.origin;
@@ -151,15 +151,20 @@ export const POLL_MS = 5000;
 /** The `meta` of a read whose own component says why it failed, so no toast repeats it. */
 export const SAYS_WHY = { saysWhy: true };
 
+/** How many times a read is asked before it counts as failed. */
+const TRIES = 3;
+
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     // A server failure is told once, by the notice that stands where its content would be
     // (failed-reads.ts), not also by a toast at every poll; a refusal of the request is still the
     // person's to read. Two exceptions say so on the screen themselves: a note that doesn't exist,
     // until dismissed (editor/ui/hooks/editor.hook.ts), and a read marked `SAYS_WHY`.
-    onError: (e, query) => {
-      // Dropped by the app itself because a write landed (`settle`), and asked again.
-      if (e instanceof CancelledError) return;
+    onError: (error, query) => {
+      // A read the app dropped because a write landed (`settle`) is asked again: no failure, unless
+      // the server had failed it as often as it takes to give up, which saves would else hide.
+      const e = error instanceof CancelledError ? failedFor(query, TRIES) : error;
+      if (!e) return;
       readFailed(query, e);
       if (isApiError(e, "noteNotFound") || query.meta?.["saysWhy"]) logError(e, "read", true);
       else handleRead(e);
@@ -169,7 +174,8 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       // Asking again can't help without a connection or a token; the poll tries later anyway.
-      retry: (failures, e) => !(e instanceof Unauthorized || e instanceof Offline) && failures < 2,
+      retry: (failures, e) =>
+        !(e instanceof Unauthorized || e instanceof Offline) && failures < TRIES - 1,
       // Offline, the service worker still answers from its cache (public/sw.js); navigator.onLine
       // is no reason to stop asking.
       networkMode: "always",
