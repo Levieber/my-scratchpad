@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-query";
 import { pwaFiles } from "@test/pwa-files";
 import { freshHour } from "@test/shared/ui/fresh-hour";
+import { settled } from "@test/shared/ui/settled";
 
 globalThis.location ??= { origin: "http://pad.test" } as Location;
 
@@ -330,7 +331,7 @@ describe("a read that waited in vain with nothing to show", () => {
     const stop = shown ? new QueryObserver(client, options).subscribe(() => {}) : undefined;
     if (!shown) void client.query(options).catch(() => {});
     try {
-      await Bun.sleep(10);
+      await settled(tries.length);
       await check(() => asked);
     } finally {
       stop?.();
