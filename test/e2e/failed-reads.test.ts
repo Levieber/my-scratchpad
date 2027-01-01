@@ -3,9 +3,19 @@
 import { expect } from "bun:test";
 
 import { failedNotice as notice, signIn, signInScreen } from "@test/e2e/steps";
-import { describeE2E, eventually, failing, test, useApp } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  failing,
+  holdNext,
+  settled,
+  test,
+  useApp,
+} from "@test/e2e/support";
 import { TEST_OWNER } from "@test/support";
 import type { Page, Route } from "playwright-core";
+
+import type { Note } from "@/shared/domain/domain";
 
 const TOKEN = "correct-horse-battery-staple";
 
@@ -85,6 +95,32 @@ describeE2E("failed reads", () => {
     await page.keyboard.press("Enter");
     await page.getByText("After retry").first().waitFor({ timeout: 15_000 });
     await eventually(async () => expect(await notice(page).count()).toBe(0));
+  });
+
+  test("a list still loading when a note is saved never says that the load failed", async () => {
+    const page = await app.open(1280, "/settings");
+    // The notice may last one frame: every one that is ever drawn counts.
+    await page.evaluate(() => {
+      const shown = () => document.querySelector("[data-slot=pad-failed-notice]");
+      new MutationObserver(() => {
+        if (shown()) document.documentElement.dataset["sawNotice"] = "yes";
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    const list = await holdNext(page);
+    await page.getByRole("link", { name: /^All notes/ }).click();
+    await list.started;
+    await page.getByRole("button", { name: /^New/ }).first().click();
+    await page.getByLabel("Title").fill("Saved meanwhile");
+    await page.getByRole("button", { name: "Back to list" }).click();
+    await page.getByRole("button", { name: "Saved meanwhile", exact: true }).waitFor();
+    await eventually(async () =>
+      expect((await app.call<Note[]>("GET", "/api/notes")).map((n) => n.title)).toContain(
+        "Saved meanwhile",
+      ),
+    );
+    await settled(page);
+    expect(await page.locator("html[data-saw-notice]").count()).toBe(0);
+    await list.release();
   });
 
   test("a notice is announced to screen readers", async () => {

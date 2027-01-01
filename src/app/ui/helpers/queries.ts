@@ -1,7 +1,7 @@
 // What the app reads from the server, cached by TanStack Query: one client, its keys, and how
 // it retries. Reads only: every write to a note goes through the outbox (offline/ui/helpers/outbox.ts), which
 // settles into this cache.
-import { QueryCache, QueryClient } from "@tanstack/react-query";
+import { CancelledError, QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { isApiError, type Note, Offline, Unauthorized } from "@/app/ui/helpers/api";
 import { handleRead } from "@/app/ui/helpers/failures";
@@ -158,6 +158,8 @@ export const queryClient = new QueryClient({
     // person's to read. Two exceptions say so on the screen themselves: a note that doesn't exist,
     // until dismissed (editor/ui/hooks/editor.hook.ts), and a read marked `SAYS_WHY`.
     onError: (e, query) => {
+      // Dropped by the app itself because a write landed (`settle`), and asked again.
+      if (e instanceof CancelledError) return;
       readFailed(query, e);
       if (isApiError(e, "noteNotFound") || query.meta?.["saysWhy"]) logError(e, "read", true);
       else handleRead(e);
