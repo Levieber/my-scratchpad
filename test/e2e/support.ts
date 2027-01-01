@@ -268,6 +268,24 @@ export async function failing(context: BrowserContext, only = /\/api\/(?!(sessio
   return () => context.unroute("**/api/**", handler);
 }
 
+/**
+ * Cuts the connection after loading every lazy chunk the page prefetches, since `useApp` blocks
+ * the service worker that caches them in real use. Returns a function that brings the connection
+ * back.
+ */
+export async function goOffline(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll<HTMLLinkElement>("link[rel=prefetch]")]
+        .map((link) => link.href)
+        .filter((href) => href.endsWith(".js"))
+        .map((href) => import(href)),
+    ),
+  );
+  await page.context().setOffline(true);
+  return () => page.context().setOffline(false);
+}
+
 /** What the poll does every 5 s, now: the app refreshes when the page becomes visible (the real event bubbles, and Query listens on window). */
 export const poll = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));

@@ -19,6 +19,7 @@ import {
 } from "@/modules/offline/ui/helpers/new-note";
 import {
   baseOf,
+  contentKey,
   type Fields,
   fieldsOf,
   type Outbox,
@@ -142,6 +143,16 @@ async function push(
       }
       if (!isApiError(e, "noteChanged")) throw e;
       const theirs = await remote.get(id);
+      // Our own unanswered write already landed: write what was typed since on top of it, without
+      // merging our current text against our earlier text.
+      if (entry.tried?.includes(contentKey(theirs))) {
+        write = fields;
+        version = theirs.updated_at;
+        merged = false;
+        conflict = false;
+        titleConflict = null;
+        continue;
+      }
       ({ fields: write, conflict, titleConflict } = mergeFields(base, fields, theirs));
       version = theirs.updated_at;
       merged = true;

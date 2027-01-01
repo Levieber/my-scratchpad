@@ -213,6 +213,21 @@ describe("Syncer", () => {
     expect([...server.notes.values()].map((n) => n.body)).toEqual(["retry, newer"]);
   });
 
+  test("an update whose answer was lost doesn't conflict with an edit typed since", async () => {
+    const { server, outbox, syncer, outcomes } = setup();
+    const note = await server.remote.create({ id: "lost-update", body: "# start\n- step 1" });
+    server.state.losesNext = true;
+    outbox.save(note.id, fields({ body: "# draft\n- step 1" }), baseOf(note));
+    expect(await syncer.run()).toEqual({ status: "offline", landed: false });
+
+    outbox.save(note.id, fields({ body: "# build log\n- step 1" }), baseOf(note));
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(server.notes.get(note.id)?.body).toBe("# build log\n- step 1");
+    expect(outcomes.map((o) => ({ merged: o.merged, conflict: o.conflict }))).toEqual([
+      { merged: false, conflict: false },
+    ]);
+  });
+
   test("a new note whose id another note has is saved under one of its own", async () => {
     const { server, outbox, syncer, outcomes } = setup();
     await server.remote.create({ id: "same-id-1", body: "theirs" });

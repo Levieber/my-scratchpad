@@ -15,9 +15,14 @@ type Id = (typeof IDS)[number];
 const anId = fc.constantFrom(...IDS);
 const KEY = "outbox-laws";
 
-/** The connection drops, comes back, or the tab tries to send. */
-type Net = { type: "offline" } | { type: "online" } | { type: "sync" };
-const net = fc.constantFrom<Net>({ type: "offline" }, { type: "online" }, { type: "sync" });
+/** The connection drops, comes back, loses the next write's answer, or the tab tries to send. */
+type Net = { type: "offline" } | { type: "online" } | { type: "sync" } | { type: "lose-answer" };
+const net = fc.constantFrom<Net>(
+  { type: "offline" },
+  { type: "online" },
+  { type: "sync" },
+  { type: "lose-answer" },
+);
 
 const byId = <T>(entries: Iterable<[string, T]>) =>
   Object.fromEntries([...entries].toSorted(([a], [b]) => a.localeCompare(b)));
@@ -43,8 +48,8 @@ async function send(syncer: Syncer, outbox: Outbox, reach: (s: "queued-offline")
  */
 class Queue {
   waiting: { id: Id; body: string | null; based: boolean; sent: string[] }[] = [];
-  /** The next create gets through and its answer doesn't. */
-  losesAnswer = false;
+  /** The next write of any kind gets through and its answer doesn't. */
+  losesNext = false;
   private copies = 0;
 
   write(id: Id, body: string | null, onServer: boolean) {
@@ -83,16 +88,22 @@ class Queue {
         if (ours && notes.delete(id)) {
           trash.add(id);
           writes.push(`delete ${id}`);
+          if (this.losesNext) {
+            this.losesNext = false;
+            this.waiting.unshift({ id, body, based, sent });
+            break;
+          }
         }
       } else if (!local) {
         const ours = based || sent.includes(notes.get(id) ?? "");
         const taken = notes.has(id) || trash.has(id);
         const to = taken && !ours ? copyId(++this.copies) : id;
-        if (!taken || !ours) writes.push(`create ${to} ${body}`);
+        const created = !taken || !ours;
+        if (created) writes.push(`create ${to} ${body}`);
         else writes.push(`update ${id} ${body}`);
         notes.set(to, body);
-        if (this.losesAnswer && writes.at(-1)!.startsWith("create")) {
-          this.losesAnswer = false;
+        if (this.losesNext) {
+          this.losesNext = false;
           this.waiting.unshift({ id, body, based, sent: [...sent, body] });
           break;
         }
@@ -108,13 +119,11 @@ type Write =
   | Net
   /** `fresh`: the editor has no server version to start from (a note made here). */
   | { type: "save"; id: Id; body: string; fresh: boolean }
-  | { type: "delete"; id: Id }
-  /** The next create gets through and its answer doesn't. */
-  | { type: "lose-answer" };
+  | { type: "delete"; id: Id };
 
 law("outbox: every write accepted offline reaches the server once, in order", {
   statement:
-    "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, a create whose answer was lost is not made twice, and a new note whose id another note has is made under one of its own, leaving the other as it is, as does a delete of a note whose create was never answered.",
+    "Each note's last queued write reaches the server exactly once, notes in the order they were first queued since the last send; a new note left empty is never created, a delete of a missing note is not an error, a write whose answer was lost is recovered without duplicating a note, and a new note whose id another note has is made under one of its own, leaving the other as it is, as does a delete of a note whose create was never answered.",
   authority: "src/modules/offline/ui/helpers/outbox.ts and sync.ts",
   limits:
     "One tab, no writes from elsewhere (the next law has those). A note that says exactly what an unanswered create sent counts as that create's. A copy whose own answer is lost is made again. The in-memory server of test/modules/offline/ui/fake-server.ts.",
@@ -130,7 +139,6 @@ law("outbox: every write accepted offline reaches the server once, in order", {
           fresh: fc.boolean(),
         }),
         fc.record({ type: fc.constant("delete" as const), id: anId }),
-        fc.constant<Write>({ type: "lose-answer" }),
       ),
       { maxLength: 20 },
     ),
@@ -227,7 +235,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") online = op.type === "online";
       else if (op.type === "sync") writes.push(...queue.send(notes, trash, online));
-      else if (op.type === "lose-answer") queue.losesAnswer = true;
+      else if (op.type === "lose-answer") queue.losesNext = true;
       else if (op.type === "delete") queue.write(op.id, null, false);
       else queue.write(op.id, op.body, !op.fresh && notes.has(op.id));
     }
@@ -249,7 +257,7 @@ law("outbox: every write accepted offline reaches the server once, in order", {
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") s.state.offline = op.type === "offline";
       else if (op.type === "sync") await send(syncer, outbox, reach);
-      else if (op.type === "lose-answer") s.state.losesAnswer = true;
+      else if (op.type === "lose-answer") s.state.losesNext = true;
       else {
         if (outbox.get(op.id)) reach("coalesced");
         const note = s.notes.get(op.id);
@@ -287,7 +295,7 @@ law("outbox: a write's final text is what the person last typed", {
     "Once everything is sent, the note's first line is what the person last typed and every line an agent appended meanwhile is kept, in order, without a conflict.",
   authority: "src/modules/offline/ui/helpers/outbox.ts settle() and sync.ts mergeFields",
   limits:
-    "One note whose first line only the person edits and whose end only agents append to, past a line neither touches (edits to the same lines conflict by design: test/modules/offline/ui/sync.test.ts). The editor shows the server's note whenever nothing of it is waiting and it is online.",
+    "One note whose first line only the person edits and whose end only agents append to, past a line neither touches (edits to the same lines conflict by design: test/modules/offline/ui/sync.test.ts). When an unanswered write landed on the server, an agent appended on top of it, and the person then rewrote the first line before the next sync, the merge keeps both texts in a conflict rather than guessing whether the earlier text was ours. The editor shows the server's note whenever nothing of it is waiting and it is online.",
   inputs: fc.array<Typing>(
     fc.oneof(
       net,
@@ -299,7 +307,7 @@ law("outbox: a write's final text is what the person last typed", {
     ),
     { maxLength: 20 },
   ),
-  states: ["queued-offline", "merged", "typed-while-sending", "merged-then-typed"],
+  states: ["queued-offline", "merged", "typed-while-sending", "merged-then-typed", "lost-answer"],
   constructed: [
     {
       name: "an edit made offline merges with an agent's append",
@@ -335,15 +343,58 @@ law("outbox: a write's final text is what the person last typed", {
         { type: "sync" },
       ],
     },
+    {
+      name: "an edit whose answer is lost still merges cleanly with an agent's append",
+      enters: ["lost-answer", "merged"],
+      input: [
+        { type: "type", text: "draft" },
+        { type: "lose-answer" },
+        { type: "sync" },
+        { type: "append", text: "a" },
+      ],
+    },
+    {
+      name: "typing on after a lost answer doesn't conflict with your own earlier text",
+      enters: ["lost-answer"],
+      input: [
+        { type: "type", text: "draft" },
+        { type: "lose-answer" },
+        { type: "sync" },
+        { type: "type", text: "build log" },
+      ],
+    },
   ],
   model: (ops) => {
     let first = "start";
+    let baseFirst = "start";
     const appended: string[] = [];
     let waiting = false;
     let typedOnTheWay: string | null = null;
     let online = true;
+    let losesNext = false;
+    // What an unanswered write already put on the server, and whether an agent wrote since `base`.
+    let unanswered: string | null = null;
+    let appendedSinceBase = false;
+    let conflict = false;
     const sendAll = () => {
       if (!online || !waiting) return;
+      const lost = losesNext;
+      losesNext = false;
+      const landedBefore = unanswered !== null && appendedSinceBase && first !== unanswered;
+      if (landedBefore) {
+        if (first === baseFirst) first = unanswered!;
+        else conflict = true;
+      }
+      if (lost) {
+        unanswered = first;
+        waiting = true;
+        if (typedOnTheWay !== null) first = typedOnTheWay;
+        typedOnTheWay = null;
+        return;
+      }
+      baseFirst = first;
+      unanswered = null;
+      appendedSinceBase = false;
       // The write on its way picks up what was typed during it; that waits for the next send.
       waiting = typedOnTheWay !== null;
       if (typedOnTheWay !== null) first = typedOnTheWay;
@@ -351,20 +402,30 @@ law("outbox: a write's final text is what the person last typed", {
     };
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") online = op.type === "online";
+      else if (op.type === "lose-answer") losesNext = true;
       else if (op.type === "sync") sendAll();
       else if (op.type === "type") {
+        if (!waiting && online) {
+          baseFirst = first;
+          appendedSinceBase = false;
+        }
         first = op.text;
         waiting = true;
       } else if (op.type === "type-while-sending") typedOnTheWay = op.text;
-      else appended.push(op.text);
+      else {
+        appended.push(op.text);
+        appendedSinceBase = true;
+      }
     }
     online = true;
+    losesNext = false;
     // What was typed on the way goes with the second send at the latest.
     sendAll();
     sendAll();
     return {
-      body: [`# ${first}`, "- step 1", ...appended.map((a) => `- agent ${a}`)].join("\n"),
-      conflict: false,
+      first,
+      appended: appended.map((a) => `- agent ${a}`),
+      conflict,
       pending: 0,
     };
   },
@@ -397,13 +458,19 @@ law("outbox: a write's final text is what the person last typed", {
     let onTheWay: string | null = null;
     const { update } = s.remote;
     s.remote.update = async (...args) => {
-      const note = await update(...args);
-      if (onTheWay !== null) {
-        reach("typed-while-sending");
-        type(onTheWay);
-        onTheWay = null;
+      const before = s.writes.length;
+      try {
+        return await update(...args);
+      } catch (e) {
+        if (s.writes.length > before) reach("lost-answer");
+        throw e;
+      } finally {
+        if (s.writes.length > before && onTheWay !== null) {
+          reach("typed-while-sending");
+          type(onTheWay);
+          onTheWay = null;
+        }
       }
-      return note;
     };
     const sync = async () => {
       await send(syncer, outbox, reach);
@@ -411,14 +478,27 @@ law("outbox: a write's final text is what the person last typed", {
     };
     for (const op of ops) {
       if (op.type === "offline" || op.type === "online") s.state.offline = op.type === "offline";
+      else if (op.type === "lose-answer") s.state.losesNext = true;
       else if (op.type === "sync") await sync();
       else if (op.type === "type") type(op.text);
       else if (op.type === "type-while-sending") onTheWay = op.text;
       else s.edit(ID, { body: `${s.notes.get(ID)!.body}\n- agent ${op.text}` });
     }
     s.state.offline = false;
+    s.state.losesNext = false;
     for (let i = 0; i < 5 && outbox.all().length; i++) await sync();
-    return { body: s.notes.get(ID)!.body, conflict, pending: outbox.all().length };
+    const lines = s.notes.get(ID)!.body.split("\n");
+    const stepAt = lines.indexOf("- step 1");
+    const head = lines.slice(0, stepAt);
+    const first = conflict
+      ? (head[head.indexOf("<<<<<<< your edit") + 1]?.replace(/^# /, "") ?? "")
+      : (head[0]?.replace(/^# /, "") ?? "");
+    return {
+      first,
+      appended: lines.slice(stepAt + 1),
+      conflict,
+      pending: outbox.all().length,
+    };
   },
 });
 
@@ -431,7 +511,8 @@ type Session =
   | { type: "reopen" }
   /** The same, after the stored outbox was mangled. */
   | { type: "reopen-corrupt" }
-  | { type: "sync" };
+  | { type: "sync" }
+  | { type: "lose-answer" };
 
 const shown = (waiting: { id: string; body: string | null }[]) =>
   waiting.map(({ id, body }) => (body === null ? `delete ${id}` : `save ${id} ${body}`));
@@ -450,11 +531,21 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
         body: fc.constantFrom("", "one", "two"),
       }),
       fc.record({ type: fc.constant("delete" as const), id: anId }),
-      fc.constantFrom<Session>({ type: "reopen" }, { type: "reopen-corrupt" }, { type: "sync" }),
+      fc.constantFrom<Session>(
+        { type: "reopen" },
+        { type: "reopen-corrupt" },
+        { type: "sync" },
+        { type: "lose-answer" },
+      ),
     ),
     { maxLength: 20 },
   ),
-  states: ["reopened-with-pending", "reopened-corrupt", "numbered-after-reopen"],
+  states: [
+    "reopened-with-pending",
+    "reopened-corrupt",
+    "numbered-after-reopen",
+    "reopened-after-lost-answer",
+  ],
   constructed: [
     {
       name: "writes left waiting survive a reopen, and new ones are numbered after them",
@@ -473,6 +564,16 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
       enters: ["reopened-corrupt"],
       input: [{ type: "save", id: "note-a", body: "one" }, { type: "reopen-corrupt" }],
     },
+    {
+      name: "a tab reopened after a lost answer settles without making a second note",
+      enters: ["reopened-with-pending", "reopened-after-lost-answer"],
+      input: [
+        { type: "save", id: "note-a", body: "one" },
+        { type: "lose-answer" },
+        { type: "sync" },
+        { type: "reopen" },
+      ],
+    },
   ],
   model: (ops) => {
     const notes = new Map<string, string>();
@@ -482,10 +583,12 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
     for (const op of ops) {
       if (op.type === "reopen-corrupt") queue.waiting = [];
       if (op.type === "reopen" || op.type === "reopen-corrupt") seen.push(shown(queue.waiting));
+      else if (op.type === "lose-answer") queue.losesNext = true;
       else if (op.type === "sync") queue.send(notes, trash);
       else queue.write(op.id, op.type === "save" ? op.body : null, notes.has(op.id));
     }
     const end = shown(queue.waiting);
+    queue.losesNext = false;
     queue.send(notes, trash);
     return { seen, end, notes: byId(notes), misnumbered: [] };
   },
@@ -506,12 +609,16 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
         if (op.type === "reopen-corrupt") {
           storage.setItem(KEY, "{not json");
           reach("reopened-corrupt");
-        } else if (outbox.all().length) reach("reopened-with-pending");
+        } else if (outbox.all().length) {
+          reach("reopened-with-pending");
+          if (outbox.all().some((p) => p.tried)) reach("reopened-after-lost-answer");
+        }
         outbox = new Outbox(storage, KEY);
         syncer = new Syncer(outbox, s.remote, makeId);
         reopened = Math.max(0, ...outbox.all().map((p) => p.seq));
         seen.push(now());
-      } else if (op.type === "sync") await syncer.run();
+      } else if (op.type === "lose-answer") s.state.losesNext = true;
+      else if (op.type === "sync") await syncer.run();
       else {
         const note = s.notes.get(op.id);
         if (op.type === "delete") outbox.delete(op.id, note ? baseOf(note) : null);
@@ -524,6 +631,7 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
       }
     }
     const end = now();
+    s.state.losesNext = false;
     await syncer.run();
     return { seen, end, notes: bodies(s.notes), misnumbered };
   },
@@ -533,8 +641,6 @@ law("outbox: nothing is lost when the tab closes with writes pending", {
 
 type Deleting =
   | Net
-  /** The next write gets through and its answer doesn't. */
-  | { type: "lose-answer" }
   /** The list is read again, as a poll does. */
   | { type: "read" }
   | { type: "type"; text: string }
@@ -545,12 +651,7 @@ type Deleting =
 
 const step = fc.oneof(
   net,
-  fc.constantFrom<Deleting>(
-    { type: "read" },
-    { type: "delete" },
-    { type: "undo" },
-    { type: "lose-answer" },
-  ),
+  fc.constantFrom<Deleting>({ type: "read" }, { type: "delete" }, { type: "undo" }),
   fc.record({ type: fc.constant("type" as const), text: fc.constantFrom("draft", "plan") }),
   fc.record({ type: fc.constant("change" as const), text: fc.constantFrom("a", "b") }),
 );

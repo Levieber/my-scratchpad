@@ -5,6 +5,7 @@ import { expect } from "bun:test";
 import {
   describeE2E,
   eventually,
+  goOffline,
   openNote,
   railViews,
   row,
@@ -98,10 +99,7 @@ describeE2E("trash", () => {
 
   test("Undo brings a note back though the answer to its delete was lost", async () => {
     const note = await app.api.create({ title: "Slow to go", body: "text" });
-    // Opened once, so what shows a note is downloaded before the connection drops.
-    const page = await app.open(1280, `/notes/${note.id}`);
-    await page.getByText("text", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Back to list" }).click();
+    const page = await app.open(1280, "/notes");
     let lost = false;
     await page.route(`**/api/notes/${note.id}`, async (route) => {
       if (route.request().method() !== "DELETE" || lost) return route.fallback();
@@ -113,10 +111,10 @@ describeE2E("trash", () => {
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await eventually(async () => expect((await trash()).notes).toHaveLength(1));
-    await page.context().setOffline(true);
+    const online = await goOffline(page);
     await page.getByRole("button", { name: "Undo" }).click();
     await page.getByText("text", { exact: true }).waitFor();
-    await page.context().setOffline(false);
+    await online();
     await eventually(async () => expect((await trash()).notes).toEqual([]));
     expect((await app.api.get(note.id)).body).toBe("text");
   }, 20_000);
@@ -139,7 +137,7 @@ describeE2E("trash", () => {
 
   test("Undo brings back a note written and deleted offline", async () => {
     const page = await app.open(1280, "/notes");
-    await page.context().setOffline(true);
+    const online = await goOffline(page);
     await page.getByRole("button", { name: /^New/ }).first().click();
     await page.getByLabel("Title").fill("On the train");
     await page.getByRole("button", { name: "Back to list" }).click();
@@ -148,7 +146,7 @@ describeE2E("trash", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await row(page, "On the train").waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Undo" }).click();
-    await page.context().setOffline(false);
+    await online();
     await eventually(async () =>
       expect((await api<Note[]>("GET", "/api/notes")).map((n) => n.title)).toContain(
         "On the train",
