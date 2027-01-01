@@ -2,7 +2,6 @@ import {
   ApiError,
   explain,
   isApiError,
-  isRefusal,
   Offline,
   TimedOut,
   Unauthorized,
@@ -10,15 +9,24 @@ import {
   type NoteInput,
 } from "@/app/ui/helpers/api";
 import { mergeFields, type TitleConflict } from "@/modules/editor/ui/helpers/merge-fields";
-import { copy, create, madeBefore, type Remote } from "@/modules/offline/ui/helpers/new-note";
+import { remove } from "@/modules/offline/ui/helpers/delete-note";
+import {
+  copy,
+  create,
+  madeBefore,
+  type Remote,
+  restore,
+} from "@/modules/offline/ui/helpers/new-note";
 import {
   baseOf,
   type Fields,
+  fieldsOf,
   type Outbox,
   type Pending,
 } from "@/modules/offline/ui/helpers/outbox";
 // Sending the outbox (outbox.ts): in order, merging with whatever changed on the server since an
 // edit started. Kept apart from React so it can be tested directly.
+import { pagesFirst } from "@/modules/offline/ui/helpers/send-order";
 import { newId } from "@/shared/domain/ids";
 import { logError } from "@/shared/ui/helpers/error-log";
 import { t } from "@/shared/ui/helpers/lang";
@@ -29,7 +37,10 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export type Outcome = {
   sent: Pending;
-  /** The note as the server now has it; null after a delete, or a new note left empty. */
+  /**
+   * The note as the server now has it; null after a delete, or a new note left empty. After a
+   * delete it is a note left alone, as someone changed it since it was seen.
+   */
   note: Note | null;
   merged: boolean;
   /** The merge found edits to the same lines on both sides and kept both between markers. */
@@ -44,9 +55,6 @@ export type Outcome = {
  */
 const moved = ({ parent_id, ...rest }: Fields, base: Fields): NoteInput =>
   parent_id === undefined || same(parent_id, base.parent_id) ? rest : { ...rest, parent_id };
-
-const unrecoverableRestore = (e: unknown) =>
-  isApiError(e, "noteNotFound") || (isRefusal(e) && (e.status === 404 || e.status === 403));
 
 async function push(
   entry: Pending,
@@ -63,14 +71,18 @@ async function push(
 
   if (entry.op === "delete") {
     if (entry.tried && !(await madeBefore(entry, remote))) return done(null);
-    await remote.delete(entry.id).catch((e) => {
-      if (!isApiError(e, "noteNotFound")) throw e;
-    });
-    return done(null);
+    return done(await remove(entry, remote));
   }
 
   const { id, fields } = entry;
   let { base } = entry;
+  if (entry.back) {
+    // Deleted again during the restore, the note may be made by then.
+    if (!base) trying();
+    const restored = await restore(id, remote);
+    // Nothing was typed: it is back as it was.
+    if (restored && base && same(fields, fieldsOf(base))) return done(restored);
+  }
   if (!base) {
     // Started and cleared again before the server saw it: nothing to create.
     if (!fields.body.trim() && !fields.title.trim()) return done(null);
@@ -85,6 +97,8 @@ async function push(
     }
   }
 
+  // Its answer can be lost too, and a delete has to know this text for its own.
+  trying();
   let write = fields;
   let version = base.updated_at;
   let merged = false;
@@ -106,13 +120,8 @@ async function push(
       // Soft-deleted elsewhere while edited here: restore first to keep id, backlinks and history,
       // and fall back to a fresh copy only when restore is impossible (purged / share revoked).
       if (isApiError(e, "noteNotFound")) {
-        let restored: Note;
-        try {
-          restored = await remote.restore(id);
-        } catch (restoreErr) {
-          if (!unrecoverableRestore(restoreErr)) throw restoreErr;
-          return done(await copy(remote, fields, makeId));
-        }
+        const restored = await restore(id, remote);
+        if (!restored) return done(await copy(remote, fields, makeId));
         ({ fields: write, conflict, titleConflict } = mergeFields(base, fields, restored));
         version = restored.updated_at;
         merged =
@@ -194,13 +203,13 @@ export class Syncer {
 
   private async pass(): Promise<SyncResult> {
     let refused: SyncResult | undefined;
-    /** Pages made here that the server doesn't have yet. */
+    /** Pages made here, or back from the trash, that the server doesn't have yet. */
     const missing = new Set<string>();
-    for (const { id } of this.outbox.all()) {
+    for (const id of pagesFirst(this.outbox.all())) {
       // As it is now: sending its page may have given that another id.
       const entry = this.outbox.get(id);
       if (!entry) continue;
-      const made = entry.op === "save" && !entry.base;
+      const made = entry.op === "save" && (!entry.base || entry.back);
       // Sent before its page it would lose its place: it waits for the page.
       if (entry.op === "save" && entry.fields.parent_id && missing.has(entry.fields.parent_id)) {
         if (made) missing.add(entry.id);
@@ -213,6 +222,8 @@ export class Syncer {
         this.outbox.settle(entry, outcome.note, outcome.merged);
         this.landed = true;
         this.listeners.forEach((fn) => fn(outcome));
+        // What was typed in a note its delete left alone is an edit again.
+        if (entry.op === "delete" && this.outbox.get(entry.id)) this.again = true;
       } catch (e) {
         // A save that got no answer waits for the next run, as one made offline does.
         if (e instanceof Offline || e instanceof TimedOut)

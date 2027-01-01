@@ -7,7 +7,7 @@ export type Remote = {
   create(input: NoteInput): Promise<Note>;
   update(id: string, patch: NoteInput, ifMatch?: string): Promise<Note>;
   get(id: string): Promise<Note>;
-  delete(id: string): Promise<void>;
+  delete(id: string, ifMatch?: string): Promise<void>;
   restore(id: string): Promise<Note>;
 };
 
@@ -48,6 +48,16 @@ export async function madeBefore({ id, tried }: Pending, remote: Remote) {
     return tried.includes(contentKey(held)) ? held : null;
   } catch (e) {
     if (isApiError(e, "noteNotFound")) return null;
+    throw e;
+  }
+}
+
+/** The note back from the trash; null when it isn't there, or isn't ours to take out. */
+export async function restore(id: string, remote: Remote) {
+  try {
+    return await remote.restore(id);
+  } catch (e) {
+    if (isRefusal(e) && (e.status === 404 || e.status === 403)) return null;
     throw e;
   }
 }

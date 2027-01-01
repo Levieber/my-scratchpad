@@ -14,7 +14,7 @@ summary: Write, format and link notes, tick off tasks, and go back to an earlier
 - **See every file** in <<ui:accountNav.files>>, under <<ui:accountNav.title>>: which notes use it, and when one that no note uses is removed. To delete a file at once, take it out of its notes and choose <<ui:trash.forever>> there. No backup can bring it back.
 - **Tick off tasks** in <<ui:editor.read>>: click a task's checkbox.
 - **Go back** with <<ui:editor.history>>: pick a version and choose <<ui:history.restoreThis>>.
-- **Delete** with <<ui:common.delete>>. The note stays in the <<ui:shell.trash>> for <<trash-days>> days, where you can restore it.
+- **Delete** with <<ui:common.delete>>. The note stays in the <<ui:shell.trash>> for <<trash-days>> days, where you can restore it. One that changed somewhere else after you last saw it isn't deleted: open it to see the change, and delete it again if you still want to.
 
 <!-- advanced -->
 
