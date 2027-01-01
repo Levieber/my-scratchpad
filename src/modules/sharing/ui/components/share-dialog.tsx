@@ -10,6 +10,7 @@ import {
   copyLink,
   type Sharing,
   sharing,
+  usePreviewFailed,
   useShareActions,
   useShareOf,
   useSharePreview,
@@ -32,7 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/components/overlays/dialog";
-import { failedReads } from "@/shared/ui/helpers/failed-reads";
 import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
 
@@ -63,7 +63,7 @@ function ShareBody({ note }: { note: Sharing }) {
   const actions = useShareActions();
   const { share: makeLink, unshare, busy, shareAlone, making, revoking, leavingAlone } = actions;
   const online = useOnline();
-  const failed = useStore(failedReads);
+  const failed = usePreviewFailed(note.id);
   const [along, setAlong] = useState(true);
   const [previews, setPreviews] = useState(false);
   const [leaving, setLeaving] = useState(false);

@@ -5,7 +5,9 @@ import { expect } from "bun:test";
 import {
   describeE2E,
   eventually,
+  failing,
   openNote,
+  poll,
   scrollers,
   test,
   testIn,
@@ -768,10 +770,10 @@ describeE2E("share links", () => {
     const { promise: seen, resolve: hasSeen } = Promise.withResolvers<void>();
     await page.route(/\/share\?/, async (route) => {
       await seen;
-      if (failing) await route.fulfill({ status: 500, json: { error: "internal", message: "No" } });
+      if (down) await route.fulfill({ status: 500, json: { error: "internal", message: "No" } });
       else await route.fallback();
     });
-    let failing = true;
+    let down = true;
     const again = page.waitForRequest(/\/share\?/);
     hasRead();
     await again;
@@ -781,7 +783,7 @@ describeE2E("share links", () => {
     hasSeen();
     await failed;
     expect(await notice.isVisible()).toBe(true);
-    failing = false;
+    down = false;
     await notice.waitFor({ state: "detached" });
   }, 25_000);
 
@@ -851,6 +853,31 @@ describeE2E("share links", () => {
     await notice.getByRole("button", { name: "Retry" }).click();
     await notice.waitFor({ state: "detached" });
     expect(await create.isEnabled()).toBe(true);
+  }, 25_000);
+
+  test("the dialog says nothing failed while it loads, though another read of the page has", async () => {
+    const note = await app.api.create({ title: "Only slow", body: "text" });
+    const context = await app.context(1280);
+    const page = await context.newPage();
+    await page.goto(`/notes/${note.id}`);
+    await page.getByRole("button", { name: "Share", exact: true }).waitFor();
+    await failing(context, /\/api\/(?!session|health|.*\/share\?)/);
+    await poll(page);
+    const notice = page.locator("[data-slot=pad-failed-notice]");
+    await notice.waitFor();
+    const answer = Promise.withResolvers<void>();
+    await page.route(/\/share\?/, async (route) => {
+      await answer.promise;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const create = dialog.getByRole("button", { name: "Create link" });
+    await create.waitFor();
+    // The page's own, behind the dialog.
+    expect(await notice.count()).toBe(1);
+    answer.resolve();
+    await eventually(async () => expect(await create.isEnabled()).toBe(true));
   }, 25_000);
 
   test("the owner finds an older link on /shared and renews it, ending the old one", async () => {
