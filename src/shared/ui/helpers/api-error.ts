@@ -15,7 +15,12 @@ export class Offline extends Error {}
  * nothing of the connection, and a write may still have happened: the person is told to check,
  * and what was asked for is read again.
  */
-export class TimedOut extends Error {}
+export class TimedOut extends Error {
+  /** `slept`: the device did during the wait, whose length then says nothing of the server. */
+  constructor(readonly slept = false) {
+    super();
+  }
+}
 
 /** Work of many requests that was cut on the way; its message is the person's words for how far it got. */
 export class Interrupted extends Error {}

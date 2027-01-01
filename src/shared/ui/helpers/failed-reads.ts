@@ -4,7 +4,13 @@
 // `isError` alone would make the notice flicker on every poll.
 import type { Query as Q, QueryClient } from "@tanstack/react-query";
 
-import { isRefusal, Offline, reportableId, Unauthorized } from "@/shared/ui/helpers/api-error";
+import {
+  isRefusal,
+  Offline,
+  reportableId,
+  TimedOut,
+  Unauthorized,
+} from "@/shared/ui/helpers/api-error";
 import { Store } from "@/shared/ui/helpers/store";
 
 type Query = Q<unknown, unknown>;
@@ -46,7 +52,14 @@ export function readFailed(query: Query, e: unknown) {
   // A session that is gone ends every read: the sign-in screen is what says so. Otherwise what
   // is on screen stays, and the next poll tries again.
   if (e instanceof Unauthorized) failed.clear();
-  else if (tellsFailure(e) && !failed.has(query.queryHash)) failed.set(query.queryHash, e);
+  // The server answered after all, as no is an answer, or the wait was the connection's.
+  else if (
+    isRefusal(e) ||
+    (e instanceof Offline && failed.get(query.queryHash) instanceof TimedOut)
+  )
+    failed.delete(query.queryHash);
+  else if (tellsFailure(e) && !reportableId(failed.get(query.queryHash)))
+    failed.set(query.queryHash, e);
   sync();
 }
 
@@ -69,22 +82,25 @@ export function readAnswered(query: Query) {
   const now = performance.now();
   if (failed.size === 0 || retrying.get() || now - askedAt < AGAIN_MS) return;
   askedAt = now;
-  void retryReads();
+  // One still tried is asked by itself.
+  void retryReads(true);
 }
 
 /**
  * Counts each try the server fails, and forgets what nothing shows any more, so a notice never
- * outlives the screen that needed it.
+ * outlives the screen that needed it. A read with nothing to show is told at its first wait in
+ * vain, though it is still tried: each try can wait as long again.
  */
 export function watchReads(queryClient: QueryClient) {
   client = queryClient;
   return queryClient.getQueryCache().subscribe((event) => {
     const { type, query } = event;
-    if (type === "updated" && event.action.type === "failed")
-      missed.set(query, {
-        times: (missed.get(query)?.times ?? 0) + 1,
-        error: event.action.error,
-      });
+    if (type === "updated" && event.action.type === "failed") {
+      const { error } = event.action;
+      const waits = query.getObserversCount() > 0 && query.state.data === undefined;
+      if (waits && error instanceof TimedOut && !error.slept) readFailed(query, error);
+      missed.set(query, { times: (missed.get(query)?.times ?? 0) + 1, error });
+    }
     if (type === "removed" || (type === "observerRemoved" && query.getObserversCount() === 0))
       forgetRead(query);
   });
@@ -93,14 +109,21 @@ export function watchReads(queryClient: QueryClient) {
 /** Whether a retry is under way. */
 export const retrying = new Store(false);
 
-/** Asks again for everything that failed; settles when every one has been answered or has failed again. */
-export async function retryReads() {
+/**
+ * Asks again for everything that failed, or only what isn't being tried now (`idle`); settles when
+ * every one has been answered or has failed again.
+ */
+export async function retryReads(idle = false) {
   if (retrying.get()) return;
   retrying.set(true);
+  const predicate = ({ queryHash, state }: Pick<Query, "queryHash" | "state">) =>
+    failed.has(queryHash) && !(idle && state.fetchStatus !== "idle");
   try {
+    // A try under way may be waiting on a connection that is gone, and asking would only join it.
+    await client?.cancelQueries({ predicate });
     // Through the client, which leaves out what nothing asks for now (a disabled or skipped query
-    // has no function to call) and shares a read already under way.
-    await client?.refetchQueries({ predicate: (query) => failed.has(query.queryHash) });
+    // has no function to call).
+    await client?.refetchQueries({ predicate });
   } finally {
     retrying.set(false);
   }

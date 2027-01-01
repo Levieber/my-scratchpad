@@ -42,3 +42,17 @@ test("one that is silent for half a minute is given up, and one cut is a lost co
   cut.out.error(new TypeError("network error"));
   expect(await cut.read).toBeInstanceOf(Offline);
 });
+
+test("one that a sleeping device held for long is told apart from a server gone silent", async () => {
+  jest.useFakeTimers();
+  const { out, read } = answer();
+  out.enqueue(new Uint8Array(10));
+  await flush();
+  jest.setSystemTime(Date.now() + 10 * 60_000);
+  jest.advanceTimersByTime(30_000);
+  expect(await read).toMatchObject({ slept: true });
+  const silent = answer();
+  await flush();
+  jest.advanceTimersByTime(30_000);
+  expect(await silent.read).toMatchObject({ slept: false });
+});

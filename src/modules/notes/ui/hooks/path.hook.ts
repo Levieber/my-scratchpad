@@ -1,4 +1,4 @@
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { CancelledError, skipToken, useQuery } from "@tanstack/react-query";
 
 import { api, type Note, Unauthorized } from "@/app/ui/helpers/api";
 import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
@@ -11,7 +11,7 @@ const EMPTY: never[] = [];
 const DEEPEST = 32;
 
 /** The note `id` as this device can best know it: the cache, the server, or a list read before. */
-async function noteFor(id: string) {
+export async function noteFor(id: string): Promise<Note> {
   try {
     return await queryClient.query({
       queryKey: keys.note(id),
@@ -19,6 +19,10 @@ async function noteFor(id: string) {
       staleTime: POLL_MS,
     });
   } catch (e) {
+    // A write dropped it (`settle`, app/ui/helpers/queries.ts): one of this very page cached what it
+    // saved, and asking again instead could go on for as long as the saves do.
+    if (e instanceof CancelledError)
+      return queryClient.getQueryData<Note>(keys.note(id)) ?? noteFor(id);
     const known = listedNote(id);
     if (known && !(e instanceof Unauthorized)) return known;
     throw e;

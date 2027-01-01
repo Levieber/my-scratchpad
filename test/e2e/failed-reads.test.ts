@@ -8,6 +8,7 @@ import {
   eventually,
   failing,
   holdNext,
+  LIST,
   settled,
   test,
   useApp,
@@ -31,6 +32,15 @@ const claimed = (page: Page) =>
     clone.querySelectorAll("[data-slot=pad-failed-notice]").forEach((n) => n.remove());
     return new RegExp(source).exec(clone.textContent ?? "")?.[0] ?? null;
   }, CLAIMS.source);
+
+/** Marks the page once the notice is drawn: it may last one frame, and each that is drawn counts. */
+const watchNotice = (page: Page) =>
+  page.evaluate(() => {
+    const shown = () => document.querySelector("[data-slot=pad-failed-notice]");
+    new MutationObserver(() => {
+      if (shown()) document.documentElement.dataset["sawNotice"] = "yes";
+    }).observe(document.body, { childList: true, subtree: true });
+  });
 
 describeE2E("failed reads", () => {
   const app = useApp();
@@ -99,13 +109,7 @@ describeE2E("failed reads", () => {
 
   test("a list still loading when a note is saved never says that the load failed", async () => {
     const page = await app.open(1280, "/settings");
-    // The notice may last one frame: every one that is ever drawn counts.
-    await page.evaluate(() => {
-      const shown = () => document.querySelector("[data-slot=pad-failed-notice]");
-      new MutationObserver(() => {
-        if (shown()) document.documentElement.dataset["sawNotice"] = "yes";
-      }).observe(document.body, { childList: true, subtree: true });
-    });
+    await watchNotice(page);
     const list = await holdNext(page);
     await page.getByRole("link", { name: /^All notes/ }).click();
     await list.started;
@@ -122,6 +126,51 @@ describeE2E("failed reads", () => {
     expect(await page.locator("html[data-saw-notice]").count()).toBe(0);
     await list.release();
   });
+
+  test("a list that gets no answer says so when its time is up, in the notice alone", async () => {
+    const note = await app.api.create({ title: "Written meanwhile", body: "x" });
+    const page = await (await app.context()).newPage();
+    await page.clock.install();
+    const asked = Promise.withResolvers<void>();
+    await page.route(/\/api\/notes\?/, () => asked.resolve());
+    await page.goto(`/notes/${note.id}`);
+    await asked.promise;
+    await page.getByLabel("Title").waitFor();
+    expect(await notice(page).count()).toBe(0);
+    await page.clock.runFor(16_000);
+    await notice(page).waitFor();
+    await settled(page);
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
+  });
+
+  for (const [long, slept] of [
+    ["for long", 10 * 60_000],
+    ["little more than the wait", 16_000],
+  ] as const)
+    test(`a device that slept ${long} asks again, and never says that the load failed`, async () => {
+      await app.api.create({ title: `Before it slept ${long}`, body: "x" });
+      const page = await (await app.context()).newPage();
+      await page.clock.install();
+      await page.goto("/notes");
+      await page.getByRole("button", { name: `Before it slept ${long}`, exact: true }).waitFor();
+      await watchNotice(page);
+      // A poll is under way when the lid closes, and its connection doesn't outlive the sleep.
+      let awake = false;
+      const asked = Promise.withResolvers<void>();
+      const again = Promise.withResolvers<void>();
+      await page.route(LIST, async (route) => {
+        if (!awake) return asked.resolve();
+        await route.fallback();
+        again.resolve();
+      });
+      await page.clock.fastForward(6_000);
+      await asked.promise;
+      awake = true;
+      await page.clock.fastForward(slept);
+      await again.promise;
+      await settled(page);
+      expect(await page.locator("html[data-saw-notice]").count()).toBe(0);
+    });
 
   test("a notice is announced to screen readers", async () => {
     const context = await app.context();

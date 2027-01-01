@@ -1,3 +1,4 @@
+import { deadline } from "@/app/ui/helpers/deadline";
 import { Offline, TimedOut } from "@/shared/ui/helpers/api-error";
 
 /** How long an answer may stop coming: one that is only slow has no limit. */
@@ -8,9 +9,9 @@ export async function readBody(res: Response): Promise<Blob> {
   const reader = res.body?.getReader();
   const pieces: Uint8Array<ArrayBuffer>[] = [];
   for (;;) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const { signal, clear } = deadline(STALL_MS);
     const stalled = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new TimedOut()), STALL_MS);
+      signal.addEventListener("abort", () => reject(signal.reason as TimedOut));
     });
     try {
       const next = reader && (await Promise.race([reader.read(), stalled]));
@@ -21,7 +22,7 @@ export async function readBody(res: Response): Promise<Blob> {
       void reader?.cancel().catch(() => {});
       throw e instanceof TimedOut ? e : new Offline();
     } finally {
-      clearTimeout(timer);
+      clear();
     }
   }
 }
