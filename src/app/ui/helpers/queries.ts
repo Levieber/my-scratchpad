@@ -5,6 +5,7 @@ import { CancelledError, QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { isApiError, type Note, Offline, Unauthorized } from "@/app/ui/helpers/api";
 import { handleRead } from "@/app/ui/helpers/failures";
+import { askAgain, dropReads, endRead, watchLate } from "@/app/ui/helpers/late-reads";
 import { type Computing, NO_COMPUTING } from "@/modules/blocks/ui/helpers/computing";
 import type { PlaygroundInput } from "@/modules/docs/domain/playground";
 import { withSettled, withSettledUnder } from "@/modules/offline/ui/helpers/pending";
@@ -165,11 +166,15 @@ export const queryClient = new QueryClient({
       // the server had failed it as often as it takes to give up, which saves would else hide.
       const e = error instanceof CancelledError ? failedFor(query, TRIES) : error;
       if (!e) return;
+      endRead(query);
       readFailed(query, e);
       if (isApiError(e, "noteNotFound") || query.meta?.["saysWhy"]) logError(e, "read", true);
       else handleRead(e);
     },
-    onSuccess: (_data, query) => readAnswered(query),
+    onSuccess: (_data, query) => {
+      readAnswered(query);
+      readLanded(query);
+    },
   }),
   defaultOptions: {
     queries: {
@@ -187,20 +192,28 @@ export const queryClient = new QueryClient({
 });
 
 watchReads(queryClient);
+watchLate(queryClient);
 
-/**
- * Drops the reads under way. One with nothing to show yet is asked again at once: the run may end
- * only when a later save times out. The others wait for that end, as a run can send many edits.
- */
-async function dropReads(queryKey: readonly unknown[]) {
-  const empty = new Set(
-    queryClient
-      .getQueryCache()
-      .findAll({ queryKey, type: "active", fetchStatus: "fetching" })
-      .filter((query) => query.state.data === undefined),
+/** Puts a write that landed in the lists of notes read before it, or only in that of `query`. */
+function settleLists(outcome: Outcome, query?: object) {
+  const predicate = (each: object) => !query || each === query;
+  const put = (queryKey: readonly unknown[], settled: (list: Note[], of: unknown) => Note[]) => {
+    for (const [key, list] of queryClient.getQueriesData<Note[]>({ queryKey, predicate }))
+      if (list) queryClient.setQueryData(key, settled(list, key[3]));
+  };
+  put([...keys.notes, "list"], (list, search) => withSettled(list, outcome, !search));
+  put([...keys.notes, "children"], (list, parent) =>
+    withSettledUnder(list, String(parent), outcome),
   );
-  await queryClient.cancelQueries({ queryKey }, { revert: false });
-  await queryClient.refetchQueries({ predicate: (query) => empty.has(query) });
+  put(keys.pins, (pins) => withSettled(pins, outcome, false));
+}
+
+/** A read was answered. One let finish while writes landed gets them, and is asked again. */
+function readLanded(query: object) {
+  const landed = endRead(query);
+  if (!landed) return;
+  for (const outcome of landed) settleLists(outcome, query);
+  askAgain(queryClient, query);
 }
 
 /**
@@ -210,16 +223,9 @@ async function dropReads(queryKey: readonly unknown[]) {
  * dropped (cancelled, keeping what is cached), and the sync run's end asks again.
  */
 export function settle(outcome: Outcome) {
-  for (const queryKey of [keys.notes, keys.pins, keys.spaces]) void dropReads(queryKey);
-  for (const [key, list] of queryClient.getQueriesData<Note[]>({
-    queryKey: [...keys.notes, "list"],
-  }))
-    if (list) queryClient.setQueryData(key, withSettled(list, outcome, !key[3]));
-  for (const [key, list] of queryClient.getQueriesData<Note[]>({
-    queryKey: [...keys.notes, "children"],
-  }))
-    if (list) queryClient.setQueryData(key, withSettledUnder(list, String(key[3]), outcome));
-  queryClient.setQueryData<Note[]>(keys.pins, (pins) => pins && withSettled(pins, outcome, false));
+  for (const queryKey of [keys.notes, keys.pins, keys.spaces])
+    void dropReads(queryClient, queryKey, outcome);
+  settleLists(outcome);
   const { sent, note } = outcome;
   if (note) {
     if (note.id !== sent.id) queryClient.removeQueries({ queryKey: keys.note(sent.id) });

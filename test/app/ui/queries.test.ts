@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import { QueryObserver } from "@tanstack/react-query";
+import { CancelledError, notifyManager, QueryObserver } from "@tanstack/react-query";
+import { serverNote } from "@test/modules/offline/ui/fake-server";
 import { freshHour } from "@test/shared/ui/fresh-hour";
 
+import { baseOf, fieldsOf } from "@/modules/offline/ui/helpers/outbox";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
-import { ApiError } from "@/shared/ui/helpers/api-error";
+import type { Note } from "@/shared/domain/domain";
+import { ApiError, TimedOut } from "@/shared/ui/helpers/api-error";
 import { type LoggedError, onErrorEvent } from "@/shared/ui/helpers/error-log";
 import { failedReads } from "@/shared/ui/helpers/failed-reads";
 
@@ -39,7 +42,7 @@ async function told(body: () => Promise<unknown>) {
   const printed = spyOn(console, "error").mockImplementation(() => {});
   try {
     await body();
-    return { logged: heard.map((e) => e.code), failed: failedReads.get() };
+    return { logged: heard.map((e) => e.code ?? e.kind), failed: failedReads.get() };
   } finally {
     stop();
     printed.mockRestore();
@@ -104,6 +107,152 @@ describe("a read of the list", () => {
     await failsThenDropped();
     expect(await told(failsThenDropped)).toEqual({ logged: [], failed: false });
     expect(await told(failsThenDropped)).toEqual({ logged: ["internal"], failed: true });
+  });
+
+  test("with something to show isn't told of one slow try, only once all are used up", async () => {
+    queryClient.setQueryData(KEY, []);
+    const seen: boolean[] = [];
+    const late = () => (seen.push(failedReads.get()), Promise.reject(new TimedOut()));
+    expect(await told(() => reading(late))).toEqual({ logged: ["timeout"], failed: true });
+    expect(seen).toEqual([false, false, false]);
+  });
+
+  test("with nothing to show is dropped once, then let finish and asked again after", async () => {
+    const answers: ((list: unknown[]) => void)[] = [];
+    const observer = new QueryObserver(queryClient, {
+      queryKey: KEY,
+      queryFn: () =>
+        new Promise<unknown[]>((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+    const stop = observer.subscribe(() => {});
+    try {
+      for (const asked of [2, 2, 2]) {
+        settle(DELETED);
+        await Bun.sleep(0);
+        expect(answers).toHaveLength(asked);
+      }
+      answers[1]!([]);
+      await Bun.sleep(5);
+      expect(queryClient.getQueryData(KEY)).toEqual([]);
+      expect(answers).toHaveLength(3);
+      answers[2]!([]);
+      await Bun.sleep(5);
+      expect(answers).toHaveLength(3);
+    } finally {
+      stop();
+    }
+  });
+
+  test("let finish while a write lands is shown with that write in it", async () => {
+    const answers: ((list: Note[]) => void)[] = [];
+    const shown: string[][] = [];
+    const observer = new QueryObserver(queryClient, {
+      queryKey: KEY,
+      queryFn: () =>
+        new Promise<Note[]>((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+    // As `useQuery` does: told of a change a moment later, it draws what is there by then.
+    const draw = notifyManager.batchCalls(() => {
+      const { data } = observer.getCurrentResult();
+      if (data) shown.push(data.map((n) => n.title));
+    });
+    const stop = observer.subscribe(draw);
+    const saved = serverNote({ id: "kept", title: "As saved" });
+    try {
+      settle({
+        ...DELETED,
+        sent: { op: "save", id: "first", seq: 1, fields: fieldsOf(saved), base: null },
+      });
+      await Bun.sleep(0);
+      settle(DELETED);
+      settle({
+        ...DELETED,
+        sent: {
+          op: "save",
+          id: "kept",
+          seq: 2,
+          fields: fieldsOf(saved),
+          base: baseOf(saved),
+        },
+        note: saved,
+      });
+      answers[1]!([
+        serverNote({ id: "other", title: "Deleted" }),
+        serverNote({ id: "kept", title: "From before" }),
+      ]);
+      await Bun.sleep(5);
+      expect(shown.length).toBeGreaterThan(0);
+      for (const titles of shown) expect(titles).toEqual(["As saved"]);
+    } finally {
+      stop();
+    }
+  });
+
+  test("of one note is dropped by a save of that note alone, whose answer it never covers", async () => {
+    const answers = new Map<string, (note: Note) => void>();
+    const read = (id: string) => () =>
+      new Promise<Note>((resolve) => {
+        answers.set(id, resolve);
+      });
+    // As the breadcrumbs do: one that was dropped is asked again.
+    const readPage = (): Promise<Note> =>
+      queryClient
+        .query({ queryKey: keys.note("page"), queryFn: read("page") })
+        .catch((e) => (e instanceof CancelledError ? readPage() : Promise.reject(e)));
+    const page = readPage();
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keys.note("open"),
+      queryFn: read("open"),
+    });
+    const stop = observer.subscribe(() => {});
+    const saved = serverNote({ id: "open", title: "As saved" });
+    try {
+      settle(DELETED);
+      await Bun.sleep(5);
+      settle(DELETED);
+      settle({
+        ...DELETED,
+        sent: { op: "save", id: "open", seq: 2, fields: fieldsOf(saved), base: null },
+        note: saved,
+      });
+      answers.get("open")!(serverNote({ id: "open", title: "From before" }));
+      answers.get("page")!(serverNote({ id: "page", title: "Above it" }));
+      expect((await page).title).toBe("Above it");
+      await Bun.sleep(5);
+      expect(queryClient.getQueryData<Note>(keys.note("open"))?.title).toBe("As saved");
+    } finally {
+      stop();
+    }
+  });
+
+  test("gets no write from before something else dropped it, as pinning does", async () => {
+    const pinned = serverNote({ id: "other", title: "Restored" });
+    const answers: ((list: Note[]) => void)[] = [];
+    const observer = new QueryObserver(queryClient, {
+      queryKey: keys.pins,
+      queryFn: () =>
+        new Promise<Note[]>((resolve) => {
+          answers.push(resolve);
+        }),
+    });
+    const stop = observer.subscribe(() => {});
+    try {
+      settle(DELETED);
+      await Bun.sleep(5);
+      settle(DELETED);
+      await queryClient.cancelQueries({ queryKey: keys.pins });
+      void queryClient.invalidateQueries({ queryKey: keys.pins });
+      await Bun.sleep(5);
+      answers.at(-1)!([pinned]);
+      await Bun.sleep(5);
+      expect(queryClient.getQueryData<Note[]>(keys.pins)).toEqual([pinned]);
+    } finally {
+      stop();
+    }
   });
 
   test("starts its count again once the server answers", async () => {

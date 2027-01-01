@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { fields } from "@test/modules/offline/ui/fake-server";
 
 import { baseOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
-import { withPending, withSettled } from "@/modules/offline/ui/helpers/pending";
+import { withPending, withSettled, withSettledUnder } from "@/modules/offline/ui/helpers/pending";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 import type { Note } from "@/shared/domain/domain";
 
@@ -54,6 +54,21 @@ describe("withSettled", () => {
       conflict: false,
     };
     expect(withSettled([b, a], outcome, true)).toEqual([b, note]);
+  });
+
+  test("a note someone moved back after this write stays under the page it is in", () => {
+    const back = { ...listed("a", "x"), parent_id: "p", updated_at: "2026-09-29T12:00:02.000Z" };
+    const moved = { ...back, parent_id: "q", updated_at: "2026-09-29T12:00:01.000Z" };
+    const outcome: Outcome = {
+      sent: { op: "save", id: "a", seq: 1, fields: fields(), base: baseOf(moved) },
+      note: moved,
+      merged: false,
+      conflict: false,
+    };
+    expect(withSettledUnder([back], "p", outcome)).toEqual([back]);
+    expect(
+      withSettledUnder([{ ...back, updated_at: "2026-09-29T12:00:00.000Z" }], "p", outcome),
+    ).toEqual([]);
   });
 
   test("a new note goes on top, only where new notes are shown", () => {

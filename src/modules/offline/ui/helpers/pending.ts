@@ -68,7 +68,8 @@ export function withSettled(notes: Note[], { sent, note }: Outcome, withNew: boo
   if (!note) return notes;
   const cleaned = note.id !== sent.id ? notes.filter((n) => n.id !== sent.id) : notes;
   const at = cleaned.findIndex((n) => n.id === note.id);
-  if (at >= 0) return cleaned.with(at, note);
+  // A list read after someone wrote it again is newer than this write.
+  if (at >= 0) return cleaned[at]!.updated_at > note.updated_at ? cleaned : cleaned.with(at, note);
   return withNew && (sent.base === null || note.id !== sent.id) ? [note, ...cleaned] : cleaned;
 }
 
@@ -86,7 +87,7 @@ export const pendingUnder = (notes: Note[], pending: readonly Pending[], parent:
 export function withSettledUnder(notes: Note[], parent: string, outcome: Outcome): Note[] {
   const after = withSettled(notes, outcome, false);
   const { note } = outcome;
-  if (!note) return after;
+  if (!note || after.some((n) => n.id === note.id && n.updated_at > note.updated_at)) return after;
   const listed = after.some((n) => n.id === note.id);
   if (isUnder(note, parent)) return listed ? after : [note, ...after];
   return listed ? after.filter((n) => n.id !== note.id) : after;

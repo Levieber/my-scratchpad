@@ -8,6 +8,7 @@ import {
   params,
   totalsPath,
 } from "@/app/ui/helpers/api-query";
+import { deadline } from "@/app/ui/helpers/deadline";
 import { readBody } from "@/app/ui/helpers/read-body";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import type { Session } from "@/modules/access/domain/sessions";
@@ -101,23 +102,21 @@ async function req<T>(
   const raw = body instanceof Blob;
   if (body !== undefined && !raw) headers["content-type"] = "application/json";
   const send = async () => {
-    // Not AbortSignal.timeout: a timer the tests' clock can move.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const { signal, clear } = deadline(timeoutMs);
     try {
       return await fetch(path, {
         method,
         headers,
-        signal: controller.signal,
+        signal,
         ...(body !== undefined && { body: raw ? body : JSON.stringify(body) }),
       });
     } catch {
       // The server answers slowly, or not at all: not a lost connection, which fails at once.
-      if (controller.signal.aborted) throw new TimedOut();
+      if (signal.aborted) throw signal.reason as TimedOut;
       report(false);
       throw new Offline();
     } finally {
-      clearTimeout(timer);
+      clear();
     }
   };
   const res = await throughGate(path, send);

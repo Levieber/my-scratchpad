@@ -1,15 +1,21 @@
 import { describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-import { QueryCache, QueryClient, QueryObserver, skipToken } from "@tanstack/react-query";
+import {
+  CancelledError,
+  QueryCache,
+  QueryClient,
+  QueryObserver,
+  skipToken,
+} from "@tanstack/react-query";
 import { pwaFiles } from "@test/pwa-files";
 import { freshHour } from "@test/shared/ui/fresh-hour";
 
 globalThis.location ??= { origin: "http://pad.test" } as Location;
 
-const { ApiError, Offline, reportableId, Unauthorized } =
+const { ApiError, Offline, reportableId, TimedOut, Unauthorized } =
   await import("@/shared/ui/helpers/api-error");
-const { failedReads, firstFailure, forgetRead, readAnswered, readFailed, watchReads } =
+const { failedReads, firstFailure, forgetRead, readAnswered, readFailed, retryReads, watchReads } =
   await import("@/shared/ui/helpers/failed-reads");
 const { keys } = await import("@/app/ui/helpers/queries");
 
@@ -290,5 +296,77 @@ describe("readAnswered", () => {
       steady.mockRestore();
       setSystemTime();
     }
+  });
+});
+
+describe("a read that waited in vain with nothing to show", () => {
+  const LATE = new TimedOut();
+  const NEVER = Symbol("never answered");
+
+  /** Each try of a read ends as the next of `tries` says; `shown` is whether a screen waits for it. */
+  async function tried(
+    tries: readonly unknown[],
+    check: (asked: () => number) => unknown,
+    { shown = true, retryDelay = 0 } = {},
+  ) {
+    const client = new QueryClient({
+      queryCache: new QueryCache({
+        onError: (e, query) => void (e instanceof CancelledError || readFailed(query, e)),
+        onSuccess: (_data, query) => readAnswered(query),
+      }),
+    });
+    const unwatch = watchReads(client);
+    let asked = 0;
+    const options = {
+      queryKey: ["waited"],
+      queryFn: () => {
+        const end = tries[asked++];
+        if (end === NEVER) return new Promise<never>(() => {});
+        return end instanceof Error ? Promise.reject(end) : Promise.resolve(end);
+      },
+      retry: tries.length - 1,
+      retryDelay,
+    };
+    const stop = shown ? new QueryObserver(client, options).subscribe(() => {}) : undefined;
+    if (!shown) void client.query(options).catch(() => {});
+    try {
+      await Bun.sleep(10);
+      await check(() => asked);
+    } finally {
+      stop?.();
+      unwatch();
+      client.clear();
+      failedReads.set(false);
+    }
+  }
+  const told = (is: boolean) => () => expect(failedReads.get()).toBe(is);
+  const waiting = { retryDelay: 60_000 };
+
+  test("is told then, while it is still tried, unless the device slept", async () => {
+    await tried([LATE, NEVER], told(true), waiting);
+    await tried([new TimedOut(true), NEVER], told(false), waiting);
+  });
+
+  test("is told only at its last try when no screen waits for it", async () => {
+    await tried([LATE, NEVER], told(false), { ...waiting, shown: false });
+    await tried([LATE, LATE], told(true), { shown: false });
+  });
+
+  test("is asked anew by the notice's button, not once the try under way ends", () =>
+    tried([LATE, NEVER, 1], async (asked) => {
+      expect({ told: failedReads.get(), asked: asked() }).toEqual({ told: true, asked: 2 });
+      await Promise.race([retryReads(), Bun.sleep(100)]);
+      expect({ told: failedReads.get(), asked: asked() }).toEqual({ told: false, asked: 3 });
+    }));
+
+  test("isn't told any more once the server refuses it", () =>
+    tried([LATE, new ApiError(404, "noteNotFound", "Gone")], told(false)));
+
+  test("isn't told any more once the device is offline, which says so itself", () =>
+    tried([LATE, new Offline()], told(false)));
+
+  test("is told with the id of the failure that comes after", () => {
+    const failure = new ApiError(500, "internal", "Boom", {}, "req-1");
+    return tried([LATE, failure], () => expect(firstFailure.get()).toBe(failure));
   });
 });
