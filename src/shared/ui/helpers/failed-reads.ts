@@ -13,6 +13,18 @@ type Query = Q<unknown, unknown>;
 const failed = new Map<string, unknown>();
 let client: QueryClient | undefined;
 
+/**
+ * How many times in a row the server has failed each read, and how. Kept here because the query
+ * starts its own count again when a write that lands drops the read.
+ */
+const missed = new WeakMap<Query, { times: number; error: unknown }>();
+
+/** What the server failed this read with, once it has `times` in a row. */
+export const failedFor = (query: Query, times: number) => {
+  const so = missed.get(query);
+  return so && so.times >= times ? so.error : undefined;
+};
+
 /** Whether any read is failed now: what the notice follows. */
 export const failedReads = new Store(false);
 
@@ -30,6 +42,7 @@ const sync = () => {
 
 /** A read gave up: kept until a read of the same thing succeeds or nothing asks for it any more. */
 export function readFailed(query: Query, e: unknown) {
+  missed.delete(query);
   // A session that is gone ends every read: the sign-in screen is what says so. Otherwise what
   // is on screen stays, and the next poll tries again.
   if (e instanceof Unauthorized) failed.clear();
@@ -38,6 +51,7 @@ export function readFailed(query: Query, e: unknown) {
 }
 
 export function forgetRead(query: Query) {
+  missed.delete(query);
   if (failed.delete(query.queryHash)) sync();
 }
 
@@ -58,12 +72,19 @@ export function readAnswered(query: Query) {
   void retryReads();
 }
 
-/** Forgets what nothing shows any more, so a notice never outlives the screen that needed it. */
+/**
+ * Counts each try the server fails, and forgets what nothing shows any more, so a notice never
+ * outlives the screen that needed it.
+ */
 export function watchReads(queryClient: QueryClient) {
   client = queryClient;
   return queryClient.getQueryCache().subscribe((event) => {
     const { type, query } = event;
-    if (failed.size === 0) return;
+    if (type === "updated" && event.action.type === "failed")
+      missed.set(query, {
+        times: (missed.get(query)?.times ?? 0) + 1,
+        error: event.action.error,
+      });
     if (type === "removed" || (type === "observerRemoved" && query.getObserversCount() === 0))
       forgetRead(query);
   });

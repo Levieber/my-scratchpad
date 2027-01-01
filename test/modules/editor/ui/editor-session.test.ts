@@ -77,7 +77,7 @@ describe("EditorSession", () => {
     session.edit({ body: "b" });
     await settle();
     expect(state().saveState).toBe("local");
-    expect(results.at(-1)).toEqual({ status: "offline" });
+    expect(results.at(-1)).toEqual({ status: "offline", landed: false });
 
     server.state.offline = false;
     await session.sync();

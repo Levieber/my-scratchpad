@@ -139,7 +139,8 @@ const refusedAlone = (e: unknown) => e instanceof ApiError && e.status < 500 && 
 
 export type SyncResult =
   | { status: "done" }
-  | { status: "offline" }
+  /** `landed`: the server took an entry in this run, before one got no answer. */
+  | { status: "offline"; landed: boolean }
   | { status: "unauthorized" }
   | { status: "error"; message: string };
 
@@ -148,6 +149,8 @@ export class Syncer {
   private running: Promise<SyncResult> | null = null;
   private again = false;
   private listeners = new Set<(o: Outcome) => void>();
+  /** Whether the server took an entry in this run, in any of its passes. */
+  private landed = false;
 
   constructor(
     private outbox: Outbox,
@@ -166,6 +169,7 @@ export class Syncer {
       this.again = true;
       return this.running;
     }
+    this.landed = false;
     this.running = (async () => {
       try {
         let result: SyncResult;
@@ -200,10 +204,12 @@ export class Syncer {
           this.outbox.trying(entry),
         );
         this.outbox.settle(entry, outcome.note, outcome.merged);
+        this.landed = true;
         this.listeners.forEach((fn) => fn(outcome));
       } catch (e) {
         // A save that got no answer waits for the next run, as one made offline does.
-        if (e instanceof Offline || e instanceof TimedOut) return { status: "offline" };
+        if (e instanceof Offline || e instanceof TimedOut)
+          return { status: "offline", landed: this.landed };
         if (e instanceof Unauthorized) return { status: "unauthorized" };
         // Kept for the next run, and the edits after it too when the server is what failed.
         logError(e, "sync", true);
