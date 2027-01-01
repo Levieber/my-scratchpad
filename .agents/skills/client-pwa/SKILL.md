@@ -44,7 +44,7 @@ Choose by what the person does, not by how it looks:
 ## 3. Build it
 
 1. **The rule and the data first,** in `domain/` or on the server. Needs a new route or field: load `architecture` now.
-2. **Read and write through a hook** in the subject's `ui/hooks/`. A change to a note goes through the offline outbox (`src/modules/offline/ui/helpers/outbox.ts`), never straight to the API: sent straight, it is lost without a connection, and can write over what was typed since.
+2. **Read and write through a hook** in the subject's `ui/hooks/`. Any change to a note — saving, deleting, moving or undoing one — goes through the offline outbox (`src/modules/offline/ui/helpers/outbox.ts`), never straight to the API: sent straight, it is lost without a connection, can write over what was typed since, and can't tell whether an unanswered write arrived.
 3. **Draw every state you wrote down,** starting from the narrowest screen and adding room.
 4. **Write each text in every language** of `src/shared/i18n/`, at the same time. Say what happens to the person's things, in everyday words.
 5. **Change the app's documentation** when a person would do something differently: load `writing-docs`.
@@ -116,7 +116,7 @@ else toast.warning(t.labels.someDeleted(labels.length - left, left));
 
 ## 6. See it work
 
-1. **Test what a person notices,** in a browser (`test/e2e/`): find things by their role and name. Hold the answer back (`holdNext`), fail it (`failing`), and go offline. A layout gets a test that measures it, and that you saw fail. Before you count things or say that one is gone, wait for what shows that the change is over: a count taken at once passes here and fails on a slower machine.
+1. **Test what a person notices,** in a browser (`test/e2e/`): find things by their role and name. Hold the answer back (`holdNext`), fail it (`failing`), and go offline (`goOffline`). A layout gets a test that measures it, and that you saw fail. Before you count things or say that one is gone, wait for what shows that the change is over: a count taken at once passes here and fails on a slower machine.
 2. **Run the area's browser tests, and these,** which cover the screens they name. Add a new screen, dialog or state to them:
 
    ```sh
