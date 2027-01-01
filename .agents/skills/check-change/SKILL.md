@@ -79,6 +79,8 @@ Worst first, each with `file:line`, what goes wrong and for whom, and the smalle
 
 **On your own branch,** fix what must be fixed: a test that fails, then the fix. When the last one is in, run `bun run test:unit && bun run lint` and the browser tests of the area, once for all of them.
 
+**When a second review finds more of the same kind, stop fixing them one at a time.** Each fix is opening the next. Write what the findings have in common, and look for a design where none of them can happen: often one that changes less of what other screens or callers count on. When they are about what happens in which order, write a law (`test/laws.ts`) before the next fix, and see it find the ones you know.
+
 **A bug that a lighter review let through isn't a reason for a heavier one.** It gets a regression test, and what would have stopped it where the code is written: a lint rule or a test for the whole kind, an item in `checklists/` when it takes judgement, or a line in the skill for that work.
 
 _Adapted in part from `code-review` in [mattpocock/skills](https://github.com/mattpocock/skills) (MIT, © 2026 Matt Pocock)._
