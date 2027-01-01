@@ -9,6 +9,7 @@ import {
 
 import { baseOf, type Fields, fieldsOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
 import { mergeFields, type Outcome, Syncer } from "@/modules/offline/ui/helpers/sync";
+import type { NoteInput } from "@/shared/domain/domain";
 import { ApiError } from "@/shared/ui/helpers/api-error";
 import { t } from "@/shared/ui/helpers/lang";
 
@@ -523,6 +524,102 @@ describe("Syncer and pages", () => {
     outbox.save("sub-00001", { ...fields({ body: "subpage" }), parent_id: "gone-0001" }, null);
     expect(await syncer.run()).toEqual({ status: "done" });
     expect(server.notes.get("sub-00001")).toMatchObject({ body: "subpage", parent_id: null });
+  });
+
+  test("typed while a save is out, in a note whose page goes or comes meanwhile, moves nothing", async () => {
+    // A page in the trash leaves its notes at the top, each at the version it had.
+    for (const [before, after] of [
+      ["page-0001", null],
+      [null, "page-0001"],
+    ] as const) {
+      const { server, outbox } = setup();
+      const page = await server.remote.create({ id: "page-0001" });
+      const note = await server.remote.create({ id: "note-0001", parent_id: before });
+      outbox.save(note.id, { ...fieldsOf(note), body: "one" }, baseOf(note));
+      if (!after) server.notes.delete(page.id);
+      server.notes.set(note.id, { ...note, parent_id: after });
+      const update: typeof server.remote.update = async (...args) => {
+        const saved = await server.remote.update(...args);
+        if (args[1].body === "one")
+          outbox.save(note.id, { ...fieldsOf(note), body: "one, two" }, baseOf(note));
+        return saved;
+      };
+      const syncer = new Syncer(outbox, { ...server.remote, update });
+      await syncer.run();
+      expect(await syncer.run()).toEqual({ status: "done" });
+      expect(server.notes.get(note.id)).toMatchObject({ body: "one, two", parent_id: after });
+    }
+  });
+
+  test("typed while a create ends in a merge, moves nothing either", async () => {
+    const { server, outbox } = setup();
+    for (const id of ["page-0001", "page-0002", "page-0003"]) await server.remote.create({ id });
+    const under = (body: string) => ({ ...fields({ body }), parent_id: "page-0001" });
+    const move = (parent_id: string) => server.edit("note-0001", { parent_id });
+    server.state.losesAnswer = true;
+    outbox.save("note-0001", under("one"), null);
+    let sends = 0;
+    const update: typeof server.remote.update = async (...args) => {
+      // Moved elsewhere just before the first, which is then refused and merged.
+      if (++sends === 1) move("page-0002");
+      const saved = await server.remote.update(...args);
+      if (sends === 2) outbox.save("note-0001", under("one, two"), null);
+      return saved;
+    };
+    const syncer = new Syncer(outbox, { ...server.remote, update });
+    await syncer.run();
+    await syncer.run();
+    move("page-0003");
+    await syncer.run();
+    expect(outbox.all()).toEqual([]);
+    expect(server.notes.get("note-0001")).toMatchObject({
+      body: "one, two",
+      parent_id: "page-0003",
+    });
+  });
+
+  test("text whose page is refused is saved where the note is, one stuck in this browser too", async () => {
+    for (const elsewhere of [false, true]) {
+      const { server, outbox, syncer } = setup();
+      const note = await server.remote.create({ id: "note-0001", body: "one\n\nlast" });
+      const typed = { ...fieldsOf(note), body: "one\n\nlast, two", parent_id: "gone-0001" };
+      outbox.save(note.id, typed, baseOf(note));
+      if (elsewhere) server.edit(note.id, { body: "one, theirs\n\nlast" });
+      expect(await syncer.run()).toEqual({ status: "done" });
+      expect(server.notes.get(note.id)).toMatchObject({
+        body: elsewhere ? "one, theirs\n\nlast, two" : "one\n\nlast, two",
+        parent_id: null,
+      });
+    }
+  });
+
+  test("a move asked for while an edit waits goes with it", async () => {
+    const { server, outbox, syncer } = setup();
+    for (const id of ["page-0001", "page-0002"]) await server.remote.create({ id });
+    const note = await server.remote.create({ id: "note-0001", parent_id: "page-0001" });
+    outbox.save(note.id, { ...fieldsOf(note), body: "typed" }, baseOf(note));
+    outbox.save(
+      note.id,
+      { ...fieldsOf(note), body: "typed", parent_id: "page-0002" },
+      baseOf(note),
+    );
+    await syncer.run();
+    expect(server.notes.get(note.id)).toMatchObject({ body: "typed", parent_id: "page-0002" });
+  });
+
+  test("what was typed while such a subpage was being saved is saved too, at the top", async () => {
+    const { server, outbox } = setup();
+    const under = (body: string) => ({ ...fields({ body }), parent_id: "gone-0001" });
+    const create = async (input: NoteInput) => {
+      const note = await server.remote.create(input);
+      outbox.save("sub-00001", under("first, second"), null);
+      return note;
+    };
+    outbox.save("sub-00001", under("first"), null);
+    const syncer = new Syncer(outbox, { ...server.remote, create });
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(await syncer.run()).toEqual({ status: "done" });
+    expect(server.notes.get("sub-00001")).toMatchObject({ body: "first, second", parent_id: null });
   });
 });
 

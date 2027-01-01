@@ -69,6 +69,26 @@ describe("EditorSession", () => {
     expect(server.notes.get(id)?.body).toBe("hello");
   });
 
+  test("typing on in a note that moved while an edit waited doesn't move it again", async () => {
+    const { server, outbox, session, seed } = setup();
+    const note = await seed("one");
+    const [before, after] = [await seed("a page"), await seed("another page")];
+    server.state.offline = true;
+    outbox.save(note.id, { ...fieldsOf(note), body: "one, two" }, baseOf(note));
+    server.notes.set(note.id, { ...server.notes.get(note.id)!, parent_id: before.id });
+    await session.open(async () => server.notes.get(note.id)!);
+    session.edit({ body: "one, two, three" });
+    session.commit();
+    server.notes.set(note.id, { ...server.notes.get(note.id)!, parent_id: after.id });
+    server.notes.delete(before.id);
+    server.state.offline = false;
+    expect(await session.sync()).toEqual({ status: "done" });
+    expect(server.notes.get(note.id)).toMatchObject({
+      body: "one, two, three",
+      parent_id: after.id,
+    });
+  });
+
   test("offline, the edit stays on this device and says so", async () => {
     const { server, session, seed, state, results } = setup();
     const note = await seed("a");

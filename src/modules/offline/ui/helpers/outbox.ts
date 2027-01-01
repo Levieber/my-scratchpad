@@ -109,9 +109,16 @@ export class Outbox {
     return () => void this.listeners.delete(fn);
   };
 
-  /** Queues the editor's content. An edit already waiting keeps its base: it started from there. */
-  save(id: string, fields: Fields, base: Base | null) {
+  /**
+   * Queues the editor's content. An edit already waiting keeps its base, as it started from there,
+   * and its page, unless this one moves the note: `base` is what it was read as, and a note moved
+   * elsewhere meanwhile isn't moved by typing in it.
+   */
+  save(id: string, { parent_id, ...typed }: Fields, base: Base | null) {
     const prev = this.entries.get(id);
+    const moves = parent_id !== base?.parent_id;
+    const page = prev?.op === "save" && !moves ? prev.fields.parent_id : parent_id;
+    const fields = { ...typed, ...(page !== undefined && { parent_id: page }) };
     const kept = prev?.op === "save" ? prev.base : base;
     const tried = prev?.op === "save" ? prev.tried : undefined;
     this.set({ op: "save", id, seq: ++this.seq, fields, base: kept, ...(tried && { tried }) });
@@ -153,10 +160,15 @@ export class Outbox {
     } else if (cur.op === "save" && sent.op === "save" && note) {
       if (note.id !== sent.id) this.entries.delete(sent.id);
       const { tried: _, ...rest } = cur;
+      const base = merged ? { ...sent.fields, updated_at: STALE } : baseOf(note);
+      // Typed on top of `sent`, it moves nothing: the note's page, gone or changed since, is its own.
+      const stays = cur.fields.parent_id === sent.fields.parent_id;
+      const page = stays && { parent_id: note.parent_id };
       this.set({
         ...rest,
+        fields: { ...cur.fields, ...page },
         id: note.id,
-        base: merged ? { ...sent.fields, updated_at: STALE } : baseOf(note),
+        base: { ...base, ...page },
       });
     } else if (cur.op === "delete" && note && (cur.tried || note.id !== sent.id)) {
       // Answered: the note to delete is known, whatever it says by then.
