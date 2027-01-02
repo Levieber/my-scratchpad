@@ -1,3 +1,4 @@
+import { Unsettled } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import {
@@ -28,7 +29,8 @@ export async function namedPage(name: string, host: string) {
   const page = pageFor(name, host, byId, byTitle);
   const unsettled = page.ok
     ? page.id !== byId?.id && !whole
-    : page.reason === "none" && doubt !== null;
+    : // One of several may have been renamed elsewhere, where a waiting edit leaves it in doubt.
+      doubt !== null && (page.reason === "none" || doubt instanceof Unsettled);
   if (unsettled) throw doubt;
   return page;
 }

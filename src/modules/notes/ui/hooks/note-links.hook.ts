@@ -1,19 +1,21 @@
 // The links in a note: which name a note, and opening the one a link names.
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { api, Offline, type ResolvedLink, unlessGone } from "@/app/ui/helpers/api";
 import { handle } from "@/app/ui/helpers/failures";
-import { keys, POLL_MS } from "@/app/ui/helpers/queries";
+import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
 import { newNote } from "@/app/ui/hooks/focus";
 import { stillHere } from "@/app/ui/hooks/route.hook";
 import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { noteLinked } from "@/modules/notes/domain/links";
 import { notesNamed, readAlready } from "@/modules/notes/ui/hooks/named.hook";
+import { listsRead } from "@/modules/notes/ui/hooks/notes.hook";
 import { waitsNamed } from "@/modules/offline/ui/helpers/named";
 import type { Pending } from "@/modules/offline/ui/helpers/outbox";
+import { outbox } from "@/modules/offline/ui/helpers/storage";
 import { useKeptNotes } from "@/modules/offline/ui/hooks/cached.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
@@ -58,6 +60,8 @@ async function openLink(target: string, link: string) {
     if (note === "ambiguous")
       toast.error(wordRule(dictionary, ruled("noteAmbiguous", target)), { id: "link" });
     else if (note) await follow(note.id);
+    // Until its delete is sent the note is still there, and an id is no title for another.
+    else if (outbox.all().some((p) => p.op === "delete" && p.id === target)) await follow(target);
     else if (!named.doubt) newNote({ title: target });
     else if (!(named.doubt instanceof Offline)) handle(named.doubt);
     else toast.warning(t.editor.linkUnknown(target), { id: "link" });
@@ -70,6 +74,23 @@ async function openLink(target: string, link: string) {
 
 export const followLink = (target: string, link: string) => void openLink(target, link);
 
+type Known = { reads: number; has: (target: string) => boolean };
+let known: Known | undefined;
+
+/** What the lists read here name: another value once one was read again, as it may name more. */
+function knownNow(): Known {
+  const reads = listsRead();
+  if (known?.reads !== reads) known = { reads, has: (target) => readAlready(target) };
+  return known;
+}
+
+const onRead = (changed: () => void) => queryClient.getQueryCache().subscribe(changed);
+const never = () => () => {};
+
+/** `knownNow`, followed while `offline`, when it says which notes are here. */
+const useKnown = (offline: boolean) =>
+  useSyncExternalStore(offline ? onRead : never, () => (offline ? knownNow() : undefined));
+
 /**
  * A note's links as the server resolves them: which name no note yet, and following one to the
  * note the server named, the same one its look promised. A link the server hasn't answered for
@@ -80,6 +101,7 @@ const readLinks = (
   waiting: readonly Pending[],
   reached: boolean,
   kept: ReadonlySet<string> | undefined,
+  here: Known | undefined,
 ) => {
   const named = new Map(links.map((l) => [l.target, l.note]));
   return {
@@ -89,7 +111,7 @@ const readLinks = (
       if (note || waitsNamed(target, waiting)) return null;
       if (reached) return note === null ? t.editor.createLinked : null;
       // Until what the service worker kept is known, a link by id may be to a note of it.
-      return !kept || kept.has(target) || readAlready(target) ? null : t.editor.linkNotHere;
+      return !kept || kept.has(target) || here?.has(target) ? null : t.editor.linkNotHere;
     },
     follow: (target: string, link: string) => {
       const note = named.get(target);
@@ -110,6 +132,7 @@ export function useNoteLinks(id: string | undefined) {
   const waiting = usePending();
   const reached = useOnline();
   const kept = useKeptNotes(!reached);
+  const here = useKnown(!reached);
   const { data, isLoading } = useQuery({
     queryKey: keys.links(asked ?? null),
     queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
@@ -118,7 +141,7 @@ export function useNoteLinks(id: string | undefined) {
   // Offline, the service worker answers what the server said last: until then nothing is missing.
   const asking = data === undefined && (reached || isLoading);
   return useMemo(
-    () => (asking ? undefined : readLinks(data ?? [], waiting, reached, kept)),
-    [asking, data, waiting, reached, kept],
+    () => (asking ? undefined : readLinks(data ?? [], waiting, reached, kept, here)),
+    [asking, data, waiting, reached, kept, here],
   );
 }

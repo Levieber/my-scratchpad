@@ -132,6 +132,22 @@ describeE2E("notes the server doesn't have yet", () => {
     expect(new URL(page.url()).pathname).not.toBe(`/notes/${id}`);
   });
 
+  test("a link by id to a note whose delete waits starts none titled with the id", async () => {
+    const { id } = await app.api.create({ title: "Going by id", body: "deleted here" });
+    await app.api.create({ title: "Pointing", body: `See [[${id}|the one going]]` });
+    const page = await app.open(1280);
+    await page.route(`**/api/notes/${id}`, (route) =>
+      route.request().method() === "DELETE" ? route.abort() : route.fallback(),
+    );
+    await row(page, "Going by id").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await row(page, "Going by id").waitFor({ state: "detached" });
+    await openNote(page, "Pointing");
+    await page.getByRole("button", { name: /^the one going/ }).click();
+    await at(page, id);
+  });
+
   test("a link opens a note brought back by Undo while its restore waits", async () => {
     const { id } = await app.api.create({ title: "Back soon", body: "undone" });
     await app.api.create({ title: "Undoing", body: "See [[Back soon]]" });
@@ -161,24 +177,26 @@ describeE2E("notes the server doesn't have yet", () => {
     await at(page, id);
   });
 
-  test("online, a form whose page a waiting change leaves in doubt says so, not to get online", async () => {
-    const { id } = await app.api.create({ title: "Doubted", body: "here" });
-    await app.api.create({ title: "Doubting", body: formInto("Doubted") });
-    const page = await app.open(1280);
-    await openNote(page, "Doubted");
-    await page.route(`**/api/notes/${id}`, (route) =>
-      route.request().method() === "GET" ? route.fallback() : route.abort(),
-    );
-    await write(page, "typed while it is renamed elsewhere ");
-    await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
-    await app.api.update(id, { title: "Taken" });
-    await openNote(page, "Doubting");
-    await page.getByRole("tab", { name: "Read" }).click();
-    const card = page.locator("[data-slot=pad-form]");
-    await card.getByRole("textbox", { name: "Name" }).fill("Kept");
-    await card.getByRole("button").last().click();
-    await card.getByText(/^Not added: Can't tell yet which note this is/).waitFor();
-  });
+  for (const another of [false, true])
+    test(`online, a form whose page is in doubt says so, ${another ? "with" : "without"} another of its title`, async () => {
+      const { id } = await app.api.create({ title: `Doubted ${another}`, body: "here" });
+      await app.api.create({ title: `Doubting ${another}`, body: formInto(`Doubted ${another}`) });
+      const page = await app.open(1280);
+      await openNote(page, `Doubted ${another}`);
+      await page.route(`**/api/notes/${id}`, (route) =>
+        route.request().method() === "GET" ? route.fallback() : route.abort(),
+      );
+      await write(page, "typed while it is renamed elsewhere ");
+      await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
+      await app.api.update(id, { title: `Taken ${another}` });
+      if (another) await app.api.create({ title: `Doubted ${another}`, body: "another" });
+      await openNote(page, `Doubting ${another}`);
+      await page.getByRole("tab", { name: "Read" }).click();
+      const card = page.locator("[data-slot=pad-form]");
+      await card.getByRole("textbox", { name: "Name" }).fill("Kept");
+      await card.getByRole("button").last().click();
+      await card.getByText(/^Not added: Can't tell yet which note this is/).waitFor();
+    });
 
   test("offline after a reload, links go by what the service worker kept", async () => {
     const { id } = await app.api.create({ title: "Read before", body: "kept" });
@@ -216,6 +234,48 @@ describeE2E("notes the server doesn't have yet", () => {
       await page.getByRole("button", { name: /^Marmalade \(Not found on this device/ }).waitFor();
       await page.getByRole("button", { name: "the host", exact: true }).click();
       await at(page, host);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("offline, a link stops looking missing once the page tree shows its note", async () => {
+    const { id: above } = await app.api.create({ title: "Branch", body: "x" });
+    const { id: under } = await app.api.create({
+      title: "Leaf only there",
+      body: "x",
+      parent_id: above,
+    });
+    const { id: host } = await app.api.create({ title: "Under a tree", body: "x" });
+    const context = await app.browser.newContext({
+      baseURL: app.server.url.href,
+      viewport: { width: 1280, height: 800 },
+      serviceWorkers: "allow",
+      locale: "en-US",
+    });
+    try {
+      context.setDefaultTimeout(10_000);
+      const page = await context.newPage();
+      await page.goto(`/notes/${host}`);
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload();
+      const branch = page.getByRole("button", { name: /subpages of Branch|pages.*Branch/i });
+      const leaf = page.getByRole("link", { name: "Leaf only there" });
+      await branch.click();
+      await leaf.waitFor();
+      await branch.click();
+      await leaf.waitFor({ state: "detached" });
+      await context.setOffline(true);
+      await page.reload();
+      await write(page, "[[Leaf only there]] ");
+      await page.getByRole("tab", { name: "Read" }).click();
+      await page
+        .getByRole("button", { name: /^Leaf only there \(Not found on this device/ })
+        .waitFor();
+      await branch.click();
+      const link = page.getByRole("button", { name: "Leaf only there", exact: true });
+      await link.click();
+      await at(page, under);
     } finally {
       await context.close();
     }

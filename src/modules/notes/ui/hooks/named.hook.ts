@@ -1,17 +1,9 @@
 // What a name stands for: the one answer that links and forms act on, from the server, the outbox
 // and what this device kept.
-import {
-  api,
-  isRefusal,
-  type Note,
-  Offline,
-  TimedOut,
-  Unauthorized,
-  Unsettled,
-} from "@/app/ui/helpers/api";
-import { keys, queryClient } from "@/app/ui/helpers/queries";
+import { api, isRefusal, Offline, TimedOut, Unauthorized, Unsettled } from "@/app/ui/helpers/api";
 import type { NamedPages } from "@/modules/blocks/domain/forms";
 import { sameTitle } from "@/modules/notes/domain/links";
+import { listedNotes } from "@/modules/notes/ui/hooks/notes.hook";
 import { cachedNote } from "@/modules/notes/ui/hooks/pages.hook";
 import { namedOnceSent, waitsNamed } from "@/modules/offline/ui/helpers/named";
 import { outbox, syncer } from "@/modules/offline/ui/helpers/storage";
@@ -29,10 +21,7 @@ export type Named = NamedPages & { doubt: unknown; whole: boolean };
 
 /** The notes titled `target` in the lists this device has read, the latest first. */
 function titledHere(target: string): LinkedNote[] {
-  const titled = queryClient
-    .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
-    .flatMap(([, list]) => list ?? [])
-    .filter((n) => sameTitle(n.title, target));
+  const titled = listedNotes().filter((n) => sameTitle(n.title, target));
   // The lists are in orders of their own, and a title names the latest note with it.
   const latest = titled.toSorted((a, b) => b.updated_at.localeCompare(a.updated_at));
   return [...new Map(latest.map(({ id, title }) => [id, { id, title }])).values()];
