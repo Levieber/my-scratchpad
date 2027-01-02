@@ -1,15 +1,18 @@
 import { keepPreviousData, skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import { toast } from "sonner";
 
 import {
   api,
   isRefusal,
   type Note,
+  Offline,
   type ResolvedLink,
-  Unauthorized,
+  TimedOut,
   unlessGone,
 } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
+import { handle } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
 import { newNote } from "@/app/ui/hooks/focus";
 import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
@@ -19,15 +22,19 @@ import {
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
-import { sameTitle } from "@/modules/notes/domain/links";
+import { noteLinked, sameTitle } from "@/modules/notes/domain/links";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
+import { online } from "@/modules/offline/ui/hooks/online.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import type { PropertySort } from "@/modules/properties/domain/properties";
 import { orderNotes, readNoteSort, sortText } from "@/modules/views/domain/sorting";
+import type { LinkedNote } from "@/shared/domain/domain";
 import { NOTE_ID } from "@/shared/domain/ids";
-import { locale, t } from "@/shared/ui/helpers/lang";
+import { ruled } from "@/shared/domain/rules";
+import { wordRule } from "@/shared/i18n";
+import { dictionary, locale, t } from "@/shared/ui/helpers/lang";
 
 const EMPTY: never[] = [];
 const TITLES = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
@@ -168,50 +175,33 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-// A title is looked up in the search's pages, latest first: a note may be older than a screenful
-// of notes that mention its title. Past this many, a link is to a title nobody has.
-const TITLE_PAGE = 100;
-const TITLE_PAGES = 10;
-
-/** The note with this id, if `target` is one: a guess, so a refusal is only "no". */
-async function noteWithId(target: string): Promise<string | null> {
-  if (!NOTE_ID.test(target)) return null;
-  try {
-    // Not through the query cache, whose failures are shown: most titles that look like an id
-    // (one long word) are only titles.
-    return (await api.get(target)).id;
-  } catch (e) {
-    if (e instanceof Unauthorized) throw e;
-    if (isRefusal(e)) return null;
-    // Offline: a note this device has read.
-    return cachedNote(target)?.id ?? null;
-  }
+/** The note a link to `target` opens among those this device has read: what there is to go by offline. */
+function linkedHere(target: string): LinkedNote | null {
+  const byId = NOTE_ID.test(target) ? cachedNote(target) : undefined;
+  if (byId) return byId;
+  const titled = queryClient
+    .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
+    .flatMap(([, list]) => list ?? [])
+    .filter((n) => sameTitle(n.title, target));
+  // The lists are in orders of their own, and a title names the latest note with it.
+  return titled.toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null;
 }
 
-/** The latest note titled `target`, which the search lists first. */
-async function noteTitled(target: string): Promise<string | null> {
-  const titled = (notes: Note[]) => notes.find((n) => sameTitle(n.title, target))?.id ?? null;
+/** The note `[[target]]` opens, as the server says. */
+async function resolveLink(target: string) {
   try {
-    for (let page = 0; page < TITLE_PAGES; page++) {
-      const notes = await api.list({ q: target, limit: TITLE_PAGE, offset: page * TITLE_PAGE });
-      const id = titled(notes);
-      if (id || notes.length < TITLE_PAGE) return id;
-    }
-    return null;
+    const note = noteLinked(target, await api.pagesNamed(target));
+    // Offline, the service worker answers what the server said last, and a note may have got the
+    // title since.
+    return note ?? (online.get() ? null : linkedHere(target));
   } catch (e) {
-    if (e instanceof Unauthorized) throw e;
-    // Offline: what the lists read before hold.
-    return titled(
-      queryClient
-        .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
-        .flatMap(([, list]) => list ?? []),
-    );
+    if (e instanceof Offline) return linkedHere(target);
+    // No answer in time isn't "no such note", so without one here nothing is started.
+    const here = e instanceof TimedOut ? linkedHere(target) : null;
+    if (here) return here;
+    throw e;
   }
 }
-
-/** The note `[[target]]` names: the one with that id, else the latest with that title. */
-const resolveLink = async (target: string) =>
-  (await noteWithId(target)) ?? (await noteTitled(target));
 
 const follow = (id: string) => {
   void reportStep("link");
@@ -220,12 +210,15 @@ const follow = (id: string) => {
 
 /** Follows a link to a note; one to a title nobody has yet starts that note. */
 export async function openLink(target: string) {
-  const id = await resolveLink(target);
-  if (id) {
-    await follow(id);
-    return;
+  try {
+    const note = await resolveLink(target);
+    if (note === "ambiguous")
+      toast.error(wordRule(dictionary, ruled("noteAmbiguous", target)), { id: "link" });
+    else if (note) await follow(note.id);
+    else newNote({ title: target });
+  } catch (e) {
+    handle(e);
   }
-  newNote({ title: target });
 }
 
 /** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */
@@ -241,8 +234,7 @@ export function useBacklinks(note: Note) {
 
 /**
  * A note's links as the server resolves them: which name no note yet, and following one to the
- * note the server named, the same one its look promised, even where the search can't find it by
- * title. A link the server hasn't answered for (written since, or offline) is found as openLink
+ * note the server named, the same one its look promised. A link the server hasn't answered for (written since, or offline) is found as openLink
  * finds it.
  */
 const readLinks = (links: ResolvedLink[]) => {

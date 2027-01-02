@@ -31,6 +31,7 @@ import type { PlaygroundInput, PlaygroundResult } from "@/modules/docs/domain/pl
 import { filePath } from "@/modules/files/domain/files";
 import type { FileList, NewUpload, StoredFile, Upload } from "@/modules/files/domain/schemas";
 import type { TotalsAnswer } from "@/modules/formulas/domain/formula";
+import { noteLinked } from "@/modules/notes/domain/links";
 import type { NoteOutline, NotePart, PartAsked } from "@/modules/notes/domain/parts";
 import type { Edit } from "@/modules/notes/domain/replace";
 import type { Trash } from "@/modules/notes/domain/trash";
@@ -43,6 +44,7 @@ import type {
 } from "@/modules/search/domain/search-filters";
 import type { ShareAddress } from "@/modules/sharing/domain/share-address";
 import type { Health } from "@/shared/domain/build";
+import { clip } from "@/shared/domain/closest";
 import type {
   FullRevision,
   AnsweredNote,
@@ -67,6 +69,7 @@ import type {
 } from "@/shared/domain/domain";
 import { type ErrorDetails, readError } from "@/shared/domain/errors";
 import { OPERATION_HEADER, REQUEST_ID_HEADER, withRequestId } from "@/shared/domain/operations";
+import { ruled } from "@/shared/domain/rules";
 import type { Lang } from "@/shared/i18n";
 
 import { renewSignIn } from "./oauth-file";
@@ -488,10 +491,30 @@ const make = Effect.fnUntraced(function* ({
         : e,
     );
 
+  const pagesNamed = (name: string) => req<NamedPages>("GET", `/api/notes/named${query({ name })}`);
+
   return {
     call,
     /** The live note `name` is the id of, and those titled it: what `pageFor` chooses from. */
-    pagesNamed: (name: string) => req<NamedPages>("GET", `/api/notes/named${query({ name })}`),
+    pagesNamed,
+    /** The note a `[[link]]` to `target` opens; none is refused as an id that names none is. */
+    linked: (target: string) =>
+      Effect.flatMap(pagesNamed(target), (named) => {
+        const opened = noteLinked(target, named);
+        if (opened === "ambiguous")
+          return Effect.fail(
+            new ApiError({ status: 400, message: ruled("noteAmbiguous", clip(target)).message }),
+          );
+        return opened
+          ? Effect.succeed(opened)
+          : Effect.fail(
+              new ApiError({
+                status: 404,
+                code: "noteNotFound",
+                message: `No note has the id or title "${clip(target)}"`,
+              }),
+            );
+      }),
     list: (q: ListParams = {}) => req<ListedNote[]>("GET", `/api/notes${query(q)}`),
     /** How many notes the search finds, every page of them. */
     count: (q: Omit<ListParams, "limit" | "offset" | "sort" | "formula" | "input"> = {}) =>

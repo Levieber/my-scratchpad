@@ -51,9 +51,16 @@ const knownOrigin = <T extends Partial<Origin>>({ client, caller, model, ...rest
  */
 const readNote = (
   client: Client["Service"],
-  { id, full, ...asked }: PartAsked & { id: string; full?: boolean | undefined },
+  {
+    id: given,
+    link,
+    full,
+    ...asked
+  }: PartAsked & { id?: string | undefined; link?: string | undefined; full?: boolean | undefined },
 ) =>
   Effect.gen(function* () {
+    // Without a link there is an id: apart.ts refuses a call with neither.
+    const id = link === undefined ? given! : (yield* client.linked(link)).id;
     const wantsPart = Object.values(asked).some((value) => value !== undefined);
     if (wantsPart) {
       const { left_out, ...part } = yield* client.part(id, {

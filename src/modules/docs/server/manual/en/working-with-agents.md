@@ -31,6 +31,7 @@ Imports show a preview before anything is saved.
 
 - Tick a step by replacing its line alone (`scratchpad_replace`, `pad replace`), never by sending the whole note, so a change the person made meanwhile stays.
 - Read only the section you need of a plan or a log that has grown long (`scratchpad_get` with `section`, `pad show --section`). Without one, `scratchpad_get` lists the sections of a long note, as `pad show --outline` does.
+- Open the note a `[[link]]` names without searching for it (`scratchpad_get` with `link`, `pad show --link`).
 - Before going on, read what changed since you last read the note (`scratchpad_diff` with `since`, `pad diff --since`).
 - Write a decision in the plan when it is made, with its reason.
 

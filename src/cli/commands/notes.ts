@@ -103,7 +103,13 @@ const outOutline = (outline: NoteOutline) =>
 export const show = Command.make(
   "show",
   {
-    id,
+    id: id.pipe(Argument.optional),
+    link: Flag.String("link").pipe(
+      Flag.withDescription(
+        'In place of <id>: what a [[link]] names, a title or an id, to read the note it opens: --link "Packing list"',
+      ),
+      Flag.optional,
+    ),
     rev: Flag.Int("rev").pipe(
       Flag.withDescription("Read a past revision whole (id from `pad history`)"),
       Flag.optional,
@@ -140,21 +146,27 @@ export const show = Command.make(
         yield* usage("--body prints the raw markdown; --json has it as body.");
         return;
       }
+      const link = Option.getOrUndefined(a.link);
+      if (Option.isSome(a.id) === (link !== undefined) || link?.trim() === "") {
+        yield* usage('Name one note: pad show <id>, or pad show --link "<title or id>".');
+        return;
+      }
       const client = yield* Client;
+      const noteId = Option.isSome(a.id) ? a.id.value : (yield* client.linked(link!)).id;
       if (a.outline) {
-        const outline = yield* client.outline(a.id);
+        const outline = yield* client.outline(noteId);
         yield* outOutline(outline);
         return;
       }
       if (wantsPart) {
-        const found = yield* client.part(a.id, { section, lines }).pipe(
+        const found = yield* client.part(noteId, { section, lines }).pipe(
           Effect.mapError((e) =>
             e.code === "sectionNotFound"
               ? new ApiError({
                   status: e.status,
                   code: e.code,
                   requestId: e.requestId,
-                  message: `${e.details?.rule === "sectionRepeated" ? "More than one section has the heading" : "No section is named"} "${clip(section ?? "")}": pad show ${a.id} --outline lists the name of each`,
+                  message: `${e.details?.rule === "sectionRepeated" ? "More than one section has the heading" : "No section is named"} "${clip(section ?? "")}": pad show ${noteId} --outline lists the name of each`,
                 })
               : e,
           ),
@@ -163,11 +175,11 @@ export const show = Command.make(
         return;
       }
       if (Option.isSome(a.rev)) {
-        const r = yield* client.revision(a.id, a.rev.value);
+        const r = yield* client.revision(noteId, a.rev.value);
         yield* a.body ? outText(r.body) : out(r, () => fullRevision(r));
         return;
       }
-      const n = yield* client.get(a.id);
+      const n = yield* client.get(noteId);
       yield* a.body ? outText(n.body) : outSaved(n, () => full(n));
     },
     keptApart("show"),

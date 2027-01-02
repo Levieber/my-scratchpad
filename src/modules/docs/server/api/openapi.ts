@@ -2215,7 +2215,7 @@ export const openapi = {
       get: {
         operationId: "findNotesNamed",
         summary:
-          "The live note a name is the id of, and the live notes titled it: how a pad-form's into, and a pad-history's and pad-chart's from, name a note",
+          "The note a `[[link]]` to a name opens, the live note it is the id of, and the live notes titled it: a pad-form's into, and a pad-history's and pad-chart's from, name a note by the last two",
         parameters: [
           {
             name: "name",
@@ -2228,8 +2228,15 @@ export const openapi = {
         ],
         responses: polledResponses("The notes the name could mean", {
           type: "object",
-          required: ["byId", "byTitle"],
+          required: ["byId", "byTitle", "link"],
           properties: {
+            link: {
+              type: ["object", "null"],
+              description:
+                "The one note `[[name]]` opens: the note with exactly this id, else the latest updated with this title. Null when it names none",
+              required: ["id", "title"],
+              properties: { id: { type: "string" }, title: { type: "string" } },
+            },
             byId: {
               type: ["object", "null"],
               required: ["id", "title"],

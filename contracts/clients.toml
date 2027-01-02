@@ -52,6 +52,15 @@ raycast.no = "opens in PWA"
 
 [[feature]]
 area = "Notes"
+name = "Follow a [[link]] to the note it opens"
+api = ["GET /api/notes/named"]
+pwa = '"Read" view (`openLink`; offline, from the notes this device has read)'
+pad = "`pad show --link`"
+mcp = "`scratchpad_get` (link)"
+raycast.no = "shows a note's links as text, and opens the note in the PWA to follow them"
+
+[[feature]]
+area = "Notes"
 name = "Count search results"
 api = ["GET /api/notes/count"]
 pwa = 'saved "Views" counts in rail'
