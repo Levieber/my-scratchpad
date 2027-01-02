@@ -269,6 +269,8 @@ describeE2E("notes the server doesn't have yet", () => {
         (await unsent(page)).find((p) => p.fields.title === "Waiting under")?.fields.body,
       ).toBe("x"),
     );
+    // The rail's tree would bring the page too: without it, only what the note needs is asked.
+    await page.route(/\/api\/notes\?.*parent=none/, () => {});
     await page.goto(`/notes?q=in:${id}`);
     await row(page, "Waiting under").waitFor();
   });
