@@ -1,40 +1,22 @@
 import { keepPreviousData, skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { toast } from "sonner";
 
-import {
-  api,
-  isRefusal,
-  type Note,
-  Offline,
-  type ResolvedLink,
-  TimedOut,
-  unlessGone,
-} from "@/app/ui/helpers/api";
+import { api, isRefusal, type Note, unlessGone } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
-import { handle } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
-import { newNote } from "@/app/ui/hooks/focus";
-import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
 import {
   LINK_CHOICE_LIMIT,
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
-import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
-import { noteLinked, sameTitle } from "@/modules/notes/domain/links";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
-import { online } from "@/modules/offline/ui/hooks/online.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import type { PropertySort } from "@/modules/properties/domain/properties";
 import { orderNotes, readNoteSort, sortText } from "@/modules/views/domain/sorting";
-import type { LinkedNote } from "@/shared/domain/domain";
 import { NOTE_ID } from "@/shared/domain/ids";
-import { ruled } from "@/shared/domain/rules";
-import { wordRule } from "@/shared/i18n";
-import { dictionary, locale, t } from "@/shared/ui/helpers/lang";
+import { locale, t } from "@/shared/ui/helpers/lang";
 
 const EMPTY: never[] = [];
 const TITLES = new Intl.Collator(locale, { sensitivity: "base", numeric: true });
@@ -175,69 +157,6 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-/** The latest note titled `target` in the lists this device has read. */
-function titledHere(target: string): LinkedNote | null {
-  const titled = queryClient
-    .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
-    .flatMap(([, list]) => list ?? [])
-    .filter((n) => sameTitle(n.title, target));
-  // The lists are in orders of their own, and a title names the latest note with it.
-  return titled.toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null;
-}
-
-const openedHere = (target: string) =>
-  (NOTE_ID.test(target) ? cachedNote(target) : undefined) ?? null;
-
-/** The note with this id that the service worker kept: one read on another day is in no list. */
-async function keptNote(target: string): Promise<LinkedNote | null> {
-  if (!NOTE_ID.test(target)) return null;
-  try {
-    return await api.get(target);
-  } catch (e) {
-    if (e instanceof Offline || isRefusal(e)) return null;
-    throw e;
-  }
-}
-
-/** The note a link to `target` opens among those this device has read: what there is to go by offline. */
-const linkedOffline = async (target: string) =>
-  openedHere(target) ?? (await keptNote(target)) ?? titledHere(target);
-
-/** The note `[[target]]` opens, as the server says. */
-async function resolveLink(target: string) {
-  try {
-    const note = noteLinked(target, await api.pagesNamed(target));
-    // Offline, the service worker answers what the server said last, and a note may have got the
-    // title since.
-    return note ?? (online.get() ? null : await linkedOffline(target));
-  } catch (e) {
-    if (e instanceof Offline) return linkedOffline(target);
-    // No answer in time isn't "no such note", so without one here nothing is started. Nothing more
-    // is asked either, which would wait as long again.
-    const here = e instanceof TimedOut ? (openedHere(target) ?? titledHere(target)) : null;
-    if (here) return here;
-    throw e;
-  }
-}
-
-const follow = (id: string) => {
-  void reportStep("link");
-  return openNote(id);
-};
-
-/** Follows a link to a note; one to a title nobody has yet starts that note. */
-export async function openLink(target: string) {
-  try {
-    const note = await resolveLink(target);
-    if (note === "ambiguous")
-      toast.error(wordRule(dictionary, ruled("noteAmbiguous", target)), { id: "link" });
-    else if (note) await follow(note.id);
-    else newNote({ title: target });
-  } catch (e) {
-    handle(e);
-  }
-}
-
 /** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */
 export function useBacklinks(note: Note) {
   const asked = useOnServer(note.id);
@@ -247,36 +166,4 @@ export function useBacklinks(note: Note) {
     refetchInterval: POLL_MS,
   });
   return data ?? EMPTY;
-}
-
-/**
- * A note's links as the server resolves them: which name no note yet, and following one to the
- * note the server named, the same one its look promised. A link the server hasn't answered for (written since, or offline) is found as openLink
- * finds it.
- */
-const readLinks = (links: ResolvedLink[]) => {
-  const named = new Map(links.map((l) => [l.target, l.note]));
-  return {
-    isMissing: (target: string) => named.get(target) === null,
-    follow: (target: string) => {
-      const note = named.get(target);
-      void (note ? follow(note.id) : openLink(target));
-    },
-  };
-};
-
-/**
- * The links in note `id` (`GET …/links`). Undefined until the server answers, and for a note it
- * hasn't seen: a link is drawn missing only when the server says so, never because it couldn't
- * be asked.
- */
-export function useNoteLinks(id: string | undefined) {
-  const asked = useOnServer(id);
-  const { data } = useQuery({
-    queryKey: keys.links(asked ?? null),
-    queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
-    refetchInterval: POLL_MS,
-    select: readLinks,
-  });
-  return data;
 }

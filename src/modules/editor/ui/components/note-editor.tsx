@@ -10,7 +10,7 @@ import { WriteView } from "@/modules/editor/ui/components/write-view";
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import type { EditorMode } from "@/modules/editor/ui/helpers/editor-session";
 import { WithNoteFiles } from "@/modules/files/ui/components/with-note-files";
-import { openLink, useNoteLinks } from "@/modules/notes/ui/hooks/pages.hook";
+import { openLink, useNoteLinks } from "@/modules/notes/ui/hooks/note-links.hook";
 import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { UnreadScope } from "@/shared/ui/components/messages/offline-notice";
