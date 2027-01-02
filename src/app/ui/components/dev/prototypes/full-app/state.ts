@@ -10,12 +10,27 @@ export type ViewLayout = "list" | "grid" | "masonry" | "table" | "board" | "sect
 
 export type ShellRoute =
   | { page: "desk" }
-  | { page: "views"; layout: ViewLayout; space?: string | undefined; title?: string | undefined }
+  | {
+      page: "views";
+      layout: ViewLayout;
+      space?: string | undefined;
+      query?: string | undefined;
+      title?: string | undefined;
+    }
   | { page: "editor"; noteId: string }
   | { page: "pad" }
-  | { page: "finances" }
-  | { page: "activity" }
+  | { page: "finances"; filter?: "all" | "pending" | undefined }
+  | { page: "activity"; actor?: "everyone" | "agents" | undefined }
+  | { page: "trash" }
   | { page: "customize" };
+
+export type TrashEntry = {
+  id: string;
+  kind: "note" | "sheet";
+  title: string;
+  space?: string | undefined;
+  deletedAt: string;
+};
 
 export type EditorPaper = "plain" | "lined" | "grid" | "ledger";
 export type EditorWidth = "prose" | "reading" | "wide";
@@ -57,12 +72,12 @@ export const INITIAL_CUSTOMIZATION: AppCustomization = {
   editorShowLinks: true,
 };
 
-export const SAVED_VIEWS: { label: string; layout: ViewLayout; count: number }[] = [
-  { label: "All notes", layout: "list", count: 8 },
-  { label: "Moodboard (Masonry)", layout: "masonry", count: 8 },
-  { label: "Index cards", layout: "grid", count: 8 },
-  { label: "Money ledger", layout: "table", count: 8 },
-  { label: "Release board", layout: "board", count: 8 },
-  { label: "By status (Sections)", layout: "sections", count: 8 },
-  { label: "Page tree", layout: "pages", count: 8 },
+export const SAVED_VIEWS: { label: string; layout: ViewLayout }[] = [
+  { label: "All notes", layout: "list" },
+  { label: "Moodboard", layout: "masonry" },
+  { label: "Index cards", layout: "grid" },
+  { label: "Ledger table", layout: "table" },
+  { label: "Release board", layout: "board" },
+  { label: "By status", layout: "sections" },
+  { label: "Page tree", layout: "pages" },
 ];

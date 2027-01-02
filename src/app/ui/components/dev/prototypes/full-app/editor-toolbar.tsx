@@ -38,29 +38,23 @@ export const FONT_CLASS: Record<EditorFont, string> = {
 
 export function EditorStyleToolbar({
   note,
-  allNotes,
   custom,
   showStyleBar,
-  onOpenNote,
+  onSpaceChange,
+  onStatusChange,
   onCustomChange,
 }: {
   note: FullNote;
-  allNotes: readonly FullNote[];
   custom: AppCustomization;
   showStyleBar: boolean;
-  onOpenNote: (id: string) => void;
+  onSpaceChange: (space: FullNote["space"]) => void;
+  onStatusChange: (status: FullNote["status"]) => void;
   onCustomChange: (patch: Partial<AppCustomization>) => void;
 }) {
   return (
     <PageToolbar aria-label="Editor controls">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            label="Switch sample note"
-            value={note.id}
-            options={allNotes.slice(0, 4).map((n) => ({ value: n.id, label: n.title }))}
-            onValueChange={onOpenNote}
-          />
           <Segmented<EditorMode>
             aria-label="Editor mode"
             value={custom.editorMode}
@@ -70,6 +64,28 @@ export function EditorStyleToolbar({
             <SegmentedItem value="write">Write</SegmentedItem>
             <SegmentedItem value="split">Split</SegmentedItem>
           </Segmented>
+          <Select
+            label="Notebook"
+            value={note.space}
+            options={[
+              { value: "Money", label: "Money" },
+              { value: "Autumn Release", label: "Autumn Release" },
+              { value: "Household", label: "Household" },
+              { value: "Reading & Ideas", label: "Reading & Ideas" },
+            ]}
+            onValueChange={(v) => onSpaceChange(v as FullNote["space"])}
+          />
+          <Select
+            label="Status"
+            value={note.status}
+            options={[
+              { value: "todo", label: "Status: To do" },
+              { value: "doing", label: "Status: Doing" },
+              { value: "review", label: "Status: Review" },
+              { value: "done", label: "Status: Done" },
+            ]}
+            onValueChange={(v) => onStatusChange(v as FullNote["status"])}
+          />
         </div>
         <span className="text-xs text-muted-foreground">Saved · {note.updated}</span>
       </div>

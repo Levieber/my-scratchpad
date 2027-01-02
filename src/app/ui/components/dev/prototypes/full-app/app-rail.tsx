@@ -2,32 +2,33 @@ import {
   BookOpenIcon,
   BotIcon,
   HomeIcon,
-  PlusIcon,
   ScissorsIcon,
   SlidersHorizontalIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
 
-import { SPACES, WORKSPACES } from "@/app/ui/components/dev/prototypes/stationery-spaces-data";
+import { SPACES } from "@/app/ui/components/dev/prototypes/stationery-spaces-data";
 import { COVER_SPINE } from "@/app/ui/components/dev/prototypes/stationery-tokens";
-import { Button } from "@/shared/ui/components/controls/button";
-import { Select } from "@/shared/ui/components/controls/select";
 import { RailGroup } from "@/shared/ui/components/frame/rail-group";
 import { RailItem } from "@/shared/ui/components/frame/rail-item";
 import { ThemeSwitcher } from "@/shared/ui/components/frame/theme-switcher";
 import { useWorkspace, WorkspaceRail } from "@/shared/ui/components/frame/workspace-rail";
 import { cn } from "@/shared/ui/helpers/utils";
 
+import { RailHeader } from "./rail-header";
 import { VIEW_ICON } from "./rail-icons";
-import type { AppCustomization, ShellRoute } from "./state";
+import type { AppCustomization, FullNote, ShellRoute } from "./state";
 import { SAVED_VIEWS } from "./state";
 
 export function FullAppRail({
   workspaceId,
   route,
   custom,
+  notes,
   pileCount,
   unreviewedCount,
+  trashCount,
   onWorkspaceChange,
   onNavigate,
   onOpenQuickPad,
@@ -36,8 +37,10 @@ export function FullAppRail({
   workspaceId: string;
   route: ShellRoute;
   custom: AppCustomization;
+  notes: readonly FullNote[];
   pileCount: number;
   unreviewedCount: number;
+  trashCount: number;
   onWorkspaceChange: (id: string) => void;
   onNavigate: (next: ShellRoute) => void;
   onOpenQuickPad: () => void;
@@ -47,6 +50,7 @@ export function FullAppRail({
   const [viewsOpen, setViewsOpen] = useState(true);
   const [spacesOpen, setSpacesOpen] = useState(true);
   const spaces = SPACES.filter((s) => s.workspaceId === workspaceId);
+
   const go = (next: ShellRoute) => {
     closeDrawer();
     onNavigate(next);
@@ -55,42 +59,19 @@ export function FullAppRail({
   return (
     <WorkspaceRail
       header={
-        <>
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="min-w-0 flex-1 truncate pl-1 text-title font-bold">Scratchpad</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                closeDrawer();
-                onOpenQuickPad();
-              }}
-            >
-              <ScissorsIcon />
-              Jot
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                closeDrawer();
-                onNewNote();
-              }}
-            >
-              <PlusIcon />
-              New
-            </Button>
-          </div>
-          <Select
-            label="Workspace"
-            value={workspaceId}
-            options={WORKSPACES.map((w) => ({
-              value: w.id,
-              label: w.kind === "shared" ? `${w.name} (${w.members})` : `${w.name} · Private`,
-            }))}
-            onValueChange={onWorkspaceChange}
-            className="w-full"
-          />
-        </>
+        <RailHeader
+          workspaceId={workspaceId}
+          onWorkspaceChange={onWorkspaceChange}
+          onOpenQuickPad={() => {
+            closeDrawer();
+            onOpenQuickPad();
+          }}
+          onNewNote={() => {
+            closeDrawer();
+            onNewNote();
+          }}
+          onSearch={(query) => go({ page: "views", layout: "list", query, title: "Search" })}
+        />
       }
       lead={
         <RailGroup>
@@ -100,7 +81,7 @@ export function FullAppRail({
             current={route.page === "desk"}
             onNavigate={() => go({ page: "desk" })}
           >
-            Desk (Home)
+            Desk
           </RailItem>
           {custom.railShowPad && (
             <RailItem
@@ -124,7 +105,16 @@ export function FullAppRail({
             current={route.page === "activity"}
             onNavigate={() => go({ page: "activity" })}
           >
-            Activity logbook
+            Activity
+          </RailItem>
+          <RailItem
+            href="#trash"
+            icon={<Trash2Icon />}
+            count={trashCount}
+            current={route.page === "trash"}
+            onNavigate={() => go({ page: "trash" })}
+          >
+            Trash
           </RailItem>
           <RailItem
             href="#customize"
@@ -132,14 +122,14 @@ export function FullAppRail({
             current={route.page === "customize"}
             onNavigate={() => go({ page: "customize" })}
           >
-            Customize app
+            Customize
           </RailItem>
         </>
       }
       footer={
         <div className="flex items-center justify-between gap-2 px-1">
           <span className="text-xs text-muted-foreground">
-            Rail: {custom.railPolicy === "auto-focus" ? "Auto-focus" : "Pinned"}
+            {custom.railPolicy === "auto-focus" ? "Auto-focus" : "Sidebar open"}
           </span>
           <ThemeSwitcher />
         </div>
@@ -147,7 +137,7 @@ export function FullAppRail({
     >
       {custom.railShowViews && (
         <RailGroup
-          label="Views (7 layouts)"
+          label="Views"
           count={SAVED_VIEWS.length}
           open={viewsOpen}
           onOpenChange={setViewsOpen}
@@ -159,8 +149,13 @@ export function FullAppRail({
                 key={v.layout}
                 href={`#view-${v.layout}`}
                 icon={<Icon />}
-                count={v.count}
-                current={route.page === "views" && !route.space && route.layout === v.layout}
+                count={notes.length}
+                current={
+                  route.page === "views" &&
+                  !route.space &&
+                  !route.query &&
+                  route.layout === v.layout
+                }
                 onNavigate={() => go({ page: "views", layout: v.layout, title: v.label })}
               >
                 {v.label}
@@ -188,7 +183,7 @@ export function FullAppRail({
                   <BookOpenIcon className="size-3.5" />
                 </span>
               }
-              count={s.noteCount}
+              count={notes.filter((n) => n.space === s.title).length || s.noteCount}
               current={
                 (route.page === "finances" && s.title === "Money") ||
                 (route.page === "views" && route.space === s.title)

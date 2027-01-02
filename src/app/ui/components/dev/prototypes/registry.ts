@@ -48,9 +48,8 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
     slug: "full-app",
     title: "Full App Shell",
     description:
-      "Complete interactive shell with real Workspace rail, distinct Notebook volumes vs. Sticky slips, all 7 note layouts (List, Index Grid, Masonry, Table, Board, Sections, Pages), customizable Note Editor, Finances, Activity, Waiter’s pad, and Customize App.",
+      "Complete interactive Scratchpad prototype — real Workspace rail, live search, Notebook volumes vs. Sticky slips, all 7 note layouts, live Note Editor, Money Ledger, Activity logbook, Waiter’s pad, Trash, and Customize App.",
     frame: "fullscreen",
-    states: ["balanced", "auto-focus", "layouts", "editor"],
     Component: FullAppPrototype,
   },
   {

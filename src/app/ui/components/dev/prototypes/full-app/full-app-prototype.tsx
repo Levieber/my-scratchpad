@@ -1,11 +1,6 @@
 import { PanelLeftOpenIcon } from "lucide-react";
-import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { ActivityLogbookPrototype } from "@/app/ui/components/dev/prototypes/activity-logbook";
-import { FinancesDashboardPrototype } from "@/app/ui/components/dev/prototypes/finances-dashboard";
-import { ReimaginedPadPrototype } from "@/app/ui/components/dev/prototypes/reimagined-pad";
-import type { PrototypeProps } from "@/app/ui/components/dev/prototypes/starter";
 import { Button } from "@/shared/ui/components/controls/button";
 import { Workspace } from "@/shared/ui/components/frame/workspace-rail";
 
@@ -13,72 +8,44 @@ import { FullAppRail } from "./app-rail";
 import { CustomizeScreen } from "./customize-screen";
 import { DeskScreen } from "./desk-screen";
 import { EditorScreen } from "./editor-screen";
+import { LivePadScreen } from "./live-pad-screen";
+import { LiveActivityScreen, LiveFinancesScreen, LiveTrashScreen } from "./live-pages";
 import { QuickPadDrawer } from "./quick-pad-drawer";
-import {
-  type AppCustomization,
-  FULL_NOTES,
-  type FullNote,
-  INITIAL_CUSTOMIZATION,
-  INITIAL_SLIPS,
-  type ShellRoute,
-  type StickySlip,
-} from "./state";
+import type { FullNote } from "./state";
+import { useFullAppState } from "./use-full-app";
 import { ViewsScreen } from "./views-screen";
 
 const FOCUS_LAYOUTS = new Set(["table", "board"]);
 
-/**
- * Full-app interactive prototype: real Workspace + collapsible Rail + Home (Desk) + all 7 note
- * layouts (List, Index Grid, Pinterest Masonry, Table, Board, Sections, Pages) + customizable
- * Note Editor + Finances + Activity + Waiter's Pad + global Customize App.
- */
-export function FullAppPrototype({ state = "balanced" }: PrototypeProps) {
-  const seq = useRef(1);
-  const [workspaceId, setWorkspaceId] = useState("personal");
-  const [route, setRoute] = useState<ShellRoute>(() =>
-    state === "editor"
-      ? { page: "editor", noteId: "n-plan" }
-      : state === "layouts"
-        ? { page: "views", layout: "masonry", title: "All notes" }
-        : { page: "desk" },
-  );
-  const [custom, setCustom] = useState<AppCustomization>(() => ({
-    ...INITIAL_CUSTOMIZATION,
-    railPolicy: state === "auto-focus" ? "auto-focus" : "always",
-  }));
-  const [notes, setNotes] = useState<FullNote[]>(() => [...FULL_NOTES]);
-  const [slips, setSlips] = useState<StickySlip[]>(() => [...INITIAL_SLIPS]);
-  const [pileCount, setPileCount] = useState(4);
-  const [unreviewed, setUnreviewed] = useState(3);
-  const [quickPadOpen, setQuickPadOpen] = useState(false);
-  const [pinRailOverride, setPinRailOverride] = useState(false);
-
-  const patchCustom = (patch: Partial<AppCustomization>) =>
-    setCustom((prev) => ({ ...prev, ...patch }));
-
+/** Realistic full-app interactive prototype: every click navigates to the real screen over one live state. */
+export function FullAppPrototype() {
+  const s = useFullAppState();
+  const { route } = s;
+  const unreviewed = s.activity.filter((a) => a.actorKind === "agent" && !a.reviewed).length;
   const autoHideRail =
-    !pinRailOverride &&
-    custom.railPolicy === "auto-focus" &&
+    !s.pinRail &&
+    s.custom.railPolicy === "auto-focus" &&
     (route.page === "editor" ||
       route.page === "finances" ||
       (route.page === "views" && FOCUS_LAYOUTS.has(route.layout)));
-
   const currentNote =
-    route.page === "editor" ? (notes.find((n) => n.id === route.noteId) ?? notes[0]!) : notes[0]!;
+    route.page === "editor"
+      ? (s.notes.find((n) => n.id === route.noteId) ?? s.notes[0]!)
+      : s.notes[0]!;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {autoHideRail && (
         <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-border bg-rail px-3 py-1.5 text-xs">
           <span className="text-muted-foreground">
-            Auto-focus mode folded the sidebar to give this layout full width.
+            Auto-focus folded the sidebar for this view.
           </span>
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="outline" onClick={() => setPinRailOverride(true)}>
+            <Button size="sm" variant="outline" onClick={() => s.setPinRail(true)}>
               <PanelLeftOpenIcon />
               Show sidebar
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setRoute({ page: "desk" })}>
+            <Button size="sm" variant="ghost" onClick={() => s.go({ page: "desk" })}>
               Back to Desk
             </Button>
           </div>
@@ -88,102 +55,156 @@ export function FullAppPrototype({ state = "balanced" }: PrototypeProps) {
         <Workspace>
           {!autoHideRail && (
             <FullAppRail
-              workspaceId={workspaceId}
-              route={route}
-              custom={custom}
-              pileCount={pileCount}
+              workspaceId={s.workspaceId}
+              route={s.route}
+              custom={s.custom}
+              notes={s.notes}
+              pileCount={s.pile.length}
               unreviewedCount={unreviewed}
-              onWorkspaceChange={setWorkspaceId}
-              onNavigate={setRoute}
-              onOpenQuickPad={() => setQuickPadOpen(true)}
-              onNewNote={() => setRoute({ page: "editor", noteId: "n-plan" })}
+              trashCount={s.trash.length}
+              onWorkspaceChange={s.setWorkspaceId}
+              onNavigate={s.go}
+              onOpenQuickPad={() => s.setQuickPadOpen(true)}
+              onNewNote={() => s.createNote()}
             />
           )}
-
-          {route.page === "desk" ? (
+          {s.route.page === "desk" ? (
             <DeskScreen
-              workspaceId={workspaceId}
-              custom={custom}
-              notes={notes}
-              slips={slips}
+              workspaceId={s.workspaceId}
+              custom={s.custom}
+              notes={s.notes}
+              slips={s.slips}
+              ledger={s.ledger}
               unreviewed={unreviewed}
-              onNavigate={setRoute}
-              onMarkReviewed={() => {
-                setUnreviewed(0);
-                toast.success("Marked agent changes reviewed");
-              }}
-              onAddSlip={(text) => {
-                setSlips((prev) => [{ id: `sl-${seq.current++}`, text, tone: "amber" }, ...prev]);
-                toast.success("Stuck slip to Desk");
-              }}
-              onPeelSlip={(id) => {
-                setSlips((prev) => prev.filter((s) => s.id !== id));
-                toast("Peeled slip off Desk");
-              }}
-              onOpenQuickPad={() => setQuickPadOpen(true)}
+              onNavigate={s.go}
+              onMarkReviewed={() => s.setActivity((p) => p.map((a) => ({ ...a, reviewed: true })))}
+              onAddSlip={(text) =>
+                s.setSlips((p) => [{ id: `sl-${s.seq.current++}`, text, tone: "amber" }, ...p])
+              }
+              onPeelSlip={(id) => s.setSlips((p) => p.filter((x) => x.id !== id))}
+              onQuickCapture={(mode, text) =>
+                s.handleCapture(
+                  {
+                    id: "desk",
+                    name: mode,
+                    mode: mode === "jot" ? "pile" : mode === "log" ? "append" : "expense",
+                    target: mode,
+                    tags: [mode],
+                    placeholder: "",
+                    quickAccess: true,
+                  },
+                  text,
+                )
+              }
+              onOpenQuickPad={() => s.setQuickPadOpen(true)}
+              onNewNote={() => s.createNote()}
             />
           ) : route.page === "views" ? (
             <ViewsScreen
               layout={route.layout}
               spaceFilter={route.space ?? "all"}
-              title={route.title ?? (route.space ? route.space : "Notes & Views")}
-              notes={notes}
-              onLayoutChange={(layout) => setRoute({ ...route, layout })}
+              query={route.query ?? ""}
+              title={route.title ?? (route.space ? route.space : "Notes")}
+              notes={s.notes}
+              onLayoutChange={(layout) => s.setRoute({ ...route, layout })}
               onSpaceChange={(space) =>
-                setRoute({ ...route, space: space === "all" ? undefined : space })
+                s.setRoute({ ...route, space: space === "all" ? undefined : space })
               }
-              onOpenNote={(noteId) => setRoute({ page: "editor", noteId })}
-              onNewNote={() => setRoute({ page: "editor", noteId: "n-plan" })}
+              onQueryChange={(query) => s.setRoute({ ...route, query })}
+              onMoveStatus={(id, status) =>
+                s.setNotes((p) =>
+                  p.map((n) => (n.id === id ? { ...n, status, updated: "Just now" } : n)),
+                )
+              }
+              onOpenNote={(noteId) => s.go({ page: "editor", noteId })}
+              onNewNote={(sp) =>
+                s.createNote((sp as FullNote["space"] | undefined) ?? "Autumn Release")
+              }
             />
-          ) : route.page === "editor" ? (
+          ) : s.route.page === "editor" ? (
             <EditorScreen
               note={currentNote}
-              allNotes={notes}
-              custom={custom}
-              onCustomChange={patchCustom}
-              onBack={() => setRoute({ page: "desk" })}
-              onOpenNote={(noteId) => setRoute({ page: "editor", noteId })}
-              onUpdateBody={(id, body) =>
-                setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, body } : n)))
+              allNotes={s.notes}
+              ledger={s.ledger}
+              custom={s.custom}
+              onCustomChange={(patch) => s.setCustom((p) => ({ ...p, ...patch }))}
+              onBack={() => s.go(s.backRoute)}
+              onOpenNote={(noteId) => s.go({ page: "editor", noteId })}
+              onOpenFinances={() => s.go({ page: "finances" })}
+              onUpdateNote={(id, patch) =>
+                s.setNotes((p) => p.map((n) => (n.id === id ? { ...n, ...patch } : n)))
               }
-              onStickToDesk={(note) => {
-                setSlips((prev) => [
+              onDeleteNote={s.deleteNote}
+              onStickToDesk={(n) => {
+                s.setSlips((p) => [
                   {
-                    id: `sl-${seq.current++}`,
-                    text: note.title,
-                    tone: note.tone,
-                    linkedNoteId: note.id,
+                    id: `sl-${s.seq.current++}`,
+                    text: n.title || "Untitled",
+                    tone: n.tone,
+                    linkedNoteId: n.id,
                   },
-                  ...prev,
+                  ...p,
                 ]);
-                toast.success(`Stuck “${note.title}” as a Desk slip`);
+                toast.success("Stuck to Desk");
               }}
             />
-          ) : route.page === "pad" ? (
-            <ReimaginedPadPrototype />
-          ) : route.page === "finances" ? (
-            <FinancesDashboardPrototype />
-          ) : route.page === "activity" ? (
-            <ActivityLogbookPrototype />
+          ) : s.route.page === "pad" ? (
+            <LivePadScreen
+              pile={s.pile}
+              onCapture={s.handleCapture}
+              onFileSheet={s.fileSheet}
+              onTrashSheet={(sheet) => {
+                s.setPile((p) => p.filter((x) => x.id !== sheet.id));
+                s.setTrash((p) => [
+                  {
+                    id: sheet.id,
+                    kind: "sheet",
+                    title: sheet.text.slice(0, 60),
+                    deletedAt: "Just now",
+                  },
+                  ...p,
+                ]);
+              }}
+            />
+          ) : s.route.page === "finances" ? (
+            <LiveFinancesScreen
+              entries={s.ledger}
+              initialFilter={s.route.filter}
+              onAddEntry={s.addLedger}
+              onAdvanceStatus={s.advanceLedger}
+            />
+          ) : s.route.page === "activity" ? (
+            <LiveActivityScreen
+              items={s.activity}
+              initialActor={s.route.actor}
+              onReview={(id) =>
+                s.setActivity((p) => p.map((a) => (a.id === id ? { ...a, reviewed: true } : a)))
+              }
+              onReviewAll={() => s.setActivity((p) => p.map((a) => ({ ...a, reviewed: true })))}
+              onUndo={(id) =>
+                s.setActivity((p) =>
+                  p.map((a) => (a.id === id ? { ...a, reviewed: true, reverted: true } : a)),
+                )
+              }
+            />
+          ) : s.route.page === "trash" ? (
+            <LiveTrashScreen
+              items={s.trash}
+              onRestore={s.restoreTrash}
+              onEmpty={() => s.setTrash([])}
+            />
           ) : (
-            <CustomizeScreen custom={custom} onChange={patchCustom} />
+            <CustomizeScreen
+              custom={s.custom}
+              onChange={(patch) => s.setCustom((p) => ({ ...p, ...patch }))}
+            />
           )}
         </Workspace>
       </div>
-
       <QuickPadDrawer
-        open={quickPadOpen}
-        onOpenChange={setQuickPadOpen}
-        onTearOff={(preset, text) => {
-          if (preset.mode === "pile") setPileCount((n) => n + 1);
-          if (preset.mode === "append") {
-            setNotes((prev) =>
-              prev.map((n) =>
-                n.id === "n-log" ? { ...n, body: `Now [You] — ${text}\n${n.body}` } : n,
-              ),
-            );
-          }
-        }}
+        open={s.quickPadOpen}
+        onOpenChange={s.setQuickPadOpen}
+        onTearOff={s.handleCapture}
       />
     </div>
   );

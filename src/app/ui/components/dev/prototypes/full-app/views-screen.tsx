@@ -1,4 +1,4 @@
-import { PlusIcon, SlidersHorizontalIcon } from "lucide-react";
+import { PlusIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -6,8 +6,10 @@ import {
   CardPrefsPanel,
 } from "@/app/ui/components/dev/prototypes/reimagined-gallery-parts";
 import { ChipToggle } from "@/shared/ui/components/content/chip";
+import { Button } from "@/shared/ui/components/controls/button";
 import { SingleChoice } from "@/shared/ui/components/controls/choice";
 import { Select } from "@/shared/ui/components/controls/select";
+import { Input } from "@/shared/ui/components/controls/text-input";
 import { Page, PageHeader, PageToolbar } from "@/shared/ui/components/frame/page";
 import { RailToggle } from "@/shared/ui/components/frame/workspace-rail";
 import { ListMessage } from "@/shared/ui/components/messages/list-message";
@@ -30,23 +32,29 @@ const LAYOUT_ITEMS: { value: ViewLayout; label: string }[] = [
 export function ViewsScreen({
   layout,
   spaceFilter,
+  query,
   title,
   notes,
   onLayoutChange,
   onSpaceChange,
+  onQueryChange,
+  onMoveStatus,
   onOpenNote,
   onNewNote,
 }: {
   layout: ViewLayout;
   spaceFilter: string;
+  query: string;
   title: string;
   notes: readonly FullNote[];
   onLayoutChange: (next: ViewLayout) => void;
   onSpaceChange: (space: string) => void;
+  onQueryChange: (q: string) => void;
+  onMoveStatus: (id: string, status: FullNote["status"]) => void;
   onOpenNote: (id: string) => void;
-  onNewNote: () => void;
+  onNewNote: (space?: string) => void;
 }) {
-  const [showPrefs, setShowPrefs] = useState(layout === "masonry" || layout === "grid");
+  const [showPrefs, setShowPrefs] = useState(false);
   const [prefs, setPrefs] = useState<CardFieldPrefs>({
     showPreview: true,
     showVisual: true,
@@ -58,7 +66,17 @@ export function ViewsScreen({
     compact: false,
   });
 
-  const filtered = spaceFilter === "all" ? notes : notes.filter((n) => n.space === spaceFilter);
+  const needle = query.trim().toLowerCase();
+  const filtered = notes.filter((n) => {
+    if (spaceFilter !== "all" && n.space !== spaceFilter) return false;
+    if (!needle) return true;
+    return (
+      n.title.toLowerCase().includes(needle) ||
+      n.body.toLowerCase().includes(needle) ||
+      n.space.toLowerCase().includes(needle) ||
+      n.tags.some((tag) => tag.toLowerCase().includes(needle))
+    );
+  });
 
   return (
     <Page
@@ -70,13 +88,17 @@ export function ViewsScreen({
           actions={[
             {
               value: "prefs",
-              label: showPrefs ? "Hide card fields" : "Customize fields",
+              label: showPrefs ? "Hide fields" : "Card fields",
               short: "Fields",
               icon: <SlidersHorizontalIcon />,
             },
             { value: "new", label: "New note", short: "New", icon: <PlusIcon />, primary: true },
           ]}
-          onAction={(a) => (a === "prefs" ? setShowPrefs((v) => !v) : onNewNote())}
+          onAction={(a) =>
+            a === "prefs"
+              ? setShowPrefs((v) => !v)
+              : onNewNote(spaceFilter === "all" ? undefined : spaceFilter)
+          }
         />
       }
       toolbar={
@@ -95,18 +117,39 @@ export function ViewsScreen({
                 </ChipToggle>
               ))}
             </SingleChoice>
-            <Select
-              label="Notebook filter"
-              value={spaceFilter}
-              options={[
-                { value: "all", label: "All notebooks" },
-                { value: "Money", label: "Money" },
-                { value: "Autumn Release", label: "Autumn Release" },
-                { value: "Household", label: "Household" },
-                { value: "Reading & Ideas", label: "Reading & Ideas" },
-              ]}
-              onValueChange={onSpaceChange}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                <Input
+                  aria-label="Filter notes"
+                  className="h-9 w-44 max-w-full bg-card"
+                  value={query}
+                  onValueChange={onQueryChange}
+                  placeholder="Filter…"
+                />
+                {query && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Clear filter"
+                    onClick={() => onQueryChange("")}
+                  >
+                    <XIcon />
+                  </Button>
+                )}
+              </div>
+              <Select
+                label="Notebook filter"
+                value={spaceFilter}
+                options={[
+                  { value: "all", label: "All notebooks" },
+                  { value: "Money", label: "Money" },
+                  { value: "Autumn Release", label: "Autumn Release" },
+                  { value: "Household", label: "Household" },
+                  { value: "Reading & Ideas", label: "Reading & Ideas" },
+                ]}
+                onValueChange={onSpaceChange}
+              />
+            </div>
           </div>
         </PageToolbar>
       }
@@ -114,7 +157,7 @@ export function ViewsScreen({
       {showPrefs && <CardPrefsPanel prefs={prefs} onChange={setPrefs} />}
 
       {filtered.length === 0 ? (
-        <ListMessage className="p-0">No notes match this notebook filter.</ListMessage>
+        <ListMessage className="p-0">No notes match this filter.</ListMessage>
       ) : layout === "list" ? (
         <ListLayoutView notes={filtered} prefs={prefs} onOpen={onOpenNote} />
       ) : layout === "grid" ? (
@@ -132,7 +175,12 @@ export function ViewsScreen({
       ) : layout === "table" ? (
         <TableLayoutView notes={filtered} onOpen={onOpenNote} />
       ) : layout === "board" ? (
-        <BoardLayoutView notes={filtered} prefs={prefs} onOpen={onOpenNote} />
+        <BoardLayoutView
+          notes={filtered}
+          prefs={prefs}
+          onOpen={onOpenNote}
+          onMoveStatus={onMoveStatus}
+        />
       ) : layout === "sections" ? (
         <SectionsLayoutView notes={filtered} onOpen={onOpenNote} />
       ) : (

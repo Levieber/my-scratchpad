@@ -1,4 +1,11 @@
-import { BookOpenIcon, ChevronDownIcon, ChevronRightIcon, FileTextIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BookOpenIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  FileTextIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import type { CardFieldPrefs } from "@/app/ui/components/dev/prototypes/reimagined-gallery-parts";
@@ -23,17 +30,19 @@ export function BoardLayoutView({
   notes,
   prefs,
   onOpen,
+  onMoveStatus,
 }: {
   notes: readonly FullNote[];
   prefs: CardFieldPrefs;
   onOpen: (id: string) => void;
+  onMoveStatus: (id: string, status: FullNote["status"]) => void;
 }) {
   return (
     <div
       data-slot="pad-full-board"
       className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-4"
     >
-      {STATUS_COLS.map((col) => {
+      {STATUS_COLS.map((col, colIdx) => {
         const items = notes.filter((n) => n.status === col.key);
         return (
           <section
@@ -47,7 +56,31 @@ export function BoardLayoutView({
             </div>
             <div className="flex flex-col gap-2.5">
               {items.map((n) => (
-                <NoteCardItem key={n.id} note={n} prefs={prefs} masonry={false} onOpen={onOpen} />
+                <div key={n.id} className="flex flex-col gap-1">
+                  <NoteCardItem note={n} prefs={prefs} masonry={false} onOpen={onOpen} />
+                  <div className="flex justify-end gap-1 px-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={colIdx === 0}
+                      aria-label={`Move ${n.title} left`}
+                      onClick={() => onMoveStatus(n.id, STATUS_COLS[colIdx - 1]!.key)}
+                    >
+                      <ArrowLeftIcon />
+                      Left
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={colIdx === STATUS_COLS.length - 1}
+                      aria-label={`Move ${n.title} right`}
+                      onClick={() => onMoveStatus(n.id, STATUS_COLS[colIdx + 1]!.key)}
+                    >
+                      Right
+                      <ArrowRightIcon />
+                    </Button>
+                  </div>
+                </div>
               ))}
             </div>
           </section>
@@ -124,11 +157,7 @@ export function PagesLayoutView({
   const spaces = ["Money", "Autumn Release", "Household", "Reading & Ideas"] as const;
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   return (
-    <PageSection
-      id="pages-tree"
-      title="Pages tree (nested under Notebooks)"
-      description="Every Space is a top-level Notebook page; subpages sit neatly inside it."
-    >
+    <PageSection id="pages-tree" title="Pages tree (nested under Notebooks)">
       <ul className="flex flex-col gap-2">
         {spaces.map((space) => {
           const children = notes.filter((n) => n.space === space);

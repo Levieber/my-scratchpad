@@ -22,36 +22,39 @@ function PrototypePage({ entries }: { entries: readonly [PrototypeEntry, ...Prot
   // Kept from one sketch to the next, so the same state of two directions is compared.
   const state = states.find((s) => s === chosenState) ?? states[0];
   const Sketch = entry.Component;
+  const standalone = entries.length === 1 && states.length === 0 && entry.frame === "fullscreen";
 
   return (
     <TooltipProvider delay={400}>
       <div className="flex h-dvh flex-col">
-        <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-3 py-2">
-          {entries.length > 1 && (
-            <Segmented aria-label="Sketch" value={slug} onValueChange={setSlug}>
-              {entries.map((e) => (
-                <SegmentedItem key={e.slug} value={e.slug}>
-                  {e.title}
-                </SegmentedItem>
-              ))}
-            </Segmented>
-          )}
-          {state !== undefined && states.length > 1 && (
-            <Segmented aria-label="State" value={state} onValueChange={setChosenState}>
-              {states.map((s) => (
-                <SegmentedItem key={s} value={s}>
-                  {s}
-                </SegmentedItem>
-              ))}
-            </Segmented>
-          )}
-          <ThemeSwitcher />
-          <p className="text-caption text-muted-foreground">
-            A sketch with sample data, not the final design.
-          </p>
-        </div>
+        {!standalone && (
+          <div className="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-3 py-2">
+            {entries.length > 1 && (
+              <Segmented aria-label="Sketch" value={slug} onValueChange={setSlug}>
+                {entries.map((e) => (
+                  <SegmentedItem key={e.slug} value={e.slug}>
+                    {e.title}
+                  </SegmentedItem>
+                ))}
+              </Segmented>
+            )}
+            {state !== undefined && states.length > 1 && (
+              <Segmented aria-label="State" value={state} onValueChange={setChosenState}>
+                {states.map((s) => (
+                  <SegmentedItem key={s} value={s}>
+                    {s}
+                  </SegmentedItem>
+                ))}
+              </Segmented>
+            )}
+            <ThemeSwitcher />
+            <p className="text-caption text-muted-foreground">
+              A sketch with sample data, not the final design.
+            </p>
+          </div>
+        )}
         <div className="min-h-0 flex-1">
-          <Sketch key={`${entry.slug} ${state}`} bare state={state} />
+          <Sketch key={`${entry.slug} ${state}`} bare={!standalone} state={state} />
         </div>
       </div>
       <Toaster theme={chosenTheme} position="bottom-center" />
