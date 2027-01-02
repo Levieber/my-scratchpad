@@ -8,6 +8,7 @@ import * as fc from "fast-check";
 import { noteLinked, sameTitle } from "@/modules/notes/domain/links";
 import { namedOnceSent } from "@/modules/offline/ui/helpers/named";
 import { baseOf, fieldsOf, Outbox } from "@/modules/offline/ui/helpers/outbox";
+import { localNote } from "@/modules/offline/ui/helpers/pending";
 import { Syncer } from "@/modules/offline/ui/helpers/sync";
 import type { Note } from "@/shared/domain/domain";
 
@@ -19,7 +20,10 @@ const anId = fc.constantFrom(...IDS);
 type Op =
   | { type: "write"; id: string; title: string }
   | { type: "type"; id: string }
+  | { type: "clear"; id: string }
   | { type: "delete"; id: string }
+  | { type: "undo"; id: string }
+  | { type: "trashed-elsewhere"; id: string }
   | { type: "renamed-elsewhere"; id: string; title: string }
   | { type: "sync" }
   | { type: "offline"; on: boolean }
@@ -28,7 +32,10 @@ type Op =
 const op = fc.oneof<fc.Arbitrary<Op>[]>(
   fc.record({ type: fc.constant("write" as const), id: anId, title: aTitle }),
   fc.record({ type: fc.constant("type" as const), id: anId }),
+  fc.record({ type: fc.constant("clear" as const), id: anId }),
   fc.record({ type: fc.constant("delete" as const), id: anId }),
+  fc.record({ type: fc.constant("undo" as const), id: anId }),
+  fc.record({ type: fc.constant("trashed-elsewhere" as const), id: anId }),
   fc.record({ type: fc.constant("renamed-elsewhere" as const), id: anId, title: aTitle }),
   fc.constant({ type: "sync" as const }),
   fc.record({ type: fc.constant("offline" as const), on: fc.boolean() }),
@@ -48,12 +55,13 @@ type State =
   | "renamed-away"
   | "renamed-elsewhere"
   | "deleted-here"
+  | "undone"
   | "not-known"
   | "lost-answer";
 
 law("a link opens the note it would if everything here were sent", {
   statement:
-    "Whatever edits, renames, deletes, lost connections and lost answers come in any order, a link names the note it names once the outbox is sent, or says that it can't tell which of several; it names none only when none has the title then, so following it never makes a second note.",
+    "Whatever edits, renames, deletes, lost connections and lost answers come in any order, a link names the note it names once the outbox is sent, or says that it isn't sure; it is sure that there is none only when none has the title then, so following it never makes a second note. A form finds the same notes by title.",
   authority:
     "src/modules/offline/ui/helpers/named.ts, by the rules of notesNamed in src/modules/notes/storage/note-links.ts",
   limits:
@@ -68,6 +76,7 @@ law("a link opens the note it would if everything here were sent", {
     "renamed-away",
     "renamed-elsewhere",
     "deleted-here",
+    "undone",
     "not-known",
     "lost-answer",
   ] as State[],
@@ -119,6 +128,46 @@ law("a link opens the note it would if everything here were sent", {
       },
     },
     {
+      name: "a note whose delete landed and was undone",
+      enters: ["undone"],
+      input: {
+        seeded: ["Plan"],
+        ops: [{ type: "delete", id: "n0" }, { type: "sync" }, { type: "undo", id: "n0" }],
+        target: "Plan",
+      },
+    },
+    {
+      name: "a note typed in here and put in the trash elsewhere",
+      enters: ["not-known"],
+      input: {
+        seeded: ["Plan"],
+        ops: [
+          { type: "type", id: "n0" },
+          { type: "trashed-elsewhere", id: "n0" },
+        ],
+        target: "Plan",
+      },
+    },
+    {
+      name: "a rename whose answer was lost, typed back",
+      enters: ["lost-answer", "not-known"],
+      input: {
+        seeded: ["Plan"],
+        ops: [
+          { type: "write", id: "n0", title: "Trip" },
+          { type: "lose-answer" },
+          { type: "sync" },
+          { type: "write", id: "n0", title: "Plan" },
+        ],
+        target: "Plan",
+      },
+    },
+    {
+      name: "a note of the server's cleared here, named by its id",
+      enters: [],
+      input: { seeded: ["Plan"], ops: [{ type: "clear", id: "n0" }], target: "n0" },
+    },
+    {
       name: "the latest of three deleted here",
       enters: ["deleted-here", "not-known"],
       input: {
@@ -136,8 +185,8 @@ law("a link opens the note it would if everything here were sent", {
     const syncer = new Syncer(outbox, server.remote, () => `copy-${++copies}`);
     for (const [i, title] of seeded.entries())
       await server.remote.create({ id: IDS[i]!, ...fields({ title, body: "seeded" }) });
-    // Deleted for good from this device's side: an editor can't type in it again.
-    const deleted = new Set<string>();
+    // Out of the editor's reach until Undo, which has the note as it was shown.
+    const deleted = new Map<string, Note>();
     let typed = 0;
     const shown = (id: string) => {
       const waiting = outbox.get(id);
@@ -153,16 +202,24 @@ law("a link opens the note it would if everything here were sent", {
       } else if (o.type === "renamed-elsewhere") {
         if (server.notes.has(o.id) && outbox.get(o.id)?.op !== "delete")
           server.edit(o.id, { title: o.title, author: "agent" });
+      } else if (o.type === "trashed-elsewhere") {
+        const note = server.notes.get(o.id);
+        if (note && server.notes.delete(o.id)) server.trash.set(o.id, note);
+      } else if (o.type === "undo") {
+        const note = deleted.get(o.id);
+        if (note) outbox.undelete(note);
+        deleted.delete(o.id);
       } else if (!deleted.has(o.id)) {
         const note = server.notes.get(o.id);
         const now = shown(o.id);
         if (o.type === "delete") {
           if (!now) continue;
-          deleted.add(o.id);
+          deleted.set(o.id, note ?? localNote(o.id, now));
           outbox.delete(o.id, note ? baseOf(note) : null);
         } else if (o.type === "write" || now) {
-          const title = o.type === "write" ? o.title : now!.title;
-          const text = fields({ title, body: `typed ${++typed}`, parent_id: null });
+          const title = o.type === "write" ? o.title : o.type === "type" ? now!.title : "";
+          const body = o.type === "clear" ? "" : `typed ${++typed}`;
+          const text = fields({ title, body, parent_id: null });
           outbox.save(o.id, text, note ? baseOf(note) : null);
         }
       }
@@ -170,9 +227,11 @@ law("a link opens the note it would if everything here were sent", {
     server.state.losesNext = false;
 
     const answer = serverNames(server.notes.values(), target);
-    const said = noteLinked(target, namedOnceSent(target, answer, outbox.all(), true));
+    const named = namedOnceSent(target, answer, outbox.all());
+    const said = noteLinked(target, named);
     for (const p of outbox.all()) {
       if (p.op === "delete") reach("deleted-here");
+      else if (p.back) reach("undone");
       else if (!p.base) reach("unsent");
       else if (!sameTitle(p.fields.title, p.base.title)) reach("renamed-away");
       else if (!sameTitle(server.notes.get(p.id)?.title ?? "", p.base.title))
@@ -183,10 +242,18 @@ law("a link opens the note it would if everything here were sent", {
     for (let run = 0; run < 3 && outbox.all().length; run++) await syncer.run();
     expect(outbox.all()).toEqual([]);
     const then = serverNames(server.notes.values(), target);
+    // Not sure, it says so where it names none, and starts no note.
+    if (!named.sure) return reach("not-known");
+    const ids = (notes: readonly { id: string }[]) => notes.map((n) => n.id).toSorted();
+    expect(ids(named.byTitle)).toEqual(ids(then.byTitle));
+    expect(named.byTitle.every((n) => sameTitle(n.title, target))).toBe(
+      then.byTitle.every((n) => sameTitle(n.title, target)),
+    );
     if (said === "ambiguous") {
       reach("not-known");
       expect(then.byTitle.length).toBeGreaterThan(1);
     } else expect(said?.id ?? null).toBe(then.link?.id ?? null);
+    return undefined;
   },
 });
 
@@ -197,13 +264,13 @@ describe("what a name stands for while changes wait", () => {
   test("a note made here and left empty names nothing, as it is never sent", () => {
     const outbox = new Outbox(null);
     outbox.save("n0", fields(), null);
-    expect(namedOnceSent("", none, outbox.all(), true).byTitle).toEqual([]);
+    expect(namedOnceSent("", none, outbox.all()).byTitle).toEqual([]);
   });
 
   test("an untitled note is named by its first line, as the server titles it", () => {
     const outbox = new Outbox(null);
     outbox.save("n0", fields({ body: "# Plan\n\nmore" }), null);
-    expect(namedOnceSent("plan", none, outbox.all(), true).link).toEqual(note("n0", "Plan"));
+    expect(namedOnceSent("plan", none, outbox.all()).link).toEqual(note("n0", "Plan"));
   });
 
   test("a form finds two notes of one title, whichever of them was sent", () => {
@@ -213,7 +280,6 @@ describe("what a name stands for while changes wait", () => {
       "Plan",
       { byId: null, byTitle: [note("n0", "Plan")], link: note("n0", "Plan") },
       outbox.all(),
-      true,
     );
     expect(named.byTitle.map((n) => n.id)).toEqual(["n0", "n1"]);
   });
@@ -221,6 +287,6 @@ describe("what a name stands for while changes wait", () => {
   test("an id is found whatever its capitals, as the server finds it", () => {
     const outbox = new Outbox(null);
     outbox.save("aB3", fields({ title: "Plan" }), null);
-    expect(namedOnceSent("ab3", none, outbox.all(), true).byId).toEqual(note("aB3", "Plan"));
+    expect(namedOnceSent("ab3", none, outbox.all()).byId).toEqual(note("aB3", "Plan"));
   });
 });

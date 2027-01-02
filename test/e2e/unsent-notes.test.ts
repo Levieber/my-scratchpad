@@ -121,13 +121,58 @@ describeE2E("notes the server doesn't have yet", () => {
     expect(new URL(page.url()).pathname).not.toBe(`/notes/${id}`);
   });
 
+  test("a link opens a note brought back by Undo while its restore waits", async () => {
+    const { id } = await app.api.create({ title: "Back soon", body: "undone" });
+    await app.api.create({ title: "Undoing", body: "See [[Back soon]]" });
+    const page = await app.open(1280);
+    await row(page, "Back soon").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await eventually(async () =>
+      expect((await fetch(new URL(`/api/notes/${id}`, app.server.url))).status).toBe(404),
+    );
+    await page.route(`**/api/notes/${id}/restore`, (route) => route.abort());
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await at(page, id);
+    await openNote(page, "Undoing");
+    await page.getByRole("button", { name: "Back soon", exact: true }).click();
+    await at(page, id);
+  });
+
+  test("offline, a form isn't sent to the one page of its title this device has read", async () => {
+    await app.api.create({ title: "Maybe two", body: "read here" });
+    await app.api.create({
+      title: "Unsure form",
+      body: [
+        "```pad-form",
+        'into = "Maybe two"',
+        'title = "name"',
+        "",
+        "[[field]]",
+        'name = "name"',
+        'label = "Name"',
+        'type = "text"',
+        "required = true",
+        "```",
+      ].join("\n"),
+    });
+    const page = await app.open(1280);
+    await openNote(page, "Unsure form");
+    const card = page.locator("[data-slot=pad-form]");
+    await card.getByRole("textbox", { name: "Name" }).fill("Lost entry");
+    await goOffline(page);
+    await card.getByRole("button").last().click();
+    await card.getByText(/^Not added/).waitFor();
+    expect(await unsent(page)).toEqual([]);
+  });
+
   test("offline, a link opens one made here; to a title not known it says so and starts none", async () => {
     const { page, id } = await withUnsent("Offline links", "Made offline");
     await write(page, "[[Made offline]] and [[Who knows]] ");
     await page.getByRole("tab", { name: "Read" }).click();
     await goOffline(page);
     await page.getByRole("button", { name: "Who knows", exact: true }).click();
-    await page.getByText("can't tell whether a note is titled “Who knows”").waitFor();
+    await page.getByText("Can't tell yet whether a note is titled “Who knows”").waitFor();
     expect(await page.getByPlaceholder("Title").inputValue()).toBe("Offline links");
     await page.getByRole("button", { name: "Made offline", exact: true }).click();
     await at(page, id);

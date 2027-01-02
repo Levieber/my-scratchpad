@@ -883,7 +883,7 @@ export const web: typeof en = {
     item: (n) => `Item ${n}`,
     createLinked: "Ainda não há nota: clique para criá-la",
     linkUnknown: (title) =>
-      `Offline: não dá para saber se há uma nota chamada “${title}”. Tente de novo quando voltar.`,
+      `Ainda não dá para saber se há uma nota chamada “${title}”. Tente de novo quando estiver online.`,
     subpages: "Subpáginas",
     subpage: "Subpágina",
     openInList: "Abrir na lista →",

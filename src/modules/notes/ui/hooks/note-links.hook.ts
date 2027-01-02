@@ -12,7 +12,7 @@ import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { noteLinked } from "@/modules/notes/domain/links";
 import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
-import { namedOnceSent } from "@/modules/offline/ui/helpers/named";
+import { waitsNamed } from "@/modules/offline/ui/helpers/named";
 import type { Pending } from "@/modules/offline/ui/helpers/outbox";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import { ruled } from "@/shared/domain/rules";
@@ -68,23 +68,18 @@ async function openLink(target: string, link: string) {
 export const followLink = (target: string, link: string) => void openLink(target, link);
 
 /**
- * A note's links as the server resolves them, once what waits here is sent: which name no note yet,
- * and following one to the note its look promised. A link the server hasn't answered for (written
- * since, or offline) is found as openLink finds it.
+ * A note's links as the server resolves them: which name no note yet, and following one to the
+ * note the server named, the same one its look promised. A link the server hasn't answered for
+ * (written since, or offline), or that a change waiting here bears on, is found as openLink finds it.
  */
 const readLinks = (links: ResolvedLink[], waiting: readonly Pending[]) => {
   const named = new Map(links.map((l) => [l.target, l.note]));
-  const opens = (target: string) => {
-    const note = named.get(target) ?? null;
-    const byId = note?.id === target ? note : null;
-    const answer = { byId, byTitle: note && !byId ? [note] : [], link: note };
-    return namedOnceSent(target, answer, waiting, true).link;
-  };
   return {
-    isMissing: (target: string) => named.get(target) === null && !opens(target),
+    isMissing: (target: string) => named.get(target) === null && !waitsNamed(target, waiting),
     follow: (target: string, link: string) => {
-      const note = opens(target);
-      if (note) void follow(note.id);
+      const note = named.get(target);
+      const changes = waitsNamed(target, waiting) || waiting.some((p) => p.id === note?.id);
+      if (note && !changes) void follow(note.id);
       else followLink(target, link);
     },
   };

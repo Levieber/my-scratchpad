@@ -20,13 +20,15 @@ export const formToday = () => today(timeZone());
 
 /**
  * The note a block's `into` or `from` names, from `host` (the note holding the block). Another
- * than `this` needs the server to say that there is none: what this device knows isn't all.
+ * than `this` needs the server's word on a title, now or kept: an entry put under the one page this
+ * device knows could be in the wrong one, and nobody would notice.
  */
 export async function namedPage(name: string, host: string) {
   if (name === "this") return pageFor(name, host, null, []);
-  const { byId, byTitle, sure } = await notesNamed(name);
+  const { byId, byTitle, sure, whole } = await notesNamed(name);
   const page = pageFor(name, host, byId, byTitle);
-  if (!page.ok && page.reason === "none" && !sure) throw new Offline();
+  const unsettled = page.ok ? page.id !== byId?.id && !whole : page.reason === "none" && !sure;
+  if (unsettled) throw new Offline();
   return page;
 }
 

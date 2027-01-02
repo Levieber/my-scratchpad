@@ -5,14 +5,18 @@ import { keys, queryClient } from "@/app/ui/helpers/queries";
 import type { NamedPages } from "@/modules/blocks/domain/forms";
 import { sameTitle } from "@/modules/notes/domain/links";
 import { cachedNote } from "@/modules/notes/ui/hooks/pages.hook";
-import { namedOnceSent } from "@/modules/offline/ui/helpers/named";
+import { namedOnceSent, waitsNamed } from "@/modules/offline/ui/helpers/named";
 import { outbox, syncer } from "@/modules/offline/ui/helpers/storage";
+import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 import { online } from "@/modules/offline/ui/hooks/online.hook";
 import type { LinkedNote } from "@/shared/domain/domain";
 import { NOTE_ID } from "@/shared/domain/ids";
 
-/** `sure`: the server said so now. Without it, naming no note means only that none is known here. */
-export type Named = NamedPages & { sure: boolean };
+/**
+ * `sure`: the server said so now. `whole`: every note with the title is there, as of the server's
+ * last answer about it; what the lists read here hold may be some of them.
+ */
+export type Named = NamedPages & { sure: boolean; whole: boolean };
 
 /** The notes titled `target` in the lists this device has read, the latest first. */
 function titledHere(target: string): LinkedNote[] {
@@ -44,40 +48,45 @@ function readHere(target: string): NamedPages {
   return { byId, byTitle, link: byId ?? byTitle[0] ?? null };
 }
 
-async function ask(target: string): Promise<Named> {
-  let kept: NamedPages | undefined;
+type Answer = { answer: NamedPages; from: "server" | "kept" | "lists" };
+
+async function ask(target: string): Promise<Answer> {
   try {
     const answer = await api.pagesNamed(target);
-    if (online.get()) return { ...answer, sure: true };
+    if (online.get()) return { answer, from: "server" };
     // The service worker answers what the server said last, and a note may have got the title since.
-    if (isNamed(answer)) kept = answer;
+    if (isNamed(answer)) return { answer, from: "kept" };
   } catch (e) {
     // Nothing more is asked after no answer in time, which would wait as long again.
-    if (e instanceof TimedOut) {
-      const here = namedOnceSent(target, readHere(target), outbox.all(), false);
-      if (!isNamed(here)) throw e;
-      return { ...here, sure: false };
-    }
+    if (e instanceof TimedOut && (isNamed(readHere(target)) || waitsNamed(target, outbox.all())))
+      return { answer: readHere(target), from: "lists" };
     if (!(e instanceof Offline)) throw e;
   }
-  kept ??= readHere(target);
-  if (!isNamed(kept) && NOTE_ID.test(target)) {
-    const note = await keptNote(target);
-    if (note) kept = { byId: note, byTitle: [], link: note };
-  }
-  return { ...kept, sure: false };
+  const here = readHere(target);
+  const note = !isNamed(here) && NOTE_ID.test(target) ? await keptNote(target) : null;
+  return { answer: note ? { byId: note, byTitle: [], link: note } : here, from: "lists" };
 }
 
-let landed = 0;
-syncer.onSettled(() => landed++);
+/** Whether a write that landed changes what `target` names, or a note the answer has. */
+function bears({ sent, note }: Outcome, target: string, { byId, byTitle }: NamedPages) {
+  const ids = new Set([sent.id, note?.id]);
+  return (
+    ids.has(target) ||
+    (note !== null && sameTitle(note.title, target)) ||
+    [byId, ...byTitle].some((n) => n && ids.has(n.id))
+  );
+}
 
 /** The notes `name` names, as if what waits here were sent. */
 export async function notesNamed(name: string): Promise<Named> {
   const target = name.trim();
   for (;;) {
-    const before = landed;
-    const { sure, ...answer } = await ask(target);
-    // What landed meanwhile has left the outbox, and the answer may be from before it.
-    if (landed === before) return { ...namedOnceSent(target, answer, outbox.all(), sure), sure };
+    const landed: Outcome[] = [];
+    const off = syncer.onSettled((outcome) => void landed.push(outcome));
+    const { answer, from } = await ask(target).finally(off);
+    // It has left the outbox, and the answer may be from before it: each can ask again only once.
+    if (landed.some((outcome) => bears(outcome, target, answer))) continue;
+    const { sure, ...named } = namedOnceSent(target, answer, outbox.all());
+    return { ...named, sure: sure && from === "server", whole: sure && from !== "lists" };
   }
 }
