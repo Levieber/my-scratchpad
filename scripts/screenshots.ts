@@ -138,6 +138,10 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
       : undefined;
     const seeded = (await scenario.seed?.(api, { url: server.url, bucket })) as S;
     const shots = typeof scenario.shots === "function" ? scenario.shots(seeded) : scenario.shots;
+    // One that changes what is there, or reads what another changed, waits for those before it.
+    const inOrder = clock || shots.some((shot) => shot.before || typeof shot.path === "function");
+    /** Which shots wrote to each note, to name two that may run at once and edit the same one. */
+    const writers = new Map<string, Set<string>>();
     const take = async (shot: Shot) => {
       await shot.before?.(api);
       let context: BrowserContext | undefined;
@@ -157,6 +161,11 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
         if (clock) await context.clock.setFixedTime(Date.now());
         const page = await context.newPage();
         page.setDefaultTimeout(WAIT_MS);
+        page.on("request", (request) => {
+          if (/^(GET|HEAD|OPTIONS)$/.test(request.method())) return;
+          const note = /^\/api\/notes\/([^/]+)/.exec(new URL(request.url()).pathname)?.[1];
+          if (note) writers.set(note, (writers.get(note) ?? new Set()).add(shot.name));
+        });
         await page.goto(typeof shot.path === "function" ? shot.path() : shot.path);
         await shot.act?.(page);
         // Fonts and Base UI's transitions settle before the picture.
@@ -171,15 +180,36 @@ export async function shoot<S>(scenario: Scenario<S>, out: string): Promise<stri
         await context?.close();
       }
     };
-    // One that changes what is there, or reads what another changed, waits for those before it.
-    const inOrder = clock || shots.some((shot) => shot.before || typeof shot.path === "function");
+    // Told whether or not this run's timing made them collide, so it fails on every run, not on some.
+    const sharedEdit = () => {
+      if (inOrder) return undefined;
+      const shared = [...writers].find(([, names]) => names.size > 1);
+      if (!shared) return undefined;
+      const [note, names] = shared;
+      // In the scenario's order, whichever of them sent its request first.
+      const [first, second] = shots.filter(({ name }) => names.has(name)).map(({ name }) => name);
+      return `The shots "${first}" and "${second}" both edit the note ${note}, and shots run ${AT_ONCE} at once: give each a note of its own from \`seed\``;
+    };
     const waiting = [...shots.entries()];
-    await Promise.all(
+    let failure: unknown;
+    let failed = false;
+    await Promise.allSettled(
       Array.from({ length: inOrder ? 1 : AT_ONCE }, async () => {
-        for (let next = waiting.shift(); next; next = waiting.shift())
-          written[next[0]] = await take(next[1]);
+        for (let next = waiting.shift(); next && !failed; next = waiting.shift()) {
+          try {
+            written[next[0]] = await take(next[1]);
+          } catch (cause) {
+            if (!failed) {
+              failed = true;
+              failure = cause;
+            }
+          }
+        }
       }),
     );
+    const message = sharedEdit();
+    if (message) throw new Error(message, failed ? { cause: failure } : undefined);
+    if (failed) throw failure;
   } finally {
     await chrome.close();
     await server.stop();
