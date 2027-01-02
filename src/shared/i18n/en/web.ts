@@ -413,6 +413,8 @@ export const web = {
     requestId: (id: string) => `(request ${id})`,
     requestIdCopied: "Request id copied",
     requestIdNotCopied: "Couldn't copy: select the id and copy it",
+    unsettled:
+      "Can't tell yet which note this is: a change hasn't reached the server. Try again in a moment.",
     serverDown: "The server isn’t available right now. Try again in a moment.",
     notDone: "It didn’t go through. You can try again.",
     signInOffline: "Can't reach the server. Try again when you're online.",

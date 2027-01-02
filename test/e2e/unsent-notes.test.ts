@@ -52,6 +52,19 @@ describeE2E("notes the server doesn't have yet", () => {
     await page.getByLabel("Body").fill("");
     await page.getByLabel("Body").pressSequentially(text);
   };
+  const formInto = (title: string) =>
+    [
+      "```pad-form",
+      `into = "${title}"`,
+      'title = "name"',
+      "",
+      "[[field]]",
+      'name = "name"',
+      'label = "Name"',
+      'type = "text"',
+      "required = true",
+      "```",
+    ].join("\n");
   const at = (page: Page, id: string) =>
     eventually(() => expect(new URL(page.url()).pathname).toBe(`/notes/${id}`));
 
@@ -64,18 +77,7 @@ describeE2E("notes the server doesn't have yet", () => {
   });
 
   test("a form puts its entries under it by its title", async () => {
-    const form = [
-      "```pad-form",
-      'into = "Entries here"',
-      'title = "name"',
-      "",
-      "[[field]]",
-      'name = "name"',
-      'label = "Name"',
-      'type = "text"',
-      "required = true",
-      "```",
-    ].join("\n");
+    const form = formInto("Entries here");
     const { page, id } = await withUnsent("Form", "Entries here", "the page", form);
     const card = page.locator("[data-slot=pad-form]");
     await card.getByRole("textbox", { name: "Name" }).fill("First entry");
@@ -159,22 +161,65 @@ describeE2E("notes the server doesn't have yet", () => {
     await at(page, id);
   });
 
+  test("online, a form whose page a waiting change leaves in doubt says so, not to get online", async () => {
+    const { id } = await app.api.create({ title: "Doubted", body: "here" });
+    await app.api.create({ title: "Doubting", body: formInto("Doubted") });
+    const page = await app.open(1280);
+    await openNote(page, "Doubted");
+    await page.route(`**/api/notes/${id}`, (route) =>
+      route.request().method() === "GET" ? route.fallback() : route.abort(),
+    );
+    await write(page, "typed while it is renamed elsewhere ");
+    await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
+    await app.api.update(id, { title: "Taken" });
+    await openNote(page, "Doubting");
+    await page.getByRole("tab", { name: "Read" }).click();
+    const card = page.locator("[data-slot=pad-form]");
+    await card.getByRole("textbox", { name: "Name" }).fill("Kept");
+    await card.getByRole("button").last().click();
+    await card.getByText(/^Not added: Can't tell yet which note this is/).waitFor();
+  });
+
+  test("offline after a reload, links go by what the service worker kept", async () => {
+    const { id } = await app.api.create({ title: "Read before", body: "kept" });
+    const { id: host } = await app.api.create({
+      title: "Kept host",
+      body: "See [[Read before]] and [[Never there]]",
+    });
+    const context = await app.browser.newContext({
+      baseURL: app.server.url.href,
+      viewport: { width: 1280, height: 800 },
+      serviceWorkers: "allow",
+      locale: "en-US",
+    });
+    try {
+      context.setDefaultTimeout(10_000);
+      const page = await context.newPage();
+      await page.goto(`/notes/${id}`);
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.goto(`/notes/${host}`);
+      const links = page.waitForResponse(`**/api/notes/${host}/links`);
+      await page.reload();
+      await links;
+      await page.getByRole("button", { name: /^Never there \(No note yet/ }).waitFor();
+      await context.setOffline(true);
+      await page.reload();
+      // Without the promise that a click creates it, which only the server can back.
+      await page.getByRole("button", { name: "Never there", exact: true }).click();
+      await page.getByText(/Can't tell yet whether a note is titled “Never there”/).waitFor();
+      await at(page, host);
+      await page.getByRole("button", { name: "Read before", exact: true }).click();
+      await at(page, id);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("offline, a form isn't sent to the one page of its title this device has read", async () => {
     await app.api.create({ title: "Maybe two", body: "read here" });
     await app.api.create({
       title: "Unsure form",
-      body: [
-        "```pad-form",
-        'into = "Maybe two"',
-        'title = "name"',
-        "",
-        "[[field]]",
-        'name = "name"',
-        'label = "Name"',
-        'type = "text"',
-        "required = true",
-        "```",
-      ].join("\n"),
+      body: formInto("Maybe two"),
     });
     const page = await app.open(1280);
     await openNote(page, "Unsure form");

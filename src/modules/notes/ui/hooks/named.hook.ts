@@ -1,6 +1,14 @@
 // What a name stands for: the one answer that links and forms act on, from the server, the outbox
 // and what this device kept.
-import { api, isRefusal, type Note, Offline, TimedOut, Unauthorized } from "@/app/ui/helpers/api";
+import {
+  api,
+  isRefusal,
+  type Note,
+  Offline,
+  TimedOut,
+  Unauthorized,
+  Unsettled,
+} from "@/app/ui/helpers/api";
 import { keys, queryClient } from "@/app/ui/helpers/queries";
 import type { NamedPages } from "@/modules/blocks/domain/forms";
 import { sameTitle } from "@/modules/notes/domain/links";
@@ -13,10 +21,11 @@ import type { LinkedNote } from "@/shared/domain/domain";
 import { NOTE_ID } from "@/shared/domain/ids";
 
 /**
- * `sure`: the server said so now. `whole`: every note with the title is there, as of the server's
- * last answer about it; what the lists read here hold may be some of them.
+ * `doubt`: why this may not be so, as a failure to tell the person; null when the server said so now.
+ * `whole`: every note with the title is there, as of the server's last answer about it; what the
+ * lists read here hold may be some of them.
  */
-export type Named = NamedPages & { sure: boolean; whole: boolean };
+export type Named = NamedPages & { doubt: unknown; whole: boolean };
 
 /** The notes titled `target` in the lists this device has read, the latest first. */
 function titledHere(target: string): LinkedNote[] {
@@ -48,25 +57,27 @@ function readHere(target: string): NamedPages {
   return { byId, byTitle, link: byId ?? byTitle[0] ?? null };
 }
 
-type Answer = { answer: NamedPages; from: "server" | "kept" | "lists" };
+/** `failure`: why the server itself didn't say it now. */
+type Answer = { answer: NamedPages; from: "server" | "kept" | "lists"; failure: unknown };
 
 async function ask(target: string): Promise<Answer> {
   try {
     const answer = await api.pagesNamed(target);
-    if (online.get()) return { answer, from: "server" };
+    if (online.get()) return { answer, from: "server", failure: null };
     // The service worker answers what the server said last, and a note may have got the title since.
-    if (isNamed(answer)) return { answer, from: "kept" };
+    if (isNamed(answer)) return { answer, from: "kept", failure: new Offline() };
   } catch (e) {
     // What waits here is known without the server, which may be failing for the same reason it waits.
     const here = waitsNamed(target, outbox.all()) && !isRefusal(e) && !(e instanceof Unauthorized);
     // Nothing more is asked after no answer in time, which would wait as long again.
     if (here || (e instanceof TimedOut && isNamed(readHere(target))))
-      return { answer: readHere(target), from: "lists" };
+      return { answer: readHere(target), from: "lists", failure: e };
     if (!(e instanceof Offline)) throw e;
   }
   const here = readHere(target);
   const note = !isNamed(here) && NOTE_ID.test(target) ? await keptNote(target) : null;
-  return { answer: note ? { byId: note, byTitle: [], link: note } : here, from: "lists" };
+  const answer = note ? { byId: note, byTitle: [], link: note } : here;
+  return { answer, from: "lists", failure: new Offline() };
 }
 
 /** Whether a write that landed changes what `target` names, or a note the answer has. */
@@ -85,10 +96,11 @@ export async function notesNamed(name: string): Promise<Named> {
   for (;;) {
     const landed: Outcome[] = [];
     const off = syncer.onSettled((outcome) => void landed.push(outcome));
-    const { answer, from } = await ask(target).finally(off);
+    const { answer, from, failure } = await ask(target).finally(off);
     // It has left the outbox, and the answer may be from before it: each can ask again only once.
     if (landed.some((outcome) => bears(outcome, target, answer))) continue;
-    const { sure, ...named } = namedOnceSent(target, answer, outbox.all());
-    return { ...named, sure: sure && from === "server", whole: sure && from !== "lists" };
+    const { sure, ...named } = namedOnceSent(target, answer, outbox.all(), from === "lists");
+    const doubt = failure ?? (sure ? null : new Unsettled());
+    return { ...named, doubt, whole: sure && from !== "lists" };
   }
 }

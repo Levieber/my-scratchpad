@@ -1,4 +1,3 @@
-import { Offline } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import {
@@ -25,10 +24,12 @@ export const formToday = () => today(timeZone());
  */
 export async function namedPage(name: string, host: string) {
   if (name === "this") return pageFor(name, host, null, []);
-  const { byId, byTitle, sure, whole } = await notesNamed(name);
+  const { byId, byTitle, doubt, whole } = await notesNamed(name);
   const page = pageFor(name, host, byId, byTitle);
-  const unsettled = page.ok ? page.id !== byId?.id && !whole : page.reason === "none" && !sure;
-  if (unsettled) throw new Offline();
+  const unsettled = page.ok
+    ? page.id !== byId?.id && !whole
+    : page.reason === "none" && doubt !== null;
+  if (unsettled) throw doubt;
   return page;
 }
 

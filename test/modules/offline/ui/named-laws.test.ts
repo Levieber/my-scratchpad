@@ -273,8 +273,12 @@ law("a link opens the note it would if everything here were sent", {
     server.state.losesNext = false;
 
     const answer = serverNames(server.notes.values(), target);
-    const named = namedOnceSent(target, answer, outbox.all());
-    const said = noteLinked(target, named);
+    // The server gives the notes with a title in no order, and the lists here the latest first.
+    const unordered = { ...answer, byTitle: answer.byTitle.toReversed() };
+    const answers = [
+      namedOnceSent(target, unordered, outbox.all()),
+      namedOnceSent(target, answer, outbox.all(), true),
+    ];
     for (const p of outbox.all()) {
       if (p.op === "delete") reach("deleted-here");
       else if (p.back) reach("undone");
@@ -288,17 +292,23 @@ law("a link opens the note it would if everything here were sent", {
     for (let run = 0; run < 3 && outbox.all().length; run++) await syncer.run();
     expect(outbox.all()).toEqual([]);
     const then = serverNames(server.notes.values(), target);
-    // Not sure, it says so where it names none, and starts no note.
-    if (!named.sure) return reach("not-known");
-    const ids = (notes: readonly { id: string }[]) => notes.map((n) => n.id).toSorted();
-    expect(ids(named.byTitle)).toEqual(ids(then.byTitle));
-    expect(named.byTitle.every((n) => sameTitle(n.title, target))).toBe(
-      then.byTitle.every((n) => sameTitle(n.title, target)),
-    );
-    if (said === "ambiguous") {
-      reach("not-known");
-      expect(then.byTitle.length).toBeGreaterThan(1);
-    } else expect(said?.id ?? null).toBe(then.link?.id ?? null);
+    for (const named of answers) {
+      // Not sure, it says so where it names none, and starts no note.
+      if (!named.sure) {
+        reach("not-known");
+        continue;
+      }
+      const ids = (notes: readonly { id: string }[]) => notes.map((n) => n.id).toSorted();
+      expect(ids(named.byTitle)).toEqual(ids(then.byTitle));
+      expect(named.byTitle.every((n) => sameTitle(n.title, target))).toBe(
+        then.byTitle.every((n) => sameTitle(n.title, target)),
+      );
+      const said = noteLinked(target, named);
+      if (said === "ambiguous") {
+        reach("not-known");
+        expect(then.byTitle.length).toBeGreaterThan(1);
+      } else expect(said?.id ?? null).toBe(then.link?.id ?? null);
+    }
     return undefined;
   },
 });
@@ -317,6 +327,15 @@ describe("what a name stands for while changes wait", () => {
     const outbox = new Outbox(null);
     outbox.save("n0", fields({ body: "# Plan\n\nmore" }), null);
     expect(namedOnceSent("plan", none, outbox.all()).link).toEqual(note("n0", "Plan"));
+  });
+
+  test("the latest of three deleted here leaves the next one named, where their order is known", () => {
+    const outbox = new Outbox(null);
+    outbox.delete("n2");
+    const byTitle = ["n2", "n1", "n0"].map((id) => note(id, "Plan"));
+    const answer = { byId: null, byTitle, link: byTitle[0]! };
+    expect(namedOnceSent("Plan", answer, outbox.all(), true).link?.id).toBe("n1");
+    expect(namedOnceSent("Plan", answer, outbox.all()).link).toBeUndefined();
   });
 
   test("a form finds two notes of one title, whichever of them was sent", () => {

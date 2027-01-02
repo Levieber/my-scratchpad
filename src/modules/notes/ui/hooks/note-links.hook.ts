@@ -3,7 +3,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toast } from "sonner";
 
-import { api, type ResolvedLink, unlessGone } from "@/app/ui/helpers/api";
+import { api, Offline, type ResolvedLink, unlessGone } from "@/app/ui/helpers/api";
 import { handle } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS } from "@/app/ui/helpers/queries";
 import { newNote } from "@/app/ui/hooks/focus";
@@ -14,6 +14,7 @@ import { noteLinked } from "@/modules/notes/domain/links";
 import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
 import { waitsNamed } from "@/modules/offline/ui/helpers/named";
 import type { Pending } from "@/modules/offline/ui/helpers/outbox";
+import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import { ruled } from "@/shared/domain/rules";
 import { wordRule } from "@/shared/i18n";
@@ -56,7 +57,8 @@ async function openLink(target: string, link: string) {
     if (note === "ambiguous")
       toast.error(wordRule(dictionary, ruled("noteAmbiguous", target)), { id: "link" });
     else if (note) await follow(note.id);
-    else if (named.sure) newNote({ title: target });
+    else if (!named.doubt) newNote({ title: target });
+    else if (!(named.doubt instanceof Offline)) handle(named.doubt);
     else toast.warning(t.editor.linkUnknown(target), { id: "link" });
   } catch (e) {
     if (wanted()) handle(e);
@@ -72,10 +74,11 @@ export const followLink = (target: string, link: string) => void openLink(target
  * note the server named, the same one its look promised. A link the server hasn't answered for
  * (written since, or offline), or that a change waiting here bears on, is found as openLink finds it.
  */
-const readLinks = (links: ResolvedLink[], waiting: readonly Pending[]) => {
+const readLinks = (links: ResolvedLink[], waiting: readonly Pending[], reached: boolean) => {
   const named = new Map(links.map((l) => [l.target, l.note]));
   return {
-    isMissing: (target: string) => named.get(target) === null && !waitsNamed(target, waiting),
+    isMissing: (target: string) =>
+      reached && named.get(target) === null && !waitsNamed(target, waiting),
     follow: (target: string, link: string) => {
       const note = named.get(target);
       const changes = waitsNamed(target, waiting) || waiting.some((p) => p.id === note?.id);
@@ -88,15 +91,16 @@ const readLinks = (links: ResolvedLink[], waiting: readonly Pending[]) => {
 /**
  * The links in note `id` (`GET …/links`). Undefined until the server answers, and for a note it
  * hasn't seen: a link is drawn missing only when the server says so, never because it couldn't
- * be asked.
+ * be asked: offline, the answer the service worker kept may be from before the note was made.
  */
 export function useNoteLinks(id: string | undefined) {
   const asked = useOnServer(id);
   const waiting = usePending();
+  const reached = useOnline();
   const { data } = useQuery({
     queryKey: keys.links(asked ?? null),
     queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
-  return useMemo(() => data && readLinks(data, waiting), [data, waiting]);
+  return useMemo(() => data && readLinks(data, waiting, reached), [data, waiting, reached]);
 }

@@ -36,6 +36,8 @@ export const waitsNamed = (target: string, waiting: readonly Pending[]) =>
  * (`GET /api/notes/named`) and what waits. A note that an edit changes is updated by it, so the last
  * sent of those with a title is the latest, which a link opens.
  *
+ * `ordered`: `byTitle` is the latest first, as the lists here give it and the server doesn't.
+ *
  * `sure` is false when the two don't settle it: an edit leaves a title alone, and the server
  * doesn't have the note under it. Renamed elsewhere, it keeps that name; in the trash, it comes back
  * with this one.
@@ -44,6 +46,7 @@ export function namedOnceSent(
   name: string,
   { byId, byTitle, link }: NamedPages,
   waiting: readonly Pending[],
+  ordered = false,
 ): NamedPages & { sure: boolean } {
   const target = name.trim();
   // A note made here and left empty is never sent: where an earlier text of it arrived, that stays.
@@ -79,9 +82,11 @@ export function namedOnceSent(
     const last = titledHere.findLastIndex((n) => n.place === "latest");
     const unknown = titledHere.slice(last + 1).filter((n) => n.place === "unknown");
     if (!unknown.length && last >= 0) return noteOf(titledHere[last]!);
-    const named = titledNow.find((n) => n.id === link?.id);
+    const isNow = (n: LinkedNote) => titledNow.some(({ id }) => id === n.id);
+    const first = link && isNow(link) ? link : ordered ? byTitle.find(isNow) : undefined;
+    const named = titledNow.find((n) => n.id === first?.id);
     // The latest on the server stays so, whether an edit of it changes it or not.
-    const settled = unknown.every((n) => n.id === link?.id) && last < 0;
+    const settled = unknown.every((n) => n.id === first?.id) && last < 0;
     if (named && settled) return named;
     // The one the server named is gone or may be older by then, and which of the others is the
     // latest isn't known.

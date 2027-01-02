@@ -22,6 +22,9 @@ export class TimedOut extends Error {
   }
 }
 
+/** The server answered, and a change that hasn't reached it yet may make the answer another. */
+export class Unsettled extends Error {}
+
 /** Work of many requests that was cut on the way; its message is the person's words for how far it got. */
 export class Interrupted extends Error {}
 
@@ -96,6 +99,7 @@ export const withReportableId = (words: string, e: unknown) => {
 export const wording = (e: unknown) => {
   if (e instanceof ApiError || e instanceof Interrupted) return e.message;
   if (e instanceof TimedOut) return t.shell.timedOut;
+  if (e instanceof Unsettled) return t.shell.unsettled;
   return e instanceof Offline ? t.shell.signInOffline : t.shell.notDone;
 };
 
