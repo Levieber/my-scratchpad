@@ -3,7 +3,14 @@
 import * as Effect from "effect/Effect";
 
 import { ApiError } from "@/client/client";
-import { type Apart, apartSaid, clashIn } from "@/shared/domain/apart";
+import {
+  type Apart,
+  apartSaid,
+  clashIn,
+  type Needed,
+  neededSaid,
+  noneOf,
+} from "@/shared/domain/apart";
 
 import type { ToolName } from "./answers";
 
@@ -45,6 +52,8 @@ export const APART: Partial<Record<ToolName, Apart>> = {
   },
   scratchpad_totals: { query: [], group: [], formula: [], input: [], sort: [], tz: [] },
   scratchpad_get: {
+    id: [],
+    link: ["id"],
     section: [],
     lines: ["section"],
     from_char: [],
@@ -96,34 +105,41 @@ export const APART: Partial<Record<ToolName, Apart>> = {
   scratchpad_share: { embeds: [], links: [], address: [], tz: [] },
 };
 
+/** The arguments of a tool of which one has to be given, though each may be left out. */
+export const NEEDED: Partial<Record<ToolName, Needed>> = { scratchpad_get: ["id", "link"] };
+
 const quoted = (name: string) => `\`${name}\``;
 
-/** What a tool's description says of its arguments that can't go together: "" when all can. */
+/** What a tool's description says of which arguments it needs and which can't go together. */
 export const apartText = (tool: ToolName) => {
-  const said = apartSaid(APART[tool] ?? {}, quoted);
+  const said = [neededSaid(NEEDED[tool] ?? [], quoted), apartSaid(APART[tool] ?? {}, quoted)]
+    .filter(Boolean)
+    .join(" ");
   return said && ` ${said}`;
 };
 
-/** `handlers`, refusing arguments that can't go together before anything is asked of the server. */
+/** The code of a call whose arguments don't fit the tool, one it needs left out included. */
+export const INVALID = "invalidArguments";
+
+const refused = (code: string, message: string) =>
+  Effect.fail(new ApiError({ status: 400, code, message }));
+
+/** `handlers`, refusing arguments that can't go together, or lack a needed one, before anything is asked of the server. */
 export const keptApart = <H extends object>(handlers: H): H =>
   Object.fromEntries(
     Object.entries(handlers).map(([tool, handle]) => [
       tool,
       (args: Record<string, unknown> | undefined, ...rest: unknown[]) => {
         // `false` asks for nothing, so it is as good as left out.
-        const clash = clashIn(
-          APART[tool as ToolName] ?? {},
-          (name) => args?.[name] !== undefined && args[name] !== false,
-        );
-        if (!clash) return handle(args, ...rest);
-        const [name, other] = clash.map(quoted);
-        return Effect.fail(
-          new ApiError({
-            status: 400,
-            code: "invalidParam",
-            message: `${name} can't go with ${other}: leave one of them out.`,
-          }),
-        );
+        const isGiven = (name: string) => args?.[name] !== undefined && args[name] !== false;
+        const clash = clashIn(APART[tool as ToolName] ?? {}, isGiven);
+        if (clash) {
+          const [name, other] = clash.map(quoted);
+          return refused("invalidParam", `${name} can't go with ${other}: leave one of them out.`);
+        }
+        const needed = NEEDED[tool as ToolName] ?? [];
+        if (noneOf(needed, isGiven)) return refused(INVALID, neededSaid(needed, quoted));
+        return handle(args, ...rest);
       },
     ]),
   ) as H;

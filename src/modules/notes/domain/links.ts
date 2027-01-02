@@ -1,6 +1,8 @@
 // Links between notes: `[[Note title]]`, `[[id]]`, or `[[target|what it reads as]]`, pad's
 // markdown extension (blocks/domain/markdown.ts). Pure, so the server finds backlinks and rewrites links
 // on rename, and the PWA renders links by the same reading.
+import type { LinkedNote } from "@/shared/domain/domain";
+
 import { inFences } from "./checklist";
 
 export type NoteLink = { target: string; text: string };
@@ -112,3 +114,25 @@ export const namesNote = (target: string, note: { id: string; title: string }) =
 export const titleKey = (title: string) => title.trim().toLowerCase();
 
 export const sameTitle = (a: string, b: string) => titleKey(a) === titleKey(b);
+
+/**
+ * The note a link to `target` opens, as `GET /api/notes/named` answered it. Without the server's
+ * `link` (an older one), several notes with the title are `ambiguous`: which is the latest isn't
+ * known, and a guess could open another note than the link does elsewhere.
+ */
+export function noteLinked(
+  target: string,
+  {
+    byId,
+    byTitle,
+    link,
+  }: {
+    byId: LinkedNote | null;
+    byTitle: readonly LinkedNote[];
+    link?: LinkedNote | null | undefined;
+  },
+): LinkedNote | "ambiguous" | null {
+  if (link !== undefined) return link;
+  if (byId?.id === target.trim()) return byId;
+  return byTitle.length > 1 ? "ambiguous" : (byTitle[0] ?? null);
+}

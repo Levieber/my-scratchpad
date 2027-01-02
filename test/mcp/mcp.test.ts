@@ -6,7 +6,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { memoryBucket, ROOT, spawnEnv, type TestServer, testServer } from "@test/support";
 import * as Tool from "effect/ai/Tool";
 
-import { APART } from "@/mcp/apart";
+import { APART, NEEDED } from "@/mcp/apart";
 import { Notes } from "@/mcp/tools";
 import { COMPONENT_NAMES } from "@/modules/blocks/domain/components";
 
@@ -999,6 +999,8 @@ describe("MCP server", () => {
   test("arguments that can't go together are told in the description, and refused by name", async () => {
     // One value for each argument that can't go with another.
     const values: Record<string, unknown> = {
+      id: "any",
+      link: "May",
       section: "May",
       lines: "1-2",
       from_char: 1,
@@ -1030,6 +1032,28 @@ describe("MCP server", () => {
     expect(server.logs).toHaveLength(since);
     const { id } = (await call("scratchpad_create", { body: "# Short\ntext" })).data;
     expect((await call("scratchpad_get", { id, full: false, lines: "2" })).data.part).toBe("text");
+  });
+
+  test("arguments of which one is needed are told in the description, and a call with none is refused by name", async () => {
+    const { tools } = await mcp.listTools();
+    const since = server.logs.length;
+    for (const [name, needed] of Object.entries(NEEDED)) {
+      const said = `Give ${needed.map((arg) => `\`${arg}\``).join(" or ")}.`;
+      expect(tools.find((t) => t.name === name)!.description).toContain(said);
+      const none = await call(name, {});
+      expect(none.failure).toMatchObject({ error: "invalidArguments", message: said });
+    }
+    expect(server.logs).toHaveLength(since);
+  });
+
+  test("`link` reads the note a [[link]] opens, whole or in part, and says when it names none", async () => {
+    const { id } = (await call("scratchpad_create", { title: "→ ???", body: "# One\ntext" })).data;
+    expect((await call("scratchpad_get", { link: "→ ???" })).data).toMatchObject({ id });
+    expect((await call("scratchpad_get", { link: id, lines: "2" })).data.part).toBe("text");
+    const none = await call("scratchpad_get", { link: "Nobody's title" });
+    expect(none.failure.error).toBe("noteNotFound");
+    expect(none.text).toContain('"Nobody\'s title"');
+    expect(none.text).toContain("scratchpad_search");
   });
 
   // `pad mcp` is updated apart from the server, so a number of the server's may be wrong here.

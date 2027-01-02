@@ -164,13 +164,22 @@ export const noteRoutes = (resource: Resource) => [
 
   // The note an id names and those titled so, for a `pad-form`'s `into` and the `from` of a
   // `pad-history` or `pad-chart`: a search reads `#` and `in:` as operators and can't find a
-  // title of symbols.
+  // title of symbols. `link` is the one a `[[link]]` opens, which the other two can't tell: an id
+  // is found there whatever its capitals, and titles shared by several notes are in no order.
   resource("/api/notes/named", "notes:read:self", {
     GET: Effect.gen(function* () {
       const store = yield* UserStore;
       const name = searchParams(yield* request).get("name");
       if (!name) return yield* refuse("invalidParam", 400, ruled("nameRequired"));
-      return yield* polled(store.version, store.pagesNamed(name));
+      const target = name.trim();
+      return yield* polled(
+        store.version,
+        Effect.gen(function* () {
+          const pages = yield* store.pagesNamed(name);
+          const linked = yield* store.notesNamed(target ? [target] : []);
+          return { ...pages, link: linked.get(target) ?? null };
+        }),
+      );
     }),
   }),
 

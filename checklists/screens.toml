@@ -95,6 +95,19 @@ try = "Fail the request, go offline, and fail the third of five deletes: `Failed
 test = "test/e2e/failed-reads.test.ts"
 
 [[check]]
+area = "What the service worker kept"
+when = ["src/modules/*/ui/{helpers,hooks}/**", "src/app/ui/{helpers,hooks}/**", "public/sw.js"]
+ask = "Offline after a reload, does it still find what the device read on another day, and does an old answer pass for a fresh one?"
+try = "In a browser with the service worker on, since the browser tests block it by default: open a note, go offline, reload and do the task, so that memory is empty and only the kept answers are left. Then do it with a kept \"there is none\" about something read since"
+fix = "Ask for the thing itself too, which the worker may have kept, and while offline take \"none\" as not known. Hold it with a browser test that has the worker on: those below hold only what every screen shares"
+test = [
+  "test/app/ui/service-worker.test.ts",
+  "test/modules/offline/ui/offline-cache.test.ts",
+  "test/e2e/note-address.test.ts",
+  "test/e2e/stale.test.ts",
+]
+
+[[check]]
 area = "What can't be undone"
 when = ["src/modules/*/ui/components/**", "src/cli/commands/**"]
 ask = "Does it say what will go, and ask, before deleting for good?"

@@ -90,3 +90,56 @@ test("a server from before notes were read in parts is named as older", async ()
   expect(code).toBe(1);
   expect(err).toContain("server is older");
 });
+
+test("--link prints the note a [[link]] opens, and takes what an id does", async () => {
+  const symbols = (await apiOn(server.url)("POST", "/api/notes", {
+    title: "???",
+    body: "first\nsecond",
+  })) as Note;
+  const [body, line, byId] = await Promise.all([
+    show("--link", "???", "--body"),
+    show("--link", "???", "--lines", "2"),
+    show("--link", symbols.id, "--json"),
+  ]);
+  expect(body).toMatchObject({ code: 0, raw: "first\nsecond\n", err: "" });
+  expect(line.raw).toBe("second\n");
+  expect(JSON.parse(byId.out).id).toBe(symbols.id);
+});
+
+test("a link that names no note, and both or neither of an id and --link, exit 1 with nothing on stdout", async () => {
+  const cases = [
+    [["--link", "Nobody"], 'No note has the id or title "Nobody"'],
+    [[id, "--link", "Trip"], "Name one note"],
+    [[], "Name one note"],
+    [["--link", " "], "Name one note"],
+  ] as const;
+  const results = await Promise.all(cases.map(([args]) => show(...args)));
+  for (const [i, [args, said]] of cases.entries()) {
+    expect([args, results[i]!.code, results[i]!.raw]).toEqual([args, 1, ""]);
+    expect(results[i]!.err).toContain(said);
+  }
+});
+
+test("an older server, which doesn't say what a link opens, is never guessed for", async () => {
+  const page = (noteId: string) => ({ id: noteId, title: "Twin" });
+  const older = Bun.serve({
+    port: 0,
+    fetch: (req) => {
+      const { pathname, searchParams } = new URL(req.url);
+      if (pathname !== "/api/notes/named") return Response.json({ id: "a", body: "only one" });
+      const byTitle = searchParams.get("name") === "Twin" ? [page("a"), page("b")] : [page("a")];
+      return Response.json({ byId: null, byTitle });
+    },
+  });
+  try {
+    const [several, one] = await Promise.all([
+      padAt(older.url.origin, "--link", "Twin"),
+      padAt(older.url.origin, "--link", "Single", "--body"),
+    ]);
+    expect(several).toMatchObject({ code: 1, raw: "" });
+    expect(several.err).toContain("Several notes are titled “Twin”");
+    expect(one).toMatchObject({ code: 0, raw: "only one\n" });
+  } finally {
+    await older.stop(true);
+  }
+});

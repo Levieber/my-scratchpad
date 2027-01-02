@@ -25,6 +25,7 @@ export const APART = {
     ids: ["count"],
   },
   show: {
+    link: [],
     body: [],
     outline: ["body"],
     section: ["body", "outline"],

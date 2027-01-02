@@ -29,3 +29,14 @@ export const apartSaid = (apart: Apart, written: (name: string) => string) => {
   );
   return said.length ? `${said.join("; ")}.` : "";
 };
+
+/** Names of which one has to be given; `Apart` says that no two can be. */
+export type Needed = readonly string[];
+
+/** Whether none of `needed` was given. */
+export const noneOf = (needed: Needed, isGiven: (name: string) => boolean) =>
+  needed.length > 0 && !needed.some(isGiven);
+
+/** What `needed` asks for as a sentence: "" for nothing. */
+export const neededSaid = (needed: Needed, written: (name: string) => string) =>
+  needed.length ? `Give ${either(needed.map(written))}.` : "";

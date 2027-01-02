@@ -162,8 +162,11 @@ export function formEntry(
 
 type Page = { id: string; title: string };
 
-/** The live note a name is the id of, and the live notes titled it. */
-export type NamedPages = { byId: Page | null; byTitle: Page[] };
+/**
+ * The live note a name is the id of, the live notes titled it, and the one a `[[link]]` to it opens
+ * (notes/domain/links.ts, `noteLinked`), which an older server leaves out.
+ */
+export type NamedPages = { byId: Page | null; byTitle: Page[]; link?: Page | null };
 
 /**
  * The page entries go under: the note holding the form for `this`, otherwise the note whose id

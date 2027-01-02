@@ -229,7 +229,13 @@ const Get = read(
   "scratchpad_get",
   `Read one scratchpad note: its markdown \`body\`, and \`problems\`, what is wrong in its component blocks and its schedule. A note over ${LONG_NOTE_CHARS} characters answers \`sections\` in place of \`body\`, each with its \`name\`, lines and size: call again with \`section\` or \`lines\` for what you need of it, or with \`full\` for all of it. A part comes in \`part\`, at most ${LONG_NOTE_CHARS} characters at a time. \`left_out\` says what is missing from an answer and how to read it. Change a part with scratchpad_replace, never by saving it as the body with scratchpad_update, which loses the rest.`,
   {
-    id,
+    id: Schema.optional(described(Schema.String, "The note's id")),
+    link: Schema.optional(
+      described(
+        Schema.NonEmptyString,
+        "In place of `id`: what a [[link]] in a note names, a title or an id, to read the note it opens (`Packing list` for [[Packing list]] or [[Packing list|the list]])",
+      ),
+    ),
     section: Schema.optional(
       described(
         Schema.NonEmptyString,

@@ -1,25 +1,14 @@
 import { keepPreviousData, skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
-import {
-  api,
-  isRefusal,
-  type Note,
-  type ResolvedLink,
-  Unauthorized,
-  unlessGone,
-} from "@/app/ui/helpers/api";
+import { api, isRefusal, type Note, unlessGone } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
 import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
-import { newNote } from "@/app/ui/hooks/focus";
-import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
 import {
   LINK_CHOICE_LIMIT,
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
-import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
-import { sameTitle } from "@/modules/notes/domain/links";
 import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
@@ -168,66 +157,6 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-// A title is looked up in the search's pages, latest first: a note may be older than a screenful
-// of notes that mention its title. Past this many, a link is to a title nobody has.
-const TITLE_PAGE = 100;
-const TITLE_PAGES = 10;
-
-/** The note with this id, if `target` is one: a guess, so a refusal is only "no". */
-async function noteWithId(target: string): Promise<string | null> {
-  if (!NOTE_ID.test(target)) return null;
-  try {
-    // Not through the query cache, whose failures are shown: most titles that look like an id
-    // (one long word) are only titles.
-    return (await api.get(target)).id;
-  } catch (e) {
-    if (e instanceof Unauthorized) throw e;
-    if (isRefusal(e)) return null;
-    // Offline: a note this device has read.
-    return cachedNote(target)?.id ?? null;
-  }
-}
-
-/** The latest note titled `target`, which the search lists first. */
-async function noteTitled(target: string): Promise<string | null> {
-  const titled = (notes: Note[]) => notes.find((n) => sameTitle(n.title, target))?.id ?? null;
-  try {
-    for (let page = 0; page < TITLE_PAGES; page++) {
-      const notes = await api.list({ q: target, limit: TITLE_PAGE, offset: page * TITLE_PAGE });
-      const id = titled(notes);
-      if (id || notes.length < TITLE_PAGE) return id;
-    }
-    return null;
-  } catch (e) {
-    if (e instanceof Unauthorized) throw e;
-    // Offline: what the lists read before hold.
-    return titled(
-      queryClient
-        .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
-        .flatMap(([, list]) => list ?? []),
-    );
-  }
-}
-
-/** The note `[[target]]` names: the one with that id, else the latest with that title. */
-const resolveLink = async (target: string) =>
-  (await noteWithId(target)) ?? (await noteTitled(target));
-
-const follow = (id: string) => {
-  void reportStep("link");
-  return openNote(id);
-};
-
-/** Follows a link to a note; one to a title nobody has yet starts that note. */
-export async function openLink(target: string) {
-  const id = await resolveLink(target);
-  if (id) {
-    await follow(id);
-    return;
-  }
-  newNote({ title: target });
-}
-
 /** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */
 export function useBacklinks(note: Note) {
   const asked = useOnServer(note.id);
@@ -237,37 +166,4 @@ export function useBacklinks(note: Note) {
     refetchInterval: POLL_MS,
   });
   return data ?? EMPTY;
-}
-
-/**
- * A note's links as the server resolves them: which name no note yet, and following one to the
- * note the server named, the same one its look promised, even where the search can't find it by
- * title. A link the server hasn't answered for (written since, or offline) is found as openLink
- * finds it.
- */
-const readLinks = (links: ResolvedLink[]) => {
-  const named = new Map(links.map((l) => [l.target, l.note]));
-  return {
-    isMissing: (target: string) => named.get(target) === null,
-    follow: (target: string) => {
-      const note = named.get(target);
-      void (note ? follow(note.id) : openLink(target));
-    },
-  };
-};
-
-/**
- * The links in note `id` (`GET …/links`). Undefined until the server answers, and for a note it
- * hasn't seen: a link is drawn missing only when the server says so, never because it couldn't
- * be asked.
- */
-export function useNoteLinks(id: string | undefined) {
-  const asked = useOnServer(id);
-  const { data } = useQuery({
-    queryKey: keys.links(asked ?? null),
-    queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
-    refetchInterval: POLL_MS,
-    select: readLinks,
-  });
-  return data;
 }

@@ -20,6 +20,7 @@ import { REQUEST_ID_HEADER } from "@/shared/domain/operations";
 import type { Problem } from "@/shared/domain/problems";
 import { unknownInside, unknownNames } from "@/shared/domain/unknown-names";
 
+import { INVALID } from "./apart";
 import { Notes } from "./tools";
 
 /** Where a tool's handler leaves why it failed: the middleware around it can't read its answer. */
@@ -85,14 +86,16 @@ const inWords = (tool: string, args: Record<string, unknown>, error: ApiError) =
     return tool === "scratchpad_restore"
       ? `No note in the trash has the id "${id}" (scratchpad_trash lists them).`
       : `No note has the id "${id}" (scratchpad_search finds one by its words, and scratchpad_trash lists the deleted ones).`;
+  if (error.code === "noteNotFound" && typeof args["link"] === "string")
+    return `No note has the id or title "${clip(args["link"])}" (scratchpad_search finds one by its words, and scratchpad_trash lists the deleted ones).`;
   if (error.code === "componentNotFound")
     return `No component is named "${clip(String(args["name"]))}" (scratchpad_components without \`name\` lists them).`;
   if (error.code === "docsPageNotFound")
     return `No documentation page is named "${clip(String(args["page"]))}" (scratchpad_docs without \`page\` lists them, and with \`query\` finds them by their words).`;
   if (error.code === "sectionNotFound")
     return error.details?.rule === "sectionRepeated"
-      ? "More than one section has this heading. Call scratchpad_get with only the `id`: a long note answers `sections`, with a name for each, and a short one its whole text."
-      : "No section has this name. Call scratchpad_get with only the `id`: a long note answers `sections`, with their names, and a short one its whole text.";
+      ? "More than one section has this heading. Call scratchpad_get with only the `id` or `link`: a long note answers `sections`, with a name for each, and a short one its whole text."
+      : "No section has this name. Call scratchpad_get with only the `id` or `link`: a long note answers `sections`, with their names, and a short one its whole text.";
   return error.message;
 };
 
@@ -115,8 +118,6 @@ export const worded = <H extends object>(handlers: H): H =>
         ),
     ]),
   ) as H;
-
-const INVALID = "invalidArguments";
 
 const wordIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 

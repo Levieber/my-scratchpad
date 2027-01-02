@@ -84,6 +84,7 @@ const read = (store: UserStoreShape, count: number) =>
       backlinks: yield* Effect.forEach(ids, (id) => orNone(store.backlinks(id))),
       renames: yield* Effect.forEach(ids, (id) => orNone(store.previewRenameLinks(id, "Beta"))),
       named: yield* Effect.forEach([...TITLES, ...ids], (name) => store.pagesNamed(name)),
+      linked: [...(yield* store.notesNamed([...TITLES, ...ids]))],
       tags: yield* store.tags,
       properties: yield* store.properties,
       spaces: yield* store.spaces,
