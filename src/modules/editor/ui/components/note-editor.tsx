@@ -10,12 +10,11 @@ import { WriteView } from "@/modules/editor/ui/components/write-view";
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import type { EditorMode } from "@/modules/editor/ui/helpers/editor-session";
 import { WithNoteFiles } from "@/modules/files/ui/components/with-note-files";
-import { following, followLink, useNoteLinks } from "@/modules/notes/ui/hooks/note-links.hook";
+import { followLink, useNoteLinks, useWaitingLink } from "@/modules/notes/ui/hooks/note-links.hook";
 import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { UnreadScope } from "@/shared/ui/components/messages/offline-notice";
 import { t } from "@/shared/ui/helpers/lang";
-import { useStore } from "@/shared/ui/hooks/store.hook";
 
 export type NoteEditorProps = {
   /** The body, markdown byte for byte: no mode may rewrite what it doesn't change. */
@@ -55,7 +54,7 @@ function ReadView({
   onResolveConflict,
 }: NoteEditorProps) {
   const links = useNoteLinks(noteId);
-  const waitingLink = useStore(following);
+  const waitingLink = useWaitingLink();
   const toggle = useCallback(
     (n: number) => {
       const next = toggleTask(value, n);

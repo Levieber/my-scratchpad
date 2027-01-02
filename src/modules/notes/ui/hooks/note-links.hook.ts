@@ -27,6 +27,7 @@ import { ruled } from "@/shared/domain/rules";
 import { wordRule } from "@/shared/i18n";
 import { dictionary } from "@/shared/ui/helpers/lang";
 import { Store } from "@/shared/ui/helpers/store";
+import { useStore } from "@/shared/ui/hooks/store.hook";
 
 const EMPTY: never[] = [];
 
@@ -80,17 +81,26 @@ const follow = (id: string) => {
   return openNote(id);
 };
 
-/** The link being followed, by its id on the page: the last one clicked, until it is answered. */
-export const following = new Store<string | null>(null);
+/** The link being followed: the last one clicked, until it is answered. */
+const following = new Store<{ link: string; here: () => boolean } | null>(null);
+
+/**
+ * The id of the link being followed, while the note it was clicked in is open: a link in the same
+ * place of the next note has the same id.
+ */
+export function useWaitingLink() {
+  const asked = useStore(following);
+  return asked?.here() ? asked.link : null;
+}
 
 /**
  * Follows a link to a note; one to a title nobody has yet starts that note. An answer that comes
  * after the person went elsewhere, or clicked another link, does nothing.
  */
 async function openLink(target: string, link: string) {
-  const here = stillHere();
-  const wanted = () => here() && following.get() === link;
-  following.set(link);
+  const asked = { link, here: stillHere() };
+  const wanted = () => asked.here() && following.get() === asked;
+  following.set(asked);
   try {
     const note = await resolveLink(target);
     if (!wanted()) return;
@@ -101,7 +111,7 @@ async function openLink(target: string, link: string) {
   } catch (e) {
     if (wanted()) handle(e);
   } finally {
-    if (following.get() === link) following.set(null);
+    if (following.get() === asked) following.set(null);
   }
 }
 

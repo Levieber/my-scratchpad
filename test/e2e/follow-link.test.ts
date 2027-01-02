@@ -159,6 +159,35 @@ describeE2E("following a link typed since the last poll", () => {
     await opened(page, "Clicked last");
   });
 
+  test("a link still waited for leaves those of the next note as they are", async () => {
+    await app.api.create({ title: "Waited for" });
+    await app.api.create({ title: "Followed next" });
+    const from = await app.api.create({ title: "Left waiting", body: "x" });
+    await app.api.create({
+      title: "Same place",
+      body: "See [[Followed next]]",
+      parent_id: from.id,
+    });
+    const page = await app.open(1280);
+    await page.route(/\/api\/notes\/[^/]+\/links$/, (route) => route.fulfill({ json: [] }));
+    await openNote(page, "Left waiting");
+    const link = await typeLink(page, "Waited for");
+    const held = await holdNext(page, NAMED);
+    await link.click();
+    await held.started;
+    // Straight from one note to the other: by way of the list, the editor is drawn anew.
+    await page
+      .getByRole("navigation", { name: "Subpages" })
+      .getByRole("button", { name: "Same place" })
+      .click();
+    const next = page.getByRole("button", { name: "Followed next", exact: true });
+    await next.waitFor();
+    expect(await next.getAttribute("aria-busy")).toBe("false");
+    await next.click();
+    await opened(page, "Followed next");
+    await held.release();
+  });
+
   test("a link says it is opening while the server hasn't answered, and moves nothing", async () => {
     await app.api.create({ title: "Slow one" });
     const page = await open("Waiting for it");

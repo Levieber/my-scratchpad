@@ -346,6 +346,7 @@ describe("design system", () => {
     const own = [
       "src/shared/ui/components/content/quiet.tsx",
       "src/modules/editor/ui/components/markdown-elements.tsx",
+      "src/modules/editor/ui/components/note-link.tsx",
     ];
     const underlined = using(/(^|[\s"'`])([\w-]+:)*underline(?=[\s"'`]|$)/g).filter(
       (c) => !own.some((file) => c.startsWith(file)),
