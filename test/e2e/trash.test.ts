@@ -70,7 +70,7 @@ describeE2E("trash", () => {
     await eventually(async () =>
       expect((await trash()).views.map((v) => v.name)).toEqual(["Checklists"]),
     );
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await viewsGroup(page).getByRole("link", { name: "Checklists", exact: true }).waitFor();
     expect((await views()).find((v) => v.name === "Checklists")).toMatchObject({ layout: "grid" });
     expect((await trash()).views).toEqual([]);
@@ -112,7 +112,7 @@ describeE2E("trash", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await eventually(async () => expect((await trash()).notes).toHaveLength(1));
     const online = await goOffline(page);
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await page.getByText("text", { exact: true }).waitFor();
     await online();
     await eventually(async () => expect((await trash()).notes).toEqual([]));
@@ -127,7 +127,7 @@ describeE2E("trash", () => {
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await eventually(async () => expect((await trash()).notes).toHaveLength(1));
     await api("DELETE", `/api/trash/notes/${note.id}`);
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await eventually(async () => {
       const [copy] = await api<Note[]>("GET", "/api/notes?q=wanted");
       expect(new URL(page.url()).pathname).toBe(`/notes/${copy!.id}`);
@@ -150,7 +150,7 @@ describeE2E("trash", () => {
       if (route.request().method() !== "GET") await go.promise;
       await route.fallback();
     });
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await openNote(page, "Opened meanwhile");
     go.resolve();
     await page.getByText("Undoing…").waitFor({ state: "detached" });
@@ -168,7 +168,7 @@ describeE2E("trash", () => {
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
     await row(page, "On the train").waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     await online();
     await eventually(async () =>
       expect((await api<Note[]>("GET", "/api/notes")).map((n) => n.title)).toContain(
@@ -266,7 +266,7 @@ describeE2E("trash", () => {
     await dialog.getByRole("button", { name: "Delete" }).click();
     await row(page, "Undo me").waitFor({ state: "detached" });
     await page.getByText('Deleted "Undo me"').waitFor();
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
     // Back open, on the canvas: the list gives way to it.
     await eventually(async () =>
       expect(await page.getByPlaceholder("Title").inputValue()).toBe("Undo me"),

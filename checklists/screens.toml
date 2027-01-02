@@ -81,6 +81,14 @@ ask = "Can a form or a panel that opens in the page be closed from its top, and 
 try = "On a phone and on a computer, open it, make it fail, close it and open it again: the way to close it is in sight without scrolling, focus goes back to the button, and the old error is gone"
 
 [[check]]
+area = "What the one before leaves"
+when = ["src/modules/*/ui/**/*.{ts,tsx}", "src/app/ui/**/*.{ts,tsx}"]
+ask = "When another note, view or page takes the screen directly, does anything of the one before stay on it?"
+try = "Start something slow in one note, such as a link, a menu or a save, and open another from a subpage or the rail, not by way of the list, which draws the editor anew: what is in the same place looks idle and can be used"
+fix = "Tie the state to what it is about, or to where the person is (`stillHere`): React keeps a component, its state and its `useId` when the next one has it in the same place"
+test = "test/e2e/follow-link.test.ts"
+
+[[check]]
 area = "Waiting"
 when = ["src/modules/*/ui/**/*.{ts,tsx}", "src/app/ui/components/**/*.tsx"]
 ask = "Before the first answer, does it say it is loading, and never \"nothing here\" or 0?"
