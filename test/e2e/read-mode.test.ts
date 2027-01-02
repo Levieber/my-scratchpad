@@ -3,6 +3,7 @@
 // where the person acted.
 import { expect } from "bun:test";
 
+import { newNote } from "@test/e2e/steps";
 import { describeE2E, eventually, openNote, poll, row, test, useApp } from "@test/e2e/support";
 
 const BODY = "Write anything. Markdown welcome.";
@@ -75,13 +76,13 @@ describeE2E("Read and Write", () => {
     expect(await page.getByPlaceholder(BODY).inputValue()).toBe("Mode memory");
     // A new note opens in Write whatever was picked.
     await page.getByRole("tab", { name: "Read" }).click();
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await newNote(page);
     await page.getByPlaceholder(BODY).waitFor();
   });
 
   test("the Write view's helpers: a checklist, Enter for the next item, Enter again to end it, bold", async () => {
     const page = await app.open();
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await newNote(page);
     const body = page.getByPlaceholder(BODY);
     await body.focus();
     await page.getByRole("button", { name: "Checklist" }).click();

@@ -2,6 +2,7 @@
 // an agent writes meanwhile.
 import { expect } from "bun:test";
 
+import { newNote } from "@test/e2e/steps";
 import { describeE2E, eventually, openNote, rail, test, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -56,7 +57,7 @@ describeE2E("edits are never lost", () => {
     const context = await app.context();
     const page = await context.newPage();
     await page.goto("/");
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await newNote(page);
 
     await context.setOffline(true);
     await page.getByPlaceholder(BODY).fill("offline thoughts");
@@ -127,7 +128,7 @@ describeE2E("edits are never lost", () => {
     const context = await app.context();
     const page = await context.newPage();
     await page.goto("/");
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await newNote(page);
     // Closed straight away: the 600 ms autosave never runs, only beforeunload does.
     await page.getByPlaceholder(BODY).fill("typed then closed");
     await page.close({ runBeforeUnload: true });

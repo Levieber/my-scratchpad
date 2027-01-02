@@ -2,6 +2,7 @@
 // and each change is an ordinary tag edit of the note. Plain tags stay in the tag field.
 import { expect } from "bun:test";
 
+import { newNote } from "@test/e2e/steps";
 import { describeE2E, eventually, test, type App, useApp } from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
@@ -279,7 +280,7 @@ describeE2E("note properties", () => {
     const due = `due-${stamp}`;
     const cat = `cat-${stamp}`;
     const page = await app.open(1280, "/notes");
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await newNote(page);
     await page.getByPlaceholder("Title").waitFor();
     await openProperties(page);
     await drawer(page).getByLabel("Property name", { exact: true }).fill(due);

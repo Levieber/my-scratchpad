@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { buildInfo, web } from "@scripts/builds";
 import { chosen, openBrowser } from "@test/e2e/browser";
 import { failureContext } from "@test/e2e/failure-context";
-import { rail } from "@test/e2e/steps";
+import { noteOpened, rail } from "@test/e2e/steps";
 import { type Api, apiOn, ensureTestOwner, type TestServer, testServer } from "@test/support";
 import type { Browser, BrowserContext, Page, Route } from "playwright-core";
 
@@ -306,7 +306,7 @@ export async function openNote(page: Page, title: string) {
   if (await back.isVisible()) await back.click();
   await row(page, title).getByRole("button").first().click();
   // A caller that opens another next looks for this button, which shows once the note has.
-  await back.waitFor();
+  await noteOpened(page);
 }
 
 /** Waits two animation frames so any queued state/query updates have painted. */
