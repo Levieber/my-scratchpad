@@ -110,8 +110,10 @@ const readLinks = (
       const note = named.get(target);
       if (note || waitsNamed(target, waiting)) return null;
       if (reached) return note === null ? t.editor.createLinked : null;
-      // Until what the service worker kept is known, a link by id may be to a note of it.
-      return !kept || kept.has(target) || here?.has(target) ? null : t.editor.linkNotHere;
+      // Where the server wasn't asked, a link by id may be to a note the service worker kept, once
+      // that is known. Where it said that there is none, what was kept is of a note deleted since.
+      const unread = note === undefined && (!kept || kept.has(target));
+      return unread || here?.has(target) ? null : t.editor.linkNotHere;
     },
     follow: (target: string, link: string) => {
       const note = named.get(target);
@@ -133,13 +135,14 @@ export function useNoteLinks(id: string | undefined) {
   const reached = useOnline();
   const kept = useKeptNotes(!reached);
   const here = useKnown(!reached);
-  const { data, isLoading } = useQuery({
+  const { data, isFetched } = useQuery({
     queryKey: keys.links(asked ?? null),
     queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
-  // Offline, the service worker answers what the server said last: until then nothing is missing.
-  const asking = data === undefined && (reached || isLoading);
+  // Offline, the service worker answers what the server said last: until it did, or had nothing to
+  // say, nothing is missing. Asking again after that changes no link's look.
+  const asking = data === undefined && (reached || (asked !== undefined && !isFetched));
   return useMemo(
     () => (asking ? undefined : readLinks(data ?? [], waiting, reached, kept, here)),
     [asking, data, waiting, reached, kept, here],

@@ -24,15 +24,14 @@ export const formToday = () => today(timeZone());
  * device knows could be in the wrong one, and nobody would notice.
  */
 export async function namedPage(name: string, host: string) {
-  if (name === "this") return pageFor(name, host, null, []);
+  if (name === "this") return { ...pageFor(name, host, null, []), doubt: null };
   const { byId, byTitle, doubt, whole } = await notesNamed(name);
   const page = pageFor(name, host, byId, byTitle);
   const unsettled = page.ok
     ? page.id !== byId?.id && !whole
-    : // One of several may have been renamed elsewhere, where a waiting edit leaves it in doubt.
-      doubt !== null && (page.reason === "none" || doubt instanceof Unsettled);
+    : page.reason === "none" && doubt !== null;
   if (unsettled) throw doubt;
-  return page;
+  return { ...page, doubt };
 }
 
 export type FormSubmitted =
@@ -54,7 +53,11 @@ export async function submitForm(
   try {
     // The page entries go under: the form's note, or the one `into` names.
     const page = await namedPage(form.into, host);
-    if (!page.ok) return { ok: false, failed: wordRule(dictionary, page) };
+    if (!page.ok) {
+      // One of several may have been renamed elsewhere, where a waiting edit leaves it in doubt.
+      const inDoubt = page.doubt instanceof Unsettled;
+      return { ok: false, failed: inDoubt ? refusal(page.doubt) : wordRule(dictionary, page) };
+    }
     const id = newId();
     outbox.save(id, { ...made.entry, parent_id: page.id }, null);
     void session.sync();

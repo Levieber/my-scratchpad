@@ -1,3 +1,5 @@
+import { NOTE_ID } from "@/shared/domain/ids";
+
 // What the service worker kept of the API to answer offline (public/sw.js). The app itself stays:
 // only what was read from the server goes.
 export async function forgetCached() {
@@ -39,7 +41,8 @@ export async function keptNoteIds(): Promise<ReadonlySet<string>> {
     for (const name of await caches.keys())
       for (const { url } of await (await caches.open(name)).keys()) {
         const id = /^\/api\/notes\/([^/]+)$/.exec(new URL(url).pathname)?.[1];
-        if (id) ids.add(id);
+        // Not `count` or `named`, which are answers about notes.
+        if (id && NOTE_ID.test(id)) ids.add(id);
       }
   } catch {
     // A browser that keeps nothing (a private window) has none.

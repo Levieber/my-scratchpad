@@ -200,9 +200,10 @@ describeE2E("notes the server doesn't have yet", () => {
 
   test("offline after a reload, links go by what the service worker kept", async () => {
     const { id } = await app.api.create({ title: "Read before", body: "kept" });
+    const { id: gone } = await app.api.create({ title: "Deleted since", body: "kept too" });
     const { id: host } = await app.api.create({
       title: "Kept host",
-      body: "See [[Read before]] and [[Never there]]",
+      body: `See [[Read before]], [[Never there]] and [[${gone}|the deleted one]]`,
     });
     const context = await app.browser.newContext({
       baseURL: app.server.url.href,
@@ -215,6 +216,10 @@ describeE2E("notes the server doesn't have yet", () => {
       const page = await context.newPage();
       await page.goto(`/notes/${id}`);
       await page.evaluate(() => navigator.serviceWorker.ready);
+      await page.reload();
+      await page.goto(`/notes/${gone}`);
+      await page.getByText("kept too").first().waitFor();
+      await app.call("DELETE", `/api/notes/${gone}`);
       await page.goto(`/notes/${host}`);
       const links = page.waitForResponse(`**/api/notes/${host}/links`);
       await page.reload();
@@ -222,6 +227,8 @@ describeE2E("notes the server doesn't have yet", () => {
       await page.getByRole("button", { name: /^Never there \(No note yet/ }).waitFor();
       await context.setOffline(true);
       await page.reload();
+      // The copy kept of a note that the server says is gone isn't one to open.
+      await page.getByRole("button", { name: /^the deleted one \(Not found on this/ }).waitFor();
       // Still drawn missing, without the promise that a click creates it, which only the server can back.
       await page.getByRole("button", { name: /^Never there \(Not found on this device/ }).click();
       await page.getByText(/Can't tell yet whether a note is titled “Never there”/).waitFor();
@@ -237,6 +244,24 @@ describeE2E("notes the server doesn't have yet", () => {
     } finally {
       await context.close();
     }
+  });
+
+  test("offline, a missing link stays as it is drawn when its note's links are asked for again", async () => {
+    const { id } = await app.api.create({ title: "Never opened", body: "See [[Nobody here]]" });
+    const page = await app.open(1280);
+    await page.clock.install();
+    await row(page, "Never opened").waitFor();
+    await goOffline(page);
+    await openNote(page, "Never opened");
+    const link = page.getByRole("button", { name: /^Nobody here \(Not found on this device/ });
+    await link.focus();
+    for (let polls = 0; polls < 2; polls++) {
+      const asked = page.waitForRequest(`**/api/notes/${id}/links`);
+      await page.clock.runFor(6000);
+      await asked;
+    }
+    // Drawn again as another kind of link, it would lose the keyboard's place.
+    expect(await link.evaluate((el) => el === document.activeElement)).toBe(true);
   });
 
   test("offline, a link stops looking missing once the page tree shows its note", async () => {
