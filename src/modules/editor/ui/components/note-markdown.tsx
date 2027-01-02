@@ -37,7 +37,7 @@ export function NoteMarkdown({
   onOpenLink,
   waitingLink = null,
   linkTo,
-  isMissing,
+  missing,
   renderComponent,
   activeConflict,
   rawConflicts,
@@ -54,8 +54,8 @@ export function NoteMarkdown({
   waitingLink?: string | null;
   /** Where a link to another note leads instead, as an address; null for nowhere (lib's LinkTargets). */
   linkTo?: (target: string) => string | null;
-  /** Whether a link names no note yet, so following it starts one; absent, none is drawn missing. */
-  isMissing?: ((target: string) => boolean) | undefined;
+  /** What to say of a link that no note is known for (lib's MissingLinks); absent, none is drawn missing. */
+  missing?: ((target: string) => string | null) | undefined;
   /** Shows a registered component live; absent (or returning null), it stays a code block. */
   renderComponent?: ((block: RenderedBlock) => ReactNode) | undefined;
   /** 0-based conflict index currently highlighted by the banner's jump controls. */
@@ -79,7 +79,7 @@ export function NoteMarkdown({
       <LinkActions.Provider value={onOpenLink ?? null}>
         <LinkTargets.Provider value={linkTo ?? null}>
           <WaitingLink.Provider value={waitingLink}>
-            <MissingLinks.Provider value={isMissing ?? null}>
+            <MissingLinks.Provider value={missing ?? null}>
               <ComponentRenderer.Provider value={renderComponent ?? null}>
                 <Reading.Provider value={reading ?? null}>
                   {plain ? (

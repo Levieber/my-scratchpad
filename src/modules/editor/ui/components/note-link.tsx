@@ -23,11 +23,10 @@ export const WaitingLink = createContext<string | null>(null);
  */
 export const LinkTargets = createContext<((target: string) => string | null) | null>(null);
 
-/** Whether a link names no note yet (the server's answer); null where none is drawn missing. */
-export const MissingLinks = createContext<((target: string) => boolean) | null>(null);
+/** What to say of a link that no note is known for, or null for any other; null where none is drawn missing. */
+export const MissingLinks = createContext<((target: string) => string | null) | null>(null);
 
 const DOTTED = "rounded-sm underline decoration-dotted underline-offset-2 focus-ring";
-const MISSING_HINT = t.editor.createLinked;
 
 // A link to another note opens it here, unlike an address: dotted, to tell the two apart.
 export function NoteLink({
@@ -64,7 +63,7 @@ export function NoteLink({
     );
   }
   if (!open) return <span className={look}>{children}</span>;
-  const absent = missing?.(target) ?? false;
+  const absent = missing?.(target) ?? null;
   const button = (
     <button
       type="button"
@@ -80,8 +79,8 @@ export function NoteLink({
     >
       {children}
       <LoadingBar phase={phase} className="bottom-0" />
-      {absent && <span className="sr-only"> ({MISSING_HINT})</span>}
+      {absent && <span className="sr-only"> ({absent})</span>}
     </button>
   );
-  return absent ? <Hint label={MISSING_HINT}>{button}</Hint> : button;
+  return absent ? <Hint label={absent}>{button}</Hint> : button;
 }

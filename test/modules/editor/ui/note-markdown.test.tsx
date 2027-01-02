@@ -150,7 +150,7 @@ describe("rendering is a trust boundary", () => {
       <NoteMarkdown
         body={"See [[Launch plan]] and [[Someday|one day]]."}
         onOpenLink={() => {}}
-        isMissing={(target) => target === "Someday"}
+        missing={(target) => (target === "Someday" ? "No note yet: click to create it" : null)}
       />,
     );
     const [found, missing] = html.match(/<button[^>]*>.*?<\/button>/g) ?? [];

@@ -11,11 +11,12 @@ import { stillHere } from "@/app/ui/hooks/route.hook";
 import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { noteLinked } from "@/modules/notes/domain/links";
-import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
+import { notesNamed, readAlready } from "@/modules/notes/ui/hooks/named.hook";
 import { waitsNamed } from "@/modules/offline/ui/helpers/named";
 import type { Pending } from "@/modules/offline/ui/helpers/outbox";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
+import { NOTE_ID } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { wordRule } from "@/shared/i18n";
 import { dictionary, t } from "@/shared/ui/helpers/lang";
@@ -77,8 +78,15 @@ export const followLink = (target: string, link: string) => void openLink(target
 const readLinks = (links: ResolvedLink[], waiting: readonly Pending[], reached: boolean) => {
   const named = new Map(links.map((l) => [l.target, l.note]));
   return {
-    isMissing: (target: string) =>
-      reached && named.get(target) === null && !waitsNamed(target, waiting),
+    /** What to say of a link drawn as missing, or null for one that isn't. */
+    missing: (target: string) => {
+      const note = named.get(target);
+      if (note || waitsNamed(target, waiting)) return null;
+      if (reached) return note === null ? t.editor.createLinked : null;
+      // What looks like an id that nobody was asked about may be of a note the service worker kept.
+      const unasked = note === undefined && NOTE_ID.test(target);
+      return unasked || readAlready(target) ? null : t.editor.linkNotHere;
+    },
     follow: (target: string, link: string) => {
       const note = named.get(target);
       const changes = waitsNamed(target, waiting) || waiting.some((p) => p.id === note?.id);
@@ -90,8 +98,8 @@ const readLinks = (links: ResolvedLink[], waiting: readonly Pending[], reached: 
 
 /**
  * The links in note `id` (`GET …/links`). Undefined until the server answers, and for a note it
- * hasn't seen: a link is drawn missing only when the server says so, never because it couldn't
- * be asked: offline, the answer the service worker kept may be from before the note was made.
+ * hasn't seen: online, a link is drawn missing only when the server says so. Offline there is nobody to
+ * ask, so one that this device knows no note for is drawn missing too, without promising to create it.
  */
 export function useNoteLinks(id: string | undefined) {
   const asked = useOnServer(id);
@@ -102,5 +110,8 @@ export function useNoteLinks(id: string | undefined) {
     queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
-  return useMemo(() => data && readLinks(data, waiting, reached), [data, waiting, reached]);
+  return useMemo(
+    () => (data || !reached ? readLinks(data ?? [], waiting, reached) : undefined),
+    [data, waiting, reached],
+  );
 }

@@ -884,6 +884,7 @@ export const web: typeof en = {
     nothingYet: "Nada aqui ainda: abra Escrever para começar.",
     item: (n) => `Item ${n}`,
     createLinked: "Ainda não há nota: clique para criá-la",
+    linkNotHere: "Não encontrada neste dispositivo: tente de novo quando estiver online",
     linkUnknown: (title) =>
       `Ainda não dá para saber se há uma nota chamada “${title}”. Tente de novo quando estiver online.`,
     subpages: "Subpáginas",

@@ -886,6 +886,7 @@ export const web = {
     nothingYet: "Nothing here yet: open Write to start.",
     item: (n: number) => `Item ${n}`,
     createLinked: "No note yet: click to create it",
+    linkNotHere: "Not found on this device: try again once you're online",
     linkUnknown: (title: string) =>
       `Can't tell yet whether a note is titled “${title}”. Try again once you're online.`,
     subpages: "Subpages",

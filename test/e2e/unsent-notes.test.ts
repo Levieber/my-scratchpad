@@ -204,8 +204,8 @@ describeE2E("notes the server doesn't have yet", () => {
       await page.getByRole("button", { name: /^Never there \(No note yet/ }).waitFor();
       await context.setOffline(true);
       await page.reload();
-      // Without the promise that a click creates it, which only the server can back.
-      await page.getByRole("button", { name: "Never there", exact: true }).click();
+      // Still drawn missing, without the promise that a click creates it, which only the server can back.
+      await page.getByRole("button", { name: /^Never there \(Not found on this device/ }).click();
       await page.getByText(/Can't tell yet whether a note is titled “Never there”/).waitFor();
       await at(page, host);
       await page.getByRole("button", { name: "Read before", exact: true }).click();
@@ -238,7 +238,7 @@ describeE2E("notes the server doesn't have yet", () => {
     await write(page, "[[Made offline]] and [[Who knows]] ");
     await page.getByRole("tab", { name: "Read" }).click();
     await goOffline(page);
-    await page.getByRole("button", { name: "Who knows", exact: true }).click();
+    await page.getByRole("button", { name: /^Who knows \(Not found on this device/ }).click();
     await page.getByText("Can't tell yet whether a note is titled “Who knows”").waitFor();
     expect(await page.getByPlaceholder("Title").inputValue()).toBe("Offline links");
     await page.getByRole("button", { name: "Made offline", exact: true }).click();

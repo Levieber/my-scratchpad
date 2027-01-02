@@ -57,6 +57,9 @@ function readHere(target: string): NamedPages {
   return { byId, byTitle, link: byId ?? byTitle[0] ?? null };
 }
 
+/** Whether this device has read a note that `target` names. */
+export const readAlready = (target: string) => isNamed(readHere(target));
+
 /** `failure`: why the server itself didn't say it now. */
 type Answer = { answer: NamedPages; from: "server" | "kept" | "lists"; failure: unknown };
 
