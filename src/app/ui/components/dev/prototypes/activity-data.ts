@@ -16,13 +16,6 @@ export type ActivityItem = {
   }[];
 };
 
-export type ProjectLogNote = {
-  id: string;
-  title: string;
-  space: string;
-  lines: { time: string; actor: string; text: string }[];
-};
-
 export const INITIAL_ACTIVITY: ActivityItem[] = [
   {
     id: "act-1",
@@ -99,48 +92,6 @@ export const INITIAL_ACTIVITY: ActivityItem[] = [
         action: "created",
         added: ["#entry #category:home #amount:brl-2450"],
         removed: [],
-      },
-    ],
-  },
-];
-
-export const INITIAL_LOGS: ProjectLogNote[] = [
-  {
-    id: "log-1",
-    title: "Log: Autumn Release",
-    space: "Autumn Release",
-    lines: [
-      {
-        time: "14:18",
-        actor: "claude-code",
-        text: "Checked 320 px & 390 px in light and dark; zero horizontal overflow.",
-      },
-      {
-        time: "11:05",
-        actor: "You",
-        text: "Approved Waiter’s pad direction; asked to stress-test Finances and Activity.",
-      },
-      {
-        time: "09:40",
-        actor: "codex",
-        text: "Benchmarked tag table indexes with 2 000 synthetic notes.",
-      },
-    ],
-  },
-  {
-    id: "log-2",
-    title: "Log: Money Reconciliation",
-    space: "Money",
-    lines: [
-      {
-        time: "13:50",
-        actor: "You",
-        text: "Matched April checking statement to the cent; waiting on May card PDF.",
-      },
-      {
-        time: "Yesterday",
-        actor: "claude-code",
-        text: "Categorized 4 recurring subscriptions; left international charge pending.",
       },
     ],
   },

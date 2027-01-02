@@ -1,16 +1,7 @@
 import type { ComponentType } from "react";
 
-import { ActivityLogbookPrototype } from "./activity-logbook";
-import { FinancesDashboardPrototype } from "./finances-dashboard";
 import { FullAppPrototype } from "./full-app/full-app-prototype";
-import { HomeNotebooksAPrototype, HomeNotebooksBPrototype } from "./home-notebooks";
-import { IndexCardsPrototype } from "./index-cards";
-import { ReimaginedDeskPrototype } from "./reimagined-desk";
-import { ReimaginedGalleryPrototype } from "./reimagined-gallery";
-import { ReimaginedPadPrototype } from "./reimagined-pad";
 import { type PrototypeProps, StarterPrototype } from "./starter";
-import { StickyNotesPrototype } from "./sticky-notes";
-import { WaitersPadPrototype } from "./waiters-pad";
 
 export type PrototypeEntry = {
   /** URL slug under `/_dev/prototypes/<slug>`. */
@@ -48,84 +39,9 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
     slug: "full-app",
     title: "Full App Shell",
     description:
-      "Complete interactive Scratchpad prototype — real Workspace rail, live search, Notebook volumes vs. Sticky slips, all 7 note layouts, live Note Editor, Money Ledger, Activity logbook, Waiter’s pad, Trash, and Customize App.",
+      "Complete interactive desktop + mobile Scratchpad prototype — clean rail with Notebooks & Command Bar (⌘K), Open Tabs with temporary scratch notes, Command Palette, Quick jot, Money embedded components, all 7 layouts, Activity, Shared, Trash, and Customize Desk.",
     frame: "fullscreen",
     Component: FullAppPrototype,
-  },
-  {
-    slug: "reimagined-desk",
-    title: "Desk (Home)",
-    description:
-      "Reimagined customizable Home dashboard: toggle/reorder widgets, Notebook card properties, Active Desk (replaces legacy Pins), and Waiter’s pad.",
-    states: ["balanced", "power-user", "minimal", "empty"],
-    Component: ReimaginedDeskPrototype,
-  },
-  {
-    slug: "reimagined-gallery",
-    title: "Masonry & Views",
-    description:
-      "Pinterest-style variable-height Masonry vs. Equal Index Grid vs. clean Board, with user-chosen card fields & properties.",
-    states: ["masonry", "index-grid", "board", "empty"],
-    Component: ReimaginedGalleryPrototype,
-  },
-  {
-    slug: "reimagined-pad",
-    title: "Custom Pad",
-    description:
-      "User-customizable Quick-Access Waiter’s pad with editable presets (Pile, #log append, Money expense, Agent handoff) + torn pile triage.",
-    states: ["full", "customize", "empty"],
-    Component: ReimaginedPadPrototype,
-  },
-  {
-    slug: "finances-dashboard",
-    title: "Finances",
-    description:
-      "Stress test: Money Ledger Space with live pad-input rates/reconciliation, pad-total KPIs, budgets, pad-form entry, and dense pad-view table.",
-    states: ["full", "reconcile", "empty"],
-    Component: FinancesDashboardPrototype,
-  },
-  {
-    slug: "activity-logbook",
-    title: "Activity",
-    description:
-      "Stress test: unified Human + Agent + Schedule activity stream (diff review, undo with conflict card) and quick-append #log notes.",
-    states: ["mixed", "agents-only", "empty"],
-    Component: ActivityLogbookPrototype,
-  },
-  {
-    slug: "home-notebooks-a",
-    title: "Home A (Tool-first)",
-    description: "Earlier direction A: restrained Warm Notebook spines on Spaces + compact pins.",
-    states: ["full", "busy", "empty"],
-    Component: HomeNotebooksAPrototype,
-  },
-  {
-    slug: "home-notebooks-b",
-    title: "Home B (Stationery)",
-    description: "Earlier direction B: expressive notebook covers + top sticky blotter.",
-    states: ["full", "busy", "empty"],
-    Component: HomeNotebooksBPrototype,
-  },
-  {
-    slug: "sticky-notes",
-    title: "Sticky notes",
-    description: "Earlier look-vs-kind sticky notes comparison and 8-pin full-limit swap.",
-    states: ["look", "kind", "full-limit", "empty"],
-    Component: StickyNotesPrototype,
-  },
-  {
-    slug: "waiters-pad",
-    title: "Waiter’s pad",
-    description: "Earlier fixed-destination Waiter’s pad sketch.",
-    states: ["full", "empty"],
-    Component: WaitersPadPrototype,
-  },
-  {
-    slug: "index-cards",
-    title: "Index cards",
-    description: "Earlier index cards board & spread sketch.",
-    states: ["board", "spread", "empty"],
-    Component: IndexCardsPrototype,
   },
 ];
 

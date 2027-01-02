@@ -11,11 +11,9 @@ import {
 import { Badge } from "@/shared/ui/components/content/badge";
 import { MetaBadge } from "@/shared/ui/components/content/meta-badge";
 import { Button } from "@/shared/ui/components/controls/button";
-import { PageSection } from "@/shared/ui/components/frame/page";
-import { ListMessage } from "@/shared/ui/components/messages/list-message";
 import { cn } from "@/shared/ui/helpers/utils";
 
-import type { ActivityItem, ProjectLogNote } from "./activity-data";
+import type { ActivityItem } from "./activity-data";
 
 export function ActivityCard({
   item,
@@ -119,50 +117,5 @@ export function ActivityCard({
         </div>
       )}
     </li>
-  );
-}
-
-export function ProjectLogsSection({ logs }: { logs: readonly ProjectLogNote[] }) {
-  return (
-    <PageSection
-      id="project-logs"
-      title="Project #log notes"
-      description="Chronological append-only notes shared by you and your agents — instant to append from above or Waiter’s pad."
-    >
-      {logs.length === 0 ? (
-        <ListMessage className="p-0">No #log notes yet.</ListMessage>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {logs.map((log) => (
-            <section
-              key={log.id}
-              aria-label={log.title}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5"
-            >
-              <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-                <h2 className="truncate text-sm font-semibold">{log.title}</h2>
-                <MetaBadge variant="muted">{log.space}</MetaBadge>
-              </div>
-              <ul className="flex flex-col gap-2">
-                {log.lines.map((entry, idx) => (
-                  <li key={`${log.id}-${idx}`} className="flex items-start gap-2 text-sm">
-                    <span className="flex-none font-mono text-xs text-muted-foreground tabular-nums">
-                      {entry.time}
-                    </span>
-                    <MetaBadge
-                      variant={entry.actor === "You" ? "muted" : "secondary"}
-                      className="flex-none"
-                    >
-                      {entry.actor}
-                    </MetaBadge>
-                    <span className="min-w-0 flex-1 wrap-anywhere">{entry.text}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
-    </PageSection>
   );
 }

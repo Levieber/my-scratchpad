@@ -3,13 +3,14 @@ import { Workspace } from "@/shared/ui/components/frame/workspace-rail";
 import { FullAppRail } from "./app-rail";
 import { CommandPalette } from "./command-palette";
 import { FullAppActivePage } from "./full-app-pages";
+import { MobileBottomBar } from "./mobile-bottom-bar";
 import { OpenTabsBar } from "./open-tabs-bar";
 import { QuickPadDrawer } from "./quick-pad-drawer";
 import type { FullNote } from "./state";
 import { NOTE_TEMPLATES } from "./state";
 import { useFullAppState } from "./use-full-app";
 
-/** Realistic full-app prototype: open tabs, command palette, notebooks, quick jot, and temp notes. */
+/** Realistic full-app prototype: desktop + mobile shell, open tabs, command palette, notebooks, quick jot, temp notes. */
 export function FullAppPrototype() {
   const s = useFullAppState();
   const { route } = s;
@@ -55,6 +56,20 @@ export function FullAppPrototype() {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <FullAppActivePage s={s} unreviewed={unreviewed} currentNote={currentNote} />
           </div>
+          <MobileBottomBar
+            route={s.route}
+            tabs={s.tabs}
+            notes={s.allNotes}
+            activeNoteId={activeNoteId}
+            pileCount={s.pile.length}
+            onNavigate={s.go}
+            onSelectTab={(id) => s.go({ page: "editor", noteId: id })}
+            onCloseTab={s.closeTab}
+            onCloseAll={s.closeAllTabs}
+            onNewTempNote={() => s.createTempNote()}
+            onNewFromTemplate={newFromTemplate}
+            onOpenCommand={() => s.setCommandOpen(true)}
+          />
         </div>
         <CommandPalette
           open={s.commandOpen}

@@ -35,11 +35,6 @@ export const INITIAL_PILE: TornSheet[] = [
 ];
 
 export const PAD_SPACES = ["Money", "Autumn Release", "Reading & Ideas", "Balcony Garden"] as const;
-export const LOG_NOTES = [
-  "Daily Activity Log",
-  "Autumn Release Log",
-  "Money Reconciliation Log",
-] as const;
 
 export function TornPileSection({
   pile,
@@ -57,7 +52,7 @@ export function TornPileSection({
   onTrash: (sheet: TornSheet) => void;
 }) {
   return (
-    <PageSection id="torn-pile" title={`Torn pile (${pile.length} waiting)`}>
+    <PageSection id="torn-pile" title={`Quick jot pile (${pile.length} waiting)`}>
       {pile.length === 0 ? (
         <ListMessage className="p-0">
           Pile is clear. Every torn sheet has been filed or thrown away.

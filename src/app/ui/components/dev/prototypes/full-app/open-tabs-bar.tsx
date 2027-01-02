@@ -11,11 +11,10 @@ import {
 } from "@/shared/ui/components/overlays/menu";
 import { cn } from "@/shared/ui/helpers/utils";
 
-import { OpenTabsPhoneSwitcher } from "./open-tabs-phone";
 import type { FullNote, OpenTab } from "./state";
 import { NOTE_TEMPLATES } from "./state";
 
-/** Top open-tabs header (#154) holding "+" New temporary note right beside open tabs. */
+/** Desktop open-tabs strip (#154) holding "+" New temporary note right beside open tabs. */
 export function OpenTabsBar({
   tabs,
   notes,
@@ -51,9 +50,9 @@ export function OpenTabsBar({
     <nav
       data-slot="pad-open-tabs"
       aria-label="Open tabs"
-      className="flex h-10 flex-none items-center gap-1 border-b border-border bg-rail px-2"
+      className="hidden h-10 flex-none items-center gap-1 border-b border-border bg-rail px-2 wide:flex"
     >
-      <div className="hidden min-w-0 flex-1 items-stretch gap-1 overflow-x-auto wide:flex">
+      <div className="flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto">
         {tabs.length === 0 ? (
           <span className="self-center px-2 text-xs text-muted-foreground">No open notes</span>
         ) : (
@@ -108,15 +107,6 @@ export function OpenTabsBar({
         )}
       </div>
 
-      <OpenTabsPhoneSwitcher
-        tabs={tabs}
-        activeNoteId={activeNoteId}
-        titleOf={titleOf}
-        onSelectTab={onSelectTab}
-        onCloseTab={onCloseTab}
-        onCloseAll={onCloseAll}
-      />
-
       <div className="flex flex-none items-center gap-1">
         <Button
           size="sm"
@@ -125,7 +115,7 @@ export function OpenTabsBar({
           onClick={onNewTempNote}
         >
           <PlusIcon aria-hidden="true" className="size-3.5" />
-          <span className="max-sm:sr-only">New</span>
+          <span>New</span>
         </Button>
         <Menu
           onAction={(val) => {

@@ -1,4 +1,4 @@
-import { NotebookPenIcon, XIcon } from "lucide-react";
+import { NotebookPenIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -35,17 +35,7 @@ export function QuickPadDrawer({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg gap-3 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <DialogTitle className="text-base font-semibold">Quick jot</DialogTitle>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Close Quick jot"
-            onClick={() => onOpenChange(false)}
-          >
-            <XIcon />
-          </Button>
-        </div>
+        <DialogTitle className="pr-8 text-base font-semibold">Quick jot</DialogTitle>
         <SingleChoice
           aria-label="Quick jot preset"
           value={presetId}

@@ -1,8 +1,6 @@
 export type CoverTone = "terracotta" | "sage" | "amber" | "slate";
 export type PaperStyle = "lined" | "grid" | "ledger" | "blank";
 
-export const MAX_PINS = 8;
-
 export const COVER_SPINE: Record<CoverTone, string> = {
   terracotta: "border-l-primary",
   sage: "border-l-success",
@@ -22,13 +20,6 @@ export const STICKY_TINT: Record<CoverTone, string> = {
   sage: "bg-success/8 border-success/30",
   amber: "bg-warning/10 border-warning/30",
   slate: "bg-muted/70 border-border",
-};
-
-export const COVER_LABELS: Record<CoverTone, string> = {
-  terracotta: "Terracotta",
-  sage: "Sage",
-  amber: "Amber",
-  slate: "Graphite",
 };
 
 export const PAPER_LABELS: Record<PaperStyle, string> = {

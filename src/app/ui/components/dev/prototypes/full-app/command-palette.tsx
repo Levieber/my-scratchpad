@@ -69,7 +69,7 @@ export function CommandPalette({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg gap-0 overflow-hidden p-0">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+        <div className="flex items-center gap-2 border-b border-border py-2 pr-10 pl-3">
           <SearchIcon aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
           <Input
             aria-label="Jump to notes, notebooks, or type > for actions"

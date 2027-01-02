@@ -131,7 +131,7 @@ export function DeskScreen({
             )}
           </PageSection>
         );
-      case "stickies":
+      case "desk":
         return (
           <StickySlipsSection
             key={id}

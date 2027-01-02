@@ -91,7 +91,7 @@ export function PresetBuilder({
       className="flex flex-col gap-3 rounded-lg border border-primary/35 bg-card p-4"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border pb-2">
-        <h2 className="text-sm font-semibold">New custom Waiter’s pad preset</h2>
+        <h2 className="text-sm font-semibold">New Quick jot preset</h2>
         <Button size="sm" variant="ghost" onClick={onCancel}>
           <XIcon />
           Cancel
