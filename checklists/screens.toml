@@ -86,7 +86,6 @@ when = ["src/modules/*/ui/**/*.{ts,tsx}", "src/app/ui/**/*.{ts,tsx}"]
 ask = "When another note, view or page takes the screen directly, does anything of the one before stay on it?"
 try = "Start something slow in one note, such as a link, a menu or a save, and open another from a subpage or the rail, not by way of the list, which draws the editor anew: what is in the same place looks idle and can be used"
 fix = "Tie the state to what it is about, or to where the person is (`stillHere`): React keeps a component, its state and its `useId` when the next one has it in the same place"
-test = "test/e2e/follow-link.test.ts"
 
 [[check]]
 area = "Waiting"
