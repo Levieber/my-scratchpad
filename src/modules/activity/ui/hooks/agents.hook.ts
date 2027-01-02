@@ -4,7 +4,8 @@ import { toast } from "sonner";
 
 import { type ActivityEntry, api, type RevertResult } from "@/app/ui/helpers/api";
 import { handle, thenRead } from "@/app/ui/helpers/failures";
-import { keys, POLL_MS, queryClient, refetchNotes } from "@/app/ui/helpers/queries";
+import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { refetchNotes } from "@/app/ui/helpers/refetch-notes";
 import { inWholeSessions } from "@/modules/activity/domain/activity";
 import { revertSummary, unreviewed } from "@/modules/activity/ui/helpers/agents";
 import { session } from "@/modules/editor/ui/helpers/session";

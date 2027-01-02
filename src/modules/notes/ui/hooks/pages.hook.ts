@@ -3,13 +3,16 @@ import { useCallback, useMemo } from "react";
 
 import { api, isRefusal, type Note, unlessGone } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
-import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { cachedNote, keys, POLL_MS, searchHere } from "@/app/ui/helpers/queries";
 import {
   LINK_CHOICE_LIMIT,
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
-import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
+import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
+import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
+import { withFound, withPagesMade } from "@/modules/offline/ui/helpers/found";
+import { linksTo, type NamedId, withLinking } from "@/modules/offline/ui/helpers/linking";
 import { pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
@@ -87,7 +90,15 @@ export function usePageChoices(text: string | null) {
     queryFn: text === null ? skipToken : () => api.list({ q: text, pages: true, limit: 100 }),
     placeholderData: keepPreviousData,
   });
-  return data ?? EMPTY;
+  const pending = usePending();
+  const read = useReadHere();
+  return useMemo(
+    () =>
+      text === null
+        ? EMPTY
+        : withPagesMade(data ?? EMPTY, pending, searchHere(text, null, { read })),
+    [text, data, pending, read],
+  );
 }
 
 /**
@@ -100,9 +111,19 @@ export function useLinkChoices(text: string | null, self: string | undefined) {
     queryFn: text === null ? skipToken : () => api.list({ q: text, limit: LINK_FETCH_LIMIT }),
     placeholderData: keepPreviousData,
   });
+  const pending = usePending();
+  const read = useReadHere();
   const choices = useMemo(
-    () => (text === null || !data ? EMPTY : rankLinkChoices(data, text, self, LINK_CHOICE_LIMIT)),
-    [text, data, self],
+    () =>
+      text === null
+        ? EMPTY
+        : rankLinkChoices(
+            withFound(data ?? EMPTY, pending, searchHere(text, null, { read })),
+            text,
+            self,
+            LINK_CHOICE_LIMIT,
+          ),
+    [text, data, pending, read, self],
   );
   return { choices, loading: text !== null && isPending };
 }
@@ -127,10 +148,6 @@ export function usePageTitle(page: string) {
   });
   return data ?? page;
 }
-
-/** A note as this device read it already: open, or in a list. */
-export const cachedNote = (id: string) =>
-  queryClient.getQueryData<Note>(keys.note(id)) ?? listedNote(id);
 
 /**
  * The titles of the pages listed notes are under (`ids`), by id: what this device read of each
@@ -157,13 +174,31 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-/** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */
+/**
+ * The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first, as they will be once
+ * the outbox is sent.
+ */
 export function useBacklinks(note: Note) {
   const asked = useOnServer(note.id);
-  const { data } = useQuery({
+  const { data = EMPTY } = useQuery({
     queryKey: keys.backlinks(asked ?? null),
     queryFn: asked ? () => unlessGone(api.backlinks(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
-  return data ?? EMPTY;
+  const pending = usePending();
+  const titled = pending.some(
+    (p) => p.op === "save" && p.id !== note.id && linksTo(note, p.fields.body) === "title",
+  );
+  const title = titled ? note.title : null;
+  const { data: named } = useQuery({
+    queryKey: keys.named(title),
+    queryFn: title
+      ? async (): Promise<NamedId> => {
+          const { link, doubt } = await notesNamed(title);
+          return { id: link?.id ?? null, settled: link !== undefined && !doubt };
+        }
+      : skipToken,
+    refetchInterval: POLL_MS,
+  });
+  return useMemo(() => withLinking(data, note, pending, named), [data, note, pending, named]);
 }

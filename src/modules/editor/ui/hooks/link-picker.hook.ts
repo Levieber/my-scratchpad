@@ -2,13 +2,16 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { api } from "@/app/ui/helpers/api";
-import { keys } from "@/app/ui/helpers/queries";
+import { keys, searchHere } from "@/app/ui/helpers/queries";
 import {
   buildNoteLinkQuery,
   LINK_CHOICE_LIMIT,
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
+import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
+import { withFound } from "@/modules/offline/ui/helpers/found";
+import { usePending } from "@/modules/offline/ui/hooks/pending.hook";
 
 const EMPTY: never[] = [];
 
@@ -36,9 +39,19 @@ export function useNoteLinkSearch({
     enabled,
     placeholderData: keepPreviousData,
   });
+  const pending = usePending();
+  const read = useReadHere();
   const notes = useMemo(
-    () => (data ? rankLinkChoices(data, query, self, LINK_CHOICE_LIMIT) : EMPTY),
-    [data, query, self],
+    () =>
+      enabled
+        ? rankLinkChoices(
+            withFound(data ?? EMPTY, pending, searchHere(q, space, { read })),
+            query,
+            self,
+            LINK_CHOICE_LIMIT,
+          )
+        : EMPTY,
+    [enabled, data, pending, read, q, space, query, self],
   );
   return { notes, loading: enabled && isPending, capped: (data?.length ?? 0) >= LINK_FETCH_LIMIT };
 }

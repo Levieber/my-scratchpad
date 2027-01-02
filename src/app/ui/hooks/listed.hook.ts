@@ -97,7 +97,8 @@ export function useEmbedListed(
   const currentId = useEditor().current?.id;
   return {
     top: [],
-    rest: notes.filter((n) => n.id !== currentId),
+    // A note waiting here may come on top of a whole page.
+    rest: notes.slice(0, limit).filter((n) => n.id !== currentId),
     searching: true,
     canLoadMore: false,
     loadMore: nothing,

@@ -3,7 +3,8 @@ import { toast } from "sonner";
 
 import { api, unlessGone } from "@/app/ui/helpers/api";
 import { handle } from "@/app/ui/helpers/failures";
-import { keys, queryClient, refetchNotes } from "@/app/ui/helpers/queries";
+import { keys, queryClient } from "@/app/ui/helpers/queries";
+import { refetchNotes } from "@/app/ui/helpers/refetch-notes";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { useEditor } from "@/modules/editor/ui/hooks/editor.hook";
 import { sameTitle } from "@/modules/notes/domain/links";

@@ -4,9 +4,8 @@ import { toast } from "sonner";
 
 import { api, isRefusal, type Note, Offline, type Share, unlessGone } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
-import { keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
+import { listedNote, keys, POLL_MS, queryClient, SAYS_WHY } from "@/app/ui/helpers/queries";
 import { session } from "@/modules/editor/ui/helpers/session";
-import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { useParentTitles } from "@/modules/notes/ui/hooks/pages.hook";
 import { syncer } from "@/modules/offline/ui/helpers/storage";
 import { broughtIn } from "@/modules/sharing/ui/helpers/share-set";

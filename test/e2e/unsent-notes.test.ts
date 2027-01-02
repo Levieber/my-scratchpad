@@ -10,6 +10,7 @@ import {
   goOffline,
   openNote,
   row,
+  settled,
   test,
   useApp,
 } from "@test/e2e/support";
@@ -178,6 +179,141 @@ describeE2E("notes the server doesn't have yet", () => {
     await card.getByRole("textbox", { name: "Name" }).fill("Kept");
     await card.getByRole("button").last().click();
     await card.getByText(/^Not added: Can't tell yet which note this is/).waitFor();
+  });
+
+  test("the [[ picker offers it", async () => {
+    const { page } = await withUnsent("Picking", "Picked unsent");
+    await write(page, "See [[Picked");
+    await page
+      .getByRole("listbox", { name: "Link to a note" })
+      .getByRole("option", { name: /Picked unsent/ })
+      .waitFor();
+  });
+
+  test("a search by its words finds it", async () => {
+    const { page } = await withUnsent("Searching", "Findable", "a marmalade word");
+    await page.getByRole("button", { name: "Back to list" }).click();
+    // Until the answer, the list still shows the notes of the last search.
+    const answered = page.waitForResponse(/\/api\/notes\?.*marmalade/);
+    await page.getByRole("combobox", { name: "Search" }).fill("marmalade");
+    await (await answered).finished();
+    await settled(page);
+    await page
+      .getByRole("navigation", { name: "Notes" })
+      .getByRole("button", { name: "Findable", exact: true })
+      .waitFor();
+  });
+
+  test("a note it links to says so", async () => {
+    const { page } = await withUnsent("Linked to", "Linker", "See [[Linked to]]");
+    await page
+      .getByRole("navigation", { name: "Linked from" })
+      .getByRole("button", { name: "Linker" })
+      .waitFor();
+  });
+
+  test("a note stops saying that it is linked from one whose link is gone here", async () => {
+    await app.api.create({ title: "Once linked", body: "x" });
+    const { id } = await app.api.create({ title: "Once linking", body: "See [[Once linked]]" });
+    const page = await app.open(1280);
+    await openNote(page, "Once linked");
+    const from = page.getByRole("navigation", { name: "Linked from" });
+    await from.getByRole("button", { name: "Once linking" }).click();
+    await at(page, id);
+    await page.route(`**/api/notes/${id}`, (route) =>
+      route.request().method() === "PATCH" ? route.abort() : route.fallback(),
+    );
+    await write(page, "No link ");
+    await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
+    const answered = page.waitForResponse(/\/backlinks$/);
+    await openNote(page, "Once linked");
+    await (await answered).finished();
+    await settled(page);
+    expect(await from.count()).toBe(0);
+  });
+
+  test("a note stays linked from one that waits here while it isn't known which note the title names", async () => {
+    const { id: target } = await app.api.create({ title: "Maybe named", body: "x" });
+    const { id } = await app.api.create({ title: "Still linking", body: "See [[Maybe named]]" });
+    const page = await app.open(1280);
+    await openNote(page, "Still linking");
+    await page.route(`**/api/notes/${id}`, (route) =>
+      route.request().method() === "PATCH" ? route.abort() : route.fallback(),
+    );
+    await write(page, "Still [[Maybe named]] ");
+    await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
+    // Nobody says which note it is: the server can't be asked, and no list here has it.
+    const asked = page.waitForRequest("**/api/notes/named?*");
+    await page.route("**/api/notes/named?*", (route) => route.abort());
+    await page.goto(`/notes/${target}`);
+    await asked;
+    await settled(page);
+    await page
+      .getByRole("navigation", { name: "Linked from" })
+      .getByRole("button", { name: "Still linking" })
+      .waitFor();
+  });
+
+  test("a note under a page that no list here has is found under it", async () => {
+    const { id } = await app.api.create({ title: "Unread page", body: "x" });
+    await app.api.create({ title: "Already under", body: "x", parent_id: id });
+    const page = await app.open(1280, `/notes/${id}`);
+    await page.route("**/api/notes", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Subpage", exact: true }).click();
+    await page.getByPlaceholder("Title").fill("Waiting under");
+    await page.getByLabel("Body").fill("x");
+    await eventually(async () =>
+      expect(
+        (await unsent(page)).find((p) => p.fields.title === "Waiting under")?.fields.body,
+      ).toBe("x"),
+    );
+    // The rail's tree would bring the page too: without it, only what the note needs is asked.
+    await page.route(/\/api\/notes\?.*parent=none/, () => {});
+    await page.goto(`/notes?q=in:${id}`);
+    await row(page, "Waiting under").waitFor();
+  });
+
+  test("an edit brings its note into a search, and it stays there once sent", async () => {
+    const { id } = await app.api.create({ title: "Edited later", body: "plain" });
+    const page = await app.open(1280);
+    await openNote(page, "Edited later");
+    const held = `**/api/notes/${id}`;
+    await page.route(held, (route) =>
+      route.request().method() === "PATCH" ? route.abort() : route.fallback(),
+    );
+    await write(page, "now with quince jam ");
+    await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
+    await page.getByRole("button", { name: "Back to list" }).click();
+    const answered = page.waitForResponse(/\/api\/notes\?.*quince/);
+    await page.getByRole("combobox", { name: "Search" }).fill("quince");
+    await (await answered).finished();
+    await row(page, "Edited later").waitFor();
+    // The list is answered anew only after the write: nothing but what landed keeps the row.
+    await page.route(/\/api\/notes\?.*quince/, () => {});
+    await page.unroute(held);
+    await eventually(async () => expect(await unsent(page)).toEqual([]));
+    await settled(page);
+    await row(page, "Edited later").waitFor({ timeout: 500 });
+  });
+
+  test("a note that an unsent one is under is offered for `in:`, and finds it", async () => {
+    const { page, id } = await withUnsent("Shelf", "Top shelf");
+    await openNote(page, "Top shelf");
+    await page.getByRole("button", { name: "Subpage", exact: true }).click();
+    await page.getByPlaceholder("Title").fill("Lower shelf");
+    await page.getByLabel("Body").fill("under it");
+    await eventually(async () =>
+      expect((await unsent(page)).find((p) => p.fields.parent_id === id)?.fields.body).toBe(
+        "under it",
+      ),
+    );
+    await page.goto("/notes");
+    const search = page.getByRole("combobox", { name: "Search" });
+    await search.pressSequentially("in:Top");
+    await page.getByRole("option", { name: /Top shelf/ }).click();
+    await row(page, "Lower shelf").waitFor();
   });
 
   test("offline after a reload, links go by what the service worker kept", async () => {

@@ -6,10 +6,14 @@ import { CancelledError, QueryCache, QueryClient } from "@tanstack/react-query";
 import { isApiError, type Note, Offline, Unauthorized } from "@/app/ui/helpers/api";
 import { handleRead } from "@/app/ui/helpers/failures";
 import { askAgain, dropReads, endRead, watchLate } from "@/app/ui/helpers/late-reads";
+import { timeZone } from "@/app/ui/helpers/time-zone";
 import { type Computing, NO_COMPUTING } from "@/modules/blocks/ui/helpers/computing";
 import type { PlaygroundInput } from "@/modules/docs/domain/playground";
-import { withSettled, withSettledUnder } from "@/modules/offline/ui/helpers/pending";
+import type { Search } from "@/modules/offline/ui/helpers/found";
+import { withSettled } from "@/modules/offline/ui/helpers/pending";
+import { type Here, SETTLED, settledRead } from "@/modules/offline/ui/helpers/settled-read";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
+import { today } from "@/shared/domain/time-zone";
 import { logError } from "@/shared/ui/helpers/error-log";
 import { failedFor, readAnswered, readFailed, watchReads } from "@/shared/ui/helpers/failed-reads";
 
@@ -78,6 +82,8 @@ export const keys = {
   grants: [server, "oauth", "grants"] as const,
   redirects: [server, "oauth", "redirects"] as const,
   authorization: (query: string) => [server, "oauth", "authorization", query] as const,
+  /** The id of the note a title names, as links go by it. */
+  named: (title: string | null) => [server, "notes", "named", title] as const,
   note: (id: string | null) => [server, "notes", "one", id] as const,
   /** The notes under a page (`none`: at the top); with `pages`, only those that are pages. */
   children: (parent: string, pages = false, sort?: string) =>
@@ -194,17 +200,41 @@ export const queryClient = new QueryClient({
 watchReads(queryClient);
 watchLate(queryClient);
 
+/** A note any list read so far holds, for when the server can't be asked. */
+export const listedNote = (id: string) =>
+  ["list", "children"]
+    .flatMap((kind) => queryClient.getQueriesData<Note[]>({ queryKey: [...keys.notes, kind] }))
+    .flatMap(([, list]) => list ?? [])
+    .find((n) => n.id === id);
+
+/** A note as this device read it already: open, or in a list. */
+export const cachedNote = (id: string) =>
+  queryClient.getQueryData<Note>(keys.note(id)) ?? listedNote(id);
+
+/** A search as the notes waiting here are matched with it (offline/ui/helpers/found.ts). */
+export const searchHere = (
+  q: string,
+  space: string | null = null,
+  { zone, ...rest }: Partial<Omit<Search, "q" | "space" | "today">> & { zone?: unknown } = {},
+): Search => {
+  const day = today(typeof zone === "string" ? zone : timeZone());
+  return { q, space, today: day, read: cachedNote, ...rest };
+};
+
+const here: Here = {
+  search: searchHere,
+  read: (id) => cachedNote(id),
+  named: (title) => queryClient.getQueryData(keys.named(title)),
+};
+
 /** Puts a write that landed in the lists of notes read before it, or only in that of `query`. */
 function settleLists(outcome: Outcome, query?: object) {
   const predicate = (each: object) => !query || each === query;
-  const put = (queryKey: readonly unknown[], settled: (list: Note[], of: unknown) => Note[]) => {
+  const put = (queryKey: readonly unknown[], settled: typeof settledRead) => {
     for (const [key, list] of queryClient.getQueriesData<Note[]>({ queryKey, predicate }))
-      if (list) queryClient.setQueryData(key, settled(list, key[3]));
+      if (list) queryClient.setQueryData(key, settled(list, key, outcome, here));
   };
-  put([...keys.notes, "list"], (list, search) => withSettled(list, outcome, !search));
-  put([...keys.notes, "children"], (list, parent) =>
-    withSettledUnder(list, String(parent), outcome),
-  );
+  for (const kind of SETTLED) put([...keys.notes, kind], settledRead);
   put(keys.pins, (pins) => withSettled(pins, outcome, false));
 }
 
@@ -232,20 +262,3 @@ export function settle(outcome: Outcome) {
     queryClient.setQueryData(keys.note(note.id), note);
   } else if (sent.op === "delete") queryClient.removeQueries({ queryKey: keys.note(sent.id) });
 }
-
-/** After a sync run: what the server now has, asked again. */
-export const refetchNotes = () =>
-  Promise.all(
-    [
-      keys.notes,
-      keys.tags,
-      keys.properties,
-      keys.views,
-      keys.pins,
-      keys.spaces,
-      keys.templates,
-      keys.onboarding,
-      keys.trash,
-      keys.activity,
-    ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-  );

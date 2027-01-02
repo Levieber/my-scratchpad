@@ -3,7 +3,8 @@ import { toast } from "sonner";
 
 import { api, isApiError } from "@/app/ui/helpers/api";
 import { done, handle } from "@/app/ui/helpers/failures";
-import { keys, refetchNotes } from "@/app/ui/helpers/queries";
+import { keys } from "@/app/ui/helpers/queries";
+import { refetchNotes } from "@/app/ui/helpers/refetch-notes";
 import {
   archiveText,
   Cut,

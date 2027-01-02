@@ -3,14 +3,16 @@ import { useCallback, useMemo, useState } from "react";
 
 import { api, type Note, type View } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
-import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { keys, POLL_MS, searchHere } from "@/app/ui/helpers/queries";
 import { type Computing, NO_COMPUTING } from "@/modules/blocks/ui/helpers/computing";
+import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
+import { withFound } from "@/modules/offline/ui/helpers/found";
 import { withPending } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
 import { usePending } from "@/modules/offline/ui/hooks/pending.hook";
 
 /**
- * The list for a search, as it will be once the outbox is sent (`withPending`, applied on every
+ * The list for a search, as it will be once the outbox is sent (`withPending`, `withFound`, applied on every
  * read, so an answer from before an edit never shows over it). While a new search, or a longer
  * page of it, loads, the last one stays on screen (`loading`); `stale` says those notes answer an
  * earlier search or sort, not this one (a longer page of the same search is not stale, nor is a
@@ -27,13 +29,16 @@ export function useNotes(
   computing: Computing = NO_COMPUTING,
 ) {
   const pending = usePending();
+  const read = useReadHere();
   const select = useCallback(
     (list: Note[]) => ({
-      // A note made here has no Space the server has said yet: it shows with every Space.
-      notes: withPending(list, pending, !q && !space),
+      notes:
+        !q && !space
+          ? withPending(list, pending, true)
+          : withFound(list, pending, searchHere(q, space, { zone, records, sort, limit, read })),
       canLoadMore: list.length >= limit,
     }),
-    [pending, q, limit, space],
+    [pending, q, limit, space, zone, records, sort, read],
   );
   const args = {
     q,
@@ -150,10 +155,3 @@ export function useViews() {
     stale: provisional && query.isFetching,
   };
 }
-
-/** A note any list read so far holds, for when the server can't be asked. */
-export const listedNote = (id: string) =>
-  ["list", "children"]
-    .flatMap((kind) => queryClient.getQueriesData<Note[]>({ queryKey: [...keys.notes, kind] }))
-    .flatMap(([, list]) => list ?? [])
-    .find((n) => n.id === id);
