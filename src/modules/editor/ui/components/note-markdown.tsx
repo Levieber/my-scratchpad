@@ -11,11 +11,14 @@ import { ConflictBlock } from "@/modules/editor/ui/components/conflict-block";
 import {
   ComponentRenderer,
   elements,
+  TaskActions,
+} from "@/modules/editor/ui/components/markdown-elements";
+import {
   LinkActions,
   LinkTargets,
   MissingLinks,
-  TaskActions,
-} from "@/modules/editor/ui/components/markdown-elements";
+  WaitingLink,
+} from "@/modules/editor/ui/components/note-link";
 import { Reading, type ReadingTools } from "@/modules/editor/ui/components/reading-tools";
 import { type ConflictChoice, splitConflicts } from "@/shared/diff/conflicts";
 
@@ -32,6 +35,7 @@ export function NoteMarkdown({
   body,
   onToggle,
   onOpenLink,
+  waitingLink = null,
   linkTo,
   isMissing,
   renderComponent,
@@ -45,7 +49,9 @@ export function NoteMarkdown({
   /** Ticks or unticks the `n`th task; absent, the boxes are read-only. */
   onToggle?: ((n: number) => void) | undefined;
   /** Follows a link to another note; absent, links are only shown. */
-  onOpenLink?: (target: string) => void;
+  onOpenLink?: (target: string, link: string) => void;
+  /** The link being followed, by the id it gave `onOpenLink`. */
+  waitingLink?: string | null;
   /** Where a link to another note leads instead, as an address; null for nowhere (lib's LinkTargets). */
   linkTo?: (target: string) => string | null;
   /** Whether a link names no note yet, so following it starts one; absent, none is drawn missing. */
@@ -72,39 +78,43 @@ export function NoteMarkdown({
     <TaskActions.Provider value={actions}>
       <LinkActions.Provider value={onOpenLink ?? null}>
         <LinkTargets.Provider value={linkTo ?? null}>
-          <MissingLinks.Provider value={isMissing ?? null}>
-            <ComponentRenderer.Provider value={renderComponent ?? null}>
-              <Reading.Provider value={reading ?? null}>
-                {plain ? (
-                  <Markdown components={elements} highlighter={highlight}>
-                    {plain.document}
-                  </Markdown>
-                ) : (
-                  segments.map((seg, i) => (
-                    <Fragment key={seg.type === "conflict" ? `c-${seg.conflict.index}` : `t-${i}`}>
-                      {seg.type === "conflict" ? (
-                        <ConflictBlock
-                          conflict={seg.conflict}
-                          total={conflictCount}
-                          mode="read"
-                          active={conflictCount > 1 && activeConflict === seg.conflict.index}
-                          raw={rawConflicts?.has(seg.conflict.index)}
-                          onRawChange={
-                            onToggleRawConflict
-                              ? (open) => onToggleRawConflict(seg.conflict.index, open)
-                              : undefined
-                          }
-                          onResolve={onResolveConflict}
-                        />
-                      ) : seg.text.trim() ? (
-                        <MarkdownSegment body={seg.text} />
-                      ) : null}
-                    </Fragment>
-                  ))
-                )}
-              </Reading.Provider>
-            </ComponentRenderer.Provider>
-          </MissingLinks.Provider>
+          <WaitingLink.Provider value={waitingLink}>
+            <MissingLinks.Provider value={isMissing ?? null}>
+              <ComponentRenderer.Provider value={renderComponent ?? null}>
+                <Reading.Provider value={reading ?? null}>
+                  {plain ? (
+                    <Markdown components={elements} highlighter={highlight}>
+                      {plain.document}
+                    </Markdown>
+                  ) : (
+                    segments.map((seg, i) => (
+                      <Fragment
+                        key={seg.type === "conflict" ? `c-${seg.conflict.index}` : `t-${i}`}
+                      >
+                        {seg.type === "conflict" ? (
+                          <ConflictBlock
+                            conflict={seg.conflict}
+                            total={conflictCount}
+                            mode="read"
+                            active={conflictCount > 1 && activeConflict === seg.conflict.index}
+                            raw={rawConflicts?.has(seg.conflict.index)}
+                            onRawChange={
+                              onToggleRawConflict
+                                ? (open) => onToggleRawConflict(seg.conflict.index, open)
+                                : undefined
+                            }
+                            onResolve={onResolveConflict}
+                          />
+                        ) : seg.text.trim() ? (
+                          <MarkdownSegment body={seg.text} />
+                        ) : null}
+                      </Fragment>
+                    ))
+                  )}
+                </Reading.Provider>
+              </ComponentRenderer.Provider>
+            </MissingLinks.Provider>
+          </WaitingLink.Provider>
         </LinkTargets.Provider>
       </LinkActions.Provider>
     </TaskActions.Provider>

@@ -10,11 +10,12 @@ import { WriteView } from "@/modules/editor/ui/components/write-view";
 import { toggleTask } from "@/modules/editor/ui/helpers/checklist-edit";
 import type { EditorMode } from "@/modules/editor/ui/helpers/editor-session";
 import { WithNoteFiles } from "@/modules/files/ui/components/with-note-files";
-import { openLink, useNoteLinks } from "@/modules/notes/ui/hooks/note-links.hook";
+import { following, followLink, useNoteLinks } from "@/modules/notes/ui/hooks/note-links.hook";
 import type { ConflictChoice } from "@/shared/diff/conflicts";
 import { Loading } from "@/shared/ui/components/messages/loading";
 import { UnreadScope } from "@/shared/ui/components/messages/offline-notice";
 import { t } from "@/shared/ui/helpers/lang";
+import { useStore } from "@/shared/ui/hooks/store.hook";
 
 export type NoteEditorProps = {
   /** The body, markdown byte for byte: no mode may rewrite what it doesn't change. */
@@ -43,8 +44,6 @@ const NoteMarkdown = lazy(() =>
   import("@/modules/editor/ui/components/note-markdown").then((m) => ({ default: m.NoteMarkdown })),
 );
 
-const followLink = (target: string) => void openLink(target);
-
 function ReadView({
   value,
   onChange,
@@ -56,6 +55,7 @@ function ReadView({
   onResolveConflict,
 }: NoteEditorProps) {
   const links = useNoteLinks(noteId);
+  const waitingLink = useStore(following);
   const toggle = useCallback(
     (n: number) => {
       const next = toggleTask(value, n);
@@ -94,6 +94,7 @@ function ReadView({
                   body={value}
                   onToggle={readOnly ? undefined : toggle}
                   onOpenLink={links?.follow ?? followLink}
+                  waitingLink={waitingLink}
                   isMissing={links?.isMissing}
                   renderComponent={renderComponent}
                   activeConflict={activeConflict}

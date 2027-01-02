@@ -389,6 +389,20 @@ describe("Router helpers", () => {
     expect(router.notesRoute()).toEqual(route);
   });
 
+  test("going somewhere is a move, and an address that follows the screen isn't", () => {
+    const fake = new FakeHistory("/notes?layout=list");
+    const router = new Router(fake);
+    router.replaceNotes({ q: "#task" });
+    router.replaceNotes({ note: "n1" });
+    expect(router.moves()).toBe(0);
+    router.openNote("n2", "list");
+    router.closeNote("list");
+    router.openDoc(null);
+    fake.back();
+    router.pop();
+    expect(router.moves()).toBe(4);
+  });
+
   test("finishOpening only clears the matching note id", () => {
     const fake = new FakeHistory("/notes?layout=list");
     const router = new Router(fake);

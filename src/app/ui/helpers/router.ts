@@ -51,6 +51,7 @@ export class Router {
   private notes: Route;
   private state: RouterState;
   private listeners = new Set<() => void>();
+  private moved = 0;
 
   constructor(port: HistoryPort) {
     this.port = port;
@@ -80,6 +81,12 @@ export class Router {
   get = () => this.state;
 
   currentRoute = () => this.state.route;
+
+  /**
+   * How many times the person went somewhere. An address that only follows what is on the screen (a
+   * search being typed, a note getting its id at its first save) is the same place.
+   */
+  moves = () => this.moved;
 
   notesRoute = () => this.notes;
 
@@ -157,6 +164,7 @@ export class Router {
 
   /** Reads the new browser location after `popstate` and notifies subscribers synchronously. */
   pop = (): Route => {
+    this.moved++;
     const href = this.port.href();
     const next = routeOf(urlParts(href));
     this.href = href;
@@ -191,6 +199,7 @@ export class Router {
   };
 
   private pushRoute(to: Route, opening: string | null) {
+    this.moved++;
     const nextHref = hrefOf(to);
     if (to.page === "notes") this.notes = to;
     if (nextHref !== this.href) {

@@ -135,6 +135,29 @@ describeE2E("trash", () => {
     await page.getByText("still wanted", { exact: true }).waitFor();
   }, 20_000);
 
+  test("Undo that ends after another note was opened brings its note back and stays there", async () => {
+    const note = await app.api.create({ title: "Back too late", body: "x" });
+    const other = await app.api.create({ title: "Opened meanwhile", body: "being read" });
+    const page = await app.open(1280, "/notes");
+    await row(page, "Back too late").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await eventually(async () =>
+      expect((await trash()).notes.map((n) => n.title)).toContain("Back too late"),
+    );
+    const go = Promise.withResolvers<void>();
+    await page.route(/\/api\/trash\/|\/restore$/, async (route) => {
+      if (route.request().method() !== "GET") await go.promise;
+      await route.fallback();
+    });
+    await page.getByRole("button", { name: "Undo" }).click();
+    await openNote(page, "Opened meanwhile");
+    go.resolve();
+    await page.getByText("Undoing…").waitFor({ state: "detached" });
+    expect((await app.api.get(note.id)).title).toBe("Back too late");
+    expect(new URL(page.url()).pathname).toBe(`/notes/${other.id}`);
+  }, 20_000);
+
   test("Undo brings back a note written and deleted offline", async () => {
     const page = await app.open(1280, "/notes");
     const online = await goOffline(page);

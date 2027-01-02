@@ -41,6 +41,16 @@ export function go(next: Page) {
   return to;
 }
 
+/**
+ * Asked before a wait, says after it whether the person is still where they were: an answer that
+ * comes once they opened something else must not take them from it.
+ */
+export function stillHere(): () => boolean {
+  const moves = router.moves();
+  const opened = session.openSeq;
+  return () => router.moves() === moves && session.openSeq === opened;
+}
+
 /** Navigates to the notes list for All notes or a saved view, pushing one history entry. */
 export const navigateNotes = router.showNotes;
 
