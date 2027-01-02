@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 
 import { ActivityLogbookPrototype } from "./activity-logbook";
 import { FinancesDashboardPrototype } from "./finances-dashboard";
+import { FullAppPrototype } from "./full-app/full-app-prototype";
 import { HomeNotebooksAPrototype, HomeNotebooksBPrototype } from "./home-notebooks";
 import { IndexCardsPrototype } from "./index-cards";
 import { ReimaginedDeskPrototype } from "./reimagined-desk";
@@ -42,6 +43,15 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
       "Reference screen built with real shared/ui/components/ components, Warm Notebook tokens, and sample data.",
     states: ["full", "empty"],
     Component: StarterPrototype,
+  },
+  {
+    slug: "full-app",
+    title: "Full App Shell",
+    description:
+      "Complete interactive shell with real Workspace rail, distinct Notebook volumes vs. Sticky slips, all 7 note layouts (List, Index Grid, Masonry, Table, Board, Sections, Pages), customizable Note Editor, Finances, Activity, Waiter’s pad, and Customize App.",
+    frame: "fullscreen",
+    states: ["balanced", "auto-focus", "layouts", "editor"],
+    Component: FullAppPrototype,
   },
   {
     slug: "reimagined-desk",
