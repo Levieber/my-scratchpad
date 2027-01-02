@@ -190,10 +190,22 @@ test = ["test/shared/server/bucket-owner.test.ts", "test/app/server/bucket-owner
 
 [[check]]
 area = "Dependencies"
-when = ["package.json", "bun.lock", "integrations/apps/*/package.json", ".infra/package.json"]
+when = [
+  "package.json",
+  "bun.lock",
+  "integrations/apps/*/package.json",
+  "integrations/apps/*/bun.lock",
+  ".infra/package.json",
+  ".infra/bun.lock",
+]
 ask = "Does it bring a known hole, or code that runs at install?"
 try = "Read what is new, and say whether the vulnerable code can be reached"
-run = ["bun audit --prod", "bun audit"]
+run = [
+  "bun audit --prod",
+  "bun audit",
+  "bun audit --cwd .infra",
+  "bun audit --cwd integrations/apps/raycast",
+]
 test = "test/dependencies.test.ts"
 
 [[check]]

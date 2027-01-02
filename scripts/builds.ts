@@ -94,9 +94,9 @@ export const executable = (
       trim: true,
       aot: aot && !split,
     },
-    // Optional peer deps inside sigstore's transitive tree (debug, proxy-agent-negotiate); left
-    // external so AOT emits no unresolved-module warnings for packages that are never installed.
-    external: ["supports-color", "kerberos"],
+    // Optional peer dep of `debug` inside `@sigstore/tuf`'s `tuf-js` dependency; left external so
+    // AOT emits no unresolved-module warning for a package that is never installed.
+    external: ["supports-color"],
     minify: true,
     format: "esm",
     splitting: split,

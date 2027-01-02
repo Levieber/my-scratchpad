@@ -62,6 +62,10 @@ export const FAMILIES: readonly Family[] = [
     patterns: ["@raycast/*"],
     note: "Run `bun run build` in `integrations/apps/raycast/` and commit what it rewrites.",
   },
+  {
+    name: "sigstore",
+    patterns: ["@sigstore/*"],
+  },
 ];
 
 /** Extra reminders shown when a coupled package has an available update. */

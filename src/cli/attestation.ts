@@ -50,11 +50,18 @@ export const isFromRelease = (bundle: Bundle, digest: string) => {
 export type CheckSignature = (bundle: Bundle) => Promise<void>;
 
 const sigstoreCheck: CheckSignature = async (bundle) => {
-  const { verify } = await import("sigstore");
+  const [{ bundleFromJSON }, { getTrustedRoot }, { toSignedEntity, toTrustMaterial, Verifier }] =
+    await Promise.all([
+      import("@sigstore/bundle"),
+      import("@sigstore/tuf"),
+      import("@sigstore/verify"),
+    ]);
   // The signature, the certificate's chain to Sigstore's roots, and its log entry; who signed is
   // checked in isFromRelease, which a certificate identity option can't say (it matches exactly).
-  await verify(bundle as unknown as Parameters<typeof verify>[0], {
-    certificateIssuer: OIDC_ISSUER,
+  const trustedRoot = await getTrustedRoot();
+  const verifier = new Verifier(toTrustMaterial(trustedRoot));
+  verifier.verify(toSignedEntity(bundleFromJSON(bundle)), {
+    extensions: { issuer: OIDC_ISSUER },
   });
 };
 
