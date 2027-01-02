@@ -1,4 +1,4 @@
-import { PlusIcon, ScissorsIcon, SlidersHorizontalIcon } from "lucide-react";
+import { NotebookPenIcon, PlusIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -39,15 +39,15 @@ export function LivePadScreen({
   const [building, setBuilding] = useState(false);
   const [draft, setDraft] = useState("");
   const [amount, setAmount] = useState("-42.50");
-  const [sheetNo, setSheetNo] = useState(pile.length + 1);
+  const [jotNo, setJotNo] = useState(pile.length + 1);
   const [fileSpace, setFileSpace] = useState<string>(PAD_SPACES[0]);
   const preset = presets.find((p) => p.id === activeId) ?? presets[0]!;
 
-  const tearOff = () => {
+  const submit = () => {
     if (!draft.trim()) return;
     onCapture(preset, draft.trim(), amount);
     setDraft("");
-    setSheetNo((n) => n + 1);
+    setJotNo((n) => n + 1);
   };
 
   return (
@@ -56,7 +56,7 @@ export function LivePadScreen({
       header={
         <PageHeader
           leading={<RailToggle />}
-          title="Waiter’s pad"
+          title="Quick jot"
           actions={[
             {
               value: "new-preset",
@@ -69,10 +69,10 @@ export function LivePadScreen({
         />
       }
       toolbar={
-        <PageToolbar aria-label="Capture presets">
+        <PageToolbar aria-label="Quick jot presets">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SingleChoice
-              aria-label="Capture preset"
+              aria-label="Quick jot preset"
               value={activeId}
               onValueChange={setActiveId}
               spacing={1}
@@ -84,7 +84,7 @@ export function LivePadScreen({
                 </ChipToggle>
               ))}
             </SingleChoice>
-            <Badge variant="secondary">Sheet #{sheetNo}</Badge>
+            <Badge variant="secondary">Jot #{jotNo}</Badge>
           </div>
         </PageToolbar>
       }
@@ -101,11 +101,11 @@ export function LivePadScreen({
           }}
         />
       )}
-      <PageSection id="live-sheet" title={preset.name} description={`Target: ${preset.target}`}>
+      <PageSection id="live-jot" title={preset.name} description={`Target: ${preset.target}`}>
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-border pb-2 text-xs text-muted-foreground">
             <span className="font-mono uppercase">
-              Sheet #{sheetNo} → {preset.target}
+              Jot #{jotNo} → {preset.target}
             </span>
             <div className="flex flex-wrap gap-1">
               {preset.tags.map((tag) => (
@@ -120,7 +120,7 @@ export function LivePadScreen({
               <Input type="text" inputMode="decimal" value={amount} onValueChange={setAmount} />
             </FormField>
           )}
-          <FormField label="Sheet content" labelHidden>
+          <FormField label="Quick jot text" labelHidden>
             <Textarea
               rows={3}
               value={draft}
@@ -129,22 +129,20 @@ export function LivePadScreen({
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                   e.preventDefault();
-                  tearOff();
+                  submit();
                 }
               }}
             />
           </FormField>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-3">
-            <span className="text-xs text-muted-foreground">
-              Ctrl+Enter tears off & prepares next
-            </span>
-            <Button onClick={tearOff} disabled={!draft.trim()}>
-              <ScissorsIcon />
+            <span className="text-xs text-muted-foreground">Ctrl+Enter saves & prepares next</span>
+            <Button onClick={submit} disabled={!draft.trim()}>
+              <NotebookPenIcon />
               {preset.mode === "append"
                 ? "Append & next"
                 : preset.mode === "expense"
                   ? "Record & next"
-                  : "Tear off sheet"}
+                  : "Save jot"}
             </Button>
           </div>
         </div>

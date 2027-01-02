@@ -6,7 +6,21 @@ import { DESK_PRESETS } from "@/app/ui/components/dev/prototypes/reimagined-data
 
 export { FULL_NOTES, type FullNote, INITIAL_SLIPS, type StickySlip } from "./full-notes-data";
 
-export type ViewLayout = "list" | "grid" | "masonry" | "table" | "board" | "sections" | "pages";
+export type ViewLayout =
+  | "dashboard"
+  | "pages"
+  | "list"
+  | "grid"
+  | "masonry"
+  | "table"
+  | "board"
+  | "sections";
+
+export type OpenTab = {
+  id: string;
+  preview: boolean;
+  temporary?: boolean | undefined;
+};
 
 export type ShellRoute =
   | { page: "desk" }
@@ -18,9 +32,9 @@ export type ShellRoute =
       title?: string | undefined;
     }
   | { page: "editor"; noteId: string }
-  | { page: "pad" }
-  | { page: "finances"; filter?: "all" | "pending" | undefined }
+  | { page: "jot" }
   | { page: "activity"; actor?: "everyone" | "agents" | undefined }
+  | { page: "shared" }
   | { page: "trash" }
   | { page: "customize" };
 
@@ -32,44 +46,18 @@ export type TrashEntry = {
   deletedAt: string;
 };
 
-export type EditorPaper = "plain" | "lined" | "grid" | "ledger";
-export type EditorWidth = "prose" | "reading" | "wide";
-export type EditorFont = "sans" | "serif" | "mono";
-export type EditorMode = "read" | "write" | "split";
-export type RailPolicy = "always" | "auto-focus";
-
 export type AppCustomization = {
-  railPolicy: RailPolicy;
-  railShowPad: boolean;
-  railShowViews: boolean;
-  railShowNotebooks: boolean;
   homeWidgets: DeskWidgetConfig[];
   notebookDisplay: NotebookDisplayOpts;
   stickiesMode: "slips" | "strip";
-  editorPaper: EditorPaper;
-  editorWidth: EditorWidth;
-  editorFont: EditorFont;
-  editorMode: EditorMode;
-  editorShowTags: boolean;
-  editorShowProps: boolean;
-  editorShowLinks: boolean;
 };
 
 export const INITIAL_CUSTOMIZATION: AppCustomization = {
-  railPolicy: "always",
-  railShowPad: true,
-  railShowViews: true,
-  railShowNotebooks: true,
-  homeWidgets: DESK_PRESETS.balanced.widgets,
+  homeWidgets: DESK_PRESETS.balanced.widgets.map((w) =>
+    w.id === "pad" ? { ...w, label: "Quick jot bar" } : w,
+  ),
   notebookDisplay: DESK_PRESETS.balanced.notebooks,
   stickiesMode: "slips",
-  editorPaper: "plain",
-  editorWidth: "prose",
-  editorFont: "sans",
-  editorMode: "split",
-  editorShowTags: true,
-  editorShowProps: true,
-  editorShowLinks: true,
 };
 
 export const SAVED_VIEWS: { label: string; layout: ViewLayout }[] = [
@@ -80,4 +68,25 @@ export const SAVED_VIEWS: { label: string; layout: ViewLayout }[] = [
   { label: "Release board", layout: "board" },
   { label: "By status", layout: "sections" },
   { label: "Page tree", layout: "pages" },
+];
+
+export const NOTE_TEMPLATES: { id: string; title: string; space: string; body: string }[] = [
+  {
+    id: "tpl-meeting",
+    title: "Meeting notes",
+    space: "Autumn Release",
+    body: "## Agenda\n\n- [ ] Review open questions\n- [ ] Assign owners\n\n## Decisions\n\n",
+  },
+  {
+    id: "tpl-log",
+    title: "Daily log entry",
+    space: "Autumn Release",
+    body: "## Today\n\n- \n\n## Next\n\n- [ ] ",
+  },
+  {
+    id: "tpl-trip",
+    title: "Packing & errands",
+    space: "Household",
+    body: "## Checklist\n\n- [ ] Passport / ID\n- [ ] Chargers\n- [ ] Snacks\n",
+  },
 ];

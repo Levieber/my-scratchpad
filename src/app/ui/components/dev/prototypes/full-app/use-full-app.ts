@@ -1,30 +1,23 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-
-import {
-  type ActivityItem,
-  INITIAL_ACTIVITY,
-} from "@/app/ui/components/dev/prototypes/activity-data";
-import {
-  INITIAL_ENTRIES,
-  type LedgerEntry,
-} from "@/app/ui/components/dev/prototypes/finances-data";
-import type { PadPreset } from "@/app/ui/components/dev/prototypes/reimagined-pad-parts";
-import { INITIAL_PILE, type TornSheet } from "@/app/ui/components/dev/prototypes/waiters-pad-parts";
 
 import {
   type AppCustomization,
   FULL_NOTES,
   type FullNote,
   INITIAL_CUSTOMIZATION,
-  INITIAL_SLIPS,
+  type OpenTab,
   type ShellRoute,
-  type StickySlip,
-  type TrashEntry,
 } from "./state";
-
-const nextStatus = (st: LedgerEntry["status"]): LedgerEntry["status"] =>
-  st === "pending" ? "cleared" : st === "cleared" ? "reconciled" : "pending";
+import {
+  closeInTabs,
+  INITIAL_TABS,
+  makeNote,
+  openInTabs,
+  promoteInTabs,
+  toneOf,
+} from "./tabs-state";
+import { useWorkspaceStreams } from "./use-workspace-streams";
 
 export function useFullAppState() {
   const seq = useRef(1);
@@ -33,104 +26,89 @@ export function useFullAppState() {
   const [backRoute, setBackRoute] = useState<ShellRoute>({ page: "desk" });
   const [custom, setCustom] = useState<AppCustomization>(INITIAL_CUSTOMIZATION);
   const [notes, setNotes] = useState<FullNote[]>(() => [...FULL_NOTES]);
-  const [slips, setSlips] = useState<StickySlip[]>(() => [...INITIAL_SLIPS]);
-  const [pile, setPile] = useState<TornSheet[]>(() => [...INITIAL_PILE]);
-  const [ledger, setLedger] = useState<LedgerEntry[]>(() => [...INITIAL_ENTRIES]);
-  const [activity, setActivity] = useState<ActivityItem[]>(() => [...INITIAL_ACTIVITY]);
-  const [trash, setTrash] = useState<TrashEntry[]>([]);
-  const [quickPadOpen, setQuickPadOpen] = useState(false);
-  const [pinRail, setPinRail] = useState(false);
+  const [tempNotes, setTempNotes] = useState<FullNote[]>([]);
+  const [tabs, setTabs] = useState<OpenTab[]>(() => [...INITIAL_TABS]);
+  const [sharedIds, setSharedIds] = useState<string[]>(["n-plan", "n-finances"]);
+  const [quickJotOpen, setQuickJotOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const inText = (e.target as HTMLElement | null)?.tagName === "TEXTAREA";
+      if ((key === "k" && !inText) || key === "j") {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const go = (next: ShellRoute) => {
     if (next.page === "editor" && route.page !== "editor") setBackRoute(route);
-    setPinRail(false);
     setRoute(next);
   };
+  const openNote = (id: string, keep = false) => {
+    setTabs((p) => openInTabs(p, id, keep));
+    go({ page: "editor", noteId: id });
+  };
+  const promoteTab = (id: string) => setTabs((p) => promoteInTabs(p, id));
 
-  const logEvent = (space: string, summary: string, target: string, line: string) =>
-    setActivity((prev) => [
-      {
-        id: `act-${seq.current++}`,
-        actorKind: "human",
-        actorLabel: "You",
-        client: "pwa",
-        when: "Just now",
-        space,
-        summary,
-        reviewed: true,
-        changes: [{ target, action: "created", added: [line], removed: [] }],
-      },
-      ...prev,
-    ]);
-
-  const createNote = (space: FullNote["space"] = "Autumn Release", title = "", body = "") => {
-    const id = `n-new-${seq.current++}`;
-    setNotes((prev) => [
-      {
-        id,
-        parentId: null,
-        title,
-        body,
-        space,
-        tone: space === "Money" ? "sage" : space === "Household" ? "amber" : "terracotta",
-        status: "todo",
-        tags: ["draft"],
-        author: "You",
-        updated: "Just now",
-        ageGroup: "Today",
-        props: {},
-        backlinks: [],
-      },
-      ...prev,
-    ]);
+  const createTempNote = (space: FullNote["space"] = "Autumn Release", title = "", body = "") => {
+    const id = `temp-${seq.current++}`;
+    setTempNotes((p) => [makeNote(id, space, title, body, true), ...p]);
+    setTabs((p) => [...p, { id, preview: false, temporary: true }]);
     go({ page: "editor", noteId: id });
   };
 
-  const handleCapture = (preset: PadPreset, text: string, amountText = "-42.50") => {
-    if (preset.mode === "pile") {
-      setPile((p) => [
-        { id: `sh-${seq.current++}`, text, tornAt: "Just now", hintTag: preset.tags[0] ?? "jot" },
-        ...p,
-      ]);
-      toast.success("Torn off to pile");
-    } else if (preset.mode === "append") {
-      setNotes((p) =>
-        p.map((n) =>
-          n.id === "n-log"
-            ? { ...n, body: `Now [You] — ${text}\n${n.body}`, updated: "Just now" }
-            : n,
-        ),
-      );
-      logEvent("Autumn Release", "Appended to Log: Autumn Release", "Log: Autumn Release", text);
-      toast.success("Appended to Log: Autumn Release");
-    } else if (preset.mode === "expense") {
-      const amount = Number.parseFloat(amountText.replace(",", ".")) || -42.5;
-      setLedger((p) => [
-        {
-          id: `f-${seq.current++}`,
-          date: "2027-05-11",
-          what: text,
-          category: "food",
-          account: "checking",
-          currency: "BRL",
-          amount,
-          status: "pending",
-          author: "You",
-        },
-        ...p,
-      ]);
-      logEvent("Money", `Recorded ${text} (${amount})`, text, `amount:brl${amount}`);
-      toast.success(`Recorded “${text}” in Money`);
-    } else {
-      createNote("Autumn Release", text.slice(0, 60), text);
-    }
+  const streams = useWorkspaceStreams({ seq, setNotes, createTempNote, openNote });
+
+  const saveTempNote = (id: string, space?: FullNote["space"]) => {
+    const draft = tempNotes.find((n) => n.id === id);
+    if (!draft) return;
+    const chosen = space ?? draft.space;
+    const saved: FullNote = {
+      ...draft,
+      space: chosen,
+      tone: toneOf(chosen),
+      title: draft.title.trim() || "Untitled note",
+      updated: "Just now",
+      temporary: false,
+    };
+    setTempNotes((p) => p.filter((n) => n.id !== id));
+    setNotes((p) => [saved, ...p]);
+    setTabs((p) => p.map((t) => (t.id === id ? { ...t, preview: false, temporary: false } : t)));
+    streams.log(chosen, `Saved “${saved.title}”`, saved.title, saved.body.slice(0, 80));
+    toast.success(`Saved to ${chosen}`);
   };
 
+  const closeTab = (id: string) => {
+    setTempNotes((p) => p.filter((n) => n.id !== id));
+    const { nextTabs, nextActiveId } = closeInTabs(tabs, id);
+    setTabs(nextTabs);
+    if (route.page === "editor" && route.noteId === id) {
+      setRoute(nextActiveId ? { page: "editor", noteId: nextActiveId } : backRoute);
+    }
+  };
+  const discardTempNote = (id: string) => {
+    closeTab(id);
+    toast("Discarded temporary note");
+  };
+  const updateNote = (id: string, patch: Partial<FullNote>) => {
+    promoteTab(id);
+    const updater = (p: FullNote[]) => p.map((n) => (n.id === id ? { ...n, ...patch } : n));
+    if (tempNotes.some((n) => n.id === id)) setTempNotes(updater);
+    else setNotes(updater);
+  };
   const deleteNote = (id: string) => {
+    if (tempNotes.some((n) => n.id === id)) return discardTempNote(id);
     const doomed = notes.find((n) => n.id === id);
     if (!doomed) return;
     setNotes((p) => p.filter((n) => n.id !== id));
-    setTrash((p) => [
+    setSharedIds((p) => p.filter((x) => x !== id));
+    streams.setTrash((p) => [
       {
         id: doomed.id,
         kind: "note",
@@ -140,46 +118,9 @@ export function useFullAppState() {
       },
       ...p,
     ]);
+    closeTab(id);
     toast("Moved note to Trash");
-    go(backRoute);
   };
-
-  const fileSheet = (sheet: TornSheet, where: string) => {
-    setPile((p) => p.filter((s) => s.id !== sheet.id));
-    if (where === "Pins")
-      setSlips((p) => [{ id: `sl-${seq.current++}`, text: sheet.text, tone: "amber" }, ...p]);
-    else if (where.startsWith("Log:"))
-      setNotes((p) =>
-        p.map((n) =>
-          n.id === "n-log" ? { ...n, body: `Now [You] — ${sheet.text}\n${n.body}` } : n,
-        ),
-      );
-    else createNote(where as FullNote["space"], sheet.text.slice(0, 56), sheet.text);
-    toast.success(`Filed into “${where}”`);
-  };
-
-  const restoreTrash = (id: string) => {
-    const found = trash.find((t) => t.id === id);
-    setTrash((p) => p.filter((t) => t.id !== id));
-    if (found?.kind === "sheet")
-      setPile((p) => [{ id: found.id, text: found.title, tornAt: "Restored" }, ...p]);
-    else if (found)
-      createNote(
-        (found.space as FullNote["space"] | undefined) ?? "Autumn Release",
-        found.title,
-        "Restored from Trash.",
-      );
-    toast.success("Restored from Trash");
-  };
-
-  const addLedger = (e: Omit<LedgerEntry, "id">) => {
-    setLedger((p) => [{ ...e, id: `f-${seq.current++}` }, ...p]);
-    logEvent("Money", `Recorded ${e.what}`, e.what, `amount:${e.amount}`);
-    toast.success(`Recorded “${e.what}”`);
-  };
-
-  const advanceLedger = (id: string) =>
-    setLedger((p) => p.map((e) => (e.id === id ? { ...e, status: nextStatus(e.status) } : e)));
 
   return {
     seq,
@@ -192,26 +133,29 @@ export function useFullAppState() {
     custom,
     setCustom,
     notes,
-    setNotes,
-    slips,
-    setSlips,
-    pile,
-    setPile,
-    ledger,
-    activity,
-    setActivity,
-    trash,
-    setTrash,
-    quickPadOpen,
-    setQuickPadOpen,
-    pinRail,
-    setPinRail,
-    createNote,
-    handleCapture,
+    allNotes: [...tempNotes, ...notes],
+    tabs,
+    openNote,
+    promoteTab,
+    closeTab,
+    closeOtherTabs: (id: string) => setTabs((p) => p.filter((t) => t.id === id)),
+    closeAllTabs: () => {
+      setTempNotes([]);
+      setTabs([]);
+      if (route.page === "editor") setRoute(backRoute);
+    },
+    sharedIds,
+    toggleShare: (id: string) =>
+      setSharedIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [id, ...p])),
+    quickJotOpen,
+    setQuickJotOpen,
+    commandOpen,
+    setCommandOpen,
+    createTempNote,
+    saveTempNote,
+    discardTempNote,
+    updateNote,
     deleteNote,
-    fileSheet,
-    restoreTrash,
-    addLedger,
-    advanceLedger,
+    ...streams,
   };
 }

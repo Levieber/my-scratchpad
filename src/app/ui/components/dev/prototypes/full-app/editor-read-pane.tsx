@@ -11,15 +11,12 @@ import { ChipButton } from "@/shared/ui/components/content/chip";
 import { Button } from "@/shared/ui/components/controls/button";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
 import { Input } from "@/shared/ui/components/controls/text-input";
-import { cn } from "@/shared/ui/helpers/utils";
 
-import { FONT_CLASS, PAPER_BG } from "./editor-toolbar";
-import type { AppCustomization, FullNote } from "./state";
+import type { FullNote } from "./state";
 
 export function EditorReadPane({
   note,
   ledger,
-  custom,
   onToggleLineCheck,
   onOpenByTitle,
   onOpenFinances,
@@ -27,7 +24,6 @@ export function EditorReadPane({
 }: {
   note: FullNote;
   ledger: readonly LedgerEntry[];
-  custom: AppCustomization;
   onToggleLineCheck: (lineIndex: number) => void;
   onOpenByTitle: (title: string) => void;
   onOpenFinances: () => void;
@@ -43,10 +39,7 @@ export function EditorReadPane({
   };
 
   return (
-    <div
-      className={cn("flex flex-col gap-2.5 p-4 text-sm leading-7", FONT_CLASS[custom.editorFont])}
-      style={PAPER_BG[custom.editorPaper]}
-    >
+    <div className="flex flex-col gap-2.5 p-4 text-sm leading-7">
       {note.body.split("\n").map((line, idx) => {
         if (line.startsWith("- [ ] ") || line.startsWith("- [x] ")) {
           const checked = line.startsWith("- [x] ");
@@ -56,7 +49,7 @@ export function EditorReadPane({
               value={checked}
               onValueChange={() => onToggleLineCheck(idx)}
               label={
-                <span className={checked ? "line-through text-muted-foreground" : undefined}>
+                <span className={checked ? "text-muted-foreground line-through" : undefined}>
                   {line.slice(6)}
                 </span>
               }
@@ -107,7 +100,7 @@ export function EditorReadPane({
           </div>
           <div className="flex items-end">
             <Button size="sm" variant="outline" onClick={onOpenFinances}>
-              Open Money ledger
+              Open Money Notebook
               <ArrowUpRightIcon />
             </Button>
           </div>

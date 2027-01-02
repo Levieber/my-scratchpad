@@ -1,4 +1,4 @@
-import { ScissorsIcon, XIcon } from "lucide-react";
+import { NotebookPenIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -29,25 +29,25 @@ export function QuickPadDrawer({
     if (!text.trim()) return;
     onTearOff(preset, text.trim());
     setText("");
-    toast.success(`Torn off via “${preset.name}” → ${preset.target}`);
+    toast.success(`Saved via “${preset.name}” → ${preset.target}`);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg gap-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <DialogTitle className="text-base font-semibold">Quick-Access Waiter’s Pad</DialogTitle>
+          <DialogTitle className="text-base font-semibold">Quick jot</DialogTitle>
           <Button
             size="sm"
             variant="ghost"
-            aria-label="Close quick pad"
+            aria-label="Close Quick jot"
             onClick={() => onOpenChange(false)}
           >
             <XIcon />
           </Button>
         </div>
         <SingleChoice
-          aria-label="Quick capture preset"
+          aria-label="Quick jot preset"
           value={presetId}
           onValueChange={setPresetId}
           spacing={1}
@@ -74,11 +74,11 @@ export function QuickPadDrawer({
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">
-            Target: {preset.target} · Ctrl+Enter tears off & stays open
+            Target: {preset.target} · Ctrl+Enter saves & stays open
           </span>
           <Button onClick={send} disabled={!text.trim()}>
-            <ScissorsIcon />
-            Tear off
+            <NotebookPenIcon />
+            Save jot
           </Button>
         </div>
       </DialogContent>

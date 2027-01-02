@@ -1,4 +1,4 @@
-import { BotIcon, CheckIcon, ScissorsIcon, TrendingUpIcon } from "lucide-react";
+import { BotIcon, CheckIcon, NotebookPenIcon, TrendingUpIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -94,11 +94,11 @@ export function DeskPadSection({
     setPadText("");
   };
   return (
-    <PageSection id="desk-pad" title="Quick-Access Waiter’s pad">
+    <PageSection id="desk-jot" title="Quick jot">
       <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Segmented<"jot" | "log" | "money">
-            aria-label="Quick capture preset"
+            aria-label="Quick jot preset"
             value={padMode}
             onValueChange={setPadMode}
           >
@@ -112,7 +112,7 @@ export function DeskPadSection({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            aria-label="Quick capture"
+            aria-label="Quick jot input"
             className="min-w-44 flex-1"
             value={padText}
             onValueChange={setPadText}
@@ -121,15 +121,15 @@ export function DeskPadSection({
                 ? "Appends timestamped line to Log: Autumn Release…"
                 : padMode === "money"
                   ? "e.g. Bakery coffee beans (adds live entry to Money)…"
-                  : "Jot a sheet into your torn pile…"
+                  : "Jot something fast to file later…"
             }
             onKeyDown={(e) => {
               if (e.key === "Enter") submit();
             }}
           />
           <Button onClick={submit} disabled={!padText.trim()}>
-            <ScissorsIcon />
-            {padMode === "log" ? "Append" : padMode === "money" ? "Record" : "Tear off"}
+            <NotebookPenIcon />
+            {padMode === "log" ? "Append" : padMode === "money" ? "Record" : "Save jot"}
           </Button>
         </div>
       </div>
@@ -140,18 +140,22 @@ export function DeskPadSection({
 export function DeskFinancesSection({
   ledger,
   onNavigate,
+  onOpenNote,
 }: {
   ledger: readonly LedgerEntry[];
   onNavigate: (next: ShellRoute) => void;
+  onOpenNote: (id: string) => void;
 }) {
   const balance = ledger.reduce((sum, e) => sum + entryInBrl(e, 5.4), 0);
   const pendingCount = ledger.filter((e) => e.status === "pending").length;
+  const openMoney = () =>
+    onNavigate({ page: "views", layout: "dashboard", space: "Money", title: "Money" });
   return (
     <PageSection id="desk-finances" title="Finances snapshot (Money · May 2027)">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         <ClickableCard className="gap-1 border-l-4 border-l-success px-3.5 py-2.5">
           <span className="text-label font-semibold text-muted-foreground uppercase">Balance</span>
-          <CoverButton onClick={() => onNavigate({ page: "finances" })}>
+          <CoverButton onClick={openMoney}>
             <span className="text-lg font-bold text-success tabular-nums">
               {BRL.format(balance)}
             </span>
@@ -162,7 +166,7 @@ export function DeskFinancesSection({
           <span className="text-label font-semibold text-muted-foreground uppercase">
             Dashboard note
           </span>
-          <CoverButton onClick={() => onNavigate({ page: "editor", noteId: "n-finances" })}>
+          <CoverButton onClick={() => onOpenNote("n-finances")}>
             <span className="text-sm font-semibold">Open May 2027 note</span>
           </CoverButton>
           <span className="text-xs text-muted-foreground">Live pad-input & pad-total</span>
@@ -172,10 +176,10 @@ export function DeskFinancesSection({
             <TrendingUpIcon aria-hidden="true" className="size-3.5" />
             Pending review
           </span>
-          <CoverButton onClick={() => onNavigate({ page: "finances", filter: "pending" })}>
+          <CoverButton onClick={openMoney}>
             <span className="text-lg font-bold tabular-nums">{pendingCount} pending</span>
           </CoverButton>
-          <span className="text-xs text-muted-foreground">Click to review & clear</span>
+          <span className="text-xs text-muted-foreground">Open Money Notebook</span>
         </ClickableCard>
       </div>
     </PageSection>

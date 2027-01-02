@@ -1,6 +1,7 @@
 import {
   FolderTreeIcon,
   KanbanIcon,
+  LayoutDashboardIcon,
   LayoutGridIcon,
   LayoutPanelTopIcon,
   ListIcon,
@@ -11,6 +12,7 @@ import {
 import type { ViewLayout } from "./state";
 
 export const VIEW_ICON: Record<ViewLayout, typeof ListIcon> = {
+  dashboard: LayoutDashboardIcon,
   list: ListIcon,
   grid: LayoutGridIcon,
   masonry: LayoutPanelTopIcon,

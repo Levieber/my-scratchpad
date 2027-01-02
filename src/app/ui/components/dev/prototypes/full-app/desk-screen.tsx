@@ -1,5 +1,4 @@
-import { PlusIcon, ScissorsIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
-import { useState } from "react";
+import { NotebookPenIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
 
 import {
   BRL,
@@ -8,7 +7,6 @@ import {
 } from "@/app/ui/components/dev/prototypes/finances-data";
 import { SPACES, WORKSPACES } from "@/app/ui/components/dev/prototypes/stationery-spaces-data";
 import { ChipButton } from "@/shared/ui/components/content/chip";
-import { Input } from "@/shared/ui/components/controls/text-input";
 import { Page, PageHeader, PageSection } from "@/shared/ui/components/frame/page";
 import { RailToggle } from "@/shared/ui/components/frame/workspace-rail";
 import { ListMessage } from "@/shared/ui/components/messages/list-message";
@@ -32,12 +30,13 @@ export function DeskScreen({
   ledger,
   unreviewed,
   onNavigate,
+  onOpenNote,
+  onOpenCommand,
   onMarkReviewed,
   onAddSlip,
   onPeelSlip,
   onQuickCapture,
-  onOpenQuickPad,
-  onNewNote,
+  onOpenQuickJot,
 }: {
   workspaceId: string;
   custom: AppCustomization;
@@ -46,14 +45,14 @@ export function DeskScreen({
   ledger: readonly LedgerEntry[];
   unreviewed: number;
   onNavigate: (next: ShellRoute) => void;
+  onOpenNote: (id: string) => void;
+  onOpenCommand: () => void;
   onMarkReviewed: () => void;
   onAddSlip: (text: string) => void;
   onPeelSlip: (id: string) => void;
   onQuickCapture: (mode: "jot" | "log" | "money", text: string) => void;
-  onOpenQuickPad: () => void;
-  onNewNote: () => void;
+  onOpenQuickJot: () => void;
 }) {
-  const [search, setSearch] = useState("");
   const ws = WORKSPACES.find((w) => w.id === workspaceId) ?? WORKSPACES[0]!;
   const spaces = SPACES.filter((s) => s.workspaceId === ws.id);
   const balance = ledger.reduce((sum, e) => sum + entryInBrl(e, 5.4), 0);
@@ -64,7 +63,7 @@ export function DeskScreen({
         return (
           <DeskPadSection
             key={id}
-            onOpenPad={() => onNavigate({ page: "pad" })}
+            onOpenPad={() => onNavigate({ page: "jot" })}
             onQuickCapture={onQuickCapture}
           />
         );
@@ -80,53 +79,59 @@ export function DeskScreen({
         ) : null;
       case "finances":
         return ws.id === "personal" ? (
-          <DeskFinancesSection key={id} ledger={ledger} onNavigate={onNavigate} />
+          <DeskFinancesSection
+            key={id}
+            ledger={ledger}
+            onNavigate={onNavigate}
+            onOpenNote={onOpenNote}
+          />
         ) : null;
       case "notebooks":
         return (
-          <PageSection key={id} id="shelf-volumes" title="Notebook shelf (Spaces)">
+          <PageSection key={id} id="shelf-volumes" title="Notebook shelf">
             {spaces.length === 0 ? (
               <ListMessage className="p-0">No notebooks in {ws.name} yet.</ListMessage>
             ) : (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {spaces.slice(0, 4).map((s) => (
-                  <NotebookVolumeCard
-                    key={s.id}
-                    space={
-                      s.title === "Money"
-                        ? {
-                            ...s,
-                            noteCount: ledger.length,
-                            metric: {
-                              label: "Balance",
-                              value: BRL.format(balance),
-                              tone: "success",
-                            },
-                          }
-                        : {
-                            ...s,
-                            noteCount:
-                              notes.filter((n) => n.space === s.title).length || s.noteCount,
-                          }
-                    }
-                    display={custom.notebookDisplay}
-                    onOpen={() =>
-                      s.title === "Money"
-                        ? onNavigate({ page: "finances" })
-                        : onNavigate({
-                            page: "views",
-                            layout: "masonry",
-                            space: s.title,
-                            title: s.title,
-                          })
-                    }
-                  />
-                ))}
+                {spaces.slice(0, 4).map((s) => {
+                  const isMoney = s.title === "Money";
+                  return (
+                    <NotebookVolumeCard
+                      key={s.id}
+                      space={
+                        isMoney
+                          ? {
+                              ...s,
+                              noteCount: ledger.length,
+                              metric: {
+                                label: "Balance",
+                                value: BRL.format(balance),
+                                tone: "success",
+                              },
+                            }
+                          : {
+                              ...s,
+                              noteCount:
+                                notes.filter((n) => n.space === s.title).length || s.noteCount,
+                            }
+                      }
+                      display={custom.notebookDisplay}
+                      onOpen={() =>
+                        onNavigate({
+                          page: "views",
+                          layout: isMoney ? "dashboard" : "pages",
+                          space: s.title,
+                          title: s.title,
+                        })
+                      }
+                    />
+                  );
+                })}
               </ul>
             )}
           </PageSection>
         );
-      case "desk":
+      case "stickies":
         return (
           <StickySlipsSection
             key={id}
@@ -134,16 +139,18 @@ export function DeskScreen({
             mode={custom.stickiesMode}
             onAddSlip={onAddSlip}
             onPeelSlip={onPeelSlip}
-            onOpenNote={(noteId) => onNavigate({ page: "editor", noteId })}
+            onOpenNote={onOpenNote}
           />
         );
+      case "recent":
+        return <DeskRecentSection key={id} notes={notes} onOpenNote={onOpenNote} />;
       case "views":
         return (
-          <PageSection key={id} id="desk-jump" title="Saved views">
-            <div className="flex flex-wrap gap-2">
+          <PageSection key={id} id="desk-views" title="Saved views">
+            <div className="flex flex-wrap gap-1.5">
               {SAVED_VIEWS.map((v) => (
                 <ChipButton
-                  key={v.layout}
+                  key={v.label}
                   onClick={() => onNavigate({ page: "views", layout: v.layout, title: v.label })}
                 >
                   {v.label}
@@ -151,14 +158,6 @@ export function DeskScreen({
               ))}
             </div>
           </PageSection>
-        );
-      case "recent":
-        return (
-          <DeskRecentSection
-            key={id}
-            notes={notes}
-            onOpenNote={(noteId) => onNavigate({ page: "editor", noteId })}
-          />
         );
       default:
         return null;
@@ -173,41 +172,31 @@ export function DeskScreen({
           leading={<RailToggle />}
           title="Desk"
           actions={[
+            { value: "jot", label: "Quick jot", short: "Jot", icon: <NotebookPenIcon /> },
             {
               value: "customize",
-              label: "Customize",
-              short: "Customize",
+              label: "Customize Desk",
+              short: "Desk",
               icon: <SlidersHorizontalIcon />,
             },
-            { value: "jot", label: "Quick jot", short: "Jot", icon: <ScissorsIcon /> },
-            { value: "new", label: "New note", short: "New", icon: <PlusIcon />, primary: true },
           ]}
-          onAction={(a) => {
-            if (a === "customize") onNavigate({ page: "customize" });
-            else if (a === "jot") onOpenQuickPad();
-            else onNewNote();
-          }}
+          onAction={(a) => (a === "jot" ? onOpenQuickJot() : onNavigate({ page: "customize" }))}
         />
       }
     >
-      <div className="relative flex items-center">
-        <SearchIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-        />
-        <Input
-          aria-label="Search workspace"
-          className="h-10 bg-card pl-9"
-          value={search}
-          onValueChange={setSearch}
-          placeholder={`Search ${ws.name} notes, tags, or spaces and press Enter…`}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              onNavigate({ page: "views", layout: "list", query: search.trim(), title: "Search" });
-            }
-          }}
-        />
-      </div>
+      <button
+        type="button"
+        onClick={onOpenCommand}
+        className="flex h-10 w-full items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <SearchIcon aria-hidden="true" className="size-4 flex-none" />
+        <span className="min-w-0 flex-1 truncate text-left">
+          Jump to a note, notebook, view, or type &gt; for commands…
+        </span>
+        <kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-label text-muted-foreground max-wide:hidden">
+          ⌘K
+        </kbd>
+      </button>
       {custom.homeWidgets.filter((w) => w.enabled).map((w) => renderSection(w.id))}
     </Page>
   );

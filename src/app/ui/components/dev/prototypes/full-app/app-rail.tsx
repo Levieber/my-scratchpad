@@ -2,7 +2,8 @@ import {
   BookOpenIcon,
   BotIcon,
   HomeIcon,
-  ScissorsIcon,
+  Link2Icon,
+  NotebookPenIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -18,37 +19,37 @@ import { cn } from "@/shared/ui/helpers/utils";
 
 import { RailHeader } from "./rail-header";
 import { VIEW_ICON } from "./rail-icons";
-import type { AppCustomization, FullNote, ShellRoute } from "./state";
+import type { FullNote, ShellRoute } from "./state";
 import { SAVED_VIEWS } from "./state";
 
 export function FullAppRail({
   workspaceId,
   route,
-  custom,
   notes,
+  ledgerCount,
   pileCount,
   unreviewedCount,
+  sharedCount,
   trashCount,
   onWorkspaceChange,
   onNavigate,
-  onOpenQuickPad,
-  onNewNote,
+  onOpenCommand,
 }: {
   workspaceId: string;
   route: ShellRoute;
-  custom: AppCustomization;
   notes: readonly FullNote[];
+  ledgerCount: number;
   pileCount: number;
   unreviewedCount: number;
+  sharedCount: number;
   trashCount: number;
   onWorkspaceChange: (id: string) => void;
   onNavigate: (next: ShellRoute) => void;
-  onOpenQuickPad: () => void;
-  onNewNote: () => void;
+  onOpenCommand: () => void;
 }) {
   const { closeDrawer } = useWorkspace();
-  const [viewsOpen, setViewsOpen] = useState(true);
   const [spacesOpen, setSpacesOpen] = useState(true);
+  const [viewsOpen, setViewsOpen] = useState(true);
   const spaces = SPACES.filter((s) => s.workspaceId === workspaceId);
 
   const go = (next: ShellRoute) => {
@@ -62,15 +63,10 @@ export function FullAppRail({
         <RailHeader
           workspaceId={workspaceId}
           onWorkspaceChange={onWorkspaceChange}
-          onOpenQuickPad={() => {
+          onOpenCommand={() => {
             closeDrawer();
-            onOpenQuickPad();
+            onOpenCommand();
           }}
-          onNewNote={() => {
-            closeDrawer();
-            onNewNote();
-          }}
-          onSearch={(query) => go({ page: "views", layout: "list", query, title: "Search" })}
         />
       }
       lead={
@@ -83,17 +79,15 @@ export function FullAppRail({
           >
             Desk
           </RailItem>
-          {custom.railShowPad && (
-            <RailItem
-              href="#pad"
-              icon={<ScissorsIcon />}
-              count={pileCount}
-              current={route.page === "pad"}
-              onNavigate={() => go({ page: "pad" })}
-            >
-              Waiter’s pad
-            </RailItem>
-          )}
+          <RailItem
+            href="#jot"
+            icon={<NotebookPenIcon />}
+            count={pileCount}
+            current={route.page === "jot"}
+            onNavigate={() => go({ page: "jot" })}
+          >
+            Quick jot
+          </RailItem>
         </RailGroup>
       }
       utilities={
@@ -106,6 +100,15 @@ export function FullAppRail({
             onNavigate={() => go({ page: "activity" })}
           >
             Activity
+          </RailItem>
+          <RailItem
+            href="#shared"
+            icon={<Link2Icon />}
+            count={sharedCount}
+            current={route.page === "shared"}
+            onNavigate={() => go({ page: "shared" })}
+          >
+            Shared
           </RailItem>
           <RailItem
             href="#trash"
@@ -122,83 +125,86 @@ export function FullAppRail({
             current={route.page === "customize"}
             onNavigate={() => go({ page: "customize" })}
           >
-            Customize
+            Customize Desk
           </RailItem>
         </>
       }
       footer={
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="text-xs text-muted-foreground">
-            {custom.railPolicy === "auto-focus" ? "Auto-focus" : "Sidebar open"}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-success" />
+            Online
           </span>
-          <ThemeSwitcher />
+          <span className="font-mono text-label">v0.590</span>
+          <ThemeSwitcher className="ml-auto" />
         </div>
       }
     >
-      {custom.railShowViews && (
-        <RailGroup
-          label="Views"
-          count={SAVED_VIEWS.length}
-          open={viewsOpen}
-          onOpenChange={setViewsOpen}
-        >
-          {SAVED_VIEWS.map((v) => {
-            const Icon = VIEW_ICON[v.layout];
-            return (
-              <RailItem
-                key={v.layout}
-                href={`#view-${v.layout}`}
-                icon={<Icon />}
-                count={notes.length}
-                current={
-                  route.page === "views" &&
-                  !route.space &&
-                  !route.query &&
-                  route.layout === v.layout
-                }
-                onNavigate={() => go({ page: "views", layout: v.layout, title: v.label })}
-              >
-                {v.label}
-              </RailItem>
-            );
-          })}
-        </RailGroup>
-      )}
-      {custom.railShowNotebooks && (
-        <RailGroup
-          label="Notebooks"
-          count={spaces.length}
-          open={spacesOpen}
-          onOpenChange={setSpacesOpen}
-        >
-          {spaces.map((s) => (
+      <RailGroup
+        label="Notebooks"
+        count={spaces.length}
+        open={spacesOpen}
+        onOpenChange={setSpacesOpen}
+      >
+        {spaces.map((s) => {
+          const isMoney = s.title === "Money";
+          const count = isMoney
+            ? ledgerCount
+            : notes.filter((n) => n.space === s.title).length || s.noteCount;
+          const active = route.page === "views" && route.space === s.title;
+          return (
             <RailItem
               key={s.id}
-              href={`#space-${s.id}`}
+              href={`#notebook-${s.id}`}
               icon={
                 <span
                   aria-hidden="true"
-                  className={cn("inline-block h-3.5 border-l-4 pl-0.5", COVER_SPINE[s.cover])}
+                  className={cn(
+                    "inline-flex size-4 items-center justify-center rounded-sm border-l-2 bg-muted/60",
+                    COVER_SPINE[s.cover],
+                  )}
                 >
-                  <BookOpenIcon className="size-3.5" />
+                  <BookOpenIcon className="size-2.5" />
                 </span>
               }
-              count={notes.filter((n) => n.space === s.title).length || s.noteCount}
-              current={
-                (route.page === "finances" && s.title === "Money") ||
-                (route.page === "views" && route.space === s.title)
-              }
+              count={count}
+              current={active}
               onNavigate={() =>
-                s.title === "Money"
-                  ? go({ page: "finances" })
-                  : go({ page: "views", layout: "masonry", space: s.title, title: s.title })
+                go({
+                  page: "views",
+                  layout: isMoney ? "dashboard" : "pages",
+                  space: s.title,
+                  title: s.title,
+                })
               }
             >
               {s.title}
             </RailItem>
-          ))}
-        </RailGroup>
-      )}
+          );
+        })}
+      </RailGroup>
+      <RailGroup
+        label="Views"
+        count={SAVED_VIEWS.length}
+        open={viewsOpen}
+        onOpenChange={setViewsOpen}
+      >
+        {SAVED_VIEWS.map((v) => {
+          const Icon = VIEW_ICON[v.layout];
+          const active = route.page === "views" && route.layout === v.layout && !route.space;
+          return (
+            <RailItem
+              key={v.label}
+              href={`#view-${v.layout}`}
+              icon={<Icon />}
+              current={active}
+              onNavigate={() => go({ page: "views", layout: v.layout, title: v.label })}
+            >
+              {v.label}
+            </RailItem>
+          );
+        })}
+      </RailGroup>
     </WorkspaceRail>
   );
 }

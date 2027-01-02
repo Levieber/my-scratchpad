@@ -17,6 +17,8 @@ export type FullNote = {
   checklist?: { done: number; total: number; lines: string[] };
   props: Partial<Record<"amount" | "due" | "category" | "priority", string>>;
   backlinks: string[];
+  temporary?: boolean | undefined;
+  shared?: boolean | undefined;
 };
 
 export type StickySlip = { id: string; text: string; tone: CoverTone; linkedNoteId?: string };

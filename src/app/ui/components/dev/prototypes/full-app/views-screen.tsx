@@ -1,6 +1,7 @@
-import { PlusIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
+import { SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
+import type { LedgerEntry } from "@/app/ui/components/dev/prototypes/finances-data";
 import {
   type CardFieldPrefs,
   CardPrefsPanel,
@@ -14,19 +15,20 @@ import { Page, PageHeader, PageToolbar } from "@/shared/ui/components/frame/page
 import { RailToggle } from "@/shared/ui/components/frame/workspace-rail";
 import { ListMessage } from "@/shared/ui/components/messages/list-message";
 
+import { MoneyEmbeddedBody } from "./live-pages";
 import type { FullNote, ViewLayout } from "./state";
 import { BoardLayoutView, PagesLayoutView, SectionsLayoutView } from "./views-grouped";
 import { ListLayoutView, NoteCardItem } from "./views-layouts";
 import { TableLayoutView } from "./views-table";
 
-const LAYOUT_ITEMS: { value: ViewLayout; label: string }[] = [
+const BASE_LAYOUTS: { value: ViewLayout; label: string }[] = [
+  { value: "pages", label: "Pages" },
   { value: "list", label: "List" },
   { value: "grid", label: "Index grid" },
   { value: "masonry", label: "Masonry" },
   { value: "table", label: "Table" },
   { value: "board", label: "Board" },
   { value: "sections", label: "Sections" },
-  { value: "pages", label: "Pages" },
 ];
 
 export function ViewsScreen({
@@ -35,24 +37,28 @@ export function ViewsScreen({
   query,
   title,
   notes,
+  ledger,
   onLayoutChange,
   onSpaceChange,
   onQueryChange,
   onMoveStatus,
   onOpenNote,
-  onNewNote,
+  onAddLedger,
+  onAdvanceLedger,
 }: {
   layout: ViewLayout;
   spaceFilter: string;
   query: string;
   title: string;
   notes: readonly FullNote[];
+  ledger: readonly LedgerEntry[];
   onLayoutChange: (next: ViewLayout) => void;
   onSpaceChange: (space: string) => void;
   onQueryChange: (q: string) => void;
   onMoveStatus: (id: string, status: FullNote["status"]) => void;
   onOpenNote: (id: string) => void;
-  onNewNote: (space?: string) => void;
+  onAddLedger: (entry: Omit<LedgerEntry, "id">) => void;
+  onAdvanceLedger: (id: string) => void;
 }) {
   const [showPrefs, setShowPrefs] = useState(false);
   const [prefs, setPrefs] = useState<CardFieldPrefs>({
@@ -65,6 +71,12 @@ export function ViewsScreen({
     props: ["amount", "due"],
     compact: false,
   });
+
+  const isMoney = spaceFilter === "Money";
+  const layoutItems = isMoney
+    ? [{ value: "dashboard" as const, label: "Dashboard" }, ...BASE_LAYOUTS]
+    : BASE_LAYOUTS;
+  const activeLayout: ViewLayout = layout === "dashboard" && !isMoney ? "pages" : layout;
 
   const needle = query.trim().toLowerCase();
   const filtered = notes.filter((n) => {
@@ -85,33 +97,32 @@ export function ViewsScreen({
         <PageHeader
           leading={<RailToggle />}
           title={title}
-          actions={[
-            {
-              value: "prefs",
-              label: showPrefs ? "Hide fields" : "Card fields",
-              short: "Fields",
-              icon: <SlidersHorizontalIcon />,
-            },
-            { value: "new", label: "New note", short: "New", icon: <PlusIcon />, primary: true },
-          ]}
-          onAction={(a) =>
-            a === "prefs"
-              ? setShowPrefs((v) => !v)
-              : onNewNote(spaceFilter === "all" ? undefined : spaceFilter)
+          actions={
+            activeLayout === "dashboard"
+              ? []
+              : [
+                  {
+                    value: "prefs",
+                    label: showPrefs ? "Hide fields" : "Card fields",
+                    short: "Fields",
+                    icon: <SlidersHorizontalIcon />,
+                  },
+                ]
           }
+          onAction={() => setShowPrefs((v) => !v)}
         />
       }
       toolbar={
-        <PageToolbar aria-label="Layout and notebook filter">
+        <PageToolbar aria-label="Notebook layout and filter">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SingleChoice<ViewLayout>
               aria-label="Note layout"
-              value={layout}
+              value={activeLayout}
               onValueChange={onLayoutChange}
               spacing={1}
               className="flex-wrap"
             >
-              {LAYOUT_ITEMS.map((item) => (
+              {layoutItems.map((item) => (
                 <ChipToggle key={item.value} value={item.value}>
                   {item.label}
                 </ChipToggle>
@@ -124,7 +135,7 @@ export function ViewsScreen({
                   className="h-9 w-44 max-w-full bg-card"
                   value={query}
                   onValueChange={onQueryChange}
-                  placeholder="Filter…"
+                  placeholder="Filter (#tag, text)…"
                 />
                 {query && (
                   <Button
@@ -154,34 +165,43 @@ export function ViewsScreen({
         </PageToolbar>
       }
     >
-      {showPrefs && <CardPrefsPanel prefs={prefs} onChange={setPrefs} />}
+      {showPrefs && activeLayout !== "dashboard" && (
+        <CardPrefsPanel prefs={prefs} onChange={setPrefs} />
+      )}
 
-      {filtered.length === 0 ? (
+      {activeLayout === "dashboard" && isMoney ? (
+        <MoneyEmbeddedBody
+          entries={ledger}
+          onAddEntry={onAddLedger}
+          onAdvanceStatus={onAdvanceLedger}
+          onOpenDashboardNote={() => onOpenNote("n-finances")}
+        />
+      ) : filtered.length === 0 ? (
         <ListMessage className="p-0">No notes match this filter.</ListMessage>
-      ) : layout === "list" ? (
+      ) : activeLayout === "list" ? (
         <ListLayoutView notes={filtered} prefs={prefs} onOpen={onOpenNote} />
-      ) : layout === "grid" ? (
+      ) : activeLayout === "grid" ? (
         <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((n) => (
             <NoteCardItem key={n.id} note={n} prefs={prefs} masonry={false} onOpen={onOpenNote} />
           ))}
         </div>
-      ) : layout === "masonry" ? (
+      ) : activeLayout === "masonry" ? (
         <div className="columns-1 gap-3 sm:columns-2 lg:columns-3 xl:columns-4">
           {filtered.map((n) => (
             <NoteCardItem key={n.id} note={n} prefs={prefs} masonry onOpen={onOpenNote} />
           ))}
         </div>
-      ) : layout === "table" ? (
+      ) : activeLayout === "table" ? (
         <TableLayoutView notes={filtered} onOpen={onOpenNote} />
-      ) : layout === "board" ? (
+      ) : activeLayout === "board" ? (
         <BoardLayoutView
           notes={filtered}
           prefs={prefs}
           onOpen={onOpenNote}
           onMoveStatus={onMoveStatus}
         />
-      ) : layout === "sections" ? (
+      ) : activeLayout === "sections" ? (
         <SectionsLayoutView notes={filtered} onOpen={onOpenNote} />
       ) : (
         <PagesLayoutView notes={filtered} onOpen={onOpenNote} />
