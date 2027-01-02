@@ -175,10 +175,8 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-/** The note a link to `target` opens among those this device has read: what there is to go by offline. */
-function linkedHere(target: string): LinkedNote | null {
-  const byId = NOTE_ID.test(target) ? cachedNote(target) : undefined;
-  if (byId) return byId;
+/** The latest note titled `target` in the lists this device has read. */
+function titledHere(target: string): LinkedNote | null {
   const titled = queryClient
     .getQueriesData<Note[]>({ queryKey: [...keys.notes, "list"] })
     .flatMap(([, list]) => list ?? [])
@@ -187,17 +185,36 @@ function linkedHere(target: string): LinkedNote | null {
   return titled.toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null;
 }
 
+const openedHere = (target: string) =>
+  (NOTE_ID.test(target) ? cachedNote(target) : undefined) ?? null;
+
+/** The note with this id that the service worker kept: one read on another day is in no list. */
+async function keptNote(target: string): Promise<LinkedNote | null> {
+  if (!NOTE_ID.test(target)) return null;
+  try {
+    return await api.get(target);
+  } catch (e) {
+    if (e instanceof Offline || isRefusal(e)) return null;
+    throw e;
+  }
+}
+
+/** The note a link to `target` opens among those this device has read: what there is to go by offline. */
+const linkedOffline = async (target: string) =>
+  openedHere(target) ?? (await keptNote(target)) ?? titledHere(target);
+
 /** The note `[[target]]` opens, as the server says. */
 async function resolveLink(target: string) {
   try {
     const note = noteLinked(target, await api.pagesNamed(target));
     // Offline, the service worker answers what the server said last, and a note may have got the
     // title since.
-    return note ?? (online.get() ? null : linkedHere(target));
+    return note ?? (online.get() ? null : await linkedOffline(target));
   } catch (e) {
-    if (e instanceof Offline) return linkedHere(target);
-    // No answer in time isn't "no such note", so without one here nothing is started.
-    const here = e instanceof TimedOut ? linkedHere(target) : null;
+    if (e instanceof Offline) return linkedOffline(target);
+    // No answer in time isn't "no such note", so without one here nothing is started. Nothing more
+    // is asked either, which would wait as long again.
+    const here = e instanceof TimedOut ? (openedHere(target) ?? titledHere(target)) : null;
     if (here) return here;
     throw e;
   }

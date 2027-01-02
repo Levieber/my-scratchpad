@@ -83,6 +83,19 @@ describeE2E("following a link typed since the last poll", () => {
     await eventually(async () => expect(new URL(page.url()).pathname).toBe(`/notes/${id}`));
   });
 
+  test("offline, a link by id opens a note only the service worker kept", async () => {
+    const page = await open("Links by id");
+    // Read on another day: in no list, and the server isn't there to say what the link opens.
+    const kept = await app.api.create({ title: "Kept", body: "from the cache" });
+    const id = "kept-by-the-worker";
+    await page.route(`**/api/notes/${id}`, (route) =>
+      route.fulfill({ headers: { "x-pad-offline": "1" }, json: { ...kept, id } }),
+    );
+    await page.route(NAMED, (route) => route.abort());
+    await (await typeLink(page, id)).click();
+    await eventually(async () => expect(new URL(page.url()).pathname).toBe(`/notes/${id}`));
+  });
+
   test("when the server fails, it says so and starts no note", async () => {
     await app.api.create({ title: "Unreachable", body: "x" });
     const page = await open("Links that fail");
