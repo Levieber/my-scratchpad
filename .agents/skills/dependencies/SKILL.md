@@ -84,7 +84,7 @@ Start with the whole answer in a sentence or two. Then one line for each part: t
 
 More than a new number: a workaround can go, and something new can be worth it.
 
-1. **See what there is:** the rolling `Dependency report` issue (updated monthly by `.github/workflows/dependencies.yml`, or run `bun scripts/report-dependencies.ts --dry-run`), or `bun outdated` in each folder with a lockfile. A `*` marks one held back by the age limit.
+1. **See what there is:** the rolling `Dependency report` issue (updated monthly by `.github/workflows/dependencies.yml`, or run `bun scripts/report-dependencies.ts --dry-run`), or `bun outdated` in each folder with a lockfile. A `*` marks one held back by the age limit. After merging fixes, run `.github/workflows/dependencies.yml` manually to refresh the open issue in place; it never closes itself, so close it manually once nothing actionable remains.
 2. **Take the whole family.** Packages released together move together, or two copies of what they share are installed and disagree. `scripts/report-dependencies.ts` (`FAMILIES`) lists the families, and `bun why <name>` says who else asks for one, and which versions it accepts. Look for members in the other folders too: `git grep -n '"<name>"' -- '*package.json'`.
 3. **Read what changed in every version crossed,** not only the last: its releases or changelog, from the address in `bun info <name> repository`. When they say little, `bun pm diff <name>@<ours> <new>` shows the code, and `--stat` what it now depends on. Sort it into three lists:
    - **what breaks us:** search for each changed name in our code;
