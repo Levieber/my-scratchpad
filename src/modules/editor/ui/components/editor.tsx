@@ -148,8 +148,9 @@ function NoteForm() {
           </div>
         )}
       </div>
-      <footer className="flex flex-none justify-between gap-2 border-t border-border px-(--gutter) py-2 text-xs text-muted-foreground">
-        <span>
+      <footer className="flex flex-none items-center justify-between gap-2 border-t border-border px-(--gutter) py-2 text-xs text-muted-foreground">
+        {/* Truncated on one line so save status changes never wrap the footer and shift the editor. */}
+        <span className="min-w-0 flex-1 truncate">
           {current
             ? t.history.byline(current.author, ago(current.created_at), ago(current.updated_at))
             : t.editor.newNote}

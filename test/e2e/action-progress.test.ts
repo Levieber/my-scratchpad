@@ -124,6 +124,64 @@ describeE2E("editing a note says how its save went", () => {
     await status(page).locator("[data-tone=warning]").waitFor();
     expect(await status(page).textContent()).toContain("saved on this device");
   });
+
+  test("on a phone, saving never changes the footer's height or shifts what is above it", async () => {
+    const note = await app.api.create({ title: "Steady note footer", body: "x" });
+    const page = await app.open(320, `/?note=${note.id}`);
+    await page.getByRole("tab", { name: "Write" }).click();
+    const footer = page.locator("main footer");
+    const sheet = page.locator("[data-slot=pad-note-sheet]");
+    // Pick the tightest phone width where the full byline still fits on one line, so any
+    // font hits the exact boundary where "saving…" or "saved" would wrap a non-truncating byline.
+    const tightWidth = await footer.evaluate((el) => {
+      const span = el.firstElementChild as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(span);
+      const prev = span.style.whiteSpace;
+      span.style.whiteSpace = "nowrap";
+      const textWidth = range.getBoundingClientRect().width;
+      span.style.whiteSpace = prev;
+      const pad = parseFloat(getComputedStyle(el).paddingLeft) * 2;
+      return Math.ceil(textWidth + pad + 20);
+    });
+    await page.setViewportSize({ width: tightWidth, height: 800 });
+
+    const measure = async () => {
+      const f = (await footer.boundingBox())!;
+      const s = (await sheet.boundingBox())!;
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      return { footer: Math.round(f.height), sheetBottom: Math.round(s.y + s.height), overflow };
+    };
+    const idle = await measure();
+    expect(idle.overflow).toBe(false);
+
+    const { promise: release, resolve: send } = Promise.withResolvers<void>();
+    await page.route(`**/api/notes/${note.id}`, async (route) => {
+      if (route.request().method() !== "PATCH") {
+        await route.continue();
+        return;
+      }
+      await release;
+      await route.continue();
+    });
+
+    await page.getByRole("textbox", { name: "Body" }).fill("edited on a phone");
+    expect(await measure()).toEqual(idle);
+    await status(page).locator("[data-tone=working]").waitFor();
+    expect(await measure()).toEqual(idle);
+    send();
+    await status(page).locator("[data-tone=success]").waitFor();
+    expect(await measure()).toEqual(idle);
+
+    // Also check the narrowest phone width: no horizontal overflow even with the offline warning.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.context().setOffline(true);
+    await page.getByRole("textbox", { name: "Body" }).fill("edited offline on a phone");
+    await status(page).locator("[data-tone=warning]").waitFor();
+    expect((await measure()).overflow).toBe(false);
+  });
 });
 
 describeE2E("a server that doesn't answer", () => {
