@@ -118,8 +118,11 @@ export const apartText = (tool: ToolName) => {
   return said && ` ${said}`;
 };
 
-const refused = (message: string) =>
-  Effect.fail(new ApiError({ status: 400, code: "invalidParam", message }));
+/** The code of a call whose arguments don't fit the tool, one it needs left out included. */
+export const INVALID = "invalidArguments";
+
+const refused = (code: string, message: string) =>
+  Effect.fail(new ApiError({ status: 400, code, message }));
 
 /** `handlers`, refusing arguments that can't go together, or lack a needed one, before anything is asked of the server. */
 export const keptApart = <H extends object>(handlers: H): H =>
@@ -132,10 +135,10 @@ export const keptApart = <H extends object>(handlers: H): H =>
         const clash = clashIn(APART[tool as ToolName] ?? {}, isGiven);
         if (clash) {
           const [name, other] = clash.map(quoted);
-          return refused(`${name} can't go with ${other}: leave one of them out.`);
+          return refused("invalidParam", `${name} can't go with ${other}: leave one of them out.`);
         }
         const needed = NEEDED[tool as ToolName] ?? [];
-        if (noneOf(needed, isGiven)) return refused(neededSaid(needed, quoted));
+        if (noneOf(needed, isGiven)) return refused(INVALID, neededSaid(needed, quoted));
         return handle(args, ...rest);
       },
     ]),

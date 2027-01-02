@@ -1041,7 +1041,7 @@ describe("MCP server", () => {
       const said = `Give ${needed.map((arg) => `\`${arg}\``).join(" or ")}.`;
       expect(tools.find((t) => t.name === name)!.description).toContain(said);
       const none = await call(name, {});
-      expect(none.failure).toMatchObject({ error: "invalidParam", message: said });
+      expect(none.failure).toMatchObject({ error: "invalidArguments", message: said });
     }
     expect(server.logs).toHaveLength(since);
   });

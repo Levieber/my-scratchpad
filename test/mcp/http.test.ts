@@ -372,14 +372,14 @@ describe("the log of tool calls", () => {
       mcp.callTool({ name, arguments: args }) as Promise<{ content: { text: string }[] }>;
     await call("scratchpad_create", { body: "zebra body", tags: ["zebra"] });
     const missing = await call("scratchpad_get", { id: "zebra" });
-    await call("scratchpad_diff", { zebra: "zebra" });
+    await call("scratchpad_get", { zebra: "zebra" });
     await call("scratchpad_delete_view", { name: "zebra" });
 
     const calls = linesOf("tool", since);
     expect(calls.map(({ tool, ok, code }) => [tool, ok, code])).toEqual([
       ["scratchpad_create", true, undefined],
       ["scratchpad_get", false, "noteNotFound"],
-      ["scratchpad_diff", false, "invalidArguments"],
+      ["scratchpad_get", false, "invalidArguments"],
       ["scratchpad_delete_view", false, "viewNotFound"],
     ]);
     const requests = linesOf("request", since);

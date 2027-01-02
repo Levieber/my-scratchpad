@@ -105,4 +105,38 @@ describeE2E("following a link typed since the last poll", () => {
     await page.locator("[data-sonner-toast]").first().waitFor();
     expect(await page.getByPlaceholder("Title").inputValue()).toBe("Links that fail");
   });
+
+  test("offline after a reload, what the service worker kept is enough, by title and by id", async () => {
+    const symbols = await app.api.create({ title: "¿?", body: "read before" });
+    const byId = await app.api.create({ title: "Read by id", body: "read before" });
+    await app.api.create({ title: "Reloaded", body: "x" });
+    const context = await app.browser.newContext({ baseURL: app.server.url.href, locale: "en-US" });
+    context.setDefaultTimeout(10_000);
+    try {
+      const page = await context.newPage();
+      await page.goto("/notes");
+      await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      // The worker answers for a page only once it is loaded under it.
+      await page.reload();
+      for (const title of ["¿?", "Read by id", "Reloaded"]) await openNote(page, title);
+      // What it keeps is written after the page has its answer.
+      await page.waitForFunction(
+        async (ids) =>
+          (await Promise.all(ids.map((id) => caches.match(`/api/notes/${id}`)))).every(Boolean),
+        [symbols.id, byId.id],
+      );
+      await goOffline(page);
+      await page.goto("/notes");
+      for (const [target, id] of [
+        ["¿?", symbols.id],
+        [byId.id, byId.id],
+      ] as const) {
+        await openNote(page, "Reloaded");
+        await (await typeLink(page, target)).click();
+        await eventually(async () => expect(new URL(page.url()).pathname).toBe(`/notes/${id}`));
+      }
+    } finally {
+      await context.close();
+    }
+  });
 });

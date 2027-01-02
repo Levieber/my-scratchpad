@@ -20,6 +20,7 @@ import { REQUEST_ID_HEADER } from "@/shared/domain/operations";
 import type { Problem } from "@/shared/domain/problems";
 import { unknownInside, unknownNames } from "@/shared/domain/unknown-names";
 
+import { INVALID } from "./apart";
 import { Notes } from "./tools";
 
 /** Where a tool's handler leaves why it failed: the middleware around it can't read its answer. */
@@ -117,8 +118,6 @@ export const worded = <H extends object>(handlers: H): H =>
         ),
     ]),
   ) as H;
-
-const INVALID = "invalidArguments";
 
 const wordIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
