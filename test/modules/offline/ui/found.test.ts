@@ -120,4 +120,19 @@ describe("the notes a search finds once the outbox is sent", () => {
     expect(withFound([], outbox.all(), reading("unt", [page]))).toEqual([]);
     expect(withPagesMade([], outbox.all(), reading("she", [page]))).toEqual([]);
   });
+
+  test("whether a sorted list goes on is the server's answer, not what waits here", () => {
+    const page = [spent("one", 1), spent("two", 2)];
+    const outbox = new Outbox(null);
+    for (const [id, amount] of [
+      ["eight", 8],
+      ["nine", 9],
+    ] as const)
+      outbox.save(id, fields({ title: id, tags: ["expense", `amount:${amount}`] }), null);
+    // Nothing comes after a page that isn't full, so both are at its end.
+    expect(ids(withFound(page, outbox.all(), sorted(3)))).toEqual(["one", "two", "eight", "nine"]);
+    // A full one goes on, though a note of it is deleted here.
+    outbox.delete("two", baseOf(page[1]!));
+    expect(ids(withFound(page, outbox.all(), sorted(2)))).toEqual(["one"]);
+  });
 });

@@ -9,8 +9,9 @@ import { askAgain, dropReads, endRead, watchLate } from "@/app/ui/helpers/late-r
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import { type Computing, NO_COMPUTING } from "@/modules/blocks/ui/helpers/computing";
 import type { PlaygroundInput } from "@/modules/docs/domain/playground";
-import { type Search, settledSearch } from "@/modules/offline/ui/helpers/found";
-import { withSettled, withSettledUnder } from "@/modules/offline/ui/helpers/pending";
+import type { Search } from "@/modules/offline/ui/helpers/found";
+import { withSettled } from "@/modules/offline/ui/helpers/pending";
+import { type Here, SETTLED, settledRead } from "@/modules/offline/ui/helpers/settled-read";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 import { today } from "@/shared/domain/time-zone";
 import { logError } from "@/shared/ui/helpers/error-log";
@@ -220,29 +221,20 @@ export const searchHere = (
   return { q, space, today: day, read: cachedNote, ...rest };
 };
 
-/** The search a list's key is of, by the places `keys.list` gives its parts. */
-const searchOf = ([, , , q, limit, space, zone, sort, records]: ReturnType<typeof keys.list>) =>
-  searchHere(q, space, {
-    zone,
-    limit,
-    sort: typeof sort === "string" ? sort : undefined,
-    records: records === "records",
-  });
+const here: Here = {
+  search: searchHere,
+  read: (id) => cachedNote(id),
+  named: (title) => queryClient.getQueryData(keys.named(title)),
+};
 
 /** Puts a write that landed in the lists of notes read before it, or only in that of `query`. */
 function settleLists(outcome: Outcome, query?: object) {
   const predicate = (each: object) => !query || each === query;
-  const put = (
-    queryKey: readonly unknown[],
-    settled: (list: Note[], key: readonly unknown[]) => Note[],
-  ) => {
+  const put = (queryKey: readonly unknown[], settled: typeof settledRead) => {
     for (const [key, list] of queryClient.getQueriesData<Note[]>({ queryKey, predicate }))
-      if (list) queryClient.setQueryData(key, settled(list, key));
+      if (list) queryClient.setQueryData(key, settled(list, key, outcome, here));
   };
-  put([...keys.notes, "list"], (list, key) =>
-    settledSearch(list, outcome, searchOf(key as ReturnType<typeof keys.list>)),
-  );
-  put([...keys.notes, "children"], (list, key) => withSettledUnder(list, String(key[3]), outcome));
+  for (const kind of SETTLED) put([...keys.notes, kind], settledRead);
   put(keys.pins, (pins) => withSettled(pins, outcome, false));
 }
 

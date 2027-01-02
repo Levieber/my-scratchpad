@@ -2,7 +2,7 @@
 // and this device can tell that it matches. What it can't tell is left out until the server says.
 import { ORIGIN_FILTERS, ORIGIN_PARTS } from "@/modules/access/domain/author";
 import { SPACE_TAG } from "@/modules/notes/domain/spaces";
-import type { Pending } from "@/modules/offline/ui/helpers/outbox";
+import { fieldsOf, type Pending } from "@/modules/offline/ui/helpers/outbox";
 import { localNote, withPending, withSettled } from "@/modules/offline/ui/helpers/pending";
 import { isSent } from "@/modules/offline/ui/helpers/send-order";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
@@ -86,15 +86,19 @@ function foundNote(
 
 /**
  * `found` in its place among `notes`: on top, as the latest, or where the list's order puts it. One
- * that comes after the last of a list that goes on is left for the page it is in.
+ * that comes after the last of a list that goes on (`more`) is left for the page it is in.
  */
-function placed(notes: Note[], found: Note, { sort, limit }: Search): Note[] {
+function placed(notes: Note[], found: Note, sort: string | undefined, more: boolean): Note[] {
   if (!sort) return [found, ...notes];
   const by = readNoteSort(sort);
   const at = by ? notes.findIndex((n) => orderNotes([found, n], by)[0] === found) : -1;
   if (at >= 0) return notes.toSpliced(at, 0, found);
-  return limit !== undefined && notes.length >= limit ? notes : [...notes, found];
+  return more ? notes : [...notes, found];
 }
+
+/** Whether what the server answered may go on, which what waits here changes nothing of. */
+const goesOn = (answered: readonly Note[], { limit }: Search) =>
+  limit !== undefined && answered.length >= limit;
 
 /** The list a search answered, as it will be once the outbox is sent: what it finds of that in its place. */
 export function withFound(notes: Note[], pending: readonly Pending[], search: Search): Note[] {
@@ -107,7 +111,8 @@ export function withFound(notes: Note[], pending: readonly Pending[], search: Se
     return found ? [found] : [];
   });
   const shown = withPending(notes, pending, false);
-  return fresh.reduce((list, found) => placed(list, found, search), shown);
+  const more = goesOn(notes, search);
+  return fresh.reduce((list, found) => placed(list, found, search.sort, more), shown);
 }
 
 /**
@@ -136,5 +141,13 @@ export function settledSearch(notes: Note[], outcome: Outcome, search: Search): 
   const settled = withSettled(notes, outcome, everything);
   const { note } = outcome;
   if (everything || !note || settled.some((n) => n.id === note.id)) return settled;
-  return foundNote(note, [], search) ? placed(settled, note, search) : settled;
+  return foundNote(note, [], search)
+    ? placed(settled, note, search.sort, goesOn(notes, search))
+    : settled;
 }
+
+/** What was sent, as it landed: under the id and with the text the server gave it. */
+export const asLanded = ({ sent, note }: Outcome): Pending[] =>
+  sent.op === "save" && note
+    ? [{ ...sent, id: note.id, fields: { ...sent.fields, ...fieldsOf(note) } }]
+    : [];

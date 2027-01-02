@@ -9,11 +9,11 @@ import {
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
-import { noteLinks, sameTitle } from "@/modules/notes/domain/links";
 import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
 import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
 import { withFound, withPagesMade } from "@/modules/offline/ui/helpers/found";
-import { localNote, pendingUnder } from "@/modules/offline/ui/helpers/pending";
+import { linksTo, type NamedId, withLinking } from "@/modules/offline/ui/helpers/linking";
+import { pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import type { PropertySort } from "@/modules/properties/domain/properties";
@@ -174,13 +174,6 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-/** How the body of an edit links to `note`: by its id, by its title, or not at all. */
-function linksTo(note: Note, body: string) {
-  const targets = noteLinks(body).map((l) => l.target);
-  if (targets.includes(note.id)) return "id";
-  return targets.some((target) => sameTitle(target, note.title)) ? "title" : null;
-}
-
 /**
  * The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first, as they will be once
  * the outbox is sent.
@@ -193,38 +186,19 @@ export function useBacklinks(note: Note) {
     refetchInterval: POLL_MS,
   });
   const pending = usePending();
-  const edits = useMemo(
-    () =>
-      pending.flatMap((p) =>
-        p.op === "save" && p.id !== note.id ? [{ p, by: linksTo(note, p.fields.body) }] : [],
-      ),
-    [pending, note],
+  const titled = pending.some(
+    (p) => p.op === "save" && p.id !== note.id && linksTo(note, p.fields.body) === "title",
   );
-  // Another note may have the title too: whether it names this one is asked as a link asks it.
-  const title = edits.some(({ by }) => by === "title") ? note.title : null;
+  const title = titled ? note.title : null;
   const { data: named } = useQuery({
     queryKey: keys.named(title),
     queryFn: title
-      ? () =>
-          notesNamed(title).then(({ link, doubt }) => ({
-            id: link?.id ?? null,
-            settled: link !== undefined && !doubt,
-          }))
+      ? async (): Promise<NamedId> => {
+          const { link, doubt } = await notesNamed(title);
+          return { id: link?.id ?? null, settled: link !== undefined && !doubt };
+        }
       : skipToken,
     refetchInterval: POLL_MS,
   });
-  return useMemo(() => {
-    const gone = new Set(pending.flatMap((p) => (p.op === "delete" ? [p.id] : [])));
-    const linking = new Set<string>();
-    for (const { p, by } of edits) {
-      if (by === "id" || (by === "title" && named?.id === note.id)) linking.add(p.id);
-      // In doubt, what the server said of it stays.
-      else if (by === null || named?.settled) gone.add(p.id);
-    }
-    const listed = new Set(data.map((n) => n.id));
-    const fresh = edits.flatMap(({ p }) =>
-      linking.has(p.id) && !listed.has(p.id) ? [localNote(p.id, p.fields)] : [],
-    );
-    return [...fresh.toReversed(), ...data.filter((n) => !gone.has(n.id))];
-  }, [data, pending, edits, named, note.id]);
+  return useMemo(() => withLinking(data, note, pending, named), [data, note, pending, named]);
 }
