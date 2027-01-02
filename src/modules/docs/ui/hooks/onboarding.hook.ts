@@ -2,7 +2,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { api } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
-import { POLL_MS, refetchNotes } from "@/app/ui/helpers/queries";
+import { POLL_MS } from "@/app/ui/helpers/queries";
+import { refetchNotes } from "@/app/ui/helpers/refetch-notes";
 import { keepOnboarding, onboardingQuery } from "@/modules/docs/ui/helpers/onboarding";
 import { t } from "@/shared/ui/helpers/lang";
 

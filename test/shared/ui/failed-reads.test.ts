@@ -38,6 +38,7 @@ const KEY_CASES: Record<KeyFnName, KeyPair | null> = {
   totals: [keys.totals(null, null, [], null, null), keys.totals("", null, [], null, null)],
   propertyHistory: null,
   authorization: null,
+  named: [keys.named(null), keys.named("")],
   note: [keys.note(null), keys.note("")],
   children: null,
   backlinks: [keys.backlinks(null), keys.backlinks("")],

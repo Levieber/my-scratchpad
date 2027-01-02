@@ -1,6 +1,7 @@
 import { api, Offline, TimedOut, Unauthorized } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
-import { queryClient, refetchNotes, settle } from "@/app/ui/helpers/queries";
+import { queryClient, settle } from "@/app/ui/helpers/queries";
+import { refetchNotes } from "@/app/ui/helpers/refetch-notes";
 import { authState } from "@/modules/access/ui/helpers/session-gate";
 import { editorModes } from "@/modules/editor/ui/helpers/editor-prefs";
 import { EditorSession } from "@/modules/editor/ui/helpers/editor-session";

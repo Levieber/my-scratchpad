@@ -12,7 +12,8 @@ import { ApiError } from "@/shared/ui/helpers/api-error";
 
 // The cache is keyed by the browser's origin.
 globalThis.location ??= { origin: "http://pad.test" } as Location;
-const { keys, queryClient, refetchNotes, settle } = await import("@/app/ui/helpers/queries");
+const { keys, queryClient, settle } = await import("@/app/ui/helpers/queries");
+const { refetchNotes } = await import("@/app/ui/helpers/refetch-notes");
 
 let printed: ReturnType<typeof spyOn<Console, "error">>;
 beforeAll(() => {

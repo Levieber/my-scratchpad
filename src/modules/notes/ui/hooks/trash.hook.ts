@@ -4,7 +4,8 @@ import { toast } from "sonner";
 
 import { api, isApiError, type Note, type Trash } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
-import { keys, POLL_MS, queryClient, refetchNotes } from "@/app/ui/helpers/queries";
+import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { refetchNotes } from "@/app/ui/helpers/refetch-notes";
 import { stillHere } from "@/app/ui/hooks/route.hook";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";

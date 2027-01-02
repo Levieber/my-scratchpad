@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { api, isApiError, type Note, Unauthorized, unlessGone } from "@/app/ui/helpers/api";
 import { handle } from "@/app/ui/helpers/failures";
-import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { listedNote, keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
 import { bodyRef } from "@/app/ui/hooks/focus";
 import {
   finishOpeningNote,
@@ -13,7 +13,6 @@ import {
 } from "@/app/ui/hooks/route.hook";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { missingNote } from "@/modules/notes/ui/helpers/missing-note";
-import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
 import { localNote } from "@/modules/offline/ui/helpers/pending";
 import { adoptEdits, outbox } from "@/modules/offline/ui/helpers/storage";
 import { useOnServer } from "@/modules/offline/ui/hooks/pending.hook";

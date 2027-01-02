@@ -1,9 +1,7 @@
 import { CancelledError, skipToken, useQuery } from "@tanstack/react-query";
 
 import { api, type Note, Unauthorized } from "@/app/ui/helpers/api";
-import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
-import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
-import { cachedNote } from "@/modules/notes/ui/hooks/pages.hook";
+import { listedNote, cachedNote, keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
 
 const EMPTY: never[] = [];
 

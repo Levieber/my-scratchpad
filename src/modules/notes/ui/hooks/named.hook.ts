@@ -9,10 +9,9 @@ import {
   Unauthorized,
   Unsettled,
 } from "@/app/ui/helpers/api";
-import { keys, queryClient } from "@/app/ui/helpers/queries";
+import { cachedNote, keys, queryClient } from "@/app/ui/helpers/queries";
 import type { NamedPages } from "@/modules/blocks/domain/forms";
 import { sameTitle } from "@/modules/notes/domain/links";
-import { cachedNote } from "@/modules/notes/ui/hooks/pages.hook";
 import { namedOnceSent, waitsNamed } from "@/modules/offline/ui/helpers/named";
 import { outbox, syncer } from "@/modules/offline/ui/helpers/storage";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";

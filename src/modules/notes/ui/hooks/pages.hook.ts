@@ -3,14 +3,16 @@ import { useCallback, useMemo } from "react";
 
 import { api, isRefusal, type Note, unlessGone } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
-import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
+import { cachedNote, keys, POLL_MS, searchHere } from "@/app/ui/helpers/queries";
 import {
   LINK_CHOICE_LIMIT,
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
-import { listedNote } from "@/modules/notes/ui/hooks/notes.hook";
-import { pendingUnder } from "@/modules/offline/ui/helpers/pending";
+import { noteLinks, sameTitle } from "@/modules/notes/domain/links";
+import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
+import { withFound, withPagesMade } from "@/modules/offline/ui/helpers/found";
+import { localNote, pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
 import type { PropertySort } from "@/modules/properties/domain/properties";
@@ -87,7 +89,11 @@ export function usePageChoices(text: string | null) {
     queryFn: text === null ? skipToken : () => api.list({ q: text, pages: true, limit: 100 }),
     placeholderData: keepPreviousData,
   });
-  return data ?? EMPTY;
+  const pending = usePending();
+  return useMemo(
+    () => (text === null ? EMPTY : withPagesMade(data ?? EMPTY, pending, searchHere(text))),
+    [text, data, pending],
+  );
 }
 
 /**
@@ -100,9 +106,18 @@ export function useLinkChoices(text: string | null, self: string | undefined) {
     queryFn: text === null ? skipToken : () => api.list({ q: text, limit: LINK_FETCH_LIMIT }),
     placeholderData: keepPreviousData,
   });
+  const pending = usePending();
   const choices = useMemo(
-    () => (text === null || !data ? EMPTY : rankLinkChoices(data, text, self, LINK_CHOICE_LIMIT)),
-    [text, data, self],
+    () =>
+      text === null
+        ? EMPTY
+        : rankLinkChoices(
+            withFound(data ?? EMPTY, pending, searchHere(text)),
+            text,
+            self,
+            LINK_CHOICE_LIMIT,
+          ),
+    [text, data, pending, self],
   );
   return { choices, loading: text !== null && isPending };
 }
@@ -127,10 +142,6 @@ export function usePageTitle(page: string) {
   });
   return data ?? page;
 }
-
-/** A note as this device read it already: open, or in a list. */
-export const cachedNote = (id: string) =>
-  queryClient.getQueryData<Note>(keys.note(id)) ?? listedNote(id);
 
 /**
  * The titles of the pages listed notes are under (`ids`), by id: what this device read of each
@@ -157,13 +168,50 @@ export function useParentTitles(ids: readonly string[]): ReadonlyMap<string, str
   });
 }
 
-/** The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first. */
+/** How the body of an edit links to `note`: by its id, by its title, or not at all. */
+function linksTo(note: Note, body: string) {
+  const targets = noteLinks(body).map((l) => l.target);
+  if (targets.includes(note.id)) return "id";
+  return targets.some((target) => sameTitle(target, note.title)) ? "title" : null;
+}
+
+/**
+ * The notes linking to `note` (`[[its title]]`, `[[its id]]`), latest first, as they will be once
+ * the outbox is sent.
+ */
 export function useBacklinks(note: Note) {
   const asked = useOnServer(note.id);
-  const { data } = useQuery({
+  const { data = EMPTY } = useQuery({
     queryKey: keys.backlinks(asked ?? null),
     queryFn: asked ? () => unlessGone(api.backlinks(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
-  return data ?? EMPTY;
+  const pending = usePending();
+  const edits = useMemo(
+    () =>
+      pending.flatMap((p) =>
+        p.op === "save" && p.id !== note.id ? [{ p, by: linksTo(note, p.fields.body) }] : [],
+      ),
+    [pending, note],
+  );
+  // Another note may have the title too: whether it names this one is asked as a link asks it.
+  const title = edits.some(({ by }) => by === "title") ? note.title : null;
+  const { data: named } = useQuery({
+    queryKey: keys.named(title),
+    queryFn: title ? () => notesNamed(title).then((found) => found.link?.id ?? null) : skipToken,
+    refetchInterval: POLL_MS,
+  });
+  return useMemo(() => {
+    const gone = new Set(pending.flatMap((p) => (p.op === "delete" ? [p.id] : [])));
+    const linking = new Set<string>();
+    for (const { p, by } of edits) {
+      if (by === "id" || (by === "title" && named === note.id)) linking.add(p.id);
+      else if (by === null || named !== undefined) gone.add(p.id);
+    }
+    const listed = new Set(data.map((n) => n.id));
+    const fresh = edits.flatMap(({ p }) =>
+      linking.has(p.id) && !listed.has(p.id) ? [localNote(p.id, p.fields)] : [],
+    );
+    return [...fresh.toReversed(), ...data.filter((n) => !gone.has(n.id))];
+  }, [data, pending, edits, named, note.id]);
 }
