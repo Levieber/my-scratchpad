@@ -14,9 +14,9 @@ import { noteLinked } from "@/modules/notes/domain/links";
 import { notesNamed, readAlready } from "@/modules/notes/ui/hooks/named.hook";
 import { waitsNamed } from "@/modules/offline/ui/helpers/named";
 import type { Pending } from "@/modules/offline/ui/helpers/outbox";
+import { useKeptNotes } from "@/modules/offline/ui/hooks/cached.hook";
 import { useOnline } from "@/modules/offline/ui/hooks/online.hook";
 import { useOnServer, usePending } from "@/modules/offline/ui/hooks/pending.hook";
-import { NOTE_ID } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { wordRule } from "@/shared/i18n";
 import { dictionary, t } from "@/shared/ui/helpers/lang";
@@ -75,7 +75,12 @@ export const followLink = (target: string, link: string) => void openLink(target
  * note the server named, the same one its look promised. A link the server hasn't answered for
  * (written since, or offline), or that a change waiting here bears on, is found as openLink finds it.
  */
-const readLinks = (links: ResolvedLink[], waiting: readonly Pending[], reached: boolean) => {
+const readLinks = (
+  links: ResolvedLink[],
+  waiting: readonly Pending[],
+  reached: boolean,
+  kept: ReadonlySet<string> | undefined,
+) => {
   const named = new Map(links.map((l) => [l.target, l.note]));
   return {
     /** What to say of a link drawn as missing, or null for one that isn't. */
@@ -83,9 +88,8 @@ const readLinks = (links: ResolvedLink[], waiting: readonly Pending[], reached: 
       const note = named.get(target);
       if (note || waitsNamed(target, waiting)) return null;
       if (reached) return note === null ? t.editor.createLinked : null;
-      // What looks like an id that nobody was asked about may be of a note the service worker kept.
-      const unasked = note === undefined && NOTE_ID.test(target);
-      return unasked || readAlready(target) ? null : t.editor.linkNotHere;
+      // Until what the service worker kept is known, a link by id may be to a note of it.
+      return !kept || kept.has(target) || readAlready(target) ? null : t.editor.linkNotHere;
     },
     follow: (target: string, link: string) => {
       const note = named.get(target);
@@ -105,13 +109,16 @@ export function useNoteLinks(id: string | undefined) {
   const asked = useOnServer(id);
   const waiting = usePending();
   const reached = useOnline();
-  const { data } = useQuery({
+  const kept = useKeptNotes(!reached);
+  const { data, isLoading } = useQuery({
     queryKey: keys.links(asked ?? null),
     queryFn: asked ? () => unlessGone(api.links(asked), EMPTY) : skipToken,
     refetchInterval: POLL_MS,
   });
+  // Offline, the service worker answers what the server said last: until then nothing is missing.
+  const asking = data === undefined && (reached || isLoading);
   return useMemo(
-    () => (data || !reached ? readLinks(data ?? [], waiting, reached) : undefined),
-    [data, waiting, reached],
+    () => (asking ? undefined : readLinks(data ?? [], waiting, reached, kept)),
+    [asking, data, waiting, reached, kept],
   );
 }

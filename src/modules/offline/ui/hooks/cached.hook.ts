@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { readCached } from "@/modules/offline/ui/helpers/offline-cache";
+import { keptNoteIds, readCached } from "@/modules/offline/ui/helpers/offline-cache";
 
 /**
  * What the service worker last cached for `path` (`GET /api/…`), read once while a query has no
@@ -20,4 +20,20 @@ export function useCached<T>(path: string | null, fallback: T): T {
     };
   }, [path]);
   return path !== null && entry?.path === path ? entry.data : fallback;
+}
+
+/** The notes that open without a server (`keptNoteIds`), read once `offline`; undefined until then. */
+export function useKeptNotes(offline: boolean) {
+  const [kept, setKept] = useState<ReadonlySet<string>>();
+  useEffect(() => {
+    if (!offline) return undefined;
+    let cancelled = false;
+    void keptNoteIds().then((ids) => {
+      if (!cancelled) setKept(ids);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [offline]);
+  return offline ? kept : undefined;
 }

@@ -30,3 +30,19 @@ export async function readCached<T>(path: string): Promise<T | undefined> {
     return undefined;
   }
 }
+
+/** The ids of the notes the service worker kept whole, which open without a server. */
+export async function keptNoteIds(): Promise<ReadonlySet<string>> {
+  const ids = new Set<string>();
+  if (!("caches" in globalThis)) return ids;
+  try {
+    for (const name of await caches.keys())
+      for (const { url } of await (await caches.open(name)).keys()) {
+        const id = /^\/api\/notes\/([^/]+)$/.exec(new URL(url).pathname)?.[1];
+        if (id) ids.add(id);
+      }
+  } catch {
+    // A browser that keeps nothing (a private window) has none.
+  }
+  return ids;
+}

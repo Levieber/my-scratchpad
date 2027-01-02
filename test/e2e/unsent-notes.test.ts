@@ -210,6 +210,12 @@ describeE2E("notes the server doesn't have yet", () => {
       await at(page, host);
       await page.getByRole("button", { name: "Read before", exact: true }).click();
       await at(page, id);
+      // Written offline, nobody was asked about these: one looks like an id, and one is an id.
+      await write(page, `[[Marmalade]] and [[${host}|the host]] `);
+      await page.getByRole("tab", { name: "Read" }).click();
+      await page.getByRole("button", { name: /^Marmalade \(Not found on this device/ }).waitFor();
+      await page.getByRole("button", { name: "the host", exact: true }).click();
+      await at(page, host);
     } finally {
       await context.close();
     }
