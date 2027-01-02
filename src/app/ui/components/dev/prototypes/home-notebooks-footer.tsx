@@ -16,7 +16,7 @@ import { CoverButton } from "@/shared/ui/components/content/clickable-card";
 import { MetaBadge } from "@/shared/ui/components/content/meta-badge";
 import { Row } from "@/shared/ui/components/content/row";
 import { Button } from "@/shared/ui/components/controls/button";
-import { Segmented, SegmentedItem } from "@/shared/ui/components/controls/choice";
+import { Select } from "@/shared/ui/components/controls/select";
 import { PageSection, PageToolbar } from "@/shared/ui/components/frame/page";
 import { ListMessage } from "@/shared/ui/components/messages/list-message";
 
@@ -49,13 +49,15 @@ export function WorkspaceToolbar({
             )}
             Workspace
           </span>
-          <Segmented aria-label="Current workspace" value={workspace.id} onValueChange={onSelect}>
-            {WORKSPACES.map((ws) => (
-              <SegmentedItem key={ws.id} value={ws.id}>
-                {ws.name}
-              </SegmentedItem>
-            ))}
-          </Segmented>
+          <Select
+            label="Workspace"
+            value={workspace.id}
+            options={WORKSPACES.map((ws) => ({
+              value: ws.id,
+              label: ws.kind === "shared" ? `${ws.name} (Shared)` : ws.name,
+            }))}
+            onValueChange={onSelect}
+          />
         </div>
         {workspace.kind === "shared" ? (
           <Badge variant="secondary">

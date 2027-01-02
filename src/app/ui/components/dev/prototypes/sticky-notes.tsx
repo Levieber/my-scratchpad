@@ -123,8 +123,8 @@ export function StickyNotesPrototype({ bare = false, state = "look" }: Prototype
               value={model}
               onValueChange={setModel}
             >
-              <SegmentedItem value="look">A · Look on any pinned note</SegmentedItem>
-              <SegmentedItem value="kind">B · Its own kind (kind:sticky)</SegmentedItem>
+              <SegmentedItem value="look">A · Look on pins</SegmentedItem>
+              <SegmentedItem value="kind">B · Own kind</SegmentedItem>
             </Segmented>
             <Badge variant={items.length >= MAX_PINS ? "destructive" : "secondary"}>
               {items.length} / {MAX_PINS} pinned

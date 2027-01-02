@@ -43,7 +43,7 @@ export function ActivityCard({
         item.actorKind === "agent" && !item.reviewed && "border-l-4 border-l-primary",
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-col gap-2 wide:flex-row wide:items-start wide:justify-between">
         <div className="flex min-w-0 flex-1 items-start gap-2">
           <Button
             size="sm"

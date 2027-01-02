@@ -22,8 +22,8 @@ export function ReconcileInputsBar({
   onStatementChange: (v: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border border-l-4 border-l-success bg-card p-3.5">
-      <FormField label="USD → BRL (pad-input)" className="w-40 max-w-full">
+    <div className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border border-l-4 border-l-success bg-card p-3.5 sm:grid-cols-2 lg:grid-cols-[10rem_12rem_minmax(0,1fr)]">
+      <FormField label="USD → BRL (pad-input)">
         <Input
           type="text"
           inputMode="decimal"
@@ -31,7 +31,7 @@ export function ReconcileInputsBar({
           onValueChange={onUsdRateChange}
         />
       </FormField>
-      <FormField label="Checking statement (pad-input)" className="w-48 max-w-full">
+      <FormField label="Checking statement (pad-input)">
         <Input
           type="text"
           inputMode="decimal"
@@ -39,10 +39,10 @@ export function ReconcileInputsBar({
           onValueChange={onStatementChange}
         />
       </FormField>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 rounded-md bg-background px-3 py-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md bg-background px-3 py-2 sm:col-span-2 lg:col-span-1">
         <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
           <ScaleIcon aria-hidden="true" className="size-4 flex-none" />
-          Checking reconciliation diff:
+          Reconciliation diff:
         </span>
         <span
           className={cn(

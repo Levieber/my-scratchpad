@@ -131,12 +131,10 @@ export function FinancesDashboardPrototype({ bare = false, state = "full" }: Pro
                 value={statusFilter}
                 onValueChange={setStatusFilter}
               >
-                <SegmentedItem value="all">All ({entries.length})</SegmentedItem>
-                <SegmentedItem value="pending">
-                  Pending ({entries.filter((e) => e.status === "pending").length})
-                </SegmentedItem>
+                <SegmentedItem value="all">All</SegmentedItem>
+                <SegmentedItem value="pending">Pending</SegmentedItem>
                 <SegmentedItem value="cleared">Cleared</SegmentedItem>
-                <SegmentedItem value="reconciled">Reconciled</SegmentedItem>
+                <SegmentedItem value="reconciled">Done</SegmentedItem>
               </Segmented>
             </div>
             <span className="text-xs text-muted-foreground">
