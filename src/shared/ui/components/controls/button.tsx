@@ -1,8 +1,8 @@
 import { Loader2Icon } from "lucide-react";
-import { type ComponentProps, useEffect } from "react";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/shared/ui/helpers/utils";
-import { working } from "@/shared/ui/helpers/working";
+import { useWorking } from "@/shared/ui/hooks/working.hook";
 import { Button as BaseButton, buttonVariants } from "@/shared/ui/primitives/button";
 
 type BaseProps = ComponentProps<typeof BaseButton>;
@@ -28,11 +28,7 @@ export function Button({
   onClick,
   ...props
 }: ButtonProps) {
-  useEffect(() => {
-    if (!pending) return () => {};
-    working.set(working.get() + 1);
-    return () => working.set(working.get() - 1);
-  }, [pending]);
+  useWorking(pending);
   const resolved = destructive && variant === "default" ? "destructive" : variant;
   return (
     <BaseButton

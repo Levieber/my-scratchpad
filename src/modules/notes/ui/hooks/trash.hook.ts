@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api, isApiError, type Note, type Trash } from "@/app/ui/helpers/api";
 import { done, handle, thenRead } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient, refetchNotes } from "@/app/ui/helpers/queries";
+import { stillHere } from "@/app/ui/hooks/route.hook";
 import { session } from "@/modules/editor/ui/helpers/session";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { outbox, syncer } from "@/modules/offline/ui/helpers/storage";
@@ -50,12 +51,13 @@ export function useTrashAuthors(enabled: boolean): ReadonlyMap<string, string> {
 
 /**
  * A toast saying what was deleted, with Undo for a few seconds. `undo` runs once the delete has
- * reached the server (`deleted`), since only then is there something to restore.
+ * reached the server (`deleted`), since only then is there something to restore. It is given
+ * `stillHere` as of the press, for what it opens at the end.
  */
 export function offerUndo(
   message: string,
   deleted: Promise<unknown>,
-  undo: () => Promise<unknown>,
+  undo: (here: () => boolean) => Promise<unknown>,
   id?: string,
 ) {
   // A delete that failed was already reported where it was made; Undo then has nothing to undo.
@@ -67,9 +69,10 @@ export function offerUndo(
       label: t.common.undo,
       // Undo is a request like any other, and its toast is gone once pressed: another says it waits.
       onClick: () => {
+        const here = stillHere();
         toast.loading(t.common.undoing, { id: UNDOING });
         void deleted
-          .then(undo)
+          .then(() => undo(here))
           .then(() => refetchNotes())
           .catch(handle)
           .finally(() => toast.dismiss(UNDOING));
@@ -83,7 +86,7 @@ const deletedToast = (id: string) => `deleted-${id}`;
 /** After the person confirmed a note's delete (delete-dialog.tsx): it goes, with Undo offered. */
 export function deleteNote(note: Note) {
   session.remove(note);
-  const undo = async () => {
+  const undo = async (here: () => boolean) => {
     outbox.undelete(note);
     // Deleted for good meanwhile, it comes back as a note of its own.
     let { id } = note;
@@ -91,7 +94,7 @@ export function deleteNote(note: Note) {
       if (outcome.sent.id === note.id && outcome.note) ({ id } = outcome.note);
     });
     await session.sync().finally(off);
-    void openNote(id);
+    if (here()) void openNote(id);
   };
   const said = t.notes.deleted(note.title || t.common.untitled);
   offerUndo(said, session.sync(), undo, deletedToast(note.id));

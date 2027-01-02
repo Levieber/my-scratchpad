@@ -14,6 +14,7 @@ import {
 import { handle } from "@/app/ui/helpers/failures";
 import { keys, POLL_MS, queryClient } from "@/app/ui/helpers/queries";
 import { newNote } from "@/app/ui/hooks/focus";
+import { stillHere } from "@/app/ui/hooks/route.hook";
 import { reportStep } from "@/modules/docs/ui/helpers/onboarding";
 import { openNote } from "@/modules/editor/ui/hooks/editor.hook";
 import { noteLinked, sameTitle } from "@/modules/notes/domain/links";
@@ -25,6 +26,8 @@ import { NOTE_ID } from "@/shared/domain/ids";
 import { ruled } from "@/shared/domain/rules";
 import { wordRule } from "@/shared/i18n";
 import { dictionary } from "@/shared/ui/helpers/lang";
+import { Store } from "@/shared/ui/helpers/store";
+import { useStore } from "@/shared/ui/hooks/store.hook";
 
 const EMPTY: never[] = [];
 
@@ -78,18 +81,41 @@ const follow = (id: string) => {
   return openNote(id);
 };
 
-/** Follows a link to a note; one to a title nobody has yet starts that note. */
-export async function openLink(target: string) {
+/** The link being followed: the last one clicked, until it is answered. */
+const following = new Store<{ link: string; here: () => boolean } | null>(null);
+
+/**
+ * The id of the link being followed, while the note it was clicked in is open: a link in the same
+ * place of the next note has the same id.
+ */
+export function useWaitingLink() {
+  const asked = useStore(following);
+  return asked?.here() ? asked.link : null;
+}
+
+/**
+ * Follows a link to a note; one to a title nobody has yet starts that note. An answer that comes
+ * after the person went elsewhere, or clicked another link, does nothing.
+ */
+async function openLink(target: string, link: string) {
+  const asked = { link, here: stillHere() };
+  const wanted = () => asked.here() && following.get() === asked;
+  following.set(asked);
   try {
     const note = await resolveLink(target);
+    if (!wanted()) return;
     if (note === "ambiguous")
       toast.error(wordRule(dictionary, ruled("noteAmbiguous", target)), { id: "link" });
     else if (note) await follow(note.id);
     else newNote({ title: target });
   } catch (e) {
-    handle(e);
+    if (wanted()) handle(e);
+  } finally {
+    if (following.get() === asked) following.set(null);
   }
 }
+
+export const followLink = (target: string, link: string) => void openLink(target, link);
 
 /**
  * A note's links as the server resolves them: which name no note yet, and following one to the
@@ -100,9 +126,10 @@ const readLinks = (links: ResolvedLink[]) => {
   const named = new Map(links.map((l) => [l.target, l.note]));
   return {
     isMissing: (target: string) => named.get(target) === null,
-    follow: (target: string) => {
+    follow: (target: string, link: string) => {
       const note = named.get(target);
-      void (note ? follow(note.id) : openLink(target));
+      if (note) void follow(note.id);
+      else followLink(target, link);
     },
   };
 };

@@ -131,7 +131,7 @@ describe("rendering is a trust boundary", () => {
     const linked = renderToStaticMarkup(
       <NoteMarkdown body={"See [[Launch plan|the plan]] and `[[x]]`."} onOpenLink={() => {}} />,
     );
-    expect(linked).toMatch(/<button type="button"[^>]*>the plan<\/button>/);
+    expect(linked).toMatch(/<button type="button"[^>]*>the plan</);
     expect(linked).toContain("<code");
     expect(linked).toContain("[[x]]");
     expect(linked).not.toContain("href");

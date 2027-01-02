@@ -28,7 +28,8 @@ export class EditorSession {
   private timer: ReturnType<typeof setTimeout> | undefined;
   // Monotonic counter incremented on open/create/close/remove so a slow earlier open() can't
   // overwrite a newer open() or close() after rapid Back/Forward navigation.
-  private openSeq = 0;
+  /** Changes each time another note, a new one or none takes the editor. */
+  openSeq = 0;
   private listeners = new Set<() => void>();
   private deps: Required<EditorDeps>;
 

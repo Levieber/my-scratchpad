@@ -1,5 +1,4 @@
 import type { MarkdownComponents } from "@tanstack/markdown/react";
-import { LockIcon } from "lucide-react";
 import {
   type ComponentProps,
   createContext,
@@ -14,6 +13,7 @@ import {
   type RenderedBlock,
   TASK_TAG,
 } from "@/modules/blocks/ui/helpers/note-markdown";
+import { NoteLink } from "@/modules/editor/ui/components/note-link";
 import { codeBlock, sectionHeading } from "@/modules/editor/ui/components/reading-tools";
 import { fileIdIn, filePath } from "@/modules/files/domain/files";
 import { FileLink } from "@/modules/files/ui/components/file-link";
@@ -23,23 +23,10 @@ import { FILE_TAG, type FileProps } from "@/modules/files/ui/helpers/file-blocks
 import { NoteFilesContext } from "@/modules/files/ui/helpers/note-files";
 import { NOTE_LINK_TAG } from "@/modules/notes/ui/helpers/note-links";
 import { Checkbox } from "@/shared/ui/components/controls/checkbox";
-import { Hint } from "@/shared/ui/components/overlays/hint";
 import { t } from "@/shared/ui/helpers/lang";
 
 /** What the Read view lets a reader do to the note; null when its boxes can't be mapped to lines. */
 export const TaskActions = createContext<{ toggle: (n: number) => void } | null>(null);
-
-/** Following a link to another note; null where links are only shown (a card's glimpse). */
-export const LinkActions = createContext<((target: string) => void) | null>(null);
-
-/**
- * Where a link to another note leads as an address (a shared note's page leads to the pages of
- * the notes shared too), or null when it leads nowhere; absent, links open notes in the app.
- */
-export const LinkTargets = createContext<((target: string) => string | null) | null>(null);
-
-/** Whether a link names no note yet (the server's answer); null where none is drawn missing. */
-export const MissingLinks = createContext<((target: string) => boolean) | null>(null);
 
 /** Showing a registered component block live; null where it stays the code block it was written as. */
 export const ComponentRenderer = createContext<((block: RenderedBlock) => ReactNode) | null>(null);
@@ -127,54 +114,6 @@ function Link({ href, children, ...props }: ComponentProps<"a">) {
       {children}
     </a>
   );
-}
-
-const DOTTED = "rounded-sm underline decoration-dotted underline-offset-2 focus-ring";
-const MISSING_HINT = t.editor.createLinked;
-
-// A link to another note opens it here, unlike an address: dotted, to tell the two apart.
-function NoteLink({
-  "data-target": target,
-  children,
-}: {
-  "data-target": string;
-  children?: ReactNode;
-}) {
-  const open = useContext(LinkActions);
-  const linkTo = useContext(LinkTargets);
-  const missing = useContext(MissingLinks);
-  const look = `${DOTTED} text-primary`;
-  if (linkTo) {
-    const href = linkTo(target);
-    // A tap target of its own height, as the app's small links are.
-    if (href)
-      return (
-        <a href={href} className={`${look} inline-block min-h-6`}>
-          {children}
-        </a>
-      );
-    // Not shared, or no such note: the same to a reader, who learns nothing of either.
-    return (
-      <span className="text-muted-foreground">
-        {children}
-        <LockIcon className="ml-0.5 inline size-3 align-[-1px]" aria-hidden />
-        <span className="sr-only"> {t.visitor.notShared}</span>
-      </span>
-    );
-  }
-  if (!open) return <span className={look}>{children}</span>;
-  const absent = missing?.(target) ?? false;
-  const button = (
-    <button
-      type="button"
-      className={`${DOTTED} cursor-pointer ${absent ? "text-muted-foreground" : "text-primary"}`}
-      onClick={() => open(target)}
-    >
-      {children}
-      {absent && <span className="sr-only"> ({MISSING_HINT})</span>}
-    </button>
-  );
-  return absent ? <Hint label={MISSING_HINT}>{button}</Hint> : button;
 }
 
 // An image from elsewhere would load from wherever the body points (the CSP allows only this site):
