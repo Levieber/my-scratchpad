@@ -4,6 +4,9 @@ import { ActivityLogbookPrototype } from "./activity-logbook";
 import { FinancesDashboardPrototype } from "./finances-dashboard";
 import { HomeNotebooksAPrototype, HomeNotebooksBPrototype } from "./home-notebooks";
 import { IndexCardsPrototype } from "./index-cards";
+import { ReimaginedDeskPrototype } from "./reimagined-desk";
+import { ReimaginedGalleryPrototype } from "./reimagined-gallery";
+import { ReimaginedPadPrototype } from "./reimagined-pad";
 import { type PrototypeProps, StarterPrototype } from "./starter";
 import { StickyNotesPrototype } from "./sticky-notes";
 import { WaitersPadPrototype } from "./waiters-pad";
@@ -41,44 +44,28 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
     Component: StarterPrototype,
   },
   {
-    slug: "home-notebooks-a",
-    title: "Home A (Tool-first)",
+    slug: "reimagined-desk",
+    title: "Desk (Home)",
     description:
-      "Direction A: restrained Warm Notebook spines on Spaces, Workspace switcher separate from Spaces, compact pins (separate from Spaces), quiet agent strip.",
-    states: ["full", "busy", "empty"],
-    Component: HomeNotebooksAPrototype,
+      "Reimagined customizable Home dashboard: toggle/reorder widgets, Notebook card properties, Active Desk (replaces legacy Pins), and Waiter’s pad.",
+    states: ["balanced", "power-user", "minimal", "empty"],
+    Component: ReimaginedDeskPrototype,
   },
   {
-    slug: "home-notebooks-b",
-    title: "Home B (Stationery)",
+    slug: "reimagined-gallery",
+    title: "Masonry & Views",
     description:
-      "Direction B: expressive notebook covers with paper styles, top sticky blotter, interactive cover/paper picker, Workspace vs Space contrast.",
-    states: ["full", "busy", "empty"],
-    Component: HomeNotebooksBPrototype,
+      "Pinterest-style variable-height Masonry vs. Equal Index Grid vs. clean Board, with user-chosen card fields & properties.",
+    states: ["masonry", "index-grid", "board", "empty"],
+    Component: ReimaginedGalleryPrototype,
   },
   {
-    slug: "sticky-notes",
-    title: "Sticky notes",
+    slug: "reimagined-pad",
+    title: "Custom Pad",
     description:
-      "Side-by-side comparison of sticky notes as a visual look on any pinned note vs. a distinct kind (kind:sticky), plus 8-pin full-limit swap.",
-    states: ["look", "kind", "full-limit", "empty"],
-    Component: StickyNotesPrototype,
-  },
-  {
-    slug: "waiters-pad",
-    title: "Waiter’s pad",
-    description:
-      "Tear-off quick jot sheet with immediate next sheet, torn-pile triage, and direct append to human #log notes or Money ledger.",
-    states: ["full", "empty"],
-    Component: WaitersPadPrototype,
-  },
-  {
-    slug: "index-cards",
-    title: "Index cards",
-    description:
-      "Cards spread and Board columns styled as ruled index cards with keyboard/touch reorder, column moves, and WIP limit badge.",
-    states: ["board", "spread", "empty"],
-    Component: IndexCardsPrototype,
+      "User-customizable Quick-Access Waiter’s pad with editable presets (Pile, #log append, Money expense, Agent handoff) + torn pile triage.",
+    states: ["full", "customize", "empty"],
+    Component: ReimaginedPadPrototype,
   },
   {
     slug: "finances-dashboard",
@@ -95,6 +82,41 @@ export const PROTOTYPES: readonly PrototypeEntry[] = [
       "Stress test: unified Human + Agent + Schedule activity stream (diff review, undo with conflict card) and quick-append #log notes.",
     states: ["mixed", "agents-only", "empty"],
     Component: ActivityLogbookPrototype,
+  },
+  {
+    slug: "home-notebooks-a",
+    title: "Home A (Tool-first)",
+    description: "Earlier direction A: restrained Warm Notebook spines on Spaces + compact pins.",
+    states: ["full", "busy", "empty"],
+    Component: HomeNotebooksAPrototype,
+  },
+  {
+    slug: "home-notebooks-b",
+    title: "Home B (Stationery)",
+    description: "Earlier direction B: expressive notebook covers + top sticky blotter.",
+    states: ["full", "busy", "empty"],
+    Component: HomeNotebooksBPrototype,
+  },
+  {
+    slug: "sticky-notes",
+    title: "Sticky notes",
+    description: "Earlier look-vs-kind sticky notes comparison and 8-pin full-limit swap.",
+    states: ["look", "kind", "full-limit", "empty"],
+    Component: StickyNotesPrototype,
+  },
+  {
+    slug: "waiters-pad",
+    title: "Waiter’s pad",
+    description: "Earlier fixed-destination Waiter’s pad sketch.",
+    states: ["full", "empty"],
+    Component: WaitersPadPrototype,
+  },
+  {
+    slug: "index-cards",
+    title: "Index cards",
+    description: "Earlier index cards board & spread sketch.",
+    states: ["board", "spread", "empty"],
+    Component: IndexCardsPrototype,
   },
 ];
 
