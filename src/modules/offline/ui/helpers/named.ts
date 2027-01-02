@@ -27,17 +27,19 @@ export function namedOnceSent(
   waiting: readonly Pending[],
 ): NamedPages & { sure: boolean } {
   const target = name.trim();
-  const entries = new Map(waiting.map((p) => [p.id, p]));
+  // A note made here and left empty is never sent: where an earlier text of it arrived, that stays.
+  const sent = waiting.filter(
+    (p) => p.op === "delete" || p.base || p.fields.title.trim() || p.fields.body.trim(),
+  );
+  const entries = new Map(sent.map((p) => [p.id, p]));
   let sure = true;
-  const kept = pagesFirst(waiting).flatMap((id) => {
+  const kept = pagesFirst(sent).flatMap((id) => {
     const p = entries.get(id)!;
     if (p.op === "delete") return [];
-    // A note made here and left empty is never sent.
-    if (!p.base && !p.fields.title.trim() && !p.fields.body.trim()) return [];
     const title = titleOf(p.fields);
     const here = sameTitle(title, target);
-    if (!p.base || p.back || p.fields.title !== p.base.title) return [{ id, title, titled: here }];
     const there = byTitle.find((n) => n.id === id);
+    if (!p.base || p.fields.title !== p.base.title) return [{ id, title, titled: here }];
     // A write of this note that got no answer may be what renamed it, and this one renames it back.
     if (here !== (there !== undefined) && (here || p.tried)) {
       sure = false;

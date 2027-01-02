@@ -65,7 +65,7 @@ law("a link opens the note it would if everything here were sent", {
   authority:
     "src/modules/offline/ui/helpers/named.ts, by the rules of notesNamed in src/modules/notes/storage/note-links.ts",
   limits:
-    "One tab. The answer is the server's at that moment: named.hook.ts asks again when a write lands meanwhile. A note deleted here and changed elsewhere stays once synced, which this device can't know before. The in-memory server of test/modules/offline/ui/fake-server.ts.",
+    "One tab. The answer is the server's at that moment: named.hook.ts asks again when a write lands meanwhile. Left out, since this device can't know of them before it sends, and a doubt at each would be one at every link while anything waits: a note changed elsewhere and then deleted here, which stays; one renamed and then put in the trash elsewhere while it was typed in here; and one changed elsewhere whose create, sent from here, got no answer. The in-memory server of test/modules/offline/ui/fake-server.ts.",
   inputs: fc.record({
     seeded: fc.array(aTitle, { maxLength: 3 }),
     ops: fc.array(op, { maxLength: 14 }),
@@ -168,6 +168,33 @@ law("a link opens the note it would if everything here were sent", {
       input: { seeded: ["Plan"], ops: [{ type: "clear", id: "n0" }], target: "n0" },
     },
     {
+      name: "a note whose create got through unanswered, then cleared",
+      enters: ["lost-answer"],
+      input: {
+        seeded: [],
+        ops: [
+          { type: "write", id: "n0", title: "Plan" },
+          { type: "lose-answer" },
+          { type: "sync" },
+          { type: "clear", id: "n0" },
+        ],
+        target: "Plan",
+      },
+    },
+    {
+      name: "a delete undone before it was sent, of a note renamed elsewhere",
+      enters: ["undone"],
+      input: {
+        seeded: ["Trip"],
+        ops: [
+          { type: "delete", id: "n0" },
+          { type: "undo", id: "n0" },
+          { type: "renamed-elsewhere", id: "n0", title: "Plan" },
+        ],
+        target: "Plan",
+      },
+    },
+    {
       name: "the latest of three deleted here",
       enters: ["deleted-here", "not-known"],
       input: {
@@ -193,6 +220,12 @@ law("a link opens the note it would if everything here were sent", {
       const note = server.notes.get(id);
       return waiting?.op === "save" ? waiting.fields : note && fieldsOf(note);
     };
+    /** Whether a change made elsewhere to a note this device waits to write is one it can tell of. */
+    const told = (id: string) => {
+      const waiting = outbox.get(id);
+      const edit = waiting?.op === "delete" ? waiting.edit : waiting;
+      return !edit || edit.base?.title === server.notes.get(id)?.title;
+    };
     for (const o of ops) {
       if (o.type === "sync") await syncer.run();
       else if (o.type === "offline") server.state.offline = o.on;
@@ -200,11 +233,11 @@ law("a link opens the note it would if everything here were sent", {
         server.state.losesNext = true;
         reach("lost-answer");
       } else if (o.type === "renamed-elsewhere") {
-        if (server.notes.has(o.id) && outbox.get(o.id)?.op !== "delete")
+        if (server.notes.has(o.id) && outbox.get(o.id)?.op !== "delete" && told(o.id))
           server.edit(o.id, { title: o.title, author: "agent" });
       } else if (o.type === "trashed-elsewhere") {
         const note = server.notes.get(o.id);
-        if (note && server.notes.delete(o.id)) server.trash.set(o.id, note);
+        if (note && told(o.id) && server.notes.delete(o.id)) server.trash.set(o.id, note);
       } else if (o.type === "undo") {
         const note = deleted.get(o.id);
         if (note) outbox.undelete(note);
@@ -213,10 +246,11 @@ law("a link opens the note it would if everything here were sent", {
         const note = server.notes.get(o.id);
         const now = shown(o.id);
         if (o.type === "delete") {
-          if (!now) continue;
+          if (!now || (note && outbox.get(o.id) && !told(o.id))) continue;
           deleted.set(o.id, note ?? localNote(o.id, now));
           outbox.delete(o.id, note ? baseOf(note) : null);
-        } else if (o.type === "write" || now) {
+          // A new note's id is its own, never one of a note in the trash.
+        } else if (now || (o.type === "write" && !server.trash.has(o.id))) {
           const title = o.type === "write" ? o.title : o.type === "type" ? now!.title : "";
           const body = o.type === "clear" ? "" : `typed ${++typed}`;
           const text = fields({ title, body, parent_id: null });

@@ -134,6 +134,7 @@ describeE2E("notes the server doesn't have yet", () => {
     await page.route(`**/api/notes/${id}/restore`, (route) => route.abort());
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await at(page, id);
+    await page.getByText("undone", { exact: true }).waitFor();
     await openNote(page, "Undoing");
     await page.getByRole("button", { name: "Back soon", exact: true }).click();
     await at(page, id);
