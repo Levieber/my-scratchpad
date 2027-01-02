@@ -2,16 +2,13 @@ import { useState } from "react";
 
 import { QueryProblems } from "@/modules/search/ui/components/query-problems";
 import { useSearchValue } from "@/modules/search/ui/hooks/search.hook";
-import { refusedName } from "@/modules/views/ui/components/view-dialogs";
 import { usePickedFor } from "@/modules/views/ui/hooks/layout.hook";
-import {
-  type NameRefusal,
-  namingView,
-  useViewMutations,
-} from "@/modules/views/ui/hooks/views.hook";
+import { useViewForm } from "@/modules/views/ui/hooks/view-form.hook";
+import { namingView, useViewMutations } from "@/modules/views/ui/hooks/views.hook";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Input } from "@/shared/ui/components/controls/text-input";
+import { Notice } from "@/shared/ui/components/messages/notice";
 import {
   Dialog,
   DialogContent,
@@ -26,45 +23,40 @@ function NameViewForm() {
   const q = useSearchValue((s) => s.q);
   const how = usePickedFor();
   const [name, setName] = useState("");
-  const [refusal, setRefusal] = useState<NameRefusal | null>(null);
+  const { pending, nameError, failed, edited, send } = useViewForm(namingView, false);
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!name.trim()) return;
-        void (async () => {
-          const result = await save(name.trim(), how);
-          if (result === "saved") namingView.set(false);
-          else if (result === "taken" || result === "inTrash") setRefusal(result);
-        })();
+        void send(() => save(name.trim(), how));
       }}
     >
       <DialogHeader>
         <DialogTitle>{t.views.saveSearch}</DialogTitle>
       </DialogHeader>
-      <FormField label={t.views.viewName} error={refusedName(refusal)}>
+      <FormField label={t.views.viewName} error={nameError}>
         <Input
           placeholder={t.views.namePlaceholder}
           value={name}
+          readOnly={pending}
           onValueChange={(next) => {
-            setRefusal(null);
+            edited();
             setName(next);
           }}
         />
       </FormField>
       <QueryProblems q={q} />
-      <Button type="submit" className="self-end">
+      {failed && <Notice tone="error">{failed}</Notice>}
+      <Button type="submit" className="self-end" pending={pending}>
         {t.common.save}
       </Button>
     </form>
   );
 }
 
-/**
- * Names the search in force (the notes' header's Save view). A name already taken is the one
- * failure the person can fix, so the dialog stays open and says so.
- */
+/** Names the search in force (the notes' header's Save view). */
 export function NameViewDialog() {
   const open = useStore(namingView);
   return (

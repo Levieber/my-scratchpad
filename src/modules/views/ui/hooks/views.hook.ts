@@ -1,19 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import {
-  api,
-  isApiError,
-  type NewView,
-  TimedOut,
-  type View,
-  type ViewPatch,
-} from "@/app/ui/helpers/api";
+import { api, type NewView, TimedOut, type View, type ViewPatch } from "@/app/ui/helpers/api";
 import { handle } from "@/app/ui/helpers/failures";
 import { keys, queryClient } from "@/app/ui/helpers/queries";
 import { useViews } from "@/modules/notes/ui/hooks/notes.hook";
 import { offerUndo } from "@/modules/notes/ui/hooks/trash.hook";
-import { currentSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
+import { currentSearch, filterSearch, useSearchValue } from "@/modules/search/ui/hooks/search.hook";
 import { mergeViewOptions } from "@/modules/views/domain/layouts";
 import { t } from "@/shared/ui/helpers/lang";
 import { Store } from "@/shared/ui/helpers/store";
@@ -29,12 +22,6 @@ export const changingSearch = new Store<View | null>(null);
 export const deletingView = new Store<View | null>(null);
 /** Whether the search in force is being named, to save it as a view (name-view.tsx). */
 export const namingView = new Store(false);
-
-/** Why a name can't be had: another view has it, or one in the trash does. */
-export type NameRefusal = "taken" | "inTrash";
-
-const refusalOf = (e: unknown): NameRefusal | null =>
-  isApiError(e, "viewExists") ? "taken" : isApiError(e, "viewNameInTrash") ? "inTrash" : null;
 
 /** A view shown before the server has it: it may yet be refused (a name already taken). */
 export const isSaving = (view: View) => view.id.startsWith(SAVING);
@@ -88,7 +75,30 @@ const rollback = (e: unknown, _v: unknown, context: { before?: View[] | undefine
   e instanceof TimedOut ? undefined : queryClient.setQueryData(keys.views, context?.before);
 const refetch = () => queryClient.invalidateQueries({ queryKey: keys.views });
 
-/** Saving the search in force as a view, changing one and deleting one; all show at once. */
+const readViews = () => queryClient.getQueryData<View[]>(keys.views) ?? [];
+
+/** The search in force, if it is the view's. */
+const inForce = (id: string) => {
+  const { q } = currentSearch();
+  return viewOf(readViews(), q)?.id === id ? q : null;
+};
+
+/**
+ * Has `bring` put the view `id` on screen as it is now, and the search in force follow the view's:
+ * otherwise the view on screen would stop being the one in force. `sent` is what `inForce` said
+ * when the change was sent, since a poll may have brought the change before its answer.
+ */
+async function following(id: string, sent: string | null | undefined, bring: () => unknown) {
+  const from = inForce(id) ?? sent;
+  await bring();
+  const now = readViews().find((v) => v.id === id);
+  if (now && currentSearch().q === from && !sameQuery(now.query, from)) filterSearch(now.query);
+}
+
+/**
+ * Saving the search in force as a view, changing one and deleting one. All show at once, but for
+ * what a form sends (`change`): it waits for the answer.
+ */
 export function useViewMutations() {
   const create = useMutation({
     mutationFn: (view: NewView) => api.createView(view),
@@ -103,8 +113,13 @@ export function useViewMutations() {
           created_at: new Date().toISOString(),
         },
       ]),
+    onSuccess: (made, { name }) =>
+      queryClient.setQueryData<View[]>(
+        keys.views,
+        (v) => v && [...v.filter((x) => x.id !== made.id && x.id !== `${SAVING}${name}`), made],
+      ),
     onError: rollback,
-    onSettled: refetch,
+    onSettled: () => void refetch(),
   });
   const update = useMutation({
     mutationFn: ({ view, patch }: { view: View; patch: ViewPatch }) =>
@@ -137,45 +152,33 @@ export function useViewMutations() {
     },
     onSettled: refetch,
   });
-  // A name refused is the person's to fix in the form, so it isn't reported as a failure here.
-  const rename = useMutation({
-    mutationFn: ({ view, name }: { view: View; name: string }) => api.updateView(view.id, { name }),
-    onMutate: ({ view, name }) =>
-      optimistic((v) => v.map((x) => (x.id === view.id ? { ...x, name } : x))),
-    onError: rollback,
-    onSettled: refetch,
+  // Not shown at once: a form that waits would else have to put the screen back when it fails, from
+  // a list that a poll or an earlier unanswered try may have changed.
+  const change = useMutation({
+    mutationFn: ({ view, patch }: { view: View; patch: ViewPatch }) =>
+      api.updateView(view.id, patch),
+    onMutate: ({ view }) => inForce(view.id),
+    onSuccess: (changed, _sent, from) =>
+      following(changed.id, from, () =>
+        queryClient.setQueryData<View[]>(keys.views, (v) =>
+          v?.map((x) => (x.id === changed.id ? changed : x)),
+        ),
+      ),
+    // One that got no answer may have happened: the read says. It isn't waited for, as the answer
+    // is on screen, and a server in trouble could take as long again.
+    onSettled: (_changed, e, { view }, from) =>
+      void (e instanceof TimedOut ? following(view.id, from, refetch) : refetch()),
   });
-  /** Saves a view, saying why a name was refused: the one failure the person can fix. */
-  const saveAs = async (view: NewView) => {
-    try {
-      await create.mutateAsync(view);
-      return "saved" as const;
-    } catch (e) {
-      const refusal = refusalOf(e);
-      if (refusal) return refusal;
-      handle(e);
-      return "failed" as const;
-    }
-  };
   return {
+    /** Saves the search in force. A failure is the form's to tell, as in `change`. */
     save: (name: string, how: Pick<NewView, "layout" | "options"> = {}) =>
-      saveAs({ name, query: currentSearch().q.trim(), ...how }),
+      create.mutateAsync({ name, query: currentSearch().q.trim(), ...how }),
     /** The view as it is, under the first free "… copy" name, which the server picks. */
     duplicate: (view: View) => copy.mutate(view),
     /** Send only what changed, so what another client set survives. */
     update: (view: View, patch: ViewPatch) => update.mutate({ view, patch }),
-    /** The same view (same id) under a new name, unless another has it. */
-    rename: async (view: View, name: string) => {
-      try {
-        await rename.mutateAsync({ view, name });
-        return "renamed" as const;
-      } catch (e) {
-        const refusal = refusalOf(e);
-        if (refusal) return refusal;
-        handle(e);
-        return "failed" as const;
-      }
-    },
+    /** `update` for a form, which waits for the answer and says itself why it failed. */
+    change: (view: View, patch: ViewPatch) => change.mutateAsync({ view, patch }),
     /** To the trash, with Undo offered for a few seconds. */
     remove: (view: View) =>
       offerUndo(t.views.deleted(view.name), remove.mutateAsync(view), () =>

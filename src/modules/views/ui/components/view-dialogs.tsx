@@ -2,19 +2,18 @@ import { useState } from "react";
 
 import type { View } from "@/app/ui/helpers/api";
 import { QueryProblems } from "@/modules/search/ui/components/query-problems";
-import { filterSearch } from "@/modules/search/ui/hooks/search.hook";
 import { isLayout } from "@/modules/views/domain/layouts";
+import { useViewForm } from "@/modules/views/ui/hooks/view-form.hook";
 import {
   changingSearch,
   deletingView,
-  type NameRefusal,
   renamingView,
-  useActiveView,
   useViewMutations,
 } from "@/modules/views/ui/hooks/views.hook";
 import { Button } from "@/shared/ui/components/controls/button";
 import { FormField } from "@/shared/ui/components/controls/form-field";
 import { Input } from "@/shared/ui/components/controls/text-input";
+import { Notice } from "@/shared/ui/components/messages/notice";
 import { ConfirmDialog } from "@/shared/ui/components/overlays/confirm-dialog";
 import {
   Dialog,
@@ -22,16 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/ui/components/overlays/dialog";
-import { dictionary, t } from "@/shared/ui/helpers/lang";
+import { t } from "@/shared/ui/helpers/lang";
 import { useStore } from "@/shared/ui/hooks/store.hook";
-
-/** Why a view's name was refused, in words the person can act on. */
-export const refusedName = (refusal: NameRefusal | null) =>
-  refusal === "taken"
-    ? dictionary.errors.viewExists
-    : refusal === "inTrash"
-      ? t.views.nameInTrash
-      : undefined;
 
 /** Keeps the last view a dialog showed while it animates out. */
 function useShown(store: typeof renamingView) {
@@ -41,17 +32,16 @@ function useShown(store: typeof renamingView) {
   return { view, shown };
 }
 
-/** Renames a view; it keeps its id. A name another view has stays in the form, said why. */
+/** Renames a view; it keeps its id. A name that can't be saved stays in the form, said why. */
 export function RenameViewDialog() {
   const { view, shown } = useShown(renamingView);
-  const { rename } = useViewMutations();
+  const { change } = useViewMutations();
+  const { pending, tried, nameError, failed, edited, send } = useViewForm(renamingView, null);
   const [name, setName] = useState("");
-  const [refusal, setRefusal] = useState<NameRefusal | null>(null);
   const [editing, setEditing] = useState<View | null>(null);
   if (view !== editing) {
     setEditing(view);
     setName(view?.name ?? "");
-    setRefusal(null);
   }
   return (
     <Dialog open={view !== null} onOpenChange={(open) => !open && renamingView.set(null)}>
@@ -62,31 +52,29 @@ export function RenameViewDialog() {
             e.preventDefault();
             const next = name.trim();
             if (!view || !next) return;
-            if (next === view.name) {
+            if (next === view.name && !tried) {
               renamingView.set(null);
               return;
             }
-            void (async () => {
-              const result = await rename(view, next);
-              if (result === "taken" || result === "inTrash") setRefusal(result);
-              else renamingView.set(null);
-            })();
+            void send(() => change(view, { name: next }));
           }}
         >
           <DialogHeader>
             <DialogTitle className="wrap-anywhere">{t.views.renameTitle(shown?.name)}</DialogTitle>
           </DialogHeader>
-          <FormField label={t.views.viewName} error={refusedName(refusal)}>
+          <FormField label={t.views.viewName} error={nameError}>
             <Input
               value={name}
+              readOnly={pending}
               maxLength={64}
               onValueChange={(next) => {
-                setRefusal(null);
+                edited();
                 setName(next);
               }}
             />
           </FormField>
-          <Button type="submit" className="self-end">
+          {failed && <Notice tone="error">{failed}</Notice>}
+          <Button type="submit" className="self-end" pending={pending}>
             {t.views.rename}
           </Button>
         </form>
@@ -98,8 +86,8 @@ export function RenameViewDialog() {
 /** Changes the search a view runs; it keeps its name, layout and options. */
 export function ChangeSearchDialog() {
   const { view, shown } = useShown(changingSearch);
-  const { update } = useViewMutations();
-  const active = useActiveView();
+  const { change } = useViewMutations();
+  const { pending, tried, failed, edited, send } = useViewForm(changingSearch, null);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<View | null>(null);
   if (view !== editing) {
@@ -115,12 +103,11 @@ export function ChangeSearchDialog() {
             e.preventDefault();
             const next = query.trim();
             if (!view || !next) return;
-            if (next !== view.query) {
-              update(view, { query: next });
-              // The view on screen follows its new search; otherwise it would stop being in force.
-              if (active?.id === view.id) filterSearch(next);
+            if (next === view.query && !tried) {
+              changingSearch.set(null);
+              return;
             }
-            changingSearch.set(null);
+            void send(() => change(view, { query: next }));
           }}
         >
           <DialogHeader>
@@ -129,10 +116,19 @@ export function ChangeSearchDialog() {
             </DialogTitle>
           </DialogHeader>
           <FormField label={t.common.search}>
-            <Input value={query} className="font-mono" onValueChange={setQuery} />
+            <Input
+              value={query}
+              readOnly={pending}
+              className="font-mono"
+              onValueChange={(next) => {
+                edited();
+                setQuery(next);
+              }}
+            />
           </FormField>
           <QueryProblems q={query} />
-          <Button type="submit" className="self-end" disabled={!query.trim()}>
+          {failed && <Notice tone="error">{failed}</Notice>}
+          <Button type="submit" className="self-end" pending={pending} disabled={!query.trim()}>
             {t.common.save}
           </Button>
         </form>
