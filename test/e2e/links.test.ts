@@ -2,6 +2,7 @@
 // the note says who links to it, and a link to a title nobody has yet starts that note.
 import { expect } from "bun:test";
 
+import { missingLink } from "@test/e2e/steps";
 import { describeE2E, eventually, openNote, poll, settled, test, useApp } from "@test/e2e/support";
 
 import type { Note } from "@/shared/domain/domain";
@@ -61,7 +62,7 @@ describeE2E("links between notes", () => {
     await openNote(page, "Wishlist");
     const panel = page.getByRole("tabpanel");
     const found = panel.getByRole("button", { name: "Wish target" });
-    const missing = panel.getByRole("button", { name: /^Garden plan/ });
+    const missing = missingLink(panel, "Garden plan");
     const color = (link: typeof found) => link.evaluate((el) => getComputedStyle(el).color);
     const muted = await panel.evaluate((el) => {
       const probe = el.appendChild(document.createElement("span"));

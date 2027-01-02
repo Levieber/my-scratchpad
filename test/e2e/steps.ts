@@ -12,6 +12,23 @@ export const still = (l: Locator) =>
       await Promise.all(at.getAnimations().map((a) => a.finished.catch(() => undefined)));
   });
 
+/** Starts a note with the "New" button, and waits for it to be open. */
+export async function newNote(page: Page) {
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByPlaceholder("Title").waitFor();
+}
+
+/**
+ * Waits for a note to take the canvas. Its text is no sign of that: the list, there until the note
+ * opens, shows the text too.
+ */
+export const noteOpened = (page: Page) =>
+  page.getByRole("button", { name: "Back to list" }).waitFor();
+
+/** A link drawn missing, by its text: its name goes on with what a click does. */
+export const missingLink = (within: Page | Locator, text: string) =>
+  within.getByRole("button", { name: `${text} (` });
+
 /** The sign-in screen. */
 export const signInScreen = (page: Page) =>
   page.getByRole("form", { name: "Sign in to Scratchpad" });

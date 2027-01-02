@@ -2,6 +2,7 @@
 // create hasn't arrived, and go by a rename or a delete that waits.
 import { expect } from "bun:test";
 
+import { missingLink, newNote, noteOpened } from "@test/e2e/steps";
 import {
   describeE2E,
   eventually,
@@ -24,7 +25,7 @@ describeE2E("notes the server doesn't have yet", () => {
     await page.route("**/api/notes", (route) =>
       route.request().method() === "POST" ? route.abort() : route.fallback(),
     );
-    await page.keyboard.press("Control+Alt+n");
+    await newNote(page);
     await page.getByPlaceholder("Title").fill(title);
     await page.getByLabel("Body").fill(body);
     const id = await eventually(async () => {
@@ -161,8 +162,7 @@ describeE2E("notes the server doesn't have yet", () => {
     await page.route(`**/api/notes/${id}/restore`, (route) => route.abort());
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await at(page, id);
-    // The list, still there until the note opens, shows its text too.
-    await page.getByRole("button", { name: "Back to list" }).waitFor();
+    await noteOpened(page);
     await openNote(page, "Undoing");
     await page.getByRole("button", { name: "Back soon", exact: true }).click();
     await at(page, id);
@@ -224,7 +224,7 @@ describeE2E("notes the server doesn't have yet", () => {
       const links = page.waitForResponse(`**/api/notes/${host}/links`);
       await page.reload();
       await links;
-      await page.getByRole("button", { name: /^Never there \(No note yet/ }).waitFor();
+      await missingLink(page, "Never there").waitFor();
       await context.setOffline(true);
       await page.reload();
       // The copy kept of a note that the server says is gone isn't one to open.
@@ -329,7 +329,7 @@ describeE2E("notes the server doesn't have yet", () => {
     await write(page, "[[Made offline]] and [[Who knows]] ");
     await page.getByRole("tab", { name: "Read" }).click();
     await goOffline(page);
-    await page.getByRole("button", { name: /^Who knows \(Not found on this device/ }).click();
+    await missingLink(page, "Who knows").click();
     await page.getByText("Can't tell yet whether a note is titled “Who knows”").waitFor();
     expect(await page.getByPlaceholder("Title").inputValue()).toBe("Offline links");
     await page.getByRole("button", { name: "Made offline", exact: true }).click();
