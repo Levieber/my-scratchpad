@@ -2,7 +2,16 @@
 // create hasn't arrived, and go by a rename or a delete that waits.
 import { expect } from "bun:test";
 
-import { describeE2E, eventually, goOffline, openNote, row, test, useApp } from "@test/e2e/support";
+import {
+  describeE2E,
+  eventually,
+  failing,
+  goOffline,
+  openNote,
+  row,
+  test,
+  useApp,
+} from "@test/e2e/support";
 import type { Page } from "playwright-core";
 
 describeE2E("notes the server doesn't have yet", () => {
@@ -141,6 +150,15 @@ describeE2E("notes the server doesn't have yet", () => {
     await at(page, id);
   });
 
+  test("while the server fails, a link still opens a note that waits here", async () => {
+    const { page, id } = await withUnsent("Failing", "Kept safe");
+    await write(page, "See [[Kept safe]] ");
+    await page.getByRole("tab", { name: "Read" }).click();
+    await failing(page.context(), /\/api\/notes\/named\?/);
+    await page.getByRole("button", { name: "Kept safe", exact: true }).click();
+    await at(page, id);
+  });
+
   test("offline, a form isn't sent to the one page of its title this device has read", async () => {
     await app.api.create({ title: "Maybe two", body: "read here" });
     await app.api.create({
@@ -165,6 +183,8 @@ describeE2E("notes the server doesn't have yet", () => {
     await goOffline(page);
     await card.getByRole("button").last().click();
     await card.getByText(/^Not added/).waitFor();
+    // The answers stay, to send again.
+    expect(await card.getByRole("textbox", { name: "Name" }).inputValue()).toBe("Lost entry");
     expect(await unsent(page)).toEqual([]);
   });
 

@@ -1,6 +1,6 @@
 // What a name stands for: the one answer that links and forms act on, from the server, the outbox
 // and what this device kept.
-import { api, isRefusal, type Note, Offline, TimedOut } from "@/app/ui/helpers/api";
+import { api, isRefusal, type Note, Offline, TimedOut, Unauthorized } from "@/app/ui/helpers/api";
 import { keys, queryClient } from "@/app/ui/helpers/queries";
 import type { NamedPages } from "@/modules/blocks/domain/forms";
 import { sameTitle } from "@/modules/notes/domain/links";
@@ -57,8 +57,10 @@ async function ask(target: string): Promise<Answer> {
     // The service worker answers what the server said last, and a note may have got the title since.
     if (isNamed(answer)) return { answer, from: "kept" };
   } catch (e) {
+    // What waits here is known without the server, which may be failing for the same reason it waits.
+    const here = waitsNamed(target, outbox.all()) && !isRefusal(e) && !(e instanceof Unauthorized);
     // Nothing more is asked after no answer in time, which would wait as long again.
-    if (e instanceof TimedOut && (isNamed(readHere(target)) || waitsNamed(target, outbox.all())))
+    if (here || (e instanceof TimedOut && isNamed(readHere(target))))
       return { answer: readHere(target), from: "lists" };
     if (!(e instanceof Offline)) throw e;
   }

@@ -195,6 +195,18 @@ law("a link opens the note it would if everything here were sent", {
       },
     },
     {
+      name: "the older of two deleted and undone before it was sent",
+      enters: ["undone"],
+      input: {
+        seeded: ["Plan", "Plan"],
+        ops: [
+          { type: "delete", id: "n0" },
+          { type: "undo", id: "n0" },
+        ],
+        target: "Plan",
+      },
+    },
+    {
       name: "the latest of three deleted here",
       enters: ["deleted-here", "not-known"],
       input: {
