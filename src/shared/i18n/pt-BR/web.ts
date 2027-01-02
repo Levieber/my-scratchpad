@@ -412,6 +412,8 @@ export const web: typeof en = {
     requestId: (id: string) => `(requisição ${id})`,
     requestIdCopied: "Id da requisição copiado",
     requestIdNotCopied: "Não foi possível copiar: selecione o id e copie",
+    unsettled:
+      "Ainda não dá para saber qual é a nota: uma mudança não chegou ao servidor. Tente de novo daqui a pouco.",
     serverDown: "O servidor está indisponível agora. Tente de novo em instantes.",
     notDone: "Não foi concluído. Você pode tentar de novo.",
     signInOffline: "Não foi possível falar com o servidor. Tente quando estiver online.",
@@ -882,6 +884,9 @@ export const web: typeof en = {
     nothingYet: "Nada aqui ainda: abra Escrever para começar.",
     item: (n) => `Item ${n}`,
     createLinked: "Ainda não há nota: clique para criá-la",
+    linkNotHere: "Não encontrada neste dispositivo: tente de novo quando estiver online",
+    linkUnknown: (title) =>
+      `Ainda não dá para saber se há uma nota chamada “${title}”. Tente de novo quando estiver online.`,
     subpages: "Subpáginas",
     subpage: "Subpágina",
     openInList: "Abrir na lista →",

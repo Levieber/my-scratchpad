@@ -119,7 +119,9 @@ export function fakeServer() {
         checkParent(patch.parent_id);
         if (ifMatch && ifMatch !== cur.updated_at)
           throw new ApiError(412, "noteChanged", "changed");
-        const next = { ...cur, ...patch, updated_at: stamp() } as Note;
+        // As the real one: an edit that changes nothing keeps the version.
+        const asked = { ...cur, ...patch } as Note;
+        const next = Bun.deepEquals(asked, cur) ? cur : { ...asked, updated_at: stamp() };
         notes.set(id, next);
         server.writes.push(`update ${id} ${next.body}`);
         return next;
@@ -146,10 +148,10 @@ export function fakeServer() {
         const cur = trash.get(id);
         if (!cur) throw missing();
         trash.delete(id);
-        const next: Note = { ...cur, updated_at: stamp() };
-        notes.set(id, next);
+        // Back as it was, its version too.
+        notes.set(id, cur);
         server.writes.push(`restore ${id}`);
-        return next;
+        return cur;
       },
     },
   };

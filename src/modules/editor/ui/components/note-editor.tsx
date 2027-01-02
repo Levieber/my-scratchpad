@@ -94,7 +94,7 @@ function ReadView({
                   onToggle={readOnly ? undefined : toggle}
                   onOpenLink={links?.follow ?? followLink}
                   waitingLink={waitingLink}
-                  isMissing={links?.isMissing}
+                  missing={links?.missing}
                   renderComponent={renderComponent}
                   activeConflict={activeConflict}
                   rawConflicts={rawConflicts}

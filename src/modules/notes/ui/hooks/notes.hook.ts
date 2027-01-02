@@ -152,8 +152,16 @@ export function useViews() {
 }
 
 /** A note any list read so far holds, for when the server can't be asked. */
-export const listedNote = (id: string) =>
+export const listedNote = (id: string) => listedNotes().find((n) => n.id === id);
+
+/** The notes in every list and page tree read here, one in several of them as often. */
+export const listedNotes = () =>
   ["list", "children"]
     .flatMap((kind) => queryClient.getQueriesData<Note[]>({ queryKey: [...keys.notes, kind] }))
-    .flatMap(([, list]) => list ?? [])
-    .find((n) => n.id === id);
+    .flatMap(([, list]) => list ?? []);
+
+/** How many times the lists here were read, which changes when what `listedNotes` gives may. */
+export const listsRead = () =>
+  ["list", "children"]
+    .flatMap((kind) => queryClient.getQueryCache().findAll({ queryKey: [...keys.notes, kind] }))
+    .reduce((reads, { state }) => reads + state.dataUpdateCount, 0);

@@ -413,6 +413,8 @@ export const web = {
     requestId: (id: string) => `(request ${id})`,
     requestIdCopied: "Request id copied",
     requestIdNotCopied: "Couldn't copy: select the id and copy it",
+    unsettled:
+      "Can't tell yet which note this is: a change hasn't reached the server. Try again in a moment.",
     serverDown: "The server isn’t available right now. Try again in a moment.",
     notDone: "It didn’t go through. You can try again.",
     signInOffline: "Can't reach the server. Try again when you're online.",
@@ -884,6 +886,9 @@ export const web = {
     nothingYet: "Nothing here yet: open Write to start.",
     item: (n: number) => `Item ${n}`,
     createLinked: "No note yet: click to create it",
+    linkNotHere: "Not found on this device: try again once you're online",
+    linkUnknown: (title: string) =>
+      `Can't tell yet whether a note is titled “${title}”. Try again once you're online.`,
     subpages: "Subpages",
     subpage: "Subpage",
     openInList: "Open in list →",

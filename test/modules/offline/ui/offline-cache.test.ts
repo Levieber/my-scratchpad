@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { forgetCached, readCached } from "@/modules/offline/ui/helpers/offline-cache";
+import { forgetCached, keptNoteIds, readCached } from "@/modules/offline/ui/helpers/offline-cache";
 
 const original = globalThis.caches;
 
@@ -50,5 +50,17 @@ describe("offline cache", () => {
     });
     await forgetCached();
     expect([...store.keys()]).toEqual(["http://pad.test/chunk-abc.js"]);
+  });
+
+  test("the notes kept are those read whole, not answers about notes", async () => {
+    const id = "01a2d6a1-4dfb-7108-981d-3efe09ed8e3b";
+    withCaches({
+      [`http://pad.test/api/notes/${id}`]: Response.json({}),
+      [`http://pad.test/api/notes/${id.replace("01", "02")}/links`]: Response.json([]),
+      "http://pad.test/api/notes/count?q=jam": Response.json({}),
+      "http://pad.test/api/notes/named?name=jam": Response.json({}),
+      "http://pad.test/api/notes?limit=50": Response.json([]),
+    });
+    expect([...(await keptNoteIds())]).toEqual([id]);
   });
 });

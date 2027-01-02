@@ -1,4 +1,4 @@
-import { api } from "@/app/ui/helpers/api";
+import { Unsettled } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import {
@@ -8,6 +8,7 @@ import {
   type PadFormData,
 } from "@/modules/blocks/domain/forms";
 import { session } from "@/modules/editor/ui/helpers/session";
+import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
 import { outbox } from "@/modules/offline/ui/helpers/storage";
 import { newId } from "@/shared/domain/ids";
 import { today } from "@/shared/domain/time-zone";
@@ -19,12 +20,18 @@ export const formToday = () => today(timeZone());
 
 /**
  * The note a block's `into` or `from` names, from `host` (the note holding the block). Another
- * than `this` needs the server.
+ * than `this` needs the server's word on a title, now or kept: an entry put under the one page this
+ * device knows could be in the wrong one, and nobody would notice.
  */
 export async function namedPage(name: string, host: string) {
-  if (name === "this") return pageFor(name, host, null, []);
-  const { byId, byTitle } = await api.pagesNamed(name);
-  return pageFor(name, host, byId, byTitle);
+  if (name === "this") return { ...pageFor(name, host, null, []), doubt: null };
+  const { byId, byTitle, doubt, whole } = await notesNamed(name);
+  const page = pageFor(name, host, byId, byTitle);
+  const unsettled = page.ok
+    ? page.id !== byId?.id && !whole
+    : page.reason === "none" && doubt !== null;
+  if (unsettled) throw doubt;
+  return { ...page, doubt };
 }
 
 export type FormSubmitted =
@@ -46,7 +53,11 @@ export async function submitForm(
   try {
     // The page entries go under: the form's note, or the one `into` names.
     const page = await namedPage(form.into, host);
-    if (!page.ok) return { ok: false, failed: wordRule(dictionary, page) };
+    if (!page.ok) {
+      // One of several may have been renamed elsewhere, where a waiting edit leaves it in doubt.
+      const inDoubt = page.doubt instanceof Unsettled;
+      return { ok: false, failed: inDoubt ? refusal(page.doubt) : wordRule(dictionary, page) };
+    }
     const id = newId();
     outbox.save(id, { ...made.entry, parent_id: page.id }, null);
     void session.sync();
