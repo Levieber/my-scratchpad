@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.17.0](https://github.com/Levieber/my-scratchpad/compare/v0.16.0...v0.17.0) (2027-01-02)
+
+
+### Features
+
+* following a link opens the note the server names, in every client ([#704](https://github.com/Levieber/my-scratchpad/issues/704)) ([da8ee70](https://github.com/Levieber/my-scratchpad/commit/da8ee70e6f880763416b62a3f1a1b99ca51d0276))
+
+
+### Bug Fixes
+
+* **pwa:** keep the note footer on one line while saving on narrow screens ([#707](https://github.com/Levieber/my-scratchpad/issues/707)) ([2864385](https://github.com/Levieber/my-scratchpad/commit/2864385e308940a3a3dde4b6dd30b3c23dcd39b5))
+* **web:** a list that gets no answer says so after 15 seconds, not 48, and a slow one loads while you save ([#694](https://github.com/Levieber/my-scratchpad/issues/694)) ([a294801](https://github.com/Levieber/my-scratchpad/commit/a294801b58e1fc9716ff9f2cda779633db6a0c8e))
+* **web:** an answer that comes late no longer takes you from the note you opened since ([#709](https://github.com/Levieber/my-scratchpad/issues/709)) ([5565915](https://github.com/Levieber/my-scratchpad/commit/55659152f40e79235836f364901166536e73fd65))
+* **web:** deleting a note that changed elsewhere since you saw it leaves it there, and says so ([#699](https://github.com/Levieber/my-scratchpad/issues/699)) ([9012994](https://github.com/Levieber/my-scratchpad/commit/901299428fb54d08480f991427b838b6354421c4))
+* **web:** saving a note while a list loads no longer says that the load failed ([#689](https://github.com/Levieber/my-scratchpad/issues/689)) ([2085691](https://github.com/Levieber/my-scratchpad/commit/2085691a128e84105b1fa0bb34dba62c78728f5c))
+* **web:** the Share dialog says when it can't make a link, and asks nothing of one that is ending ([#696](https://github.com/Levieber/my-scratchpad/issues/696)) ([4f467de](https://github.com/Levieber/my-scratchpad/commit/4f467def03a341dcde37910de463070121a28d7d))
+* **web:** typing after an unanswered save doesn't conflict with your own text, and harden offline tests and guidance ([#701](https://github.com/Levieber/my-scratchpad/issues/701)) ([cb8ef75](https://github.com/Levieber/my-scratchpad/commit/cb8ef75c4ae69ae7a49c53b462c14b71bfa9d1d5))
+* **web:** what you type while a new note is saved isn't refused when its page was deleted ([#697](https://github.com/Levieber/my-scratchpad/issues/697)) ([f1789f2](https://github.com/Levieber/my-scratchpad/commit/f1789f2ca2d2fa2e52b9393340591df083990c30))
+
 ## [0.16.0](https://github.com/Levieber/my-scratchpad/compare/v0.15.0...v0.16.0) (2026-12-31)
 
 
