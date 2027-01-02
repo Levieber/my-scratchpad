@@ -884,6 +884,8 @@ export const web = {
     nothingYet: "Nothing here yet: open Write to start.",
     item: (n: number) => `Item ${n}`,
     createLinked: "No note yet: click to create it",
+    linkUnknown: (title: string) =>
+      `Offline: can't tell whether a note is titled “${title}”. Try again when you're back.`,
     subpages: "Subpages",
     subpage: "Subpage",
     openInList: "Open in list →",

@@ -1,4 +1,4 @@
-import { api } from "@/app/ui/helpers/api";
+import { Offline } from "@/app/ui/helpers/api";
 import { refusal } from "@/app/ui/helpers/failures";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import {
@@ -8,6 +8,7 @@ import {
   type PadFormData,
 } from "@/modules/blocks/domain/forms";
 import { session } from "@/modules/editor/ui/helpers/session";
+import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
 import { outbox } from "@/modules/offline/ui/helpers/storage";
 import { newId } from "@/shared/domain/ids";
 import { today } from "@/shared/domain/time-zone";
@@ -19,12 +20,14 @@ export const formToday = () => today(timeZone());
 
 /**
  * The note a block's `into` or `from` names, from `host` (the note holding the block). Another
- * than `this` needs the server.
+ * than `this` needs the server to say that there is none: what this device knows isn't all.
  */
 export async function namedPage(name: string, host: string) {
   if (name === "this") return pageFor(name, host, null, []);
-  const { byId, byTitle } = await api.pagesNamed(name);
-  return pageFor(name, host, byId, byTitle);
+  const { byId, byTitle, sure } = await notesNamed(name);
+  const page = pageFor(name, host, byId, byTitle);
+  if (!page.ok && page.reason === "none" && !sure) throw new Offline();
+  return page;
 }
 
 export type FormSubmitted =

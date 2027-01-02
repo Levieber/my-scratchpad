@@ -5,6 +5,7 @@ import { keys, POLL_MS, SAYS_WHY } from "@/app/ui/helpers/queries";
 import { timeZone } from "@/app/ui/helpers/time-zone";
 import type { PadHistoryData } from "@/modules/blocks/domain/components";
 import { namedPage } from "@/modules/blocks/ui/hooks/form.hook";
+import { outbox } from "@/modules/offline/ui/helpers/storage";
 import { t } from "@/shared/ui/helpers/lang";
 
 export type FoundHistory =
@@ -28,8 +29,9 @@ async function read(block: PadHistoryData, host: string): Promise<FoundHistory> 
     });
     return { rows };
   } catch (error) {
-    // The note holding the block isn't on the server yet: it has no history there.
-    if (block.from === "this" && isRefusal(error) && error.status === 404) return { rows: [] };
+    // A note that isn't on the server yet has no history there.
+    if ((block.from === "this" || outbox.get(page.id)) && isRefusal(error) && error.status === 404)
+      return { rows: [] };
     throw error;
   }
 }
