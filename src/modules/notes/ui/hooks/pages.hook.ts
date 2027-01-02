@@ -11,6 +11,7 @@ import {
 } from "@/modules/editor/ui/helpers/link-picker";
 import { noteLinks, sameTitle } from "@/modules/notes/domain/links";
 import { notesNamed } from "@/modules/notes/ui/hooks/named.hook";
+import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
 import { withFound, withPagesMade } from "@/modules/offline/ui/helpers/found";
 import { localNote, pendingUnder } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
@@ -90,9 +91,13 @@ export function usePageChoices(text: string | null) {
     placeholderData: keepPreviousData,
   });
   const pending = usePending();
+  const read = useReadHere();
   return useMemo(
-    () => (text === null ? EMPTY : withPagesMade(data ?? EMPTY, pending, searchHere(text))),
-    [text, data, pending],
+    () =>
+      text === null
+        ? EMPTY
+        : withPagesMade(data ?? EMPTY, pending, searchHere(text, null, { read })),
+    [text, data, pending, read],
   );
 }
 
@@ -107,17 +112,18 @@ export function useLinkChoices(text: string | null, self: string | undefined) {
     placeholderData: keepPreviousData,
   });
   const pending = usePending();
+  const read = useReadHere();
   const choices = useMemo(
     () =>
       text === null
         ? EMPTY
         : rankLinkChoices(
-            withFound(data ?? EMPTY, pending, searchHere(text)),
+            withFound(data ?? EMPTY, pending, searchHere(text, null, { read })),
             text,
             self,
             LINK_CHOICE_LIMIT,
           ),
-    [text, data, pending, self],
+    [text, data, pending, read, self],
   );
   return { choices, loading: text !== null && isPending };
 }
@@ -198,15 +204,22 @@ export function useBacklinks(note: Note) {
   const title = edits.some(({ by }) => by === "title") ? note.title : null;
   const { data: named } = useQuery({
     queryKey: keys.named(title),
-    queryFn: title ? () => notesNamed(title).then((found) => found.link?.id ?? null) : skipToken,
+    queryFn: title
+      ? () =>
+          notesNamed(title).then(({ link, doubt }) => ({
+            id: link?.id ?? null,
+            settled: link !== undefined && !doubt,
+          }))
+      : skipToken,
     refetchInterval: POLL_MS,
   });
   return useMemo(() => {
     const gone = new Set(pending.flatMap((p) => (p.op === "delete" ? [p.id] : [])));
     const linking = new Set<string>();
     for (const { p, by } of edits) {
-      if (by === "id" || (by === "title" && named === note.id)) linking.add(p.id);
-      else if (by === null || named !== undefined) gone.add(p.id);
+      if (by === "id" || (by === "title" && named?.id === note.id)) linking.add(p.id);
+      // In doubt, what the server said of it stays.
+      else if (by === null || named?.settled) gone.add(p.id);
     }
     const listed = new Set(data.map((n) => n.id));
     const fresh = edits.flatMap(({ p }) =>

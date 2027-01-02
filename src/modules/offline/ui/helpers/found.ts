@@ -4,16 +4,22 @@ import { ORIGIN_FILTERS, ORIGIN_PARTS } from "@/modules/access/domain/author";
 import { SPACE_TAG } from "@/modules/notes/domain/spaces";
 import type { Pending } from "@/modules/offline/ui/helpers/outbox";
 import { localNote, withPending, withSettled } from "@/modules/offline/ui/helpers/pending";
+import { isSent } from "@/modules/offline/ui/helpers/send-order";
 import type { Outcome } from "@/modules/offline/ui/helpers/sync";
 import { normTags } from "@/modules/properties/domain/tags";
 import { finds } from "@/modules/search/domain/finds";
 import { parseQuery } from "@/modules/search/domain/query";
+import { orderNotes, readNoteSort } from "@/modules/views/domain/sorting";
 import type { Note } from "@/shared/domain/domain";
 
 export type Search = {
   q: string;
   space?: string | null;
   records?: boolean;
+  /** The order the server gave the list in, as its text; the latest first without one. */
+  sort?: string | undefined;
+  /** How many notes the list was asked for: one that has as many may go on. */
+  limit?: number | undefined;
   /** The day relative conditions count from. */
   today: string;
   /** A note as this device read it, by id. */
@@ -72,21 +78,36 @@ function foundNote(
   const above = pagesAbove(note, new Map(pending.map((p) => [p.id, p])), read);
   if (!finds(q, note, { space: space ?? null, records: records ?? false, today, above }))
     return null;
-  const spaceOf = above && [note, ...above].find((page) => page.tags.includes(SPACE_TAG));
+  // Not knowing the pages above, its Space is the one the server said.
+  if (!above) return note;
+  const spaceOf = [note, ...above].find((page) => page.tags.includes(SPACE_TAG));
   return { ...note, space_id: spaceOf?.id ?? null };
 }
 
-/** The list a search answered, as it will be once the outbox is sent: what it finds of that on top. */
+/**
+ * `found` in its place among `notes`: on top, as the latest, or where the list's order puts it. One
+ * that comes after the last of a list that goes on is left for the page it is in.
+ */
+function placed(notes: Note[], found: Note, { sort, limit }: Search): Note[] {
+  if (!sort) return [found, ...notes];
+  const by = readNoteSort(sort);
+  const at = by ? notes.findIndex((n) => orderNotes([found, n], by)[0] === found) : -1;
+  if (at >= 0) return notes.toSpliced(at, 0, found);
+  return limit !== undefined && notes.length >= limit ? notes : [...notes, found];
+}
+
+/** The list a search answered, as it will be once the outbox is sent: what it finds of that in its place. */
 export function withFound(notes: Note[], pending: readonly Pending[], search: Search): Note[] {
   const listed = new Set(notes.map((n) => n.id));
-  const fresh = pending.flatMap((p) => {
+  const fresh = pending.filter(isSent).flatMap((p) => {
     if (p.op === "delete" || listed.has(p.id)) return [];
     const known = search.read(p.id);
     if (p.base && !known && asksOrigin(search.q)) return [];
     const found = foundNote(sentNote(p, known), pending, search);
     return found ? [found] : [];
   });
-  return [...fresh.toReversed(), ...withPending(notes, pending, false)];
+  const shown = withPending(notes, pending, false);
+  return fresh.reduce((list, found) => placed(list, found, search), shown);
 }
 
 /**
@@ -95,9 +116,11 @@ export function withFound(notes: Note[], pending: readonly Pending[], search: Se
  */
 export function withPagesMade(pages: Note[], pending: readonly Pending[], search: Search): Note[] {
   const listed = new Set(pages.map((n) => n.id));
-  const parents = new Set(pending.flatMap((p) => (p.op === "save" && p.fields.parent_id) || []));
+  const sent = pending.filter(isSent);
+  const parents = new Set(sent.flatMap((p) => (p.op === "save" && p.fields.parent_id) || []));
   const made = [...parents].flatMap((id) => {
     const p = pending.find((each) => each.id === id);
+    if (p && !isSent(p)) return [];
     if (listed.has(id) || p?.op === "delete") return [];
     const known = search.read(id);
     const page = p ? sentNote(p, known) : known;
@@ -113,5 +136,5 @@ export function settledSearch(notes: Note[], outcome: Outcome, search: Search): 
   const settled = withSettled(notes, outcome, everything);
   const { note } = outcome;
   if (everything || !note || settled.some((n) => n.id === note.id)) return settled;
-  return foundNote(note, [], search) ? [note, ...settled] : settled;
+  return foundNote(note, [], search) ? placed(settled, note, search) : settled;
 }

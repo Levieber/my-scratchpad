@@ -5,6 +5,7 @@ import { api, type Note, type View } from "@/app/ui/helpers/api";
 import { listPath } from "@/app/ui/helpers/api-query";
 import { keys, POLL_MS, searchHere } from "@/app/ui/helpers/queries";
 import { type Computing, NO_COMPUTING } from "@/modules/blocks/ui/helpers/computing";
+import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
 import { withFound } from "@/modules/offline/ui/helpers/found";
 import { withPending } from "@/modules/offline/ui/helpers/pending";
 import { useCached } from "@/modules/offline/ui/hooks/cached.hook";
@@ -28,15 +29,16 @@ export function useNotes(
   computing: Computing = NO_COMPUTING,
 ) {
   const pending = usePending();
+  const read = useReadHere();
   const select = useCallback(
     (list: Note[]) => ({
       notes:
         !q && !space
           ? withPending(list, pending, true)
-          : withFound(list, pending, searchHere(q, space, { zone, records })),
+          : withFound(list, pending, searchHere(q, space, { zone, records, sort, limit, read })),
       canLoadMore: list.length >= limit,
     }),
-    [pending, q, limit, space, zone, records],
+    [pending, q, limit, space, zone, records, sort, read],
   );
   const args = {
     q,

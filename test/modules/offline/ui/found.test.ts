@@ -80,4 +80,44 @@ describe("the notes a search finds once the outbox is sent", () => {
     expect(ids(settledSearch([], landed, reading("jam")))).toEqual(["note"]);
     expect(settledSearch([], landed, reading("bread"))).toEqual([]);
   });
+
+  const spent = (id: string, amount: number, patch: Partial<Note> = {}) =>
+    serverNote({ id, title: id, tags: ["expense", `amount:${amount}`], ...patch });
+  const sorted = (limit: number, known: readonly Note[] = []) => ({
+    ...reading("#expense", known),
+    sort: "amount",
+    limit,
+  });
+
+  test("in a sorted list, a note goes where the order puts it, and past the page it is left out", () => {
+    const listed = [spent("one", 1), spent("five", 5)];
+    const far = spent("forty", 40);
+    const outbox = new Outbox(null);
+    outbox.save("three", fields({ title: "three", tags: ["expense", "amount:3"] }), null);
+    outbox.save(
+      "forty",
+      fields({ title: "forty", body: "edited", tags: [...far.tags] }),
+      baseOf(far),
+    );
+    const found = (limit: number) => ids(withFound(listed, outbox.all(), sorted(limit, [far])));
+    expect(found(2)).toEqual(["one", "three", "five"]);
+    expect(found(10)).toEqual(["one", "three", "five", "forty"]);
+    const landed = { sent: outbox.get("forty")!, note: far, merged: false, conflict: false };
+    expect(ids(settledSearch(listed, landed, sorted(2)))).toEqual(["one", "five"]);
+  });
+
+  test("under pages this device hasn't read, a note keeps the Space the server gave it", () => {
+    const known = serverNote({ id: "note", parent_id: "not-read", space_id: "work" });
+    const outbox = new Outbox(null);
+    outbox.save("note", fields({ body: "jam" }), baseOf(known));
+    expect(withFound([], outbox.all(), reading("jam", [known]))[0]?.space_id).toBe("work");
+  });
+
+  test("a note made here and left empty is in no list, as it is never sent", () => {
+    const outbox = new Outbox(null);
+    outbox.save("blank", fields({ parent_id: "a-page" }), null);
+    const page = serverNote({ id: "a-page", title: "Shelf" });
+    expect(withFound([], outbox.all(), reading("unt", [page]))).toEqual([]);
+    expect(withPagesMade([], outbox.all(), reading("she", [page]))).toEqual([]);
+  });
 });

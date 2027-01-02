@@ -214,18 +214,20 @@ export const cachedNote = (id: string) =>
 export const searchHere = (
   q: string,
   space: string | null = null,
-  { zone, records = false }: { zone?: unknown; records?: boolean } = {},
-): Search => ({
-  q,
-  space,
-  records,
-  today: today(typeof zone === "string" ? zone : timeZone()),
-  read: cachedNote,
-});
+  { zone, ...rest }: Partial<Omit<Search, "q" | "space" | "today">> & { zone?: unknown } = {},
+): Search => {
+  const day = today(typeof zone === "string" ? zone : timeZone());
+  return { q, space, today: day, read: cachedNote, ...rest };
+};
 
 /** The search a list's key is of, by the places `keys.list` gives its parts. */
-const searchOf = ([, , , q, , space, zone, , records]: ReturnType<typeof keys.list>) =>
-  searchHere(q, space, { zone, records: records === "records" });
+const searchOf = ([, , , q, limit, space, zone, sort, records]: ReturnType<typeof keys.list>) =>
+  searchHere(q, space, {
+    zone,
+    limit,
+    sort: typeof sort === "string" ? sort : undefined,
+    records: records === "records",
+  });
 
 /** Puts a write that landed in the lists of notes read before it, or only in that of `query`. */
 function settleLists(outcome: Outcome, query?: object) {

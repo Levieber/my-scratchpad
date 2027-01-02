@@ -2,7 +2,7 @@ import type { NamedPages } from "@/modules/blocks/domain/forms";
 import { sameTitle } from "@/modules/notes/domain/links";
 import { deriveTitle } from "@/modules/notes/domain/title";
 import { contentKey, type Fields, type Pending } from "@/modules/offline/ui/helpers/outbox";
-import { pagesFirst } from "@/modules/offline/ui/helpers/send-order";
+import { isSent, pagesFirst } from "@/modules/offline/ui/helpers/send-order";
 import type { LinkedNote } from "@/shared/domain/domain";
 
 const titleOf = ({ title, body }: Fields) => title.trim() || deriveTitle(body);
@@ -50,9 +50,7 @@ export function namedOnceSent(
 ): NamedPages & { sure: boolean } {
   const target = name.trim();
   // A note made here and left empty is never sent: where an earlier text of it arrived, that stays.
-  const sent = waiting.filter(
-    (p) => p.op === "delete" || p.base || p.fields.title.trim() || p.fields.body.trim(),
-  );
+  const sent = waiting.filter(isSent);
   const entries = new Map(sent.map((p) => [p.id, p]));
   let sure = true;
   const kept = pagesFirst(sent).flatMap((id) => {

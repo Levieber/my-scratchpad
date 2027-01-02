@@ -232,6 +232,47 @@ describeE2E("notes the server doesn't have yet", () => {
     expect(await from.count()).toBe(0);
   });
 
+  test("a note stays linked from one that waits here while it isn't known which note the title names", async () => {
+    const { id: target } = await app.api.create({ title: "Maybe named", body: "x" });
+    const { id } = await app.api.create({ title: "Still linking", body: "See [[Maybe named]]" });
+    const page = await app.open(1280);
+    await openNote(page, "Still linking");
+    await page.route(`**/api/notes/${id}`, (route) =>
+      route.request().method() === "PATCH" ? route.abort() : route.fallback(),
+    );
+    await write(page, "Still [[Maybe named]] ");
+    await eventually(async () => expect((await unsent(page)).map((p) => p.id)).toContain(id));
+    // Nobody says which note it is: the server can't be asked, and no list here has it.
+    const asked = page.waitForRequest("**/api/notes/named?*");
+    await page.route("**/api/notes/named?*", (route) => route.abort());
+    await page.goto(`/notes/${target}`);
+    await asked;
+    await settled(page);
+    await page
+      .getByRole("navigation", { name: "Linked from" })
+      .getByRole("button", { name: "Still linking" })
+      .waitFor();
+  });
+
+  test("a note under a page that no list here has is found under it", async () => {
+    const { id } = await app.api.create({ title: "Unread page", body: "x" });
+    await app.api.create({ title: "Already under", body: "x", parent_id: id });
+    const page = await app.open(1280, `/notes/${id}`);
+    await page.route("**/api/notes", (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Subpage", exact: true }).click();
+    await page.getByPlaceholder("Title").fill("Waiting under");
+    await page.getByLabel("Body").fill("x");
+    await eventually(async () =>
+      expect(
+        (await unsent(page)).find((p) => p.fields.title === "Waiting under")?.fields.body,
+      ).toBe("x"),
+    );
+    await page.goto(`/notes?q=in:${id}`);
+    await row(page, "Waiting under").waitFor();
+  });
+
   test("an edit brings its note into a search, and it stays there once sent", async () => {
     const { id } = await app.api.create({ title: "Edited later", body: "plain" });
     const page = await app.open(1280);

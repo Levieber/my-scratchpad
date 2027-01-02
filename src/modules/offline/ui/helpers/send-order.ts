@@ -16,3 +16,10 @@ export function pagesFirst(waiting: readonly Pending[]): string[] {
   waiting.forEach(add);
   return order;
 }
+
+/** Whether the server will get this entry: a note made here and left empty is never sent. */
+export const isSent = (p: Pending) =>
+  p.op === "delete" ||
+  p.base !== null ||
+  Boolean(p.fields.title.trim()) ||
+  Boolean(p.fields.body.trim());

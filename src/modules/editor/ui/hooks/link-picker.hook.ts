@@ -9,6 +9,7 @@ import {
   LINK_FETCH_LIMIT,
   rankLinkChoices,
 } from "@/modules/editor/ui/helpers/link-picker";
+import { useReadHere } from "@/modules/notes/ui/hooks/path.hook";
 import { withFound } from "@/modules/offline/ui/helpers/found";
 import { usePending } from "@/modules/offline/ui/hooks/pending.hook";
 
@@ -39,17 +40,18 @@ export function useNoteLinkSearch({
     placeholderData: keepPreviousData,
   });
   const pending = usePending();
+  const read = useReadHere();
   const notes = useMemo(
     () =>
       enabled
         ? rankLinkChoices(
-            withFound(data ?? EMPTY, pending, searchHere(q, space)),
+            withFound(data ?? EMPTY, pending, searchHere(q, space, { read })),
             query,
             self,
             LINK_CHOICE_LIMIT,
           )
         : EMPTY,
-    [enabled, data, pending, q, space, query, self],
+    [enabled, data, pending, read, q, space, query, self],
   );
   return { notes, loading: enabled && isPending, capped: (data?.length ?? 0) >= LINK_FETCH_LIMIT };
 }
